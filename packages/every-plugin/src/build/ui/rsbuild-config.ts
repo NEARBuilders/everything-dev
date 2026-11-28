@@ -275,7 +275,9 @@ export function createUiRsbuildConfig(options: UiRsbuildConfigOptions): RsbuildC
     },
     server: {
       port: Number(process.env.PORT) || devPort,
-      printUrls: ({ urls }) => urls.filter((url) => url.includes("localhost")),
+      host: "127.0.0.1",
+      printUrls: ({ urls }) =>
+        urls.filter((url) => url.includes("localhost") || url.includes("127.0.0.1")),
       headers: {
         "Access-Control-Allow-Origin": "*",
         "Access-Control-Allow-Methods": "GET, POST, OPTIONS",

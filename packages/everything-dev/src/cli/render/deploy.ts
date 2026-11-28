@@ -1,3 +1,4 @@
+import { MISSING_MANIFEST } from "../../contract-strings";
 import type { TrainErrorKind } from "../../services/deploy/errors";
 import type { DeployLegs } from "../../services/deploy/legs";
 import { nearblocksUrl } from "../../services/deploy/output";
@@ -78,7 +79,7 @@ const TRAIN_FAILURE_GUIDE: Record<
     matters: "The live config was not changed — the site still serves the previous deploy.",
     todo: ["Re-run `bos deploy` — uploads are content-addressed and safe to repeat"],
   },
-  "missing-manifest": {
+  [MISSING_MANIFEST]: {
     where: "Upload",
     matters: "The live config was not changed — the dist predates hashed entry names.",
     todo: ["Rebuild the workspace (a stale dist cannot deploy safely)", "Re-run `bos deploy`"],

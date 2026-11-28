@@ -27,6 +27,12 @@ import {
 import { type CdnDeployInputs, probeStorageOrigin, resolveCdnDeployInputs } from "./cdn";
 import { phase, stepOk } from "./output";
 
+export interface PreflightDeps {
+  checkPublishKeyHealth: typeof checkPublishKeyHealth;
+}
+
+export const defaultPreflightDeps: PreflightDeps = { checkPublishKeyHealth };
+
 /**
  * Pure publish preflight (resolve, don't mutate) — every failure returns
  * before the build train runs (issue #287). Dry-run exits after the auth
@@ -271,7 +277,10 @@ interface PreflightInput {
   registry?: string;
 }
 
-export async function preflightPublish(input: PreflightInput): Promise<PublishPreflight> {
+export async function preflightPublish(
+  input: PreflightInput,
+  deps: PreflightDeps = defaultPreflightDeps,
+): Promise<PublishPreflight> {
   const { configDir } = input;
   const bosConfig = input.bosConfig;
 
@@ -402,7 +411,7 @@ export async function preflightPublish(input: PreflightInput): Promise<PublishPr
     // of surfacing after a full build as a broadcast that never appears
     // on-chain.
     if (strategy.strategy === "near-kit") {
-      const health = await checkPublishKeyHealth({
+      const health = await deps.checkPublishKeyHealth({
         account,
         contract: getRegistryNamespaceForAccount(account, input.registry),
         privateKey: strategy.privateKey,

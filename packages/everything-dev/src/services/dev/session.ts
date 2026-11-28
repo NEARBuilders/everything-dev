@@ -1,5 +1,6 @@
 import path from "node:path";
 import { Clock, DateTime, Deferred, Effect, Exit, Fiber, Layer, type Scope, Stream } from "effect";
+import { MF_MANIFEST_FILENAME } from "every-plugin/build/artifact-names";
 import { getProcessEnv } from "../../env/process-env";
 import { ShellEnvLive } from "../../env/project-env";
 import { ownerOfPort } from "../../infra/port-ownership";
@@ -377,6 +378,11 @@ export const runDevSession = (
 
         pipeline.flush();
 
+        yield* Effect.promise(() => logger.drain()).pipe(
+          Effect.timeout("2 seconds"),
+          Effect.ignore,
+        );
+
         view?.unmount();
 
         if (shouldExportLogs) {
@@ -455,7 +461,7 @@ export const runDevSession = (
       }
       if (descriptor.source !== "local" || !descriptor.localPath) {
         const baseUrl = descriptor.url.replace(/\/$/, "");
-        const manifestUrl = `${baseUrl}/mf-manifest.json`;
+        const manifestUrl = `${baseUrl}/${MF_MANIFEST_FILENAME}`;
         const probeUrl =
           descriptor.readinessUrl ??
           (descriptor.readinessPath === "/health" ? `${baseUrl}/health` : manifestUrl);

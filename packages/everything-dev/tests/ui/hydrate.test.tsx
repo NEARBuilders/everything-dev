@@ -56,6 +56,7 @@ vi.mock("../../src/ui/manifest", () => ({
         : { success: false, error: { message: "malformed compose payload" } },
   },
   CORE_UI_PLUGIN_KEY: "ui",
+  MF_MANIFEST_FILENAME: "mf-manifest.json",
 }));
 
 const CORE_MANIFEST = { name: "ui", manifestVersion: 1, routes: [] };

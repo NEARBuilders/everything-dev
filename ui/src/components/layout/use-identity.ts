@@ -18,10 +18,11 @@ export function useIdentity() {
   const user = session?.user;
   const nearAccountId = useNearAccount();
 
-  const { data: organizations } = useQuery({
+  const organizationsQuery = useQuery({
     ...organizationsQueryOptions(apiClient),
     enabled: !!user,
   });
+  const organizations = organizationsQuery.data;
   const activeOrgId = session?.session?.activeOrganizationId;
 
   const activeOrg = useMemo(() => {
@@ -70,6 +71,11 @@ export function useIdentity() {
     isSessionLoading: sessionQuery.isLoading,
     nearAccountId,
     organizations: organizations ?? [],
+    organizationsError: organizationsQuery.isError,
+    isOrganizationsRetrying: organizationsQuery.isRefetching,
+    refetchOrganizations: () => {
+      void organizationsQuery.refetch();
+    },
     activeOrgId,
     activeOrg,
     nearProfile,

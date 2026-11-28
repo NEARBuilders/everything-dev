@@ -28,7 +28,6 @@ vi.mock("../../src/services/auth/near-signer", async (importOriginal) => {
   return {
     ...actual,
     classifyTransactionOutcome: classifyTransactionOutcomeMock,
-    checkPublishKeyHealth: checkPublishKeyHealthMock,
     hasLocalSigningKey: hasLocalSigningKeyMock,
   };
 });
@@ -51,7 +50,7 @@ vi.mock("../../src/services/registry/fastkv", async (importOriginal) => {
 });
 
 import { preflightPublish } from "../../src/services/deploy/preflight";
-import { publishToFastKv } from "../../src/services/deploy/train";
+import { publishToFastKv, realTrainDeps, type TrainDeps } from "../../src/services/deploy/train";
 import { stripLocalDevelopmentTargets } from "../../src/services/resolution/merge";
 import type { BosConfig } from "../../src/types";
 
@@ -72,6 +71,11 @@ const baseInput = {
   build: false,
   verbose: false,
   packages: "",
+};
+
+const hermeticTrainDeps: TrainDeps = {
+  ...realTrainDeps,
+  preflight: { checkPublishKeyHealth: checkPublishKeyHealthMock },
 };
 
 function sessionFixture(accountId: string | null) {
@@ -121,59 +125,74 @@ describe("publishToFastKv publish.auth guard", () => {
   }
 
   it("errors when publish.auth=session but no session exists", async () => {
-    const result = await publishToFastKv({
-      ...baseInput,
-      bosConfig: { ...bosConfig, publish: { auth: "session" } },
-      configDir,
-      dryRun: true,
-    });
+    const result = await publishToFastKv(
+      {
+        ...baseInput,
+        bosConfig: { ...bosConfig, publish: { auth: "session" } },
+        configDir,
+        dryRun: true,
+      },
+      hermeticTrainDeps,
+    );
     expect(result.status).toBe("error");
     expect(result.error).toContain("bos login");
   });
 
   it("errors on account mismatch between session and config", async () => {
     writeSessionHandle(configDir, sessionFixture("someone.else.near"));
-    const result = await publishToFastKv({
-      ...baseInput,
-      bosConfig: { ...bosConfig, publish: { auth: "session" } },
-      configDir,
-      dryRun: true,
-    });
+    const result = await publishToFastKv(
+      {
+        ...baseInput,
+        bosConfig: { ...bosConfig, publish: { auth: "session" } },
+        configDir,
+        dryRun: true,
+      },
+      hermeticTrainDeps,
+    );
     expect(result.status).toBe("error");
     expect(result.error).toContain("someone.else.near");
   });
 
   it("accepts a session whose account matches the config", async () => {
     writeSessionHandle(configDir, sessionFixture("dev.everything.near"));
-    const result = await publishToFastKv({
-      ...baseInput,
-      bosConfig: { ...bosConfig, publish: { auth: "session" } },
-      configDir,
-      dryRun: true,
-    });
+    const result = await publishToFastKv(
+      {
+        ...baseInput,
+        bosConfig: { ...bosConfig, publish: { auth: "session" } },
+        configDir,
+        dryRun: true,
+      },
+      hermeticTrainDeps,
+    );
     expect(result.status).toBe("dry-run");
   });
 
   it("a session without an accountId cannot relay — publish.auth=session fails before the build", async () => {
     writeSessionHandle(configDir, sessionFixture(null));
-    const result = await publishToFastKv({
-      ...baseInput,
-      bosConfig: { ...bosConfig, publish: { auth: "session" } },
-      configDir,
-      dryRun: true,
-    });
+    const result = await publishToFastKv(
+      {
+        ...baseInput,
+        bosConfig: { ...bosConfig, publish: { auth: "session" } },
+        configDir,
+        dryRun: true,
+      },
+      hermeticTrainDeps,
+    );
     expect(result.status).toBe("error");
     expect(result.error).toContain("no NEAR account");
   });
 
   it("custody mode without a stored custody wallet fails with the login hint", async () => {
     writeSessionHandle(configDir, sessionFixture("dev.everything.near"));
-    const result = await publishToFastKv({
-      ...baseInput,
-      bosConfig: { ...bosConfig, publish: { auth: "custody" } },
-      configDir,
-      dryRun: true,
-    });
+    const result = await publishToFastKv(
+      {
+        ...baseInput,
+        bosConfig: { ...bosConfig, publish: { auth: "custody" } },
+        configDir,
+        dryRun: true,
+      },
+      hermeticTrainDeps,
+    );
     expect(result.status).toBe("error");
     expect(result.error).toContain("custody");
     expect(result.error).toContain("bos login --custody");
@@ -194,40 +213,49 @@ describe("publishToFastKv publish.auth guard", () => {
         registeredAt: new Date().toISOString(),
       },
     });
-    const result = await publishToFastKv({
-      ...baseInput,
-      bosConfig: {
-        ...bosConfig,
-        account: "2e6f1f3a9c8d4b2e1a0f9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a2f1e0d9c8b",
-        publish: { auth: "custody" },
+    const result = await publishToFastKv(
+      {
+        ...baseInput,
+        bosConfig: {
+          ...bosConfig,
+          account: "2e6f1f3a9c8d4b2e1a0f9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a2f1e0d9c8b",
+          publish: { auth: "custody" },
+        },
+        configDir,
+        dryRun: true,
       },
-      configDir,
-      dryRun: true,
-    });
+      hermeticTrainDeps,
+    );
     expect(result.status).toBe("dry-run");
   });
 
   it("an explicit private key bypasses the session requirement", async () => {
-    const result = await publishToFastKv({
-      ...baseInput,
-      bosConfig: { ...bosConfig, publish: { auth: "session" } },
-      configDir,
-      dryRun: true,
-      privateKey: "ed25519:seed",
-    });
+    const result = await publishToFastKv(
+      {
+        ...baseInput,
+        bosConfig: { ...bosConfig, publish: { auth: "session" } },
+        configDir,
+        dryRun: true,
+        privateKey: "ed25519:seed",
+      },
+      hermeticTrainDeps,
+    );
     expect(result.status).toBe("dry-run");
   });
 
   it("an implicit session for the config account resolves to session signing", async () => {
     writeSessionHandle(configDir, sessionFixture("dev.everything.near"));
-    const preflight = await preflightPublish({
-      bosConfig,
-      configDir,
-      env: "production",
-      build: false,
-      dryRun: false,
-      packages: "",
-    });
+    const preflight = await preflightPublish(
+      {
+        bosConfig,
+        configDir,
+        env: "production",
+        build: false,
+        dryRun: false,
+        packages: "",
+      },
+      { checkPublishKeyHealth: checkPublishKeyHealthMock },
+    );
     expect(preflight.kind).toBe("ready");
     if (preflight.kind === "ready") {
       expect(preflight.plan.signing.mode).toBe("session");
@@ -279,11 +307,14 @@ describe("publishToFastKv publish.auth guard", () => {
       return JSON.parse(submitted[configKey]) as BosConfig;
     });
 
-    const result = await publishToFastKv({
-      ...baseInput,
-      configDir,
-      dryRun: false,
-    });
+    const result = await publishToFastKv(
+      {
+        ...baseInput,
+        configDir,
+        dryRun: false,
+      },
+      hermeticTrainDeps,
+    );
 
     expect(result.status).toBe("published");
     expect(result.txHash).toBe("tx_test");

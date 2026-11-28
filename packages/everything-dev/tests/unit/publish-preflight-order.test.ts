@@ -81,7 +81,6 @@ vi.mock("../../src/services/auth/near-signer", async (importOriginal) => {
     ...actual,
     resolveSigningStrategy: resolveSigningStrategyMock,
     submitRegistryWrite: submitRegistryWriteMock,
-    checkPublishKeyHealth: checkPublishKeyHealthMock,
   };
 });
 
@@ -113,7 +112,7 @@ vi.mock("../../src/services/deploy/cdn", async (importOriginal) => {
 });
 
 import { writeSessionHandle } from "../../src/services/auth/session";
-import { publishToFastKv } from "../../src/services/deploy/train";
+import { publishToFastKv, realTrainDeps, type TrainDeps } from "../../src/services/deploy/train";
 import { RegistryError } from "../../src/services/registry/client";
 import { stripLocalDevelopmentTargets } from "../../src/services/resolution/merge";
 
@@ -143,6 +142,13 @@ const baseInput = {
   verbose: false,
   packages: "",
   privateKey: "ed25519:0000000000000000000000000000000000000000000000000000000000000000",
+};
+
+/** #783: the preflight key-health probe is an injected seam — the fake keeps
+ * the suite hermetic without a module-level near-signer mock. */
+const hermeticTrainDeps: TrainDeps = {
+  ...realTrainDeps,
+  preflight: { checkPublishKeyHealth: checkPublishKeyHealthMock },
 };
 
 /** A minimal real dist file — the merged SRI map is built from actual dist files. */
@@ -261,7 +267,7 @@ describe("publishToFastKv preflight ordering", () => {
     process.env.BOS_STORAGE_ORIGIN = "https://upload.example.test";
     fetchBosConfigFromFastKvMock.mockRejectedValue(new Error("No config found"));
 
-    const result = await publishToFastKv({ ...baseInput, configDir });
+    const result = await publishToFastKv({ ...baseInput, configDir }, hermeticTrainDeps);
 
     expect(result.status).toBe("error");
     expect(result.error).toContain("CDN deploy requires bundle-upload credentials");
@@ -282,7 +288,7 @@ describe("publishToFastKv preflight ordering", () => {
         "re-mint with `bos login --key` and update NEAR_PRIVATE_KEY",
     });
 
-    const result = await publishToFastKv({ ...baseInput, configDir });
+    const result = await publishToFastKv({ ...baseInput, configDir }, hermeticTrainDeps);
 
     expect(result.status).toBe("error");
     expect(result.error).toContain("the signing key ed25519:deadbeef is not an access key");
@@ -315,12 +321,15 @@ describe("publishToFastKv preflight ordering", () => {
 
     // No explicit key and publish.auth pinned to the session: the session
     // guard fires (an implicit mismatched session would fall through to key).
-    const result = await publishToFastKv({
-      ...baseInput,
-      bosConfig: { ...bosConfig, publish: { auth: "session" } } as BosConfig,
-      privateKey: undefined,
-      configDir,
-    });
+    const result = await publishToFastKv(
+      {
+        ...baseInput,
+        bosConfig: { ...bosConfig, publish: { auth: "session" } } as BosConfig,
+        privateKey: undefined,
+        configDir,
+      },
+      hermeticTrainDeps,
+    );
 
     expect(result.status).toBe("error");
     expect(result.error).toContain("someone.else.near");
@@ -334,7 +343,7 @@ describe("publishToFastKv preflight ordering", () => {
     buildWorkspaceTargetsMock.mockResolvedValue({ built: [], skipped: [], deployResults: [] });
     fetchBosConfigFromFastKvMock.mockResolvedValue(JSON.parse(JSON.stringify(bosConfig)));
 
-    const result = await publishToFastKv({ ...baseInput, configDir });
+    const result = await publishToFastKv({ ...baseInput, configDir }, hermeticTrainDeps);
 
     expect(result.status).toBe("published");
     expect(buildWorkspaceTargetsMock).toHaveBeenCalledTimes(1);
@@ -354,7 +363,10 @@ describe("publishToFastKv preflight ordering", () => {
       }),
     );
 
-    const result = await publishToFastKv({ ...baseInput, configDir, packages: "all" });
+    const result = await publishToFastKv(
+      { ...baseInput, configDir, packages: "all" },
+      hermeticTrainDeps,
+    );
 
     expect(result.status).toBe("error");
     expect(result.error).toContain("could not read the published platform release");
@@ -378,7 +390,10 @@ describe("publishToFastKv preflight ordering", () => {
       });
     });
 
-    const result = await publishToFastKv({ ...baseInput, configDir, packages: "all" });
+    const result = await publishToFastKv(
+      { ...baseInput, configDir, packages: "all" },
+      hermeticTrainDeps,
+    );
 
     expect(result.status).toBe("error");
     expect(result.error).toContain("the compat gate could not read the published version record");
@@ -415,7 +430,10 @@ describe("publishToFastKv preflight ordering", () => {
       return fetchCalls === 1 ? bosConfig : JSON.parse(JSON.stringify(bosConfig));
     });
 
-    const result = await publishToFastKv({ ...baseInput, configDir, packages: "all" });
+    const result = await publishToFastKv(
+      { ...baseInput, configDir, packages: "all" },
+      hermeticTrainDeps,
+    );
 
     expect(result.status).toBe("published");
     expect(uploadWorkspaceDistMock).toHaveBeenCalledWith(
@@ -454,7 +472,10 @@ describe("publishToFastKv preflight ordering", () => {
     }));
     fetchBosConfigFromFastKvMock.mockResolvedValue(JSON.parse(JSON.stringify(bosConfig)));
 
-    const result = await publishToFastKv({ ...baseInput, configDir, packages: "votes" });
+    const result = await publishToFastKv(
+      { ...baseInput, configDir, packages: "votes" },
+      hermeticTrainDeps,
+    );
 
     expect(result.status).toBe("published");
     // Flat slot-root upload + the immutable version-dir copy (#826) — both scoped to the selected workspace.
@@ -495,7 +516,10 @@ describe("publishToFastKv preflight ordering", () => {
     }));
     fetchBosConfigFromFastKvMock.mockResolvedValue(JSON.parse(JSON.stringify(bosConfig)));
 
-    const result = await publishToFastKv({ ...baseInput, configDir, packages: "all" });
+    const result = await publishToFastKv(
+      { ...baseInput, configDir, packages: "all" },
+      hermeticTrainDeps,
+    );
 
     expect(result.status).toBe("error");
     expect(result.error).toContain("BOS_STORAGE_*");
@@ -519,7 +543,10 @@ describe("publishToFastKv preflight ordering", () => {
     });
     fetchBosConfigFromFastKvMock.mockResolvedValue(JSON.parse(JSON.stringify(bosConfig)));
 
-    const result = await publishToFastKv({ ...baseInput, configDir, packages: "all" });
+    const result = await publishToFastKv(
+      { ...baseInput, configDir, packages: "all" },
+      hermeticTrainDeps,
+    );
 
     expect(result.status).toBe("error");
     expect(result.error).toContain("version manifest missing");
@@ -552,7 +579,10 @@ describe("publishToFastKv preflight ordering", () => {
     }));
     fetchBosConfigFromFastKvMock.mockResolvedValue(JSON.parse(JSON.stringify(bosConfig)));
 
-    const result = await publishToFastKv({ ...baseInput, configDir, packages: "all" });
+    const result = await publishToFastKv(
+      { ...baseInput, configDir, packages: "all" },
+      hermeticTrainDeps,
+    );
 
     expect(result.status).toBe("published");
     expect(uploadBundleMock).toHaveBeenCalledTimes(1);
@@ -571,7 +601,10 @@ describe("publishToFastKv preflight ordering", () => {
     buildWorkspaceTargetsMock.mockResolvedValue({ built: [], skipped: [], deployResults: [] });
     fetchBosConfigFromFastKvMock.mockResolvedValue(JSON.parse(JSON.stringify(bosConfig)));
 
-    const result = await publishToFastKv({ ...baseInput, configDir, build: false });
+    const result = await publishToFastKv(
+      { ...baseInput, configDir, build: false },
+      hermeticTrainDeps,
+    );
 
     expect(result.status).toBe("published");
     expect(generateCodeArtifactsMock).not.toHaveBeenCalled();
@@ -621,7 +654,10 @@ describe("publishToFastKv preflight ordering", () => {
     openResolutionMock.mockResolvedValue({ config: bosConfig, rawConfig: authored } as never);
     submitRegistryWriteMock.mockResolvedValue({ success: true, txHash: "tx-1" });
 
-    const result = await publishToFastKv({ ...baseInput, configDir, build: false });
+    const result = await publishToFastKv(
+      { ...baseInput, configDir, build: false },
+      hermeticTrainDeps,
+    );
 
     expect(result.status).toBe("published");
     expect(result.publishConfig?.title).toBe("Edited Title");
@@ -653,7 +689,10 @@ describe("publishToFastKv preflight ordering", () => {
     openResolutionMock.mockResolvedValue({ config: bosConfig, rawConfig: raw } as never);
     submitRegistryWriteMock.mockResolvedValue({ success: true, txHash: "tx-1" });
 
-    const result = await publishToFastKv({ ...baseInput, configDir, build: false });
+    const result = await publishToFastKv(
+      { ...baseInput, configDir, build: false },
+      hermeticTrainDeps,
+    );
 
     expect(result.status).toBe("published");
   }, 120_000);
@@ -667,7 +706,10 @@ describe("publishToFastKv preflight ordering", () => {
       rawConfig: JSON.parse(JSON.stringify(bosConfig)),
     } as never);
 
-    const result = await publishToFastKv({ ...baseInput, configDir, build: false });
+    const result = await publishToFastKv(
+      { ...baseInput, configDir, build: false },
+      hermeticTrainDeps,
+    );
 
     expect(result.status).toBe("error");
     expect(result.error).toContain("Cannot read the currently published config");
@@ -693,7 +735,10 @@ describe("publishToFastKv preflight ordering", () => {
         : JSON.parse(JSON.stringify(merged));
     });
 
-    const result = await publishToFastKv({ ...baseInput, configDir, packages: "all" });
+    const result = await publishToFastKv(
+      { ...baseInput, configDir, packages: "all" },
+      hermeticTrainDeps,
+    );
 
     expect(result.status).toBe("published");
     expect((result.publishConfig as any).app.host.production).toBe("https://host-v2.example");
@@ -713,7 +758,10 @@ describe("publishToFastKv preflight ordering", () => {
         : JSON.parse(JSON.stringify(merged));
     });
 
-    const result = await publishToFastKv({ ...baseInput, configDir, packages: "all" });
+    const result = await publishToFastKv(
+      { ...baseInput, configDir, packages: "all" },
+      hermeticTrainDeps,
+    );
 
     expect(result.status).toBe("published");
     const written = JSON.parse(readFileSync(join(configDir, "bos.config.json"), "utf-8")) as {
@@ -732,7 +780,10 @@ describe("publishToFastKv preflight ordering", () => {
     openResolutionMock.mockResolvedValue({ config: bosConfig, rawConfig: drifted } as never);
     fetchBosConfigFromFastKvMock.mockResolvedValue(JSON.parse(JSON.stringify(bosConfig)));
 
-    const result = await publishToFastKv({ ...baseInput, configDir, packages: "all" });
+    const result = await publishToFastKv(
+      { ...baseInput, configDir, packages: "all" },
+      hermeticTrainDeps,
+    );
 
     expect(result.status).toBe("error");
     expect(result.error).toContain("fails a consumer boot");

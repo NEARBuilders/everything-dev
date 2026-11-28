@@ -4,7 +4,7 @@ import { Effect, Schema } from "effect";
 import { emitCoreUiStubs } from "every-plugin/build/ui";
 import { CORE_UI_PLUGIN_KEY } from "every-plugin/ui/manifest";
 import { generateUiManifest } from "every-plugin/ui/manifest-generator";
-import { writeResolvedConfig } from "../../config";
+import { RESOLVED_CONFIG_FILENAME, writeResolvedConfig } from "../../config";
 import type { BosConfig, RuntimeConfig } from "../../types";
 import { formatUnknownError } from "../../utils/errors";
 import { readLockfileIfExists } from "../lockfile/schema";
@@ -195,7 +195,7 @@ export const generateCodeArtifactsEffect = Effect.fn("generateCodeArtifacts")(fu
   );
 
   return {
-    resolvedConfigPath: env ? join(configDir, ".bos/bos.resolved-config.json") : undefined,
+    resolvedConfigPath: env ? join(configDir, `.bos/${RESOLVED_CONFIG_FILENAME}`) : undefined,
     contractBridgePath: bridge.bridgePath,
     contractStatus: bridge.status,
   };

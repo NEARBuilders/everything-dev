@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
+import { MF_MANIFEST_FILENAME } from "every-plugin/build/artifact-names";
 
 /**
  * The backend dev-generation plane's shared primitives (issue #942, stack/2b
@@ -53,7 +54,7 @@ export interface BackendDistFingerprint {
 /** The dist files that carry a serving generation: top-level JS chunks and
  * the MF manifest. Source maps and type artifacts are not serving. */
 const SERVING_FILE = (name: string): boolean =>
-  (name.endsWith(".js") || name === "mf-manifest.json") && !name.endsWith(".map");
+  (name.endsWith(".js") || name === MF_MANIFEST_FILENAME) && !name.endsWith(".map");
 
 const hashContent = (bytes: Buffer): string =>
   createHash("sha256").update(bytes).digest("hex").slice(0, 16);

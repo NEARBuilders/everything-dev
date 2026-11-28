@@ -10,12 +10,18 @@ interface SidebarOrgSwitcherProps {
   appName: string;
   organizations: Organization[];
   activeOrgId?: string | null;
+  isError?: boolean;
+  isRetryPending?: boolean;
+  onRetry?: () => void;
 }
 
 export function SidebarOrgSwitcher({
   appName,
   organizations,
   activeOrgId,
+  isError,
+  isRetryPending,
+  onRetry,
 }: SidebarOrgSwitcherProps) {
   const activeOrg = organizations.find((o) => o.id === activeOrgId);
 
@@ -41,6 +47,9 @@ export function SidebarOrgSwitcher({
             side="bottom"
             sideOffset={4}
             itemVariant="iconTile"
+            isError={isError}
+            isRetryPending={isRetryPending}
+            onRetry={onRetry}
           />
         </DropdownMenu>
       </SidebarMenuItem>

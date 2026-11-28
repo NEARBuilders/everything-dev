@@ -48,7 +48,6 @@ vi.mock("../../src/services/auth/near-signer", async (importOriginal) => {
   return {
     ...actual,
     resolveSigningStrategy: resolveSigningStrategyMock,
-    checkPublishKeyHealth: () => Promise.resolve({ ok: true }),
     submitRegistryWrite: submitRegistryWriteMock,
     classifyTransactionOutcome: classifyTransactionOutcomeMock,
   };
@@ -63,7 +62,7 @@ vi.mock("../../src/services/workspace/build-train", async (importOriginal) => {
   return { ...actual, buildWorkspaceTargets: buildWorkspaceTargetsMock };
 });
 
-import { publishToFastKv } from "../../src/services/deploy/train";
+import { publishToFastKv, realTrainDeps, type TrainDeps } from "../../src/services/deploy/train";
 import { stripLocalDevelopmentTargets } from "../../src/services/resolution/merge";
 
 const bosConfig = {
@@ -96,6 +95,11 @@ const baseInput = {
   verbose: false,
   packages: "",
   privateKey: "ed25519:0000000000000000000000000000000000000000000000000000000000000000",
+};
+
+const hermeticTrainDeps: TrainDeps = {
+  ...realTrainDeps,
+  preflight: { checkPublishKeyHealth: async () => ({ ok: true }) },
 };
 
 let configDir: string;
@@ -137,7 +141,7 @@ describe("publishToFastKv — the confirm loop's transaction-status retry", () =
       .mockResolvedValueOnce({ success: true, txHash: "tx-alive" });
     classifyTransactionOutcomeMock.mockResolvedValueOnce("invalid").mockResolvedValue("included");
 
-    const result = await publishToFastKv({ ...baseInput, configDir });
+    const result = await publishToFastKv({ ...baseInput, configDir }, hermeticTrainDeps);
 
     expect(result.status).toBe("error");
     expect(result.error).toContain("Timed out waiting for publish confirmation");
@@ -163,7 +167,7 @@ describe("publishToFastKv — the confirm loop's transaction-status retry", () =
     submitRegistryWriteMock.mockResolvedValue({ success: true, txHash: "tx-float" });
     classifyTransactionOutcomeMock.mockResolvedValue("included");
 
-    const result = await publishToFastKv({ ...baseInput, configDir });
+    const result = await publishToFastKv({ ...baseInput, configDir }, hermeticTrainDeps);
 
     expect(result.status).toBe("error");
     expect(result.error).toContain("Timed out waiting for publish confirmation");
@@ -181,7 +185,7 @@ describe("publishToFastKv — the confirm loop's transaction-status retry", () =
     submitRegistryWriteMock.mockResolvedValue({ success: true, txHash: "tx-dead" });
     classifyTransactionOutcomeMock.mockResolvedValue("invalid");
 
-    const result = await publishToFastKv({ ...baseInput, configDir });
+    const result = await publishToFastKv({ ...baseInput, configDir }, hermeticTrainDeps);
 
     expect(result.status).toBe("error");
     expect(result.error).toContain("tx-dead");

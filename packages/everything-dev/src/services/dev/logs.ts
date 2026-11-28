@@ -380,6 +380,7 @@ interface DevLogger {
   logFile: string;
   latestFile: string;
   write: (entry: LogEntry) => Promise<void>;
+  drain: () => Promise<void>;
   readLatest: (opts?: { tail?: number }) => Promise<string>;
 }
 
@@ -511,6 +512,9 @@ export async function createDevLogger(configDir: string, description: string): P
           console.warn(`[Dev] log file unavailable (${dir}) — dropping entries until it returns`);
         }
       }),
+    drain: async () => {
+      await chain;
+    },
     readLatest: async (opts) => {
       const text = await readFile(latestFile, "utf8").catch(() => "");
       const tail = opts?.tail;

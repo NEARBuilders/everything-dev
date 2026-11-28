@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { z } from "zod";
+import { MF_MANIFEST_FILENAME } from "../ui/manifest/contract";
 
 /** Dev-mode entry names: the in-memory dev server serves these exact names,
  * and dev consumers (the host's html shell, the compose client payload, the
@@ -8,7 +9,7 @@ import { z } from "zod";
 export const DEV_ENTRY_FILENAME = "remoteEntry.js";
 export const DEV_SERVER_ENTRY_FILENAME = "remoteEntry.server.js";
 /** Fixed-name build outputs that get additive immutable hashed copies. */
-export const MF_MANIFEST_FILENAME = "mf-manifest.json";
+export { MF_MANIFEST_FILENAME };
 export const STYLE_FILENAME = "style.css";
 export const HASHED_ENTRY_PATTERN = "remoteEntry.[contenthash].js";
 export const HASHED_SERVER_ENTRY_PATTERN = "remoteEntry.server.[contenthash].js";

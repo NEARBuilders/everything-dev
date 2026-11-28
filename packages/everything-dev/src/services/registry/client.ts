@@ -19,8 +19,8 @@ export type NetworkId = "mainnet" | "testnet";
 
 const FASTKV_TESTNET_URL = "https://kv.test.fastnear.com";
 const FASTKV_MAINNET_URL = "https://kv.main.fastnear.com";
-const REGISTRY_NAMESPACE_TESTNET = "dev.allthethings.testnet";
-const REGISTRY_NAMESPACE_MAINNET = "dev.everything.near";
+export const REGISTRY_NAMESPACE_TESTNET = "dev.allthethings.testnet";
+export const REGISTRY_NAMESPACE_MAINNET = "dev.everything.near";
 
 /** The network a signing account publishes on — the account suffix is the
  * network. One function; nothing else may derive a base URL. */
