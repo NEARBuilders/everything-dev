@@ -440,14 +440,14 @@ async function deriveVersionManifestFields(
     result.api.integrityMap = resolvedIntegrityMap(r);
   });
   if (result.auth) {
-    await derive("app.auth", config.app.auth, result.auth, (r) => {
+    await derive("app.auth", config.app.auth ?? undefined, result.auth, (r) => {
       result.auth!.entryUrl = r.entryUrl;
       result.auth!.integrity = r.entryIntegrity;
       result.auth!.integrityMap = resolvedIntegrityMap(r);
     });
     await derive(
       "app.auth.ui",
-      getEntryAssociatedUi(config.app.auth as Partial<BosPluginRef>),
+      getEntryAssociatedUi((config.app.auth ?? {}) as Partial<BosPluginRef>),
       result.auth.ui,
       (r) => applyUi(result.auth!.ui, r),
     );
@@ -460,7 +460,7 @@ async function deriveVersionManifestFields(
     const isAuthMirror =
       key === "auth" && result.auth && (plugin === result.auth || plugin.url === result.auth.url);
     if ((!pluginConfig || typeof pluginConfig === "string") && isAuthMirror) {
-      pluginConfig = config.app.auth;
+      pluginConfig = config.app.auth ?? undefined;
     }
     if (!pluginConfig || typeof pluginConfig === "string") continue;
     await derive(`plugins.${key}`, pluginConfig, plugin, (r) => {

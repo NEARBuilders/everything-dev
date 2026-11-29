@@ -103,22 +103,18 @@ export function resolveExtendsRef(
 export function mergeBosConfigWithExtends(
   parent: BosConfigInput,
   child: BosConfigInput,
+  opts?: { pluginsInherit?: "never" | "patch" },
 ): BosConfigInput {
-  // app-level `auth: null` omits the platform plugin (ADR 0056). The intent is
-  // recorded BEFORE defu: the merger treats null as absent and would otherwise
-  // resurrect the parent's entry.
+  const patchPlugins = opts?.pluginsInherit === "patch";
   const omitAppAuth =
     isPlainObject(child.app) && (child.app as Record<string, unknown>).auth === null;
   const merged = bosConfigMerger(child, parent) as BosConfigInput;
 
-  // plugins never inherit: the declaring runtime's map is its composition —
-  // extends never contributes entries across it (ADR 0056). No declaration →
-  // no composition: the key stays absent (absent and empty are both zero).
   if (child.plugins !== undefined && isPlainObject(child.plugins)) {
     (merged as Record<string, unknown>).plugins = cleanNullSentinels(
       child.plugins as Record<string, unknown>,
     );
-  } else {
+  } else if (!patchPlugins) {
     delete (merged as Record<string, unknown>).plugins;
   }
 
