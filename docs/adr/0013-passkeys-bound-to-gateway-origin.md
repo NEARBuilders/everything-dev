@@ -14,3 +14,9 @@ A passkey is bound forever to the relying-party ID it was created under; changin
 
 - The passkey plugin's `origin` becomes a list (it accepts `string[]`) covering the gateway origins per network, so `*.citynode.app` gateway zones verify.
 - Adopting related origins later is additive; switching rpID is not.
+
+## Amendment (2026-11-28)
+
+The relying-party ID follows the runtime, not this repository's history: the root
+authors `rpID: "everything.dev"` in `bos.app.ts`. The decision — bind every ceremony
+to the gateway origin and never change the ID — is unchanged.

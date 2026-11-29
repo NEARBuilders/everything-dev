@@ -1,6 +1,7 @@
 # 0051 — Dev plugin adopt: the backend dev loop adopts rebuilt generations without a restart
 
 Date: 2026-11-27
+Status: Accepted
 
 ## Context
 

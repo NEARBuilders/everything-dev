@@ -1,6 +1,7 @@
 # 0049 — Generation-scoped SSR composition (hot swap as the invalidation primitive)
 
 Date: 2026-11-27
+Status: Accepted (amended 2026-11-28 — the backend hot-swap rule is scoped by ADR 0051; see the amendment)
 
 ## Context
 
@@ -89,3 +90,10 @@ implementation, no private loader path.
 - Steady-state perf must hold the recorded baseline (dev:ssr TTFB p50 7.0ms,
   compose p50 5.1ms — `.scratch/ssr-first-paint-2/baseline.md`); the churn
   harness guards it.
+
+## Amendment (2026-11-28): scope of the backend rule
+
+"API/auth/plugin backends never hot-swap in-process" describes production. In
+development the host reloads a rebuilt plugin backend in place (ADR 0051,
+`host/src/services/dev-plugin-adopt.ts`); the `api` and `auth` app slots stay
+boot-frozen in every environment.

@@ -1,6 +1,7 @@
 # 0047 — One committed artifact (the lock absorbs the sync baseline)
 
 Date: 2026-11-10
+Status: Accepted
 
 ## Context
 

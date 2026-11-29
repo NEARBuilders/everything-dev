@@ -1,6 +1,6 @@
 # 0046 — The verification spine
 
-Date: 2026-11-09 · Status: proposed
+Date: 2026-11-09 · Status: accepted (implemented — `everything-dev/verify`, `everything-dev/digest`, `bos verify`)
 
 ## Context
 
@@ -118,3 +118,9 @@ service's authorization alone.
 - ADR 0034 — release composition and the thin-tag/version-record split
 - ADR 0042 — the composition lockfile (a digest identity to consolidate)
 - PR #828 — version directories, `bos verify`, the drift alarm
+
+## Amendment (2026-11-28): two digests
+
+The merge described above was not shipped: the pointer digest and the deployment
+digest remain distinct (`everything-dev/digest`; `GLOSSARY.md` — *Digest identity*),
+and "fingerprint" was renamed to "digest" throughout.

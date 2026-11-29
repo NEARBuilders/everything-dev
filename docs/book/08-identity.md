@@ -81,6 +81,9 @@ app that owns the credential hosts the signing ceremony, and the claiming app
 verifies the proof against a configured allowlist and links the account to its local
 user. ([ADR 0039](../adr/0039-cross-app-wallet-claim.md))
 
+This one is *decided, not built*: the record is accepted, but no implementation exists
+in the platform repository as of 2026-11-28.
+
 ## Agents
 
 Every API surface — REST, oRPC RPC, plugin RPC, MCP — accepts the same credentials: a
@@ -93,7 +96,7 @@ declared catalog. See [13 · Reference](13-reference.md) for the entry points.
 
 - `/settings/api-keys` — create and inspect keys.
 - `/.well-known/mcp.json` on a deployed runtime — the MCP descriptor.
-- `/admin/relayer` — the relayer account and its funding.
+- `POST /v1/near/relayer-info` — the relayer account, its mode, and its balance.
 
 ## Further reading
 

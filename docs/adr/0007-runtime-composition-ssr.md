@@ -40,3 +40,9 @@ Two architectural temptations were evaluated and rejected:
 - Build-time bake is recorded as a *future cold-start optimization only* — not a model change — if boot remote-loading cost ever matters.
 - Hot-reload of source-composed trees uses cache-bust re-import of generated modules (dev only); hot-reload of MF-loaded modules uses the existing `bypassModuleCache` mechanism (L3).
 - Version alignment for the whole stack (router-generator scan semantics, router-core option surface, runtime) is carried by the existing catalog pins — one bump, lockstep.
+
+## Amendment (2026-11-28): one instance per generation
+
+"Exactly one MF composition instance per process" is superseded by ADR 0049: the unit
+of coherence is a generation, and a process may hold a live and a retired instance
+while a swap completes (`host/src/services/federation/instance.ts`, `lifecycle.ts`).

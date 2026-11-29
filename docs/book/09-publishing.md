@@ -51,13 +51,16 @@ a half-deployed runtime:
 
 **preflight → build → upload → publish → image → smoke → redeploy**
 
+That is the CLI's stage order. In CI the image is built and pushed by an earlier job,
+before `bos deploy` runs at all.
+
 - **Preflight** checks config, signing, and storage credentials before anything builds.
 - **Build** runs through the prerequisite train.
 - **Upload** writes content-addressed artifacts: hashed entrypoints, immutable
   chunks, and a version manifest carrying the SRI of every file.
 - **Publish** writes the config with read-back confirmation.
-- **Image** is pushed *before* anything is published, so a failed push cannot leave a
-  partially published deploy.
+- **Image** is pinned after the publish in a local train; in CI it is pushed *before*
+  anything is published, so a failed push cannot leave a partially published deploy.
 - **Smoke** boots that exact image against the just-published config. A red smoke
   rolls the config back before failing the job.
 
@@ -90,7 +93,7 @@ host code — only the config differs.
 
 - `bos manifest` — the release the runtime resolves to; `--check` adds the compatibility gate.
 - `bos upgrade --check` — exits non-zero when a newer release is available.
-- `/.well-known/version` — a deployed runtime's fingerprint and per-remote digests.
+- `/.well-known/version` — a deployed runtime's deployment digest and per-remote digests.
 - The registry keys above are public — read them.
 
 ## Further reading

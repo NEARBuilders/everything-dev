@@ -1,7 +1,7 @@
 # Effect Patterns
 
 Effect v4 pattern reference for this repo. Vendored source of truth: `repos/effect/`
-(tag `effect@4.0.0-rc.112`, read-only — never edit or import from it). Consult this
+(the tag matching the `effect` catalog pin; read-only — never edit or import from it). Consult this
 file first for the repo's conventions; when a signature is unclear, read the vendored
 source listed under [Pointers](#pointers) instead of guessing from Effect v3 docs.
 
@@ -93,21 +93,24 @@ from `"every-plugin"` (packages/every-plugin/src/effect-helpers.ts). The returne
 resource lives until plugin shutdown.
 
 ```ts
-import { buildScoped, buildScopedContext } from "every-plugin";
+import { buildScoped } from "every-plugin";
 
-export const AppRegistry = createPlugin({
-  initialize: (config) =>
-    Effect.gen(function* () {
-      const registry = yield* buildScoped(RegistryService, RegistryService.Live);
-      const context = yield* buildScopedContext(SharedLayers);
-      const cache = Context.get(context, CacheService);
-      return Effect.succeed(router);
-    }),
-});
+initialize: (config) =>
+  Effect.gen(function* () {
+    // An instance a non-Effect consumer needs (here: Better Auth's database handle)
+    const db = yield* buildScoped(DatabaseTag, DatabaseLive(config));
+    const auth = createAuthInstance(authConfig, db);
+    // initialize still returns a Layer — the runtime builds it against the plugin scope
+    return Layer.mergeAll(
+      DatabaseLive(config),
+      AuthServicesLive({ handler: (req) => auth.handler(req) }),
+    );
+  }),
 ```
 
-Compose dependent layers with `Layer.mergeAll(...).pipe(Layer.provide(dep))` and
-return the Layer from `initialize`; the runtime builds it against the plugin scope.
+Default to composing Layers and returning one: `Layer.mergeAll(...).pipe(Layer.provide(dep))`.
+Reach for `buildScoped` / `buildScopedContext` only when a service instance must leave
+the Effect context, and still return a Layer.
 
 ## Effect.gen conventions
 
@@ -187,7 +190,8 @@ export class Pool extends Context.Service<Pool, {
 - Requirement leakage — service interfaces must keep `R = never`; hide dependencies
   behind the service methods, not in the interface.
 - `Layer.launch`/`Layer.build` inside `initialize` for long-lived resources — use
-  `buildScoped`/`buildScopedContext` so the plugin scope owns finalization.
+  `buildScoped`/`buildScopedContext` so the plugin scope owns finalization, and still
+  return a Layer from `initialize` (never a built service or a router).
 - Predicates like `isRecord`/`isString` hand-rolled — use the `Predicate` module.
 
 ## Pointers

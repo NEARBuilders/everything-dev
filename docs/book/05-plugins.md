@@ -88,8 +88,8 @@ tables.
 
 ## Building and publishing
 
-A plugin's build is three one-line scripts — `every-plugin build`, `dev`, `deploy` —
-and usually no bundler config. The framework composes the standard rspack stack,
+A plugin's build is two one-line scripts — `every-plugin build` and `every-plugin dev` —
+and no bundler config. The framework composes the standard rspack stack,
 emits the manifest, and derives Module Federation wiring from `package.json`. A
 workspace that needs a real customization spreads the generated config; one that
 declares a `velite.config.ts` gets its content compiled in the same build.

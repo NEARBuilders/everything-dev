@@ -59,3 +59,12 @@ Two candidate mechanisms were rejected:
 - Client hydration stops downloading every composed route chunk; only matched-route components load (ADR 0008's deferred lazy-load consequence, landed).
 - The composition layer is now the single place where precedence, parity, absence, and identity are decided for routes, mounts, and components — MF wiring, share scopes, and exposes are mechanical transport. This is the "framework seams" goal: one rule-owner, everything else derivable.
 - Tenant override becomes real at three levels with one mental model: define a route locally (wins over plugins), define a component locally and re-point the facade, or replace the whole ui (share-scope reskin of all plugin components).
+
+## Amendment (2026-11-28): decided, not implemented
+
+The design-system kit as a module shared from the core UI, the `remoteComponent`
+facades, and `bos routes` are recorded decisions that were never built — each plugin
+UI still ships its own copies of the components it uses. `pluginPath` was not deleted:
+it lives at `everything-dev/ui/plugin-path`
+(`packages/everything-dev/src/ui/plugin-path.ts`) and remains the supported way to link
+to a route a plugin may not have contributed.

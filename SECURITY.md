@@ -6,120 +6,55 @@
 | ------- | ------------------ |
 | main    | :white_check_mark: |
 
-## Dependency Security
-
-### Axios Supply Chain Attack Protection (March 2026)
-
-This repository has implemented protections against the Axios npm supply chain compromise (CVE related to malicious versions 1.14.1 and 0.30.4).
-
-**Current Protections:**
-- Lifecycle scripts disabled via `bunfig.toml` (`ignore-scripts = true`)
-- Security audit integrated into CI/CD pipeline (`bun audit`, gated by `AUDIT_STRICT` secret)
-- Renovate manages dependency updates with `vulnerabilityAlerts` enabled
-- Catalog pinning in root `package.json` locks shared dependency versions across all workspaces
-
-**Review Date:** May 2, 2026 (30 days from implementation)
-
-### Dependency Update Policy
-
-1. **Manual Review Required:** All dependency updates must be manually reviewed
-2. **Renovate Managed:** Renovate opens PRs for updates; minor bumps are never auto-merged
-3. **Security Audits:** Run `bun audit` before merging dependency changes
-4. **Lock File:** Always commit lock file changes with dependency updates
-
 ## Reporting a Vulnerability
 
-**DO NOT** open a public GitHub issue for security vulnerabilities.
+**Do not open a public GitHub issue for a security vulnerability.**
 
-### Reporting Process
+GitHub private vulnerability reporting is not enabled on this repository, and no security
+email address is published. The contact route the project does publish is the maintainers'
+Telegram group, [`@nearbuilderschat`](https://t.me/nearbuilderschat), named in
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
-1. Email security concerns to the repository maintainers
-2. Include:
-   - Description of the vulnerability
-   - Steps to reproduce
-   - Potential impact
-   - Suggested fix (if available)
+1. Ask in that group for a private channel. Keep the vulnerability details out of the group.
+2. Send the report through the private channel a maintainer gives you.
+3. Include a description, steps to reproduce, the potential impact, and a suggested fix if
+   you have one.
 
-### Response Timeline
+Response targets: a first response within 48 hours, a status update within 7 days, and
+critical vulnerabilities addressed within 14 days.
 
-- **Initial Response:** Within 48 hours
-- **Status Update:** Within 7 days
-- **Resolution:** Critical vulnerabilities addressed within 14 days
+## Supply-Chain Protections
 
-## Incident Response Plan
+- **Catalog pinning.** The packages Module Federation shares across remotes are pinned in
+  the `catalog` block of [pnpm-workspace.yaml](pnpm-workspace.yaml). Its `overrides` block
+  maps named packages to `catalog:`, so nested copies follow the same pin.
+- **Dependency installs skip lifecycle scripts.** [pnpm-workspace.yaml](pnpm-workspace.yaml)
+  sets `ignoreScripts: true`, and CI installs with
+  `pnpm install --frozen-lockfile --ignore-scripts` ([ci.yml](.github/workflows/ci.yml)).
+- **Actions are pinned to commit SHAs.** Every `uses:` in [.github/workflows](.github/workflows)
+  is a full commit SHA or a local path.
+- **No `pull_request_target`.** Nothing under [.github](.github) uses that trigger.
+- **Renovate holds updates back.** A release must be 3 days old before it is proposed, 5 days
+  for `@tanstack/*`. Vulnerability alerts are on, with a 1-day minimum. Only patch updates to
+  dev dependencies are automerged, and never for the Effect toolchain trio. Minor, major, and
+  production updates always need a human merge ([.github/renovate.json](.github/renovate.json)).
+- **`pnpm audit` runs in CI.** The `lint-and-typecheck` job of [ci.yml](.github/workflows/ci.yml)
+  runs it on pull requests. Critical or high findings fail the job only when the `AUDIT_STRICT`
+  secret is `true`; otherwise they post a warning. A timed-out or errored audit is reported
+  as skipped.
+- **Effect toolchain in lockstep.** `@effect/tsgo`, `oxlint`, and `oxlint-tsgolint` are
+  version-locked and bumped together. On CI,
+  [scripts/ensure-effect-toolchain.mjs](scripts/ensure-effect-toolchain.mjs) refuses to fetch
+  the vendored Effect clone unless it runs as `prepare` (or with `BOS_ENSURE_ALLOW_NETWORK=1`);
+  a git hook cannot. See the "Effect DevTools" section of [AGENTS.md](AGENTS.md).
 
-### If a Supply Chain Attack is Detected
+## If a Dependency Is Compromised
 
-1. **Immediate Actions:**
-   - Stop all CI/CD pipelines
-   - Isolate affected systems
-   - Do NOT run `npm install` or `bun install` until verified
-
-2. **Assessment:**
-   - Check for malicious package versions in `node_modules`
-   - Review CI/CD logs for suspicious activity
-   - Scan for indicators of compromise (IOCs)
-   - Check network logs for C2 connections
-
-3. **Remediation:**
-   - Rotate all secrets and credentials exposed to affected systems
-   - Remove and reinstall dependencies from clean state
-   - Update pinned versions to known-safe releases
-   - Review and update override configurations
-
-4. **Recovery:**
-   - Verify all systems are clean before resuming operations
-   - Document incident and lessons learned
-   - Update security measures based on findings
-
-### Known Indicators of Compromise (IOCs)
-
-**Malicious Axios Versions:**
-- axios@1.14.1
-- axios@0.30.4
-
-**Malicious Dependency:**
-- plain-crypto-js@4.2.1
-
-**C2 Infrastructure:**
-- Domain: sfrclak[.]com
-- IP: 142.11.206[.]73
-- Port: 8000
-- URL: hxxp://sfrclak[.]com:8000/6202033
-
-**Malicious Files:**
-- Windows: `%TEMP%\6202033.vbs`, `%TEMP%\6202033.ps1`, `%PROGRAMDATA%\system.bat`, `C:\ProgramData\wt.exe`
-- macOS: `/Library/Caches/com.apple.act.mond`
-- Linux: `/tmp/ld.py`
-
-## Security Best Practices
-
-### For Developers
-
-1. **Never use `^` or `~` for critical dependencies** - Use exact versions
-2. **Review package changes** - Check what changed before updating
-3. **Use `bun install --ignore-scripts`** - When possible, skip lifecycle scripts
-4. **Monitor dependencies** - Subscribe to security advisories
-5. **Rotate credentials regularly** - Especially after dependency updates
-
-### For CI/CD
-
-1. **Pin all dependencies** - Use exact versions in `package.json`
-2. **Use lock files** - Always commit `bun.lock`
-3. **Run security audits** - Integrate `bun audit` in pipelines
-4. **Limit permissions** - Use minimal required permissions for workflows
-5. **Monitor logs** - Review CI/CD logs for anomalies
-
-## Security Resources
-
-- [Microsoft Security Blog - Axios Supply Chain Attack](https://www.microsoft.com/en-us/security/blog/2026/04/01/mitigating-the-axios-npm-supply-chain-compromise/)
-- [npm Security Best Practices](https://docs.npmjs.com/packages-and-modules/securing-your-project)
-- [GitHub Security Advisories](https://github.com/advisories)
-
-## Changelog
-
-### April 2, 2026
-- Implemented Axios supply chain attack protections
-- Added lifecycle script blocking
-- Integrated security audit into CI/CD
-- Created incident response plan
+1. **Pin.** Move the catalog entry in [pnpm-workspace.yaml](pnpm-workspace.yaml) to a
+   known-good version and redeploy. The `overrides` block carries the pin to nested copies.
+2. **Contain a compromised remote.** Repoint or remove it in the authored `bos.app.ts`, then
+   run `bos publish` (config only, no build). The runtime adopts the published config, and a
+   UI-only change needs no restart.
+3. **Read the trust model.** [docs/book/10-verification.md](docs/book/10-verification.md)
+   explains what a tampered config, bundle, or image can and cannot do.
+4. **Report it privately first**, through the route above.

@@ -66,7 +66,7 @@ something:
 | Class | Examples | Who changes it |
 |---|---|---|
 | App-owned | Routes, components, `contract.ts`, `router.tsx`, `app.ts` | You, freely |
-| Framework-owned | Build configs, workflow templates, `docs/agents/` | `bos sync` reconciles it from the template |
+| Framework-owned | Build configs, workflow templates, `docs/agents/` | `bos upgrade` reconciles it from the template |
 | Generated | `*.gen.*` — route trees, types, entries | `bos dev`, `bos build`, `bos typecheck` |
 
 Editing a framework-owned file is allowed; making the change permanent goes through
