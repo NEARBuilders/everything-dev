@@ -88,6 +88,7 @@ export class RuntimeSnapshot extends Context.Service<
      * lives in the coordinator — the Ref only ever receives complete,
      * pre-warmed states. */
     readonly swap: (next: RuntimeSnapshotState) => Effect.Effect<void>;
+    readonly recordPointer: (pointer: Record<string, unknown>) => Effect.Effect<void>;
   }
 >()("host/RuntimeSnapshot") {
   static readonly layer = (options?: {
@@ -113,6 +114,8 @@ export class RuntimeSnapshot extends Context.Service<
               const previous = yield* Ref.getAndUpdate(ref, () => next);
               if (previous !== next) yield* previous.release;
             }),
+          recordPointer: (pointer) =>
+            Ref.update(ref, (state) => (state.pointer === pointer ? state : { ...state, pointer })),
         });
       }),
     );
