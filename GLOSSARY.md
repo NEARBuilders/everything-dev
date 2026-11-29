@@ -267,3 +267,15 @@ _Avoid_: extends (that composes the targeted entry — merging, UI adoption, pin
 **Call-only proxy endpoint**:
 The attachment's `proxy` value — the live app origin whose `/api/rpc` serves the plugin's traffic. The host forwards `/api/rpc/{key}/*` to it with the declared secret as `x-api-key` (server-side only), through the same dispatch seam as composed-plugin routers; readiness probes its rpc ping, because a manifest-200 from the artifact CDN says nothing about whether the API serves.
 _Avoid_: contract origin (the CDN serving types — the other locator), reverse proxy (uncharged term)
+
+## App composition
+The entries a runtime composes at the app level — beside `host`/`ui`/`api`: today exactly one plugin, `auth` (sign-in, orgs, API keys). App-level composition flows to extending runtimes through the ordinary app-section inheritance and is omittable explicitly (`auth: null` — ADR 0056). Placement is the taxonomy: app-level = platform plumbing; the `plugins` map = declared usage.
+_Avoid_: core plugin (there is no marker flag — placement is the taxonomy), default plugin (the declared default is an empty `plugins` map)
+
+## Declared composition
+The authored `plugins` map of a runtime — the explicit list of plugins it composes. Under ADR 0056 it never merges across `extends`: the declaring runtime's map is its composition. Authored by `bos init` per starter level, editable by `bos plugin add/remove` (ADR 0057), preserved verbatim by the upgrade migration. The resolved config and runtime map are the inspection surface for what a composition actually loads.
+_Avoid_: inheritance (declared plugins never inherit), denylist (composition is explicit, not a list of banned things)
+
+## Capability recipe
+A one-command onboarding flow that wraps plugin composition with the authored-surface affordance, secrets printout, and intent skill a capability needs (ADR 0057): `auth` (plugin + sign-in affordance + env), `i18n` (lingui catalogs + selector — a ui primitive, not a plugin), `docs` (plugin + content-source reminder). Recipes run non-interactively by default and print machine-parsable deltas.
+_Avoid_: plugin add (the raw command a recipe wraps), template (recipes write authored surface only, never framework-owned files)

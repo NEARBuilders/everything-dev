@@ -65,6 +65,8 @@ obligates a check of the chapters that cite it.
 | [0053](./0053-docs-content-sources.md) | Docs content sources and the mount-qualified slug scheme | Accepted |
 | [0054](./0054-content-collections-framework-primitive.md) | Content collections as a framework primitive | Accepted |
 | [0055](./0055-the-book.md) | The book — a narrative manual layered over the decision ledger | Accepted |
+| [0056](./0056-plugin-composition-policy.md) | Plugin composition policy — core inheritance (auth), declared usage beyond core, surgical `null` omission | Accepted |
+| [0057](./0057-capability-onboarding.md) | Capability onboarding — compose by command (`bos plugin add/remove`), capability recipes, agent ergonomics | Accepted |
 
 
 Skipped numbers: 0006 exists; 0015–0018 were renumbered from duplicate
