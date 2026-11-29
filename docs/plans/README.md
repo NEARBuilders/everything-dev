@@ -29,6 +29,7 @@ docs/plans/
 | Plan | Title | Priority | Effort | Depends on | Status |
 |------|-------|----------|--------|------------|--------|
 | 067 | `bos init` starter quality — born-healthy matrix driving the real init flow (state tokens, no new runtime code) | P1 | M | 016 (helper convention), 056 (matrix doctrine) | IN PROGRESS (Phases 1–2 landed; 3–5 open) |
+| 068 | The spawn loop — reusable `bos init` spawn skill + prompt, exercised by the ejlbraem.com portfolio consumer (067 Phase 5) | P2 | S | 067 (Phase 5) | IN PROGRESS (skill + prompt landed; consumer spawning) |
 | 049 | Workflow hardening + consumer reusable workflows | P1 | M | — | DONE (PR #316 — post-merge consumer-repo smoke + versioned-ref upgrade tracked in the plan) |
 | 016 | Shared Effect test helpers + port 0 | P2 | S-M | [done/001](./done/001-buildscoped-helper.md) | TODO |
 | 004 | oRPC boundary typing (as-any chain, config generics, api inline type) | P1 | M | [done/001](./done/001-buildscoped-helper.md) | RE-BASED (2026-11-28) — the `as any` chain now lives in the host (`host/src/routes/api.ts` ×5, `host/src/services/mcp.ts` ×4, `host/src/services/plugins.ts:714`); see the plan's re-base note |
