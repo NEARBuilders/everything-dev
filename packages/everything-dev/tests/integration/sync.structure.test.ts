@@ -99,12 +99,20 @@ describe("framework-owned marker guardrail (ADR 0032)", () => {
   function trackedFiles(): string[] {
     // Tracked + untracked-but-not-ignored: a brand-new file must be scanned
     // locally too, not only after it is committed (the CI trap).
-    return execSync("git ls-files --cached --others --exclude-standard", {
+    const files = execSync("git ls-files --cached --others --exclude-standard", {
       cwd: REPO_ROOT,
       encoding: "utf-8",
     })
       .split("\n")
       .filter(Boolean);
+    // Spawned children under apps/ (plan 068) are independent runtimes with
+    // their own pnpm-workspace.yaml — their marker-carrying copies are theirs,
+    // never framework surface for the ADR 0032 guardrails.
+    return files.filter((file) => {
+      const match = /^apps\/([^/]+)\//.exec(file);
+      if (!match) return true;
+      return !existsSync(join(REPO_ROOT, "apps", match[1]!, "pnpm-workspace.yaml"));
+    });
   }
 
   function fileStartsWithMarker(file: string): boolean {

@@ -144,16 +144,25 @@ export const makeProjectEnv = (): ProjectEnvService => {
           const content = readFileSync(examplePath, "utf-8");
           const lines = content.split("\n");
           const secret = randomBytes(32).toString("base64url");
+          let stamped = false;
           const updated = lines
             .map((line) => {
               if (line.startsWith("BETTER_AUTH_SECRET=")) {
                 return `BETTER_AUTH_SECRET=${secret}`;
               }
+              if (line.startsWith("AUTH_ALLOW_PGLITE_DEFAULT=")) {
+                stamped = true;
+                return "AUTH_ALLOW_PGLITE_DEFAULT=1";
+              }
               return line;
             })
             .join("\n");
 
-          writeFileSync(envPath, updated);
+          const withFlag = stamped
+            ? updated
+            : `${updated.trimEnd()}\nAUTH_ALLOW_PGLITE_DEFAULT=1\n`;
+
+          writeFileSync(envPath, withFlag);
           p.log.info("Created .env from generated .env.example with generated BETTER_AUTH_SECRET");
           return true;
         },
