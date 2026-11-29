@@ -2,6 +2,7 @@ import { Context, Effect, Layer, Ref, Schema, Semaphore } from "effect";
 import {
   BosConfigSchema,
   buildRuntimeConfigEffect,
+  buildRuntimePluginsForConfig,
   resolveConfigComposableEntries,
 } from "everything-dev/config";
 import { remoteDigests } from "everything-dev/digest";
@@ -10,6 +11,7 @@ import { bootSnapshotOf, writeBootSnapshot } from "everything-dev/snapshot";
 import type { BosConfig, BosConfigInput, RuntimeConfig } from "everything-dev/types";
 import { formatChainFailures, verifyChain } from "everything-dev/verify";
 import { logger } from "../utils/logger";
+import { composeSurfaceLosses } from "./compose-surface-guard";
 import { FederationContainers } from "./federation/containers";
 import { FederationLoader } from "./federation/loader";
 import { createRuntimeSnapshotState, deploymentDigest, RuntimeSnapshot } from "./runtime-snapshot";
@@ -128,6 +130,34 @@ const resolvePointerConfig = async (
 };
 
 /**
+ * The pointer → runtime-config derive shared by the adopt and the
+ * reconciler's verify. Plugin resolution must ride the same options the
+ * `bos start` boot path passes (`plugins:`): without it the derive keeps
+ * only manifest-discovered backend stubs and every plugin UI except auth
+ * drops out of the composition — a green adopt serving a gutted generation
+ * (the 2026-11 regression). The surface guard makes that class fail loud:
+ * a derive that loses a ui surface the pointer declares refuses the swap,
+ * and the previous generation keeps serving.
+ */
+const derivePointerRuntimeConfig = (resolvedPointer: BosConfig, baseDir: string) =>
+  Effect.gen(function* () {
+    const plugins = yield* Effect.tryPromise(() =>
+      buildRuntimePluginsForConfig(resolvedPointer, baseDir, "production"),
+    ).pipe(Effect.catch((cause) => adoptFailure("deriving the published pointer failed", cause)));
+    const config = yield* buildRuntimeConfigEffect(resolvedPointer, baseDir, "production", {
+      plugins,
+    }).pipe(Effect.catch((cause) => adoptFailure("deriving the published pointer failed", cause)));
+    const losses = composeSurfaceLosses(resolvedPointer, config);
+    if (losses.length > 0) {
+      return yield* adoptFailure(
+        "the derived config drops composed ui surfaces the pointer declares",
+        new Error(losses.join("; ")),
+      );
+    }
+    return config;
+  });
+
+/**
  * The swap transaction (atomic-deploys 07): derive the published pointer into
  * a runtime config (version manifests fetched + SRI-verified), pre-warm the
  * NEXT state's own compose cache (validating compose + digest parity), then
@@ -167,9 +197,7 @@ const adoptTransaction = Effect.fn("SnapshotCoordinator.adoptTransaction")(funct
     resolvePointerConfig(publishedConfig, baseDir),
   ).pipe(Effect.catch((cause) => adoptFailure("deriving the published pointer failed", cause)));
 
-  const nextConfig = yield* buildRuntimeConfigEffect(resolvedPointer, baseDir, "production").pipe(
-    Effect.catch((cause) => adoptFailure("deriving the published pointer failed", cause)),
-  );
+  const nextConfig = yield* derivePointerRuntimeConfig(resolvedPointer, baseDir);
 
   const current = yield* snapshot.get;
   const nextDigest = deploymentDigest(nextConfig);
@@ -269,9 +297,7 @@ export const verifyPublishedPointer = Effect.fn("SnapshotCoordinator.verify")(fu
     resolvePointerConfig(input.publishedConfig, baseDir),
   ).pipe(Effect.catch((cause) => adoptFailure("deriving the published pointer failed", cause)));
 
-  const config = yield* buildRuntimeConfigEffect(resolved, baseDir, "production").pipe(
-    Effect.catch((cause) => adoptFailure("deriving the published pointer failed", cause)),
-  );
+  const config = yield* derivePointerRuntimeConfig(resolved, baseDir);
 
   const chain = yield* Effect.tryPromise(() =>
     verifyChain({
