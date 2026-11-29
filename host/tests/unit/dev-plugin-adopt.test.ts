@@ -4,8 +4,12 @@ import type { RuntimeConfig } from "everything-dev/types";
 import { describe, expect, it, vi } from "vitest";
 import { PluginRpcServing } from "../../src/routes/api";
 import {
+  createAdoptTickScheduler,
+  DEV_ADOPT_EVENT_COALESCE_MS,
+  DEV_ADOPT_MIN_FALLBACK_POLL_MS,
   type DevAdoptSample,
   type DevAdoptTickDeps,
+  devAdoptFallbackPollMs,
   localPluginSlots,
   runDevAdoptTick,
 } from "../../src/services/dev-plugin-adopt";
@@ -169,6 +173,65 @@ describe("localPluginSlots", () => {
       "call-only": { key: "call-only", proxy: { target: "https://prod.example.test" } },
     } as unknown as Record<string, { key: string }>;
     expect(localPluginSlots(config, loaded as never)).toEqual(["votes"]);
+  });
+});
+
+describe("createAdoptTickScheduler (the fs.watch wiring)", () => {
+  const scheduler = () => createAdoptTickScheduler({ coalesceMs: 75, pollMs: 2_000 });
+
+  it("a rebuild burst coalesces into one tick after the trailing window", () => {
+    const s = scheduler();
+    s.onDistEvent(0);
+    s.onDistEvent(10);
+    s.onDistEvent(20);
+    expect(s.takeDueTick(20)).toBe(false);
+    expect(s.waitMs(20)).toBe(DEV_ADOPT_EVENT_COALESCE_MS);
+    expect(s.takeDueTick(94)).toBe(false);
+    expect(s.takeDueTick(95)).toBe(true);
+    expect(s.waitMs(96)).toBe(DEV_ADOPT_MIN_FALLBACK_POLL_MS);
+  });
+
+  it("a later event pushes the window out — still one tick for the burst", () => {
+    const s = scheduler();
+    s.onDistEvent(0);
+    s.onDistEvent(60);
+    expect(s.takeDueTick(75)).toBe(false);
+    expect(s.takeDueTick(134)).toBe(false);
+    expect(s.takeDueTick(135)).toBe(true);
+  });
+
+  it("with no events the slow fallback poll is the only cadence", () => {
+    const s = scheduler();
+    expect(s.waitMs(0)).toBe(DEV_ADOPT_MIN_FALLBACK_POLL_MS);
+    expect(s.waitMs(1_000)).toBe(DEV_ADOPT_MIN_FALLBACK_POLL_MS);
+    expect(s.takeDueTick(DEV_ADOPT_MIN_FALLBACK_POLL_MS)).toBe(true);
+  });
+
+  it("a poll landing inside a pending event's window waits for the window", () => {
+    const s = scheduler();
+    s.onDistEvent(1_990);
+    expect(s.waitMs(1_999)).toBe(66);
+    expect(s.takeDueTick(2_000)).toBe(false);
+    expect(s.takeDueTick(2_065)).toBe(true);
+  });
+
+  it("an event during a running tick re-owes one more tick", () => {
+    const s = scheduler();
+    s.onDistEvent(0);
+    expect(s.takeDueTick(75)).toBe(true);
+    s.onDistEvent(76);
+    expect(s.waitMs(76)).toBe(75);
+    expect(s.takeDueTick(100)).toBe(false);
+    expect(s.takeDueTick(151)).toBe(true);
+    expect(s.waitMs(152)).toBe(DEV_ADOPT_MIN_FALLBACK_POLL_MS);
+  });
+});
+
+describe("devAdoptFallbackPollMs", () => {
+  it("floors the fallback poll at two seconds regardless of the caller's interval", () => {
+    expect(devAdoptFallbackPollMs(200)).toBe(2_000);
+    expect(devAdoptFallbackPollMs(1_000)).toBe(2_000);
+    expect(devAdoptFallbackPollMs(5_000)).toBe(5_000);
   });
 });
 
