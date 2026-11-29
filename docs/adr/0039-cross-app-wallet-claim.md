@@ -1,7 +1,7 @@
 # ADR 0039: Cross-app wallet claim for passkey wallets
 
 Date: 2026-11-02
-Status: Accepted (implementation tracked in `.scratch/wallet-claim/`)
+Status: Accepted (decision only — not implemented in this repository as of 2026-11-28)
 
 Depends on: the passkey wallet model in `packages/better-near-auth` (NEP-616 deterministic accounts, NEP-413-over-WebAuthn verification), the SIWN plugin contract (`recipient`/nonce/single-use reservation), and the device-link claim-token lifecycle (`plugins/auth/src/device-link.ts`).
 

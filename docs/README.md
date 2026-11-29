@@ -31,10 +31,13 @@ and the site follows.
 | `packages/everything-dev` | The `bos` CLI and framework: dev session, build and deploy train, resolution, scaffold, database and UI runtimes |
 | `packages/every-plugin` | The module seam: `createPlugin`, the build composition, the plugin runtime |
 | `packages/better-near-auth` | Sign in with NEAR for Better Auth |
-| `apps/` | The destination shape — verifiable apps and a runtime composer |
-| `infra/` | Infrastructure as Effects |
+| `apps/` | Independently deployed services — `upload` is live; the others are planned sketches (`apps/README.md`) |
+| `infra/` | The Alchemy stack for the bundle bucket and its CDN domain |
 | `tests/regression` | The full-stack regression suites |
-| `AGENTS.md` | Operating guide for agents, and the deepest technical document in the repo |
+| `scripts/` | Repository scripts: setup, toolchain self-heal, the docs link check, the changeset guard, the train's owed-work and invariant checks |
+| `.agents/skills/`, `packages/*/skills/` | The agent skills — the installed set and the repo-authored walkthroughs |
+| `.github/` | The workflows: CI, the deploy train, the child templates (`README.md` there explains them) |
+| `AGENTS.md` | The operating guide for agents — commands, rules and where to look |
 | `GLOSSARY.md` | The vocabulary — every term with the synonyms to avoid |
 
 ## The documentation

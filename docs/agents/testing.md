@@ -43,15 +43,15 @@ The matrix runs exactly where a decision is made — never everywhere:
 |---|---|---|---|
 | **T0 local** | lefthook hooks (`lefthook.yml`, installed by `pnpm run prepare`) | pre-commit: Biome on staged files · pre-push: `typecheck` + `lint:effect` | seconds |
 | **T1 PR** | `ci.yml` on pull requests | lint/typecheck, path-gated unit suites, ui-only app-load smoke; init scaffold matrix + boot gate (`ui-api` changes); slow stack suites skip | ~5–10 min |
-| **T2 gate** | `release.yml` before every npm publish | unit + start regression (parallel planes — `tier: release`) | ~15–20 min |
+| **T2 gate** | the regression job of the deploy train (`deploy.yml`), before its npm leg, on release legs only | unit + start regression (parallel planes — `tier: release`) | ~15–20 min |
 | **T2 nightly** | nightly on the main tip (`backcompat-nightly.yml`) via `regression-full.yml` (`tier: nightly`) | the full matrix: unit + dev + start + backcompat + framework, parallel planes (backcompat mode currently broken at boot — see AGENTS.md) | ~25 min |
 
 `pnpm run setup` bootstraps a fresh checkout to T0-green in one command — install,
 prepare (self-healing toolchain + hooks), generated types, and a fast verify —
 and is a fast no-op when the checkout already is (#958).
 
-The gate proves the production artifact (start) and the published-chain
-contract (backcompat). The dev and framework planes pin the `bos dev`
+The gate proves the production artifact (start); the published-chain
+contract (backcompat) rides the nightly tier. The dev and framework planes pin the `bos dev`
 machinery (source-mode dev server, process death) — app-code changes cannot
 break them, and the start plane's full suite already covers their user
 journeys — so they canary nightly instead of gating every publish.
@@ -129,7 +129,7 @@ look in `node_modules`):
 - SSR/client construction parity, digest computation, compose-payload schema
   checks, degrade-to-core-only semantics
 - the framework's client machinery: session refresh, MF loader retry chains
-- **the verification spine** ([ADR 0046](../adr/0046-manifest-attribution.md),
+- **the verification spine** ([ADR 0046](../adr/0046-verification-spine.md),
   `GLOSSARY.md` — "verification spine"): each suite pins one layer, so
   verification regressions have an address —
 
@@ -160,7 +160,7 @@ boundary above; until it lands, this document is the contract.
 
 ## Fit with the regression setup
 
-- **Every invocation pays the whole stack boot** — `reuseExistingServer: false`,
+- **Every invocation pays the whole stack boot** — `reuseExistingServer: true`,
   5-minute webServer budget, `BOS_NO_WATCH=1`. One journey per spec that needs
   the stack is fine; five separate one-test spec files are five stack boots.
   Batch journeys by theme.

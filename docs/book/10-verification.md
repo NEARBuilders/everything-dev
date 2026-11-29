@@ -61,7 +61,7 @@ remote's version manifest with the runtime's publish identity, and the verifying
 is recorded inside the on-chain config. A stolen storage credential cannot serve
 bytes a reader accepts without either a chain-signed config change or a forgery.
 Rotating the key is a config publish — never a silent swap.
-([ADR 0046 — manifest attribution](../adr/0046-manifest-attribution.md))
+([ADR 0056 — manifest attribution](../adr/0056-manifest-attribution.md))
 
 ## A boot that does not depend on the registry
 
@@ -123,5 +123,5 @@ checked. A bounded, fail-loud fetch mitigates it.
 - [How it all fits](../agents/how-it-fits.md) — the spine, drawn, and the runtime's own state surfaces.
 - [`SECURITY.md`](../../SECURITY.md) — the policy and the incident-response plan.
 - [GLOSSARY.md](../../GLOSSARY.md) — *attestation*, *`Verified<T>`*, *attribution*, *drift*, *digest identity*.
-- ADRs [0036](../adr/0036-three-pin-planes.md), [0041](../adr/0041-boot-snapshot.md), [0042](../adr/0042-composition-lockfile.md), [0043](../adr/0043-two-plane-boot.md), and both records numbered [0046](../adr/README.md).
+- ADRs [0036](../adr/0036-three-pin-planes.md), [0041](../adr/0041-boot-snapshot.md), [0042](../adr/0042-composition-lockfile.md), [0043](../adr/0043-two-plane-boot.md), and [0056](../adr/0056-manifest-attribution.md).
 - Next: [11 · Tenancy and direction](11-tenancy-and-direction.md).

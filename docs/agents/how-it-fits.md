@@ -32,7 +32,7 @@ resolution produced (regenerate: `pnpm run types:gen`).
 
 That chain carries its own proof. From the on-chain write to the served byte,
 every hop is an attestation — independently checked, nothing trusted
-transitively ([ADR 0046](../adr/0046-manifest-attribution.md),
+transitively ([ADR 0046](../adr/0046-verification-spine.md),
 [`GLOSSARY.md`](../../GLOSSARY.md) — "verification spine"):
 
 ```mermaid

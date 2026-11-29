@@ -74,3 +74,9 @@ because the composer drops a plugin ui that resolves with no production URL.
 - **Keep the dev-server fixture, fix the starvation** (heap caps, serialized builds) — rejected: it treats the symptom; the dev server's footprint on shared runners remains the failure mode, and CI would still not be testing production mode.
 - **Test the published config in PR CI** — rejected: it validates the previous deploy; a broken PR merges green.
 - **Local k8s/container fixture** — rejected as disproportionate: the static-dist + `bos start` shape is already production's shape.
+
+## Amendment (2026-11-28)
+
+The single-instance invariant this record excludes from layer-ification is superseded
+by ADR 0049: composition state is generation-scoped and owned by scoped Effect
+services, so the exclusion no longer applies.

@@ -1,7 +1,7 @@
 # ADR 0035: The deploy console — one thin hosting adapter, substrate-independent state
 
 Date: 2026-10-21
-Status: Proposed
+Status: Proposed (partial — the `/deploys` console page, server-side rollback and the in-instance reconciler shipped, the last default-off; only a Docker hosting adapter exists, and the fleet reconciler is not built)
 
 Depends on: ADR 0001 (FastKV registry — public reads, action-indexed writes), ADR 0020/0021 (universal runtime image, identity-driven boot), ADR 0034 (platform release manifest), ADR 0036 (three pin planes — the console's integrity surfaces operate on the image and bundle planes and must not weaken the config plane's verification). Shares lineage with plan 032's locked decision ("the platform image on alchemy-managed machines; children never ship Dockerfiles") and resolves its open machine-provider question.
 
@@ -53,3 +53,16 @@ Until the reconciler implements the target state ("the reconciler makes publish 
 
 The root runtime is unchanged and remains the advanced image-setting train (image job → digest handover → post-publish smoke → Railway pinned to the digest); it never repoints. This table is deliberately the last form of the child leg: the reconciler dissolves every row — the child's deploy action becomes publishing its config, per-child tokens retire.
 
+
+## Addendum (2026-11-28): status
+
+- "It never repoints" (above) was overtaken within days: with a workspace-scoped
+  token the root's train repoints the Railway service to `ref@sha256:<digest>` after
+  the green smoke (ADR 0021, amended 2026-10-24/25).
+- Shipped since this record was written: the `/deploys` console page
+  (`ui/src/routes/_authenticated/deploys.tsx`), the server-side rollback and
+  reconciler-status routes (`api/src/contract.ts`, `hosting/*`), and the in-instance
+  reconciler (`host/src/services/snapshot-reconciler.ts`, off by default). Only a
+  Docker hosting adapter exists (`packages/everything-dev/src/services/hosting/docker.ts`).
+  Not built: adapters for production substrates and the fleet reconciler. The status
+  stays Proposed until those land.

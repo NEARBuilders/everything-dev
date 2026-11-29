@@ -1,6 +1,7 @@
-# 0046 — Manifest attribution (signed version manifests)
+# 0056 — Manifest attribution (signed version manifests)
 
 Date: 2026-11-09
+Status: Accepted (renumbered from 0046 on 2026-11-28 — it was the second record to take that number; the verification spine keeps 0046)
 
 ## Context
 

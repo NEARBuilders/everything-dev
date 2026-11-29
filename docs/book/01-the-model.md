@@ -94,7 +94,7 @@ change. A runtime CVE is one image rebuild that patches every runtime at once.
 
 - `bos config` prints the resolved config the host will compose.
 - `bos manifest` shows the platform release the runtime resolves to.
-- `/.well-known/version` on a deployed runtime reports its fingerprint and per-remote digests.
+- `/.well-known/version` on a deployed runtime reports its deployment digest and per-remote digests.
 - The registry key is public: `apps/<account>/<gateway>/bos.config.json`.
 
 ## Further reading
