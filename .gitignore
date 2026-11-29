@@ -365,3 +365,9 @@ repos/
 Dockerfile.railway
 infra/.alchemy/
 .neon
+
+# Spawned consumer apps live locally only (plan 068; ADR 0022's two-roots model):
+# they are independent runtimes, not workspaces of the published repo. The
+# matching `!apps/ejlbraem.com` exclusion in pnpm-workspace.yaml keeps the
+# lockfile deterministic whether or not the directory exists on disk.
+apps/ejlbraem.com/

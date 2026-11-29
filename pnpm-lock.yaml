@@ -317,12 +317,6 @@ catalogs:
     effect:
       specifier: 4.1.4
       version: 4.1.4
-    every-plugin:
-      specifier: ^3.0.0-rc.18
-      version: ^3.0.0-rc.18
-    everything-dev:
-      specifier: ^2.0.0-rc.46
-      version: ^2.0.0-rc.46
     near-kit:
       specifier: ^0.20.2
       version: 0.20.2
@@ -537,61 +531,6 @@ importers:
       vite-tsconfig-paths:
         specifier: ^5.1.4
         version: 5.1.4(typescript@7.0.2)(vite@8.3.2(@types/node@25.9.9)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
-      vitest:
-        specifier: 'catalog:'
-        version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@25.9.9)(@vitest/ui@4.1.5)(jsdom@30.1.2(@noble/hashes@2.4.0))(vite@8.3.2(@types/node@25.9.9)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
-
-  apps/ejlbraem.com:
-    dependencies:
-      '@opentelemetry/api':
-        specifier: 'catalog:'
-        version: 1.9.1
-      every-plugin:
-        specifier: 'catalog:'
-        version: link:../../packages/every-plugin
-      everything-dev:
-        specifier: 'catalog:'
-        version: link:../../packages/everything-dev
-    devDependencies:
-      '@biomejs/biome':
-        specifier: 2.4.15
-        version: 2.4.15
-      '@changesets/cli':
-        specifier: ^2.29.8
-        version: 2.31.1(@types/node@25.9.9)
-      '@effect/tsgo':
-        specifier: ^0.63.0
-        version: 0.63.0
-      '@playwright/test':
-        specifier: ^1.65.0
-        version: 1.65.0
-      '@shadcn/lint':
-        specifier: ^0.2.0
-        version: 0.2.0
-      '@types/pg':
-        specifier: 'catalog:'
-        version: 8.23.1
-      dotenv:
-        specifier: ^17.3.1
-        version: 17.4.2
-      lefthook:
-        specifier: ^2.2.2
-        version: 2.2.2
-      oxc-parser:
-        specifier: 0.148.0
-        version: 0.148.0
-      oxlint:
-        specifier: 1.90.0
-        version: 1.90.0(oxlint-tsgolint@7.0.2005)
-      oxlint-tsgolint:
-        specifier: 7.0.2005
-        version: 7.0.2005
-      tsx:
-        specifier: ^4.21.0
-        version: 4.23.15
-      vite-tsconfig-paths:
-        specifier: ^6.1.1
-        version: 6.1.1(typescript@7.0.2)(vite@8.3.2(@types/node@25.9.9)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
       vitest:
         specifier: 'catalog:'
         version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@25.9.9)(@vitest/ui@4.1.5)(jsdom@30.1.2(@noble/hashes@2.4.0))(vite@8.3.2(@types/node@25.9.9)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))

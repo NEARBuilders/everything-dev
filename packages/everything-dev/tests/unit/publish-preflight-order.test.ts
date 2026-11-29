@@ -378,7 +378,11 @@ describe("publishToFastKv preflight ordering", () => {
     // the manifest legs only compose against a real framework checkout
     symlinkSync(join(REPO_ROOT, "packages"), join(configDir, "packages"), "dir");
     copyFileSync(join(REPO_ROOT, "pnpm-workspace.yaml"), join(configDir, "pnpm-workspace.yaml"));
-    const pointerVersion = "2.0.0-rc.46";
+    const pointerVersion = (
+      JSON.parse(readFileSync(join(REPO_ROOT, "packages/everything-dev/package.json"), "utf8")) as {
+        version: string;
+      }
+    ).version;
     fetchRegistryKeyMock.mockImplementation(async (_accountId, _gatewayId, keyPath: string) => {
       if (keyPath === "manifest.json") {
         return { schemaVersion: 1, version: pointerVersion, digest: "a".repeat(64) };
