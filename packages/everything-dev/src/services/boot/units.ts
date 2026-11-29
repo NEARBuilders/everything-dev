@@ -19,7 +19,7 @@ export type UnitPayload =
 
 export interface UnitSpec {
   readonly name: string;
-  /** Phase 1 starts before phase 2; the host is always phase 2. */
+  /** Boot group tag (host = 2); both groups spawn concurrently — metadata, not ordering. */
   readonly phase: 1 | 2;
   readonly payload: UnitPayload;
   /** HTTP readiness probe — the only readiness signal (stdout is

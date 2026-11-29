@@ -22,11 +22,14 @@ export interface DevSessionState {
   proxyTarget?: string;
   processes: DevProcessState[];
   logs: DevLogLine[];
+  serviceTimings?: Array<{ name: string; durationMs: number }>;
 }
 
 export interface DevRendererHandle {
   updateProcess: (name: string, status: DevProcessStatus, message?: string) => void;
   addLog: (source: string, line: string, isError?: boolean) => void;
+  /** Per-service spawn→ready durations, pushed as units reach ready (plan 059). */
+  setServiceTimings?: (timings: Array<{ name: string; durationMs: number }>) => void;
   unmount: () => void;
 }
 

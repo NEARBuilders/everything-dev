@@ -28,19 +28,30 @@ export function printStartSummary(summary: StartSummary) {
   console.log();
 }
 
+/** Phase-timing lines — shared by `printTimingSummary` and the dev renderer. */
+export function formatTimingLines(
+  timings: Array<{ name: string; durationMs: number }>,
+  options: { total?: boolean } = {},
+): string[] {
+  const lines: string[] = [];
+  lines.push(`  ${colors.dim("Timings:")}`);
+  for (const timing of timings) {
+    lines.push(`    ${colors.dim(timing.name.padEnd(22))} ${formatDuration(timing.durationMs)}`);
+  }
+  if (options.total !== false) {
+    lines.push(
+      `    ${colors.dim("total".padEnd(22))} ${formatDuration(sumPhaseDurations(timings))}`,
+    );
+  }
+  return lines;
+}
+
 /** Phase timings below a long-running summary. */
 export function printTimingSummary(
   timings: Array<{ name: string; durationMs: number }> | undefined,
 ) {
   if (!timings || timings.length === 0) return;
-
-  console.log(`  ${colors.dim("Timings:")}`);
-  for (const timing of timings) {
-    console.log(`    ${colors.dim(timing.name.padEnd(22))} ${formatDuration(timing.durationMs)}`);
-  }
-  console.log(
-    `    ${colors.dim("total".padEnd(22))} ${formatDuration(sumPhaseDurations(timings))}`,
-  );
+  console.log(formatTimingLines(timings).join("\n"));
 }
 
 /** Erase the clack spinner line so streamed output starts clean. */

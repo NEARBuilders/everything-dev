@@ -15,9 +15,12 @@ import { FederationLifecycle } from "./federation/lifecycle";
 import type { FederationLoader } from "./federation/loader";
 import { createNonceNormalizer } from "./nonce-normalizer";
 import { createPluginsClient, type PluginResult } from "./plugins";
-import { type ClientConfigCacheState, createClientConfigCacheState } from "./serving-caches";
+import {
+  type ClientConfigCacheState,
+  cachedClientConfig,
+  createClientConfigCacheState,
+} from "./serving-caches";
 import { getTenantRuntimeErrorResponse, resolveRequestRuntime } from "./tenant-runtime";
-import { enforceCacheLimit, pruneExpiredEntries } from "./ttl-cache";
 import {
   type ComposedUi,
   composeClientPayload,
@@ -98,25 +101,25 @@ function buildClientConfigCached(
   },
   cache: ClientConfigCacheState,
 ): ClientRuntimeConfig {
-  const now = Date.now();
-  pruneExpiredEntries(cache.entries, now);
   const origin = new URL(inputs.request.url).origin;
   const cacheKey = `${inputs.tenantAccountId ?? "base"}::${origin}::${inputs.authAvailable}::${inputs.composePayload.digest}`;
-  const cached = cache.entries.get(cacheKey);
-  if (cached && cached.expiresAt > now) {
-    return cached.value;
-  }
-  const activeRuntime = resolveActiveRuntime(inputs.effectiveConfig, inputs.request);
-  const value = buildRuntimeClientConfig(
-    inputs.effectiveConfig,
-    inputs.request,
-    activeRuntime,
-    inputs.authAvailable,
-    inputs.composePayload,
+  return cachedClientConfig(
+    cache,
+    cacheKey,
+    CLIENT_CONFIG_TTL_MS,
+    MAX_CLIENT_CONFIG_CACHE_SIZE,
+    Date.now(),
+    () => {
+      const activeRuntime = resolveActiveRuntime(inputs.effectiveConfig, inputs.request);
+      return buildRuntimeClientConfig(
+        inputs.effectiveConfig,
+        inputs.request,
+        activeRuntime,
+        inputs.authAvailable,
+        inputs.composePayload,
+      );
+    },
   );
-  cache.entries.set(cacheKey, { value, expiresAt: now + CLIENT_CONFIG_TTL_MS });
-  enforceCacheLimit(cache.entries, MAX_CLIENT_CONFIG_CACHE_SIZE);
-  return value;
 }
 
 function textResponse(message: string, status: number, requestId?: string) {
