@@ -394,12 +394,7 @@ values there, never in the stubs:
 // ui/src/app.ts
 import type { ApiConnectionErrorCopy } from "everything-dev/ui/api";
 import type { LocaleOptions } from "everything-dev/ui/i18n";
-import {
-  type AppLocale,
-  APP_LOCALES,
-  APP_LOCALE_COOKIE,
-  DEFAULT_APP_LOCALE,
-} from "./i18n/catalogs";
+import { APP_LOCALES, APP_LOCALE_COOKIE, DEFAULT_APP_LOCALE, type AppLocale } from "./i18n/catalogs";
 
 export const appLocale: LocaleOptions<AppLocale> = {
   locales: APP_LOCALES,
@@ -448,14 +443,7 @@ export const Route = createFileRoute("/projects")({
 });
 ```
 
-The `RouterContext` type:
-
-```ts
-interface RouterContext extends BaseRouterContextWithApi<ApiClient, SessionData> {
-  apiClient: ApiClient;
-  authClient: AuthClient;
-}
-```
+The context type is `BaseRouterContextWithApi<ApiClient, SessionData>` plus `apiClient: ApiClient` and `authClient: AuthClient`.
 
 ## Component Patterns
 
