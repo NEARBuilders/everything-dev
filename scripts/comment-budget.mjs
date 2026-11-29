@@ -61,10 +61,10 @@ const listFiles = () => {
   );
 };
 
-const lineIndex = (buffer) => {
+const lineIndex = (source) => {
   const starts = [0];
-  for (let i = 0; i < buffer.length; i += 1) {
-    if (buffer[i] === 10) starts.push(i + 1);
+  for (let i = 0; i < source.length; i += 1) {
+    if (source.charCodeAt(i) === 10) starts.push(i + 1);
   }
   return starts;
 };
@@ -84,8 +84,7 @@ const readComments = (file, source = readFileSync(file, "utf8")) => {
   const parsed = parseSync(file, source);
   const fatal = (parsed.errors ?? []).filter((error) => error.severity === "Error");
   if (fatal.length > 0) return { error: fatal[0].message, comments: [] };
-  const buffer = Buffer.from(source, "utf8");
-  const starts = lineIndex(buffer);
+  const starts = lineIndex(source);
   return {
     comments: (parsed.comments ?? []).map((comment) => {
       const startLine = lineAt(starts, comment.start);
