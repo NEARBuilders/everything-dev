@@ -1,36 +1,13 @@
-/**
- * The promote probe (the Railway leg's read-back): a `railway redeploy` exit
- * code only says the API accepted the request. Railway keeps the previous
- * deployment serving until the replacement passes its healthcheck — a
- * replacement that crashes, or a pin targeting the wrong service or
- * environment, leaves production stale behind a green CLI (the 2026-11-24
- * window: days of green deploys while every origin predated the code they
- * deployed). The train verifies the rotation against the serving runtime
- * itself: `/.well-known/version` for the adopted pointer digest and
- * generation identity, `/health` for readiness and process age.
- */
-
 export const PROMOTE_PROBE_INTERVAL_MS = 10_000;
 export const PROMOTE_PROBE_BUDGET_MS = 8 * 60_000;
-/** Consecutive fresh samples required — different requests round-robin
- * origins, so one fresh sample can hide an old deployment still taking
- * traffic alongside the new one. */
 export const PROMOTE_PROBE_CONSECUTIVE = 3;
-/** `/health` uptime is whole seconds, so the same process's derived start
- * jitters by ±1s between samples — anything within this window is the same
- * process; replicas started further apart are not. */
 export const PROCESS_START_TOLERANCE_MS = 5_000;
-
-const sameProcess = (a: number | undefined, b: number | undefined): boolean =>
-  a !== undefined && b !== undefined && Math.abs(a - b) <= PROCESS_START_TOLERANCE_MS;
 
 export interface RuntimeStateSample {
   reachable: boolean;
   status?: string;
   pointerDigest?: string;
   deploymentDigest?: string;
-  /** Epoch ms the serving process started (`sampledAt - uptime`) — absent
-   * when /health didn't report an uptime. */
   processStartAt?: number;
   sampledAt: number;
   error?: string;
@@ -45,9 +22,11 @@ export interface PromoteProbeDeps {
   fetchImpl?: typeof fetch;
   sleep?: (ms: number) => Promise<void>;
   now?: () => number;
-  /** Sampling seam — tests stub the whole observation. */
   sample?: typeof sampleRuntimeState;
 }
+
+const sameProcess = (a: number | undefined, b: number | undefined): boolean =>
+  a !== undefined && b !== undefined && Math.abs(a - b) <= PROCESS_START_TOLERANCE_MS;
 
 function absoluteUrl(baseUrl: string, path: string): string {
   return `${baseUrl.replace(/\/$/, "")}${path}`;
@@ -71,8 +50,6 @@ async function fetchJson(
   }
 }
 
-/** One observation of the serving runtime: version endpoint for the adopted
- * generation, health for readiness and process age. Never throws. */
 export async function sampleRuntimeState(
   baseUrl: string,
   deps: PromoteProbeDeps = {},
@@ -109,9 +86,6 @@ export async function sampleRuntimeState(
   };
 }
 
-/** Does one sample prove the train's promotion? Readiness, the train's
- * pointer adopted, and a process younger than the promote window (rotation —
- * not the old instance hot-adopting the same pointer). */
 export function evaluateRotationSample(input: {
   before: RuntimeStateSample | undefined;
   after: RuntimeStateSample;
@@ -150,7 +124,7 @@ export function evaluateRotationSample(input: {
     return { verified: true, reason: "fresh process serving this train's pointer" };
   }
   if (before && !before.reachable) {
-    if (after.processStartAt < before.sampledAt) {
+    if (after.processStartAt !== undefined && after.processStartAt < before.sampledAt) {
       return { verified: false, reason: "the serving process predates the promote window" };
     }
     return { verified: true, reason: "fresh process serving this train's pointer" };
@@ -167,11 +141,6 @@ export interface PromotionPollResult {
   samples: number;
 }
 
-/** Poll until `consecutive` samples verify the rotation against the same
- * process (one instance — not round-robin between old and new), or the
- * budget expires. The failure reason names what the samples saw so the
- * diagnosis points at the Railway plane: a crashed replacement, wrong
- * service/environment targeting, or multiple deployments taking traffic. */
 export async function waitForPromotion(input: {
   baseUrl: string;
   expectedPointerDigest: string;

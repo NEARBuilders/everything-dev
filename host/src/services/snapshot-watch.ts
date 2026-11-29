@@ -17,9 +17,8 @@ import { SnapshotCoordinator } from "./snapshot-coordinator";
 
 export const DEFAULT_WATCH_INTERVAL_MS = 30_000;
 
-/** Repeated adopt failures back off exponentially from the base interval,
- * capped here — a deterministically failing adopt must not flood the logs
- * every tick. Reset on any clean/swapped tick. */
+/** Repeated adopt failures back off exponentially, capped — a deterministically
+ * failing adopt must not flood the logs every tick. Reset on any clean/swapped tick. */
 export const ADOPT_BACKOFF_CAP_MS = 5 * 60_000;
 
 export const adoptBackoffMs = (intervalMs: number, consecutiveFailures: number): number => {
@@ -44,16 +43,11 @@ export { pointerDigest } from "everything-dev/digest";
 
 export type WatchTickOutcome = "clean" | "swapped" | "held" | "swap-failed" | "pointer-unreachable";
 
-/** Why a tick failed, carried on the tick result so the supervisor loop can
- * keep a health-visible ledger (a wedged watch must not be log-only). */
 export interface TickFailure {
   digest?: string;
   message: string;
 }
 
-/** The health-visible adopt ledger: consecutive non-clean ticks plus the
- * last failure's coordinates. Reset by any clean/swapped/held tick — a held
- * adopt is coherent-by-design and clears the failure streak. */
 export interface AdoptLedger {
   consecutiveFailures: number;
   lastFailureAt: number | undefined;
@@ -364,8 +358,6 @@ export class SnapshotWatch extends Context.Service<
   {
     readonly tick: Effect.Effect<{ lastSeen: string | undefined; outcome: WatchTickOutcome }>;
     readonly lastOutcome: WatchTickOutcome | undefined;
-    /** Health-visible adopt ledger — consecutive failures plus the last
-     * failure's coordinates (a wedged watch must not be log-only). */
     readonly adoptLedger: AdoptLedger;
   }
 >()("host/SnapshotWatch") {
@@ -400,14 +392,6 @@ export class SnapshotWatch extends Context.Service<
           lastSeen = result.lastSeen;
           lastOutcome = result.outcome;
           adoptLedger = recordTickOutcome(adoptLedger, result.outcome, result.failure, Date.now());
-          if (
-            (result.outcome === "swap-failed" || result.outcome === "pointer-unreachable") &&
-            result.failure
-          ) {
-            logger.warn(
-              `[SnapshotWatch] ledger: ${adoptLedger.consecutiveFailures} consecutive failed ticks (${result.outcome})`,
-            );
-          }
           return result;
         });
 

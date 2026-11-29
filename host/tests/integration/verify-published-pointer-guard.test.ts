@@ -1,10 +1,6 @@
 import { Effect } from "effect";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
-// Simulate the pre-fix derive: the coordinator called buildRuntimeConfigEffect
-// without plugin resolution, so the derived config dropped every plugin ui.
-// With the mocked resolver returning nothing, the derive pipeline must refuse
-// the generation instead of adopting it green.
 const { buildRuntimePluginsForConfigMock } = vi.hoisted(() => ({
   buildRuntimePluginsForConfigMock: vi.fn<() => Promise<Record<string, never> | undefined>>(),
 }));

@@ -1,24 +1,10 @@
 import type { BosConfig, RuntimeConfig } from "everything-dev/types";
 
-/**
- * The composed surfaces a published pointer declares, versus what a derived
- * runtime config actually resolved. A derive runs over network state
- * (version manifests, plugin manifests, registry reads) and can silently
- * drop a surface — the 2026-11 regression derived pointer configs without
- * plugin resolution, so every plugin UI except auth vanished from the
- * composition on the watch's first adopt (~30s after each boot) while the
- * adopt itself stayed green. The swap guards here: a derived config that
- * loses a declared surface is an adopt failure, and the previous generation
- * keeps serving.
- */
-
 interface PointerUiSurface {
   slot: string;
   production: string;
 }
 
-/** Every ui surface the pointer declares with a production target, as
- * `slot → production` pairs (`app.ui`, `app.auth.ui`, `plugins.<key>.ui`). */
 export function declaredUiSurfaces(pointer: BosConfig): PointerUiSurface[] {
   const surfaces: PointerUiSurface[] = [];
   const app = pointer.app as
@@ -42,8 +28,6 @@ export function declaredUiSurfaces(pointer: BosConfig): PointerUiSurface[] {
   return surfaces;
 }
 
-/** The declared ui surfaces the derived config failed to resolve to a
- * deployable target (empty when the derive kept everything). */
 export function composeSurfaceLosses(pointer: BosConfig, derived: RuntimeConfig): string[] {
   const losses: string[] = [];
   for (const surface of declaredUiSurfaces(pointer)) {

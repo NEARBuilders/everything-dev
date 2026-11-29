@@ -129,16 +129,6 @@ const resolvePointerConfig = async (
   return resolveConfigComposableEntries(BosConfigSchema.parse(merged), baseDir, "production");
 };
 
-/**
- * The pointer → runtime-config derive shared by the adopt and the
- * reconciler's verify. Plugin resolution must ride the same options the
- * `bos start` boot path passes (`plugins:`): without it the derive keeps
- * only manifest-discovered backend stubs and every plugin UI except auth
- * drops out of the composition — a green adopt serving a gutted generation
- * (the 2026-11 regression). The surface guard makes that class fail loud:
- * a derive that loses a ui surface the pointer declares refuses the swap,
- * and the previous generation keeps serving.
- */
 const derivePointerRuntimeConfig = (resolvedPointer: BosConfig, baseDir: string) =>
   Effect.gen(function* () {
     const plugins = yield* Effect.tryPromise(() =>

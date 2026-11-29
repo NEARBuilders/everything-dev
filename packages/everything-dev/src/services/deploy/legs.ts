@@ -337,11 +337,7 @@ export interface PostPublishLegsInput {
   diff?: PublishedDiff;
   /** Override the ui-only Railway skip. */
   forceRailway?: boolean;
-  /** The published pointer's digest — what the serving runtime must have
-   * adopted before the promote leg counts as verified. */
   publishedPointerDigest?: string;
-  /** The runtime's public origin — the promote probe's target. Defaults to
-   * `https://<runtimeConfig.domain>`. */
   probeBaseUrl?: string;
 }
 
@@ -672,12 +668,6 @@ export async function runPostPublishLegs(
           configDir: input.sessionRoot,
         });
       }
-      // Rotation baseline + promote verification (the read-back): green
-      // means a fresh process is serving this train's published pointer —
-      // not merely that the API accepted the redeploy (Railway keeps the
-      // previous deployment serving while a replacement starts or crashes,
-      // so a wrong service/environment target or a boot failure is
-      // invisible without this read-back).
       const probeBaseUrl =
         input.probeBaseUrl ??
         (input.runtimeConfig?.domain ? `https://${input.runtimeConfig.domain}` : undefined);
