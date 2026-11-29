@@ -167,13 +167,10 @@ describe("extends chain", () => {
     });
   });
 
-  it("resolved config inherits parent plugins when child does not declare plugins", async () => {
+  it("resolved config composes nothing when the child does not declare plugins", async () => {
     resetConfigPathCache();
     const session = await openResolution({ cwd: childInheritDir });
-    expect(session?.config.plugins).toEqual({
-      apps: { development: "local:plugins/apps" },
-      example: { development: "local:plugins/example" },
-    });
+    expect(session?.config.plugins).toBeUndefined();
   });
 
   it("canonical ordering is preserved after merge", () => {
@@ -185,7 +182,7 @@ describe("extends chain", () => {
       account: "parent.near",
       domain: "parent.dev",
     };
-    const child = { account: "child.near" };
+    const child = { account: "child.near", plugins: {} };
     const merged = mergeBosConfigWithExtends(parent as any, child as any);
     const keys = Object.keys(merged);
     expect(keys.indexOf("account")).toBeLessThan(keys.indexOf("repository"));
@@ -341,6 +338,6 @@ describe("multi-level extends chain", () => {
     expect(ui.effect.singleton).toBe(true);
     expect(ui.effect.strictVersion).toBe(false);
 
-    expect(secondMerge.plugins).toEqual({});
+    expect(secondMerge.plugins).toBeUndefined();
   });
 });
