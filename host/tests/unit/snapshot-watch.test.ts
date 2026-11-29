@@ -59,10 +59,14 @@ const makeDeps = (overrides?: Partial<Parameters<typeof runWatchTick>[0]>) => {
     adopt: vi.fn().mockResolvedValue({ status: "swapped" }),
     fetchPointer: vi.fn().mockResolvedValue(publishedPointer),
     verifyEntries: vi.fn().mockResolvedValue(undefined),
+    recordPointer: vi.fn((published: BosConfig) =>
+      snapshot.recordPointer(published as unknown as Record<string, unknown>),
+    ),
     ...overrides,
   } as Parameters<typeof runWatchTick>[0] & {
     adopt: ReturnType<typeof vi.fn>;
     verifyEntries: ReturnType<typeof vi.fn>;
+    recordPointer: ReturnType<typeof vi.fn>;
     log: {
       error: ReturnType<typeof vi.fn>;
       warn: ReturnType<typeof vi.fn>;
@@ -84,6 +88,26 @@ describe("runWatchTick", () => {
     expect(deps.fetchPointer).toHaveBeenCalledTimes(1);
     expect(deps.adopt).toHaveBeenCalledTimes(1);
     expect(lastSeen).toBe(pointerDigest(publishedPointer));
+  });
+
+  it("an adopt the host already satisfies records the pointer the boot state serves", async () => {
+    const deps = makeDeps({ adopt: vi.fn().mockResolvedValue({ status: "unchanged" }) });
+    const before = await Effect.runPromise(snapshot.get);
+
+    await Effect.runPromise(runWatchTick({ ...deps, lastSeen: undefined }));
+
+    expect(deps.recordPointer).toHaveBeenCalledTimes(1);
+    expect(deps.recordPointer).toHaveBeenCalledWith(publishedPointer);
+    const after = await Effect.runPromise(snapshot.get);
+    expect(after.pointer).toBe(publishedPointer);
+    expect(after.composeState).toBe(before.composeState);
+  });
+
+  it("a failed adopt records nothing", async () => {
+    const deps = makeDeps({ adopt: vi.fn().mockRejectedValue(new Error("derive failed")) });
+    await Effect.runPromise(runWatchTick({ ...deps, lastSeen: undefined }));
+    expect(deps.recordPointer).not.toHaveBeenCalled();
+    expect((await Effect.runPromise(snapshot.get)).pointer).toBeUndefined();
   });
 
   it("skips the adopt when the pointer is unchanged", async () => {
@@ -139,6 +163,7 @@ describe("runWatchTick", () => {
     );
     expect(outcome).toBe("held");
     expect(lastSeen).toBe(pointerDigest(publishedPointer));
+    expect(deps.recordPointer).not.toHaveBeenCalled();
     expect(
       loggerMock.info.mock.calls.some((call: unknown[]) => String(call[0]).includes("held")),
     ).toBe(true);

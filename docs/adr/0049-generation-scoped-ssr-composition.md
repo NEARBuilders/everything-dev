@@ -97,3 +97,12 @@ implementation, no private loader path.
 development the host reloads a rebuilt plugin backend in place (ADR 0051,
 `host/src/services/dev-plugin-adopt.ts`); the `api` and `auth` app slots stay
 boot-frozen in every environment.
+
+## Amendment (2026-11-29): the version endpoint names its process and its pointer
+
+`/.well-known/version` reports a `bootId` (new for every process) and `startedAt`, and
+reports `pointerDigest` from the first watch tick onward: an adopt the host already
+satisfies ("unchanged") records the pointer the boot state serves, without releasing
+its caches. A freshly started runtime therefore answers "which process serves which
+pointer" in one request, and the deploy train's promote leg confirms a rotation from
+that answer instead of inferring one from uptime.

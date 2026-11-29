@@ -114,6 +114,7 @@ export interface WatchTickDeps {
   adopt: (published: BosConfig) => Promise<{ status: string }>;
   fetchPointer: () => Promise<BosConfig | null>;
   verifyEntries: (config: RuntimeConfig) => Promise<void>;
+  recordPointer: (published: BosConfig) => Effect.Effect<void>;
   lastSeen: string | undefined;
 }
 
@@ -182,6 +183,9 @@ export const runWatchTick = (
           },
         }),
       );
+      if (adoptStatus !== undefined && adoptStatus !== "held") {
+        yield* deps.recordPointer(pointer);
+      }
       return {
         lastSeen: adoptStatus !== undefined ? digest : deps.lastSeen,
         outcome:
@@ -387,6 +391,8 @@ export class SnapshotWatch extends Context.Service<
                     .catch(() => null)
                 : Promise.resolve(null),
             verifyEntries: (current) => verifyCurrentEntries(current),
+            recordPointer: (published) =>
+              snapshot.recordPointer(published as unknown as Record<string, unknown>),
             lastSeen,
           });
           lastSeen = result.lastSeen;
@@ -443,8 +449,12 @@ export class SnapshotWatch extends Context.Service<
         logger.info(`[SnapshotWatch] watching ${watchTarget} every ${intervalMs / 1000}s`);
         yield* Effect.forkScoped(
           Effect.gen(function* () {
+            let firstTick = true;
             while (true) {
-              yield* Effect.sleep(adoptBackoffMs(intervalMs, consecutiveAdoptFailures));
+              if (!firstTick) {
+                yield* Effect.sleep(adoptBackoffMs(intervalMs, consecutiveAdoptFailures));
+              }
+              firstTick = false;
               const { outcome } = yield* tick;
               if (outcome === "swap-failed") {
                 consecutiveAdoptFailures += 1;

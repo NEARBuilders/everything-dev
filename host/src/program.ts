@@ -89,6 +89,7 @@ export const createStartServer = (onReady?: () => void, platform?: PlatformBuild
     const CSP_STRICT = getCspStrict(isDev);
 
     const config = yield* ConfigService;
+    const boot = { id: crypto.randomUUID(), startedAt: Date.now() };
     const plugins = yield* PluginsService;
     const security = yield* SecurityMiddleware;
     yield* FederationLifecycle;
@@ -223,6 +224,8 @@ export const createStartServer = (onReady?: () => void, platform?: PlatformBuild
             : [];
           return {
             deploymentDigest: state.config.deploymentDigest ?? state.deploymentDigest,
+            bootId: boot.id,
+            startedAt: boot.startedAt,
             pointerDigest: state.pointer ? pointerDigest(state.pointer as never) : undefined,
             remotes: state.pointer ? remoteDigests(state.pointer as never) : {},
             ...(state.restartRequired?.length

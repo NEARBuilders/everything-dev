@@ -244,3 +244,123 @@ describe("waitForPromotion", () => {
     expect(result.verified).toBe(true);
   });
 });
+
+describe("boot identity", () => {
+  const windowStart = NOW - 60_000;
+
+  it("maps bootId and startedAt from the version payload — no uptime needed", async () => {
+    const sampleAt = await sampleRuntimeState("https://a.test/", {
+      fetchImpl: fetchJsonStub({
+        "/.well-known/version": { pointerDigest: "p1", bootId: "boot-2", startedAt: NOW - 2_000 },
+        "/health": { status: "ready" },
+      }),
+      now: () => NOW,
+    });
+    expect(sampleAt.bootId).toBe("boot-2");
+    expect(sampleAt.startedAt).toBe(NOW - 2_000);
+    expect(sampleAt.processStartAt).toBeUndefined();
+  });
+
+  it("verifies a different boot id serving the train's pointer", () => {
+    const verdict = evaluateRotationSample({
+      before: sample({ bootId: "boot-1" }),
+      after: sample({ bootId: "boot-2" }),
+      expectedPointerDigest: EXPECTED,
+    });
+    expect(verdict.verified).toBe(true);
+    expect(verdict.reason).toContain("fresh process");
+  });
+
+  it("rejects the same boot id: the old process adopted the pointer without restarting", () => {
+    const verdict = evaluateRotationSample({
+      before: sample({ bootId: "boot-1" }),
+      after: sample({ bootId: "boot-1" }),
+      expectedPointerDigest: EXPECTED,
+    });
+    expect(verdict.verified).toBe(false);
+    expect(verdict.reason).toContain("rotation did not happen");
+  });
+
+  it("still rejects a fresh process that is not serving the published pointer", () => {
+    const verdict = evaluateRotationSample({
+      before: sample({ bootId: "boot-1" }),
+      after: sample({ bootId: "boot-2", pointerDigest: "ptr-digest-old" }),
+      expectedPointerDigest: EXPECTED,
+    });
+    expect(verdict.verified).toBe(false);
+    expect(verdict.reason).toContain("has not adopted");
+  });
+
+  it("without a usable baseline, verifies a process that started inside the promote window", () => {
+    const verdict = evaluateRotationSample({
+      before: sample({ reachable: false, error: "down", sampledAt: windowStart }),
+      after: sample({ bootId: "boot-2", startedAt: windowStart + 20_000 }),
+      expectedPointerDigest: EXPECTED,
+      windowStart,
+    });
+    expect(verdict.verified).toBe(true);
+  });
+
+  it("without a usable baseline, rejects a process that predates the promote window", () => {
+    const verdict = evaluateRotationSample({
+      before: undefined,
+      after: sample({ bootId: "boot-2", startedAt: windowStart - 24 * 3600_000 }),
+      expectedPointerDigest: EXPECTED,
+      windowStart,
+    });
+    expect(verdict.verified).toBe(false);
+    expect(verdict.reason).toContain("predates");
+  });
+
+  it("without a baseline or a start time, cannot confirm freshness", () => {
+    const verdict = evaluateRotationSample({
+      before: undefined,
+      after: sample({ bootId: "boot-2", startedAt: undefined }),
+      expectedPointerDigest: EXPECTED,
+      windowStart,
+    });
+    expect(verdict.verified).toBe(false);
+    expect(verdict.reason).toContain("cannot confirm");
+  });
+
+  it("confirms in two samples", async () => {
+    let index = 0;
+    const result = await waitForPromotion({
+      baseUrl: "https://a.test/",
+      expectedPointerDigest: EXPECTED,
+      before: sample({ bootId: "boot-1" }),
+      windowStart,
+      budgetMs: 60_000,
+      deps: {
+        sleep: async () => {},
+        now: () => NOW + index * 1000,
+        sample: async () => {
+          index += 1;
+          return sample({ bootId: "boot-2", sampledAt: NOW + index * 1000 });
+        },
+      },
+    });
+    expect(result.verified).toBe(true);
+    expect(result.samples).toBe(2);
+  });
+
+  it("resets the streak when the load balancer alternates between the old and the new process", async () => {
+    let index = 0;
+    const result = await waitForPromotion({
+      baseUrl: "https://a.test/",
+      expectedPointerDigest: EXPECTED,
+      before: sample({ bootId: "boot-1" }),
+      windowStart,
+      budgetMs: 10_000,
+      deps: {
+        sleep: async () => {},
+        now: () => NOW + index * 1000,
+        sample: async () => {
+          index += 1;
+          return sample({ bootId: index % 2 === 0 ? "boot-1" : "boot-2" });
+        },
+      },
+    });
+    expect(result.verified).toBe(false);
+  });
+});
