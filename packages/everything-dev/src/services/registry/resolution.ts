@@ -1,5 +1,5 @@
 /**
- * The resolution state machine (sprint registry-primitive, ticket 03): one
+ * The resolution state machine: one
  * authored pin or latest query in, one structured outcome out.
  *
  * Queries: `Pinned | Latest → Resolved | Unresolved`.
@@ -392,7 +392,7 @@ export async function resolveRelease(input: {
         fromCache: false,
       };
     }
-    // Strict cutover (ticket 10): a full manifest at the tag home is the
+    // Strict cutover: a full manifest at the tag home is the
     // pre-cutover pointer. NO dual-read, NO legacy parser — refuse with the
     // redeploy instruction.
     tagServes = "full";
@@ -500,7 +500,7 @@ function productionSeams(configDir: string, now: () => number): ResolutionSeams 
 // ---------------------------------------------------------------------------
 // the compatibility adapter — the old resolver's exact signature and
 // semantics, implemented on the machine. Callers consume the machine through
-// this shape until the outcome-typed migration (ticket 05+).
+// this shape until the outcome-typed migration.
 
 export interface ResolvedPlatformManifest {
   manifest: Manifest;

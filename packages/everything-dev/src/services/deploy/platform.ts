@@ -2,7 +2,7 @@ import { CORE_UI_DEPLOY_FIELDS } from "every-plugin/build/ui";
 import type { DeployResultEntry } from "./integrity";
 
 /**
- * Image-native deploy entries (plan 043): the runtime image serves its own
+ * Image-native deploy entries: the runtime image serves its own
  * staged artifacts at its own origin — the publish writes the deterministic
  * URLs, nothing is uploaded. Integrity is omitted: the published URL carries
  * the bytes' identity via the image build itself.

@@ -4,7 +4,7 @@ import { parseKey, parsePublicKey } from "near-kit";
 import { SignatureInvalid } from "../verify/engine";
 
 /**
- * Manifest attribution (ADR 0046 ticket 05): the deploy train signs each
+ * Manifest attribution (ADR 0056): the deploy train signs each
  * slot's version manifest with the runtime's existing publish identity, and
  * the chain walker verifies the signature against the key record published
  * in the on-chain config (`publish.verification.publicKey`). The payload is

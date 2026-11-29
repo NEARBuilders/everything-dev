@@ -45,7 +45,7 @@ import {
 
 export interface SsrRenderDeps {
   config: RuntimeConfig;
-  /** per-request serving capture (atomic-deploys 06, C7): when present, the
+  /** per-request serving capture: when present, the
    * request captures ONE snapshot state — config + both serving caches — and
    * composes through it, so a swap under traffic flips readers atomically;
    * in-flight requests keep the state they captured (shadow-flip, no drain) */

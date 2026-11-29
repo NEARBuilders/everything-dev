@@ -150,7 +150,7 @@ export const startBootstrap = (deps: BootstrapDeps, input: StartOptions) =>
     }
 
     // The composition lockfile is the boot's authority for remote coordinates
-    // (ADR 0042 ticket 03): frozen descriptors stamp over the resolved
+    // (ADR 0042): frozen descriptors stamp over the resolved
     // composition — filling missing pins, overriding drifted ones — and every
     // disagreement rides the start summary as a warning. Enforcement lives in
     // CI (`bos lock --check`), not in the boot: a stale lockfile must never

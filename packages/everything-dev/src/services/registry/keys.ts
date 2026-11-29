@@ -8,7 +8,7 @@
  * gateway segment is the runtime's domain (`everything.dev`), and nothing
  * that reads or writes may derive one from the other.
  *
- * Vocabulary (the sprint's decision ledger, .scratch/registry-primitive):
+ * Vocabulary:
  * - `RuntimeRef` — `bos://<account>/<gateway>`: a runtime's identity.
  * - `RuntimeConfig` — the runtime's composition (bos.config.json).
  * - `Manifest` — the moving release tag (manifest.json, thin: version + digest).

@@ -1,5 +1,5 @@
 /**
- * Secrets-vault delivery surface (plan 055 ticket 09). The name rules are the
+ * Secrets-vault delivery surface. The name rules are the
  * single source of truth — the api shell's store, the CLI, and the delivery
  * helper all enforce the same contract: an operator secret must never collide
  * with the keys the platform composes into `identityEnv` (runtime identity,

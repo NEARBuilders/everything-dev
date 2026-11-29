@@ -130,7 +130,7 @@ export async function runMigrationPhase(
   const timings: PhaseTiming[] = [];
 
   // The pre-rename manifest cache location is not read by this code — a
-  // stale file beside the live one only invites confusion (ticket 08).
+  // stale file beside the live one only invites confusion.
   const legacyCache = join(projectDir, ".bos", "platform-manifest.json");
   if (existsSync(legacyCache)) rmSync(legacyCache, { force: true });
 

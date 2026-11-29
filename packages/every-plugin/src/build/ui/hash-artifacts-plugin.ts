@@ -34,8 +34,7 @@ function listFiles(dir: string, out: string[] = []): string[] {
 }
 
 /**
- * Emits the additive hashed copies for one environment's dist root (ticket:
- * atomic-deploys 01). The entry itself is hashed by the build (filename
+ * Emits the additive hashed copies for one environment's dist root. The entry itself is hashed by the build (filename
  * template); this plugin adds immutable hashed copies of the fixed-name
  * browser artifacts (mf-manifest.json at the root, style.css under
  * static/css), and `build-report.json` for the deploy leg. Idempotent under

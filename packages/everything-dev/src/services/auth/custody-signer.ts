@@ -133,7 +133,7 @@ export async function submitRegistryWriteCustody(opts: CustodySubmitOptions): Pr
   }
 }
 
-/** Manifest attribution for custody deploys (ADR 0046 ticket 05): the
+/** Manifest attribution for custody deploys (ADR 0056): the
  * coordinator's TEE-held wallet key signs the canonical manifest payload —
  * the same key that signs the registry write, so no new key material exists.
  * The response's public key is the verifying key; the train cross-checks it

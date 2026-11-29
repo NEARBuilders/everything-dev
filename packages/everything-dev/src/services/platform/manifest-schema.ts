@@ -8,7 +8,7 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 
-/** The release that cut the registry wire over (ticket 10): extends targets
+/** The release that cut the registry wire over: extends targets
  * still publishing the pre-cutover composition must redeploy on this
  * version or newer — resolution rejects their tags with exactly that
  * instruction. */

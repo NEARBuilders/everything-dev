@@ -2,7 +2,7 @@ import type { BosConfigInput } from "../../types";
 import { collectPinnedRemotes, digestOf, verifyChain } from "../verify/chain";
 
 /**
- * Rollback safety gate (atomic-deploys 11): before republishing a historical
+ * Rollback safety gate: before republishing a historical
  * snapshot, every pinned remote's version manifest must still serve and match
  * its SRI — Phase A made bytes additive and retention is keep-everything, so
  * a verify failure means the pointer is broken, never publishable. Snapshots

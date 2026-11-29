@@ -8,7 +8,7 @@ export const examples = pgTable("examples", {
 });
 
 /**
- * Secrets vault (plan 055 ticket 09): sealed values keyed by runtime identity
+ * Secrets vault: sealed values keyed by runtime identity
  * + secret name. `sealedValue` is a createSealedBox ciphertext
  * (`base64url(iv).base64url(ciphertext)`) under the runtime's KEK — derived
  * from the platform root secret with a runtime-scoped salt. Values are never

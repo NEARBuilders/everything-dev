@@ -46,7 +46,7 @@ export type SharedDepConfig = SharedConfig;
 export const SharedDepMapSchema = z.record(z.string(), SharedConfigSchema);
 
 /**
- * Remote digest (atomic-deploys): an explicit pointer to the remote's
+ * Remote digest: an explicit pointer to the remote's
  * immutable per-deploy WorkspaceVersionManifest — `manifest` is the versioned
  * manifest filename relative to the remote's production base, `integrity` is
  * that document's SRI. Resolving the digest derives the remote's entry-level
@@ -71,12 +71,11 @@ export const FederationEntrySchema = z.object({
   source: SourceModeSchema,
   integrity: z.string().optional(),
   /** Resolved artifact URL → SRI for everything the pin attests — the
-   * integrity-in-pipeline registry's keying source (#642 revival, ADR 0046
-   * ticket 03). */
+   * integrity-in-pipeline registry's keying source (#642 revival, ADR 0046). */
   integrityMap: z.record(z.string(), z.string()).optional(),
   /** The slot's pin coordinates (what is pinned) — stamped at resolution so
    * the serving-generation digest derives from pointer inputs + resolved
-   * coordinates (ADR 0046 ticket 04). */
+   * coordinates (ADR 0046). */
   digest: RemoteDigestSchema.optional(),
 });
 
@@ -140,7 +139,7 @@ const PluginRuntimeUiSchema = z.object({
   source: SourceModeSchema,
   /** The slot's pin coordinates (what is pinned) — stamped at resolution so
    * the serving-generation digest derives from pointer inputs + resolved
-   * coordinates (ADR 0046 ticket 04). */
+   * coordinates (ADR 0046). */
   digest: RemoteDigestSchema.optional(),
   /** browser-facing base; when set the client config serves this instead of
    * `url` (server-side loading keeps `url`) */
@@ -187,11 +186,11 @@ const RuntimePluginConfigSchema = z.object({
   entryUrl: z.string().optional(),
   /** Resolved artifact URL → SRI for everything the pin attests (hashed
    * entry, ssr entry, files-map entries) — the integrity-in-pipeline
-   * registry's keying source (#642 revival, ADR 0046 ticket 03). */
+   * registry's keying source (#642 revival, ADR 0046). */
   integrityMap: z.record(z.string(), z.string()).optional(),
   /** The slot's pin coordinates (what is pinned) — stamped at resolution so
    * the serving-generation digest derives from pointer inputs + resolved
-   * coordinates (ADR 0046 ticket 04). */
+   * coordinates (ADR 0046). */
   digest: RemoteDigestSchema.optional(),
   shared: SharedDepMapSchema.optional(),
   connectSrc: z.array(z.string()).optional(),
@@ -222,12 +221,11 @@ const RuntimeDependencyNodeSchema = z.object({
   secrets: z.array(z.string()).optional(),
   integrity: z.string().optional(),
   /** Resolved artifact URL → SRI for everything the pin attests — the
-   * integrity-in-pipeline registry's keying source (#642 revival, ADR 0046
-   * ticket 03). */
+   * integrity-in-pipeline registry's keying source (#642 revival, ADR 0046). */
   integrityMap: z.record(z.string(), z.string()).optional(),
   /** The slot's pin coordinates (what is pinned) — stamped at resolution so
    * the serving-generation digest derives from pointer inputs + resolved
-   * coordinates (ADR 0046 ticket 04). */
+   * coordinates (ADR 0046). */
   digest: RemoteDigestSchema.optional(),
   shared: SharedDepMapSchema.optional(),
   connectSrc: z.array(z.string()).optional(),
@@ -317,7 +315,7 @@ export const BosConfigInputSchema: z.ZodType<BosConfigInput> = z.lazy(() =>
     publish: z
       .object({
         auth: z.enum(["session", "key", "custody"]).optional(),
-        /** Manifest attribution key record (ADR 0046 ticket 05) — mirrors
+        /** Manifest attribution key record (ADR 0056) — mirrors
          * PublishConfigSchema.verification; the chain walker reads it from
          * the config it walks (authored or published — publish survives
          * canonicalization because children inherit it). */
@@ -467,7 +465,7 @@ const PublishConfigSchema = z.object({
   /** Publish per-workspace source archives beside the dists (#406). */
   sourcePublish: z.boolean().optional(),
   /**
-   * Manifest attribution (ADR 0046 ticket 05): the verifying public key the
+   * Manifest attribution (ADR 0056): the verifying public key the
    * deploy train signs version manifests with and the chain walker demands
    * signatures against — `{ publicKey: "ed25519:<base58>" }`, or `"off"` to
    * disable explicitly. Absent means off (the rollout default): unsigned
@@ -521,7 +519,7 @@ export const RuntimeConfigSchema = z.object({
   domain: z.string().optional(),
   networkId: z.enum(["mainnet", "testnet"]),
   /** the serving-generation digest of the snapshot this config came from
-   * (atomic-deploys 10) — rides the client config for the soft-refresh signal */
+   * — rides the client config for the soft-refresh signal */
   deploymentDigest: z.string().optional(),
   title: z.string().optional(),
   description: z.string().optional(),

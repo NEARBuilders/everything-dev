@@ -5,7 +5,7 @@
  * without a cycle. The snapshot is the persisted, verified serving state: the
  * composition this host last adopted, stored so a restart can serve it during
  * a registry/CDN outage. The bundle cache (`registry/bundle-cache.ts`) is the
- * bytes-plane equivalent; the two never share a root (plan 043 — cached bytes
+ * bytes-plane equivalent; the two never share a root (ADR 0011 — cached bytes
  * are a resilience artifact, never a deployment, and the same line holds for
  * the snapshot: it authorizes restarts of an already-approved generation, it
  * never activates a new one).
@@ -55,7 +55,7 @@ export const BootSnapshotSchema = z
     /** The registry deploy record (`deploys/<ts>.json` key) naming the publish
      * that produced the generation. */
     deployRecordKey: z.string().nullable(),
-    /** The composition lockfile's content digest (ADR 0042 ticket 04) — the
+    /** The composition lockfile's content digest (ADR 0042) — the
      * control-plane staging stamp (ADR 0043): the identity that ties this
      * approved generation to the deployment record that named it. */
     lockfileDigest: z

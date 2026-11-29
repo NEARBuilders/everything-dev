@@ -77,7 +77,7 @@ export function installIntegrityFetchHook(
       const computed = computeSri(new Uint8Array(buffer));
 
       if (computed !== expectedHash) {
-        // ticket 09 (atomic-deploys): an SRI mismatch is treated like an
+        // : an SRI mismatch is treated like an
         // origin failure — the last-known-good bytes (which satisfied the
         // same pin when cached) serve instead, and the corrupted bytes are
         // never written into the cache.

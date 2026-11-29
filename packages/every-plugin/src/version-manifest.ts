@@ -4,7 +4,7 @@ import { z } from "zod";
 /**
  * WorkspaceVersionManifest — the immutable per-deploy document at
  * `bundles/<account>/<gateway>/<workspace>/versions/<version>.json`
- * (ADR 0020, as amended; atomic-deploys MAP decision 1). The published
+ *. The published
  * config's slot pins this document via its `pin` (`manifest` + the
  * manifest's own SRI); every artifact coordinate lives here, so the config
  * stops growing with artifact kinds and old versions stay fully servable.
@@ -84,7 +84,7 @@ export const WorkspaceVersionManifestSchema = z.object({
     })
     .optional(),
   /**
-   * Attribution (ADR 0046 ticket 05): the deploy train's ed25519 signature
+   * Attribution (ADR 0056): the deploy train's ed25519 signature
    * over `signaturePayloadOf(this document)` — SRI attests WHAT the bytes
    * are, the signature attests WHO published them, with the verifying key
    * anchored in the on-chain config (`publish.verification`). Absent on

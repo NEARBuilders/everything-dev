@@ -35,8 +35,8 @@ function collectDeclaredSecrets(config: unknown): string[] {
 }
 
 /**
- * v1 tier heuristic (plan 055 ticket 09): authoritative tier data arrives with
- * the tenant bindings surface (ticket 14). Until then, a target that is
+ * v1 tier heuristic: authoritative tier data arrives with
+ * the tenant bindings surface. Until then, a target that is
  * neither the declared config's own runtime nor a child of the vault site's
  * runtime gets an honest warning — a BYO-account runtime supplies its own env,
  * so rows stored for it would never be delivered.

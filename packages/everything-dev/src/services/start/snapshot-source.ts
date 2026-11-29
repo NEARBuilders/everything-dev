@@ -1,5 +1,5 @@
 /**
- * The degraded boot rung (ADR 0041, ticket 02): the registry identity is set,
+ * The degraded boot rung (ADR 0041): the registry identity is set,
  * the registry is unreachable, and an approved boot snapshot exists — boot
  * from the snapshot instead of failing, loudly and visibly. The rung applies
  * ONLY to transport failures; a definitive negative (the runtime has no

@@ -10,7 +10,7 @@ import path from "node:path";
  * host's `/bundles/*` proxy handler (browser traffic) and the CLI fetch
  * adapter (boot-time outbound). Keyed exactly like the staged layout —
  * `<account>/<gateway>/<rest>` — but a separate root from BOS_BUNDLE_DIR:
- * cached bytes are a resilience artifact, never a deployment (plan 043 —
+ * cached bytes are a resilience artifact, never a deployment (ADR 0011 —
  * never point a runtime's BOS_BUNDLE_DIR at another runtime's layout).
  */
 

@@ -299,7 +299,7 @@ export class ManifestService extends Context.Service<
 }
 
 /**
- * The child-side upgrade-path line (`.scratch/catalog-drift/issues/05`):
+ * The child-side upgrade-path line:
  * when the resolved chain head is a NEWER release than this runtime's
  * authored release, the runtime is servable-but-behind — the dev boot
  * surfaces the upgrade instead of waiting for a load-time skew to explain

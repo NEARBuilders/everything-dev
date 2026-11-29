@@ -7,7 +7,7 @@ import type { BosEnv } from "../services/resolution/merge";
 /**
  * The host's entry-URL EntryResolver: one pure derivation from a stamped
  * config remote to the URLs each surface loads. `RemoteEntry` is structural —
- * the version-manifest derivation (atomic-deploys 04) stamps exactly these
+ * the version-manifest derivation stamps exactly these
  * fields onto `RuntimeConfig` remotes, so they satisfy it as-is. Each surface
  * of `entryUrls` resolves (and throws) lazily — a caller reading only `ui`
  * never trips the ssr surface's resolution, and vice versa.
@@ -28,7 +28,7 @@ export interface RemoteEntry {
   /** dev-only freshness token (localUiRemoteEntry's container mtime) */
   containerVersion?: string;
   /** pin-derived hashed browser manifest — absent for local remotes, which no
-   * pin derivation ever stamps (atomic-deploys 08) and the resolver drops
+   * pin derivation ever stamps and the resolver drops
    * even if one were stamped */
   browserManifestUrl?: string;
   localPath?: string;
@@ -39,7 +39,7 @@ export interface EntryUrls {
   readonly ui: string;
   /** server container entry; undefined when the remote has no SSR coordinates */
   readonly ssr?: string;
-  /** pin-derived hashed mf-manifest; undefined ⟺ local remote (atomic-deploys 08, STRUCTURAL) */
+  /** pin-derived hashed mf-manifest; undefined ⟺ local remote */
   readonly browserManifest?: string;
 }
 

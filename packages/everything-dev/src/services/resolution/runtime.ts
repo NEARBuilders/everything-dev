@@ -338,7 +338,7 @@ export const buildRuntimeConfigEffect = Effect.fn("buildRuntimeConfig")(function
 });
 
 /**
- * Version-manifest derivation (atomic-deploys 04): for every remote remote,
+ * Version-manifest derivation: for every remote remote,
  * resolve its `pin` (fetch + SRI-verify the pinned manifest, process-cached
  * per pin) and stamp the derived entry-level fields — `entryUrl` (hashed
  * container entry), the browser-manifest `entry`, and entry-level
@@ -415,7 +415,7 @@ async function deriveVersionManifestFields(
     }
     // The serving-generation digest derives from the pointer inputs — stamp
     // the normalized pin coordinates onto the slot so the runtime config is
-    // self-describing (ADR 0046 ticket 04).
+    // self-describing (ADR 0046).
     remote.digest = { manifest: digest.manifest, integrity: digest.integrity };
     apply(resolved);
   };

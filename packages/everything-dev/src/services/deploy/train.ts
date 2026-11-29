@@ -258,7 +258,7 @@ export async function runPublishTrain(
   const fullUpload = input.fullUpload === true || process.env.BOS_FULL_UPLOAD === "1";
   const sourcePublish = bosConfig.publish?.sourcePublish === true;
   const gitSha = await resolveGitSha(configDir);
-  // Manifest attribution (ADR 0046 ticket 05): when the authored config
+  // Manifest attribution (ADR 0056): when the authored config
   // demands it (publish.verification.publicKey), every pinned manifest is
   // signed by the runtime's existing publish identity — the custody wallet's
   // TEE-held key or the explicit publish key the registry write uses. The
@@ -394,7 +394,7 @@ export async function runPublishTrain(
         built,
         skipped,
         deployResults,
-        error: `bundle upload for ${key}: version manifest missing — the dist predates hashed entry names (rebuild required; atomic-deploys hard break)`,
+        error: `bundle upload for ${key}: version manifest missing — the dist predates hashed entry names`,
       });
     }
 
@@ -457,7 +457,7 @@ export async function runPublishTrain(
             built,
             skipped,
             deployResults,
-            error: `bundle upload for ${key}-ui: version manifest missing — the dist predates hashed entry names (rebuild required; atomic-deploys hard break)`,
+            error: `bundle upload for ${key}-ui: version manifest missing — the dist predates hashed entry names`,
           });
         }
         uiIntegrity = uiOutcome.entryIntegrity;
@@ -875,7 +875,7 @@ export async function runPublishTrain(
     ref: runtimeRefOf({ accountId: account, gatewayId: gateway }),
   });
   const publishedAt = new Date().toISOString();
-  // version identity printed + returned for every deploy (atomic-deploys 12)
+  // version identity printed + returned for every deploy
   const publishPointerDigest = pointerDigest(publishPayload as never);
   const publishRemoteDigests = remoteDigests(publishPayload as never);
   // The published-config diff (#826 follow-up): what changed vs the live
@@ -896,7 +896,7 @@ export async function runPublishTrain(
   const registryEntries: Record<string, string> = {
     [registryKey]: JSON.stringify(publishPayload),
   };
-  // The composition lockfile producer leg (ADR 0042 ticket 04): the train
+  // The composition lockfile producer leg (ADR 0042): the train
   // freezes the exact composition it is about to publish, and the per-deploy
   // audit record names the lockfile digest — a deployment record then
   // answers "what exact composition was live". Non-fatal: the lockfile is

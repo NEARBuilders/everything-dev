@@ -206,7 +206,7 @@ async function rollbackBody(
     verbose: boolean;
     network?: "mainnet" | "testnet";
     privateKey?: string;
-    /** Promote framing (ADR 0042 ticket 05): activate a recorded deployment
+    /** Promote framing (ADR 0042): activate a recorded deployment
      * without the rolledBackFrom brand; requires an explicit version, and an
      * already-live target is a legitimate idempotent no-op rather than a
      * refusal. */

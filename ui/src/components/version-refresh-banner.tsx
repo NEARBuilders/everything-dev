@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useAuthClient } from "@/lib/auth";
 
 /**
- * Soft refresh (atomic-deploys 10): polls the host's version endpoint while
+ * Soft refresh: polls the host's version endpoint while
  * the document is visible and offers a reload when a newer deploy is served
  * — for signed-in sessions only (anonymous navigation picks the new version
  * up naturally). The reload is always safe: old bytes are retained, so the

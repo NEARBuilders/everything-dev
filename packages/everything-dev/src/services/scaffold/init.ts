@@ -1463,7 +1463,7 @@ export async function generateDatabaseMigrations(destination: string): Promise<v
     // From the child root: pnpm canonicalizes `--dir` against the process
     // cwd, and the workspace's own script form is `pnpm --dir <ws> exec …`
     // — running it from inside the workspace resolved `<ws>/<ws>` and died
-    // with ENOENT on every api-bearing init (born-healthy matrix, plan 067).
+    // with ENOENT on every api-bearing init (the born-healthy matrix).
     await execCommand(
       "pnpm",
       ["--dir", workspaceDir, "exec", "drizzle-kit", "generate"],
