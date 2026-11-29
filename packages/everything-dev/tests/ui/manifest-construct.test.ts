@@ -282,7 +282,7 @@ describe("constructTree", () => {
     const tree = await construct([core, auth]);
 
     const root = tree.rootRoute as unknown as { children: Array<{ options: { id: string } }> };
-    expect(root.children.map((child) => child.options.id)).toEqual(["__mount_public"]);
+    expect(root.children.map((child) => child.options.id)).toEqual(["_public"]);
 
     const mount = root.children[0] as unknown as {
       children: Array<{ options: { path: string; id: string } }>;
