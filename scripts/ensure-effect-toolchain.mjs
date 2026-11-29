@@ -1,22 +1,12 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process";
-import {
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  symlinkSync,
-} from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const EFFECT_REPO_URL = "https://github.com/Effect-TS/effect.git";
 const effectRepo = join(root, "repos/effect");
-const oxcLink = join(root, "node_modules/@effect/oxc");
-const OXC_LINK_TARGET = "../../repos/effect/packages/tools/oxc";
 
 const fail = (problems, remedy) => {
   console.error("error: the Effect toolchain in this checkout is not usable:");
@@ -61,9 +51,6 @@ const problems = () => {
   }
   if (!existsSync(join(effectRepo, ".git"))) {
     found.push("repos/effect (the gitignored vendored Effect clone) is missing");
-  }
-  if (!existsSync(oxcLink)) {
-    found.push("node_modules/@effect/oxc does not resolve (missing or dangling symlink)");
   }
   if (!patchMarkersPresent()) {
     found.push("the effect-tsgo patch is absent from the installed oxlint/tsc binaries");
@@ -130,12 +117,6 @@ const runPatchUnderLock = async () => {
   }
 };
 
-const relinkOxc = () => {
-  rmSync(oxcLink, { force: true });
-  mkdirSync(join(root, "node_modules/@effect"), { recursive: true });
-  symlinkSync(OXC_LINK_TARGET, oxcLink, "dir");
-};
-
 const ciMode = process.env.CI === "true" || process.env.BOS_CI === "1";
 const asPrepare =
   process.argv.includes("--as-prepare") || process.env.BOS_ENSURE_ALLOW_NETWORK === "1";
@@ -192,21 +173,9 @@ if (!patchMarkersPresent()) {
   }
 }
 
-if (!existsSync(oxcLink)) {
-  try {
-    relinkOxc();
-  } catch {
-    console.error(
-      "ensure-effect-toolchain: @effect/oxc relink failed — re-checking health before giving up",
-    );
-  }
-}
-
 const remaining = problems();
 if (remaining.length === 0) {
-  console.log(
-    "ensure-effect-toolchain: repaired — vendored Effect present, oxlint/tsc patched, @effect/oxc linked",
-  );
+  console.log("ensure-effect-toolchain: repaired — vendored Effect present, oxlint/tsc patched");
   process.exit(0);
 }
 fail(remaining, asPrepare ? PREPARE_REMEDY : ciMode ? CI_HOOK_REMEDY : LOCAL_REMEDY);

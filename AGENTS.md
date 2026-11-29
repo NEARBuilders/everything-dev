@@ -753,7 +753,7 @@ The repo standardizes on the Effect v4 dev toolchain:
   code, not suppressed.
 - **Toolchain self-heal** — `scripts/ensure-effect-toolchain.mjs` (called by `prepare`
   with `--as-prepare`, and ahead of the pre-push typecheck and Effect lint) no-ops when
-  the vendored clone, the `@effect/oxc` link, and the patch markers are healthy,
+  the vendored clone and the patch markers are healthy,
   repairs locally otherwise — and on CI runners when invoked with the flag — and fails
   loud with `pnpm install && pnpm run prepare` when a CI hook hits a network repair it
   must refuse.
@@ -780,7 +780,7 @@ under `repos/effect` as a **gitignored local clone**, restored by `pnpm run prep
 
 - Treat `repos/effect` as **read-only reference material**: never edit it, never import from it — application code imports from package dependencies.
 - Read `repos/effect/LLMS.md` before writing Effect code; for idiomatic v4 patterns treat `repos/effect/packages/effect/src` and its tests as the source of truth over documentation or web search.
-- `prepare` also symlinks `node_modules/@effect/oxc` → the vendored `packages/tools/oxc` package (not on npm); the patched Oxlint needs it — deleting `repos/` without re-running `prepare` breaks `pnpm run lint`.
+- The vendored clone is **read-only reference material** (`LLMS.md`, the Effect source of truth) — nothing in the lint or typecheck toolchain resolves from it: `oxlint-tsgolint` is an npm package, and the patched binaries ship as prebuilt artifacts inside `@effect/tsgo-<platform>-<arch>` (verified 2026-11-29: the `effect-tsgo patch --oxlint` patcher has zero references to the unpublished `@effect/oxc`). Deleting `repos/` without re-running `prepare` only loses the reference material; `pnpm run lint` still works.
 - Bumping the `effect` catalog pin means moving the clone: `git -C repos/effect fetch --tags && git -C repos/effect checkout effect@<new-tag>`, or delete `repos/` and re-run `prepare` (adjust the tag in the `prepare` script).
 - Pattern references live in [Effect patterns](docs/agents/effect-patterns.md).
 
