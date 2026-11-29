@@ -137,6 +137,7 @@ const containerEnv = () => {
   return {
     ...containerDbUrls,
     BETTER_AUTH_SECRET: regressionEnv.authSecret,
+    AUTH_BOOTSTRAP_ADMIN_API_KEY: regressionEnv.bootstrapAdminKey,
     BASE_URL: regressionEnv.baseUrl,
     CORS_ORIGIN: regressionEnv.baseUrl,
     REGRESSION_VARIANT: variant,
