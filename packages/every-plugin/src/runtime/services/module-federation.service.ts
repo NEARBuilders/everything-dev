@@ -229,9 +229,7 @@ export const ModuleFederationServiceDefault = Layer.effect(
                 }
               ).remoteHandler;
               handler?.removeRemote?.(registered);
-              (mf as unknown as { moduleCache?: Map<string, unknown> }).moduleCache?.delete(
-                remoteName,
-              );
+              mf.moduleCache?.delete(remoteName);
             },
             catch: (error): ModuleFederationError =>
               new ModuleFederationError({
