@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { Effect, Layer } from "effect";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SignerService } from "../../src/services/auth/signer";
-import { BundleStorage, RegistryStore } from "../../src/services/deploy/deps";
+import { BundleStorage, PreflightService, RegistryStore } from "../../src/services/deploy/deps";
 import { PublishTrainError } from "../../src/services/deploy/errors";
 import { DeployTrainService } from "../../src/services/deploy/train";
 import type { BosConfig } from "../../src/types";
@@ -31,11 +31,6 @@ vi.mock("../../src/services/auth/near-signer", async (importOriginal) => {
   return {
     ...actual,
     resolveSigningStrategy: resolveSigningStrategyMock,
-    // #771's preflight key-health probe hits the real registry RPC from
-    // inside the train — outside this test's injected RegistryStore/Signer
-    // seams. The hermetic guard blocks it in CI and a real RPC answers
-    // locally; either way the probe must not be the thing under test here.
-    checkPublishKeyHealth: vi.fn(async () => ({ ok: true })),
   };
 });
 
@@ -58,7 +53,20 @@ const baseInput = {
 };
 
 const trainLayers = DeployTrainService.Live.pipe(
-  Layer.provide(Layer.mergeAll(BundleStorage.Live, RegistryStore.Live, SignerService.Live)),
+  Layer.provide(
+    Layer.mergeAll(
+      BundleStorage.Live,
+      RegistryStore.Live,
+      SignerService.Live,
+      // #783: the preflight key-health probe is an injected seam now — a fake
+      // here keeps the whole file hermetic (zero outbound network), no
+      // module-level near-signer mock needed.
+      Layer.succeed(
+        PreflightService,
+        PreflightService.of({ checkPublishKeyHealth: async () => ({ ok: true }) }),
+      ),
+    ),
+  ),
 );
 
 const configDir = mkdtempSync(join(tmpdir(), "bos-train-service-"));
@@ -187,6 +195,16 @@ describe("DeployTrainService", () => {
         }) as never,
       }),
     );
+    const keyHealthProbes: Array<{ account: string }> = [];
+    const fakePreflight = Layer.succeed(
+      PreflightService,
+      PreflightService.of({
+        checkPublishKeyHealth: async (input: { account: string }) => {
+          keyHealthProbes.push({ account: input.account });
+          return { ok: true };
+        },
+      }),
+    );
 
     const program = Effect.gen(function* () {
       const train = yield* DeployTrainService;
@@ -201,7 +219,9 @@ describe("DeployTrainService", () => {
       Effect.provide(
         program,
         DeployTrainService.Live.pipe(
-          Layer.provide(Layer.mergeAll(BundleStorage.Live, fakeRegistry, fakeSigner)),
+          Layer.provide(
+            Layer.mergeAll(BundleStorage.Live, fakeRegistry, fakeSigner, fakePreflight),
+          ),
         ),
       ),
     );
@@ -210,5 +230,6 @@ describe("DeployTrainService", () => {
     expect(result).toMatchObject({ txHash: "tx_test" });
     expect(submitted).toEqual(["v1.acct.near"]);
     expect(registryReads).toBeGreaterThanOrEqual(2);
+    expect(keyHealthProbes).toEqual([{ account: "v1.acct.near" }]);
   });
 });

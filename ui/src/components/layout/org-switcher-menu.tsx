@@ -1,4 +1,4 @@
-import { BuildingsIcon, CheckIcon, PlusIcon } from "@phosphor-icons/react";
+import { ArrowClockwiseIcon, BuildingsIcon, CheckIcon, PlusIcon } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import { pluginPath } from "@/app";
 import {
@@ -20,6 +20,9 @@ interface OrgSwitcherMenuContentProps {
   side?: "top" | "right" | "bottom" | "left";
   sideOffset?: number;
   itemVariant?: "plain" | "iconTile";
+  isError?: boolean;
+  isRetryPending?: boolean;
+  onRetry?: () => void;
 }
 
 export function OrgSwitcherMenuContent({
@@ -30,6 +33,9 @@ export function OrgSwitcherMenuContent({
   side,
   sideOffset,
   itemVariant = "plain",
+  isError = false,
+  isRetryPending = false,
+  onRetry,
 }: OrgSwitcherMenuContentProps) {
   const switchOrg = useSwitchOrganization();
 
@@ -54,7 +60,17 @@ export function OrgSwitcherMenuContent({
             {org.id === activeOrgId && <CheckIcon className="text-muted-foreground" />}
           </DropdownMenuItem>
         ))}
-        {organizations.length === 0 && (
+        {organizations.length === 0 && isError && (
+          <DropdownMenuItem
+            data-testid="org-switcher-retry"
+            onClick={() => onRetry?.()}
+            disabled={isRetryPending}
+          >
+            <ArrowClockwiseIcon className="text-muted-foreground" />
+            <span>{isRetryPending ? "Retrying…" : "Couldn't load organizations — retry"}</span>
+          </DropdownMenuItem>
+        )}
+        {organizations.length === 0 && !isError && (
           <DropdownMenuItem disabled>No organizations yet</DropdownMenuItem>
         )}
       </DropdownMenuGroup>

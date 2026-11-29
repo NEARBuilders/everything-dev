@@ -35,7 +35,7 @@ import { SessionStore } from "./services/auth/session-store";
 import { SignerService } from "./services/auth/signer";
 import { SiteClient } from "./services/auth/site-client";
 import { DbOpsService } from "./services/db/ops";
-import { BundleStorage, RegistryStore } from "./services/deploy/deps";
+import { BundleStorage, PreflightService, RegistryStore } from "./services/deploy/deps";
 import { DeployTrainRenderService } from "./services/deploy/render";
 import { DeployTrainService } from "./services/deploy/train";
 import { DevFlowService } from "./services/dev/flow";
@@ -124,6 +124,7 @@ export default createPlugin({
             BundleStorage.Live,
             RegistryStore.Live,
             SignerService.Live,
+            PreflightService.Live,
             buildTrainLayer,
           ),
         ),

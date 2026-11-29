@@ -37,6 +37,7 @@ export {
 export {
   getResolvedConfigPath,
   loadGeneratedResolvedConfig,
+  RESOLVED_CONFIG_FILENAME,
   readBosConfigForBuild,
   resolveBosConfigPath,
   writeResolvedConfig,

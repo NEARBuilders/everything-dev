@@ -1,5 +1,6 @@
 import { Data } from "effect";
 import type { WorkspaceDeployResult } from "../../contract";
+import type { MISSING_MANIFEST } from "../../contract-strings";
 import type { BosConfigInput } from "../../types";
 import type { PublishedDiff } from "./changed-slots";
 
@@ -17,7 +18,7 @@ export type TrainErrorKind =
   | "reload"
   | "config-state"
   | "upload"
-  | "missing-manifest"
+  | typeof MISSING_MANIFEST
   | "memory-backend"
   | "config-write"
   | "composition"

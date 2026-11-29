@@ -1,6 +1,7 @@
 import process from "node:process";
 import * as p from "@clack/prompts";
 import type { OverrideSection } from "../contract";
+import { REGISTRY_NAMESPACE_MAINNET } from "../services/registry/client";
 import type { StarterLevel } from "../types";
 
 function parseExtendsRef(ref: string): { account: string; gateway: string } | null {
@@ -47,7 +48,7 @@ export async function promptInitBasic(input: {
 
   if (p.isCancel(domain)) process.exit(0);
 
-  let extendsAccount = "dev.everything.near";
+  let extendsAccount = REGISTRY_NAMESPACE_MAINNET;
   let extendsGateway = "everything.dev";
 
   const accountDefault = domain ? deriveAccountFromExtends(domain, extendsAccount) : "";

@@ -2,8 +2,10 @@ import { EventEmitter } from "node:events";
 import chalk from "chalk";
 import { describe, expect, it, vi } from "vitest";
 import {
+  clipLine,
   createDevRenderer,
   type DevProcessState,
+  displayWidth,
   renderDevState,
 } from "../../src/cli/render/dev-render";
 
@@ -514,29 +516,6 @@ describe("createDevRenderer (TTY alt-screen)", () => {
   });
 });
 
-const clipLine = (line: string, cols: number): string => {
-  const visible = stripAnsi(line);
-  if (visible.length <= cols) return line;
-  let consumed = 0;
-  let cut = line.length;
-  let i = 0;
-  while (i < line.length) {
-    const ch = line[i];
-    if (ch === "\x1b") {
-      while (i < line.length && line[i] !== "m") i++;
-      if (i < line.length) i++;
-      continue;
-    }
-    consumed++;
-    if (consumed > cols - 1) {
-      cut = i;
-      break;
-    }
-    i++;
-  }
-  return `${line.slice(0, cut)}…`;
-};
-
 describe("clipLine", () => {
   it("returns the line unchanged when it fits within cols", () => {
     expect(clipLine("hello world", 20)).toBe("hello world");
@@ -564,5 +543,53 @@ describe("clipLine", () => {
     const over20 = "123456789012345678901"; // 21 chars
     const clipped = clipLine(over20, 20);
     expect(clipped.endsWith("…")).toBe(true);
+  });
+
+  it("ASCII counts one cell per character", () => {
+    expect(displayWidth("hello world")).toBe(11);
+    expect(clipLine("hello world", 11)).toBe("hello world");
+    expect(clipLine("hello world", 10)).toBe("hello wor…");
+  });
+
+  it("emoji occupy two cells and never split mid-glyph", () => {
+    expect(displayWidth("👍")).toBe(2);
+    expect(
+      clipLine("👍👍👍", 5),
+      "one emoji + ellipsis fits cols=3; cols=2 cannot fit emoji+ellipsis",
+    ).toBe("👍👍…");
+    expect(clipLine("👍👍👍", 4)).toBe("👍…");
+    expect(clipLine("👍", 2)).toBe("👍");
+  });
+
+  it("CJK wide glyphs occupy two cells", () => {
+    expect(displayWidth("日本語")).toBe(6);
+    expect(clipLine("日本語", 7)).toBe("日本語");
+    expect(clipLine("日本語", 6)).toBe("日本語");
+    expect(
+      clipLine("日本語", 5),
+      "3 wide glyphs = 6 cells; clip to 5 leaves 2 glyphs + ellipsis",
+    ).toBe("日本…");
+    expect(clipLine("日本語", 4), "a wide glyph that does not fit is dropped whole").toBe("日…");
+  });
+
+  it("combining diacritics take zero cells", () => {
+    expect(displayWidth("e\u0301"), "e + combining acute").toBe(1);
+    expect(displayWidth("a\u0308b\u0302c")).toBe(3);
+    expect(clipLine("e\u0301x\u0302y\u0303z", 4)).toBe("e\u0301x\u0302y\u0303z");
+    expect(clipLine("e\u0301x\u0302y\u0303zabcde", 5)).toBe("e\u0301x\u0302y\u0303z…");
+  });
+
+  it("mixed ASCII, emoji, and CJK clip by cells with the cols-1 margin", () => {
+    const line = "boot 👍 ok 日本 done";
+    expect(displayWidth(line)).toBe(20);
+    expect(clipLine(line, 20)).toBe(line);
+    const clipped = clipLine(line, 10);
+    expect(displayWidth(clipped)).toBe(10);
+    expect(clipped.endsWith("…")).toBe(true);
+  });
+
+  it("variation selectors and ZWJ do not add cells", () => {
+    expect(displayWidth("⚠️"), "warning sign + VS16").toBe(2);
+    expect(displayWidth("👍\u200d👍"), "ZWJ sequence").toBe(4);
   });
 });

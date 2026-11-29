@@ -4,7 +4,7 @@ import { type BosConfig, BosConfigSchema } from "../../types";
 import { LEGACY_JSON_CONFIG_MESSAGE, readLocalAuthoredConfigInput } from "./load";
 import { type BosEnv, isPlainObject, type ResolvedConfigMeta, rebuildOrderedConfig } from "./merge";
 
-const RESOLVED_CONFIG_FILENAME = "bos.resolved-config.json";
+export const RESOLVED_CONFIG_FILENAME = "bos.resolved-config.json";
 
 export function getResolvedConfigPath(configDir: string): string {
   return join(configDir, ".bos", RESOLVED_CONFIG_FILENAME);

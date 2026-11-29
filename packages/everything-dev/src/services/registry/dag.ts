@@ -1,3 +1,4 @@
+import { MF_MANIFEST_FILENAME } from "every-plugin/build/artifact-names";
 import type { JsonObject, RuntimeConfig, RuntimeDependencyNode } from "../../types";
 import { isAuthMirrorPluginEntry } from "../dev/service-descriptor";
 
@@ -122,7 +123,7 @@ export function manifestPluginsToNodes(
     kind: "plugin" as const,
     name: p.name,
     url: p.url,
-    entry: `${p.url}/mf-manifest.json`,
+    entry: `${p.url}/${MF_MANIFEST_FILENAME}`,
     source: "remote" as const,
     dependsOn: p.dependsOn,
     secrets: p.secrets,

@@ -10,6 +10,7 @@ export const CORE_UI_PLUGIN_KEY = "ui";
 export const UI_REMOTE_ENTRY_FILENAME = "remoteEntry.js";
 export const UI_REMOTE_SERVER_ENTRY_FILENAME = "remoteEntry.server.js";
 export const MANIFEST_FILENAME = "manifest.gen.json";
+export const MF_MANIFEST_FILENAME = "mf-manifest.json";
 export const ROUTE_CONFIG_FILENAME = "routeConfig.gen.ts";
 
 /**

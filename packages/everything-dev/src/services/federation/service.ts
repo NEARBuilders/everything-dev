@@ -8,7 +8,11 @@ import {
   type PluginRuntimeConfig,
 } from "every-plugin";
 import { isEffectCriticalSharedDep } from "every-plugin/build/rspack";
-import { isManifestDocumentUrl, manifestBaseOf } from "every-plugin/ui/manifest/contract";
+import {
+  isManifestDocumentUrl,
+  MF_MANIFEST_FILENAME,
+  manifestBaseOf,
+} from "every-plugin/ui/manifest/contract";
 import type { BosConfig, BosPluginRef } from "../../types";
 import { fetchRaw } from "../../utils/http-client";
 import { satisfiesConstraint } from "../../utils/semver";
@@ -226,7 +230,9 @@ interface FederationCompatReport {
 }
 
 function manifestUrl(remoteUrl: string): string {
-  return remoteUrl.endsWith("/") ? `${remoteUrl}mf-manifest.json` : `${remoteUrl}/mf-manifest.json`;
+  return remoteUrl.endsWith("/")
+    ? `${remoteUrl}${MF_MANIFEST_FILENAME}`
+    : `${remoteUrl}/${MF_MANIFEST_FILENAME}`;
 }
 
 async function fetchManifest(url: string, timeoutMs: number): Promise<unknown> {
