@@ -4,17 +4,17 @@ import { fileExists, readText, writeText } from "../fs";
 import type { StepResult } from "./author-config";
 
 /**
- * Patches the sync-owned api db layer back onto the public-schema topology
- * for the api workspace. The upstream template namespaces every workspace
- * into `plugin_<slug>`, but the api's own surfaces all assume public:
- * `bos db doctor` checks the public schema, the drizzle-kit config targets
- * public (no schemaNames), and every v1-upgraded database has its tables in
- * public with a full journal. Under the template, hash-edited migrations
- * re-run into plugin_api, drift goes drift-manual, and the api plugin
- * refuses to boot ("Serving without the API: all /api/* routes return 503").
+ * Patches a legacy api db layer back onto the public-schema topology. The
+ * v1-era scaffold inlined `const schemaName = \`plugin_${slug}\`;` into every
+ * workspace's layer — the api included — but the api's own surfaces assume
+ * public: `bos db doctor` checks the public schema, the drizzle-kit config
+ * targets public, and every v1-upgraded database has its tables in public
+ * with a full journal; under the legacy form, hash-edited migrations re-run
+ * into plugin_api and the api plugin refuses to boot.
  *
- * Maintenance step for post-upgrade trees and a bos sync regression guard:
- * `pnpm db-topology [--dry-run]`
+ * Current scaffolds already pass `namespace: false`; api/src/db/layer.ts is
+ * app surface (ADR 0033), so once patched it stays. This step only serves
+ * v1-era trees — sunset once no child carries the legacy form (#1066).
  */
 export const patchDbTopology = (
   projectDir: string,
@@ -66,7 +66,7 @@ export const patchDbTopology = (
       deletes: [],
       notes: [
         'api db layer patched to public-schema topology (slug === "api" → undefined schemaName)',
-        "sync-owned file — bos sync will restore the plugin_<slug> template until the upstream fix lands; re-run this step after syncs",
+        "api/src/db/layer.ts is app surface (ADR 0033) — the patch sticks; sync never restores the legacy form",
       ],
     };
   });
