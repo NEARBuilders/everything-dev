@@ -14,6 +14,7 @@ export { InfoRow } from "./info-row";
 export { AppHeader } from "./layout/app-header";
 export { AppShell } from "./layout/app-shell";
 export { AppSidebar } from "./layout/app-sidebar";
+export { HostSurface } from "./layout/host-surface";
 export {
   filterSidebarByRole,
   getUserRole,
@@ -27,6 +28,7 @@ export { PageContainer } from "./layout/page-container";
 export { PageHeader } from "./layout/page-header";
 export { PublicHeader } from "./layout/public-header";
 export { PublicShell, PublicShellFooter } from "./layout/public-shell";
+export { RuntimeControl } from "./layout/runtime-control";
 export { SectionHeader } from "./layout/section-header";
 export { SidebarOrgSwitcher } from "./layout/sidebar-org-switcher";
 export { ThemeToggle } from "./layout/theme-toggle";

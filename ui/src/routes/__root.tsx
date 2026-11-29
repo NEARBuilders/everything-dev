@@ -24,6 +24,7 @@ import { ThemeProvider } from "next-themes";
 import { useEffect, useState } from "react";
 import type { RouterContext } from "@/app";
 import { getBaseStyles } from "@/app";
+import { HostSurface } from "@/components/layout/host-surface";
 import { RootError } from "@/components/root-error";
 import { RootNotFound } from "@/components/root-not-found";
 import { Toaster } from "@/components/ui/sonner";
@@ -198,6 +199,7 @@ function RootComponent() {
 }
 
 function GlobalChrome() {
+  const { runtimeConfig } = Route.useRouteContext();
   const isNavigating = useRouterState({ select: (s) => s.status === "pending" });
   const [showBar, setShowBar] = useState(false);
 
@@ -212,7 +214,7 @@ function GlobalChrome() {
 
   return (
     <TooltipProvider>
-      <div className="safe-area-inset h-dvh w-full flex flex-col overflow-hidden bg-background text-foreground">
+      <HostSurface runtimeConfig={runtimeConfig}>
         {showBar && (
           <div className="fixed top-0 left-0 right-0 h-0.5 z-50 overflow-hidden pointer-events-none">
             <div className="h-full w-full bg-brand" />
@@ -220,7 +222,7 @@ function GlobalChrome() {
         )}
 
         <Outlet />
-      </div>
+      </HostSurface>
     </TooltipProvider>
   );
 }

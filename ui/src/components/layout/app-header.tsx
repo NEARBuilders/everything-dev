@@ -41,7 +41,7 @@ export function AppHeader({ runtimeConfig }: AppHeaderProps) {
 
   return (
     <header className="sticky top-0 z-10 shrink-0 border-b border-border bg-background">
-      <div className="flex h-14 min-w-0 items-center gap-3 px-4 sm:px-6">
+      <div className="flex h-14 min-w-0 items-center gap-3 pl-4 pr-20 sm:pl-6">
         <SidebarTrigger />
 
         <Breadcrumb className="min-w-0 flex-1" data-testid="app-header-breadcrumb">
