@@ -518,6 +518,7 @@ async function deployBody(
     repository: nextSession.config?.repository,
     release: result.releaseLeg,
     publishedFrameworkVersion: result.frameworkVersion,
+    publishedPointerDigest: result.pointerDigest,
     diff: result.diff,
     forceRailway: input.forceRailway,
   });

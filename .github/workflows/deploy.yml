@@ -7,7 +7,7 @@
 #   gate → owed-work → regression (release legs) → npm leg (npmOwed, CI-gated
 #   at last) → image (version tags release-conditional) → bos deploy
 #   (preflight → build → upload → config + platform-manifest publish → smoke
-#   → Railway) → post-train invariant → skill-drift dispatch.
+#   → Railway → promote probe) → post-train invariant → skill-drift dispatch.
 #
 # Recovery is re-dispatch from HEAD — every leg is idempotent (npm staging is
 # registry-idempotent, image tags are content-addressed, the config publish
@@ -161,7 +161,11 @@ jobs:
 
       - name: Compute owed work
         id: owed
-        run: node --import tsx scripts/train-owed-work.mts >> "$GITHUB_OUTPUT"
+        # --conditions=development matches the deploy step: the script imports
+        # through packages/everything-dev/src, whose every-plugin imports
+        # resolve src under the development condition (ADR 0018) — no
+        # prerequisite build exists in this job.
+        run: node --import tsx --conditions=development scripts/train-owed-work.mts >> "$GITHUB_OUTPUT"
 
   # The release gate: the regression matrix must be green before npm sees
   # anything. Tier 'release' = unit + start + backcompat — the production

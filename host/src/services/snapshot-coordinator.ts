@@ -2,6 +2,7 @@ import { Context, Effect, Layer, Ref, Schema, Semaphore } from "effect";
 import {
   BosConfigSchema,
   buildRuntimeConfigEffect,
+  buildRuntimePluginsForConfig,
   resolveConfigComposableEntries,
 } from "everything-dev/config";
 import { remoteDigests } from "everything-dev/digest";
@@ -10,6 +11,7 @@ import { bootSnapshotOf, writeBootSnapshot } from "everything-dev/snapshot";
 import type { BosConfig, BosConfigInput, RuntimeConfig } from "everything-dev/types";
 import { formatChainFailures, verifyChain } from "everything-dev/verify";
 import { logger } from "../utils/logger";
+import { composeSurfaceLosses } from "./compose-surface-guard";
 import { FederationContainers } from "./federation/containers";
 import { FederationLoader } from "./federation/loader";
 import { createRuntimeSnapshotState, deploymentDigest, RuntimeSnapshot } from "./runtime-snapshot";
@@ -127,6 +129,24 @@ const resolvePointerConfig = async (
   return resolveConfigComposableEntries(BosConfigSchema.parse(merged), baseDir, "production");
 };
 
+const derivePointerRuntimeConfig = (resolvedPointer: BosConfig, baseDir: string) =>
+  Effect.gen(function* () {
+    const plugins = yield* Effect.tryPromise(() =>
+      buildRuntimePluginsForConfig(resolvedPointer, baseDir, "production"),
+    ).pipe(Effect.catch((cause) => adoptFailure("deriving the published pointer failed", cause)));
+    const config = yield* buildRuntimeConfigEffect(resolvedPointer, baseDir, "production", {
+      plugins,
+    }).pipe(Effect.catch((cause) => adoptFailure("deriving the published pointer failed", cause)));
+    const losses = composeSurfaceLosses(resolvedPointer, config);
+    if (losses.length > 0) {
+      return yield* adoptFailure(
+        "the derived config drops composed ui surfaces the pointer declares",
+        new Error(losses.join("; ")),
+      );
+    }
+    return config;
+  });
+
 /**
  * The swap transaction (atomic-deploys 07): derive the published pointer into
  * a runtime config (version manifests fetched + SRI-verified), pre-warm the
@@ -167,9 +187,7 @@ const adoptTransaction = Effect.fn("SnapshotCoordinator.adoptTransaction")(funct
     resolvePointerConfig(publishedConfig, baseDir),
   ).pipe(Effect.catch((cause) => adoptFailure("deriving the published pointer failed", cause)));
 
-  const nextConfig = yield* buildRuntimeConfigEffect(resolvedPointer, baseDir, "production").pipe(
-    Effect.catch((cause) => adoptFailure("deriving the published pointer failed", cause)),
-  );
+  const nextConfig = yield* derivePointerRuntimeConfig(resolvedPointer, baseDir);
 
   const current = yield* snapshot.get;
   const nextDigest = deploymentDigest(nextConfig);
@@ -269,9 +287,7 @@ export const verifyPublishedPointer = Effect.fn("SnapshotCoordinator.verify")(fu
     resolvePointerConfig(input.publishedConfig, baseDir),
   ).pipe(Effect.catch((cause) => adoptFailure("deriving the published pointer failed", cause)));
 
-  const config = yield* buildRuntimeConfigEffect(resolved, baseDir, "production").pipe(
-    Effect.catch((cause) => adoptFailure("deriving the published pointer failed", cause)),
-  );
+  const config = yield* derivePointerRuntimeConfig(resolved, baseDir);
 
   const chain = yield* Effect.tryPromise(() =>
     verifyChain({
