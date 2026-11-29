@@ -26,7 +26,7 @@ Two candidate mechanisms were rejected:
 
 1. **One precedence rule for all cross-source claims.** Composition resolves competing claims — route paths, mount declarations, component exposes — by source precedence: **the core ui first, then plugins in resolved-config order** (in an extends chain, the child's resolved config order governs, so the child's choices win). Local/core-over-plugin is *override by design* (composition logs the shadowed claim for debuggability); plugin-over-plugin for the same claim is a loud config error naming both sources. Determinism requirement: the rule is pure over (manifests, config order), so server and client construct identical trees from identical inputs and the compose digest stays hydration-parity-safe — the digest covers inputs, not outcomes, and the rule is deterministic. The collision-throw in `constructTree` and the single-declarer mount rule are both replaced by this rule.
 
-2. **The kit is an MF share owned by the core ui.** shadcn-*architecture* components (Radix primitives, semantic Tailwind tokens, `components/ui/*` naming, className passthrough) stay defined in `ui/src/components/ui/` — deliberately departing from shadcn's "copy the source into your repo" ownership model, keeping everything else. The kit is exposed from the core ui container and consumed as a **shared module** (`import: false`, catalog-resolved `requiredVersion`, `eager` on the core provider side) — the exact mechanism react/tanstack already use, added to `createUiSharedDeps`. Consequences: exactly one Button at runtime; semver-compatible kit updates propagate to **all plugins — including remote-only ones — at runtime with zero plugin rebuilds**; breaking changes fail loudly via the shared-identity refusal and `bos mf check` (both extended to cover the kit); and a tenant that overrides `ui` in its extends chain reskins every plugin component at runtime, because the share scope resolves against whichever core ui serves that tenant.
+2. **The kit is an MF share owned by the core ui.** *(Narrowed on 2026-11-29 — see the amendment below and [ADR 0059](./0059-host-surface-and-federated-capabilities.md).)* shadcn-*architecture* components (Radix primitives, semantic Tailwind tokens, `components/ui/*` naming, className passthrough) stay defined in `ui/src/components/ui/` — deliberately departing from shadcn's "copy the source into your repo" ownership model, keeping everything else. The kit is exposed from the core ui container and consumed as a **shared module** (`import: false`, catalog-resolved `requiredVersion`, `eager` on the core provider side) — the exact mechanism react/tanstack already use, added to `createUiSharedDeps`. Consequences: exactly one Button at runtime; semver-compatible kit updates propagate to **all plugins — including remote-only ones — at runtime with zero plugin rebuilds**; breaking changes fail loudly via the shared-identity refusal and `bos mf check` (both extended to cover the kit); and a tenant that overrides `ui` in its extends chain reskins every plugin component at runtime, because the share scope resolves against whichever core ui serves that tenant.
 
 3. **Plugin components are exposed and facaded — never build-time imported.** The manifest schema gains a `components` section (`[{ name, expose }]`), emitted by the same generator step as routes and covered by the compose digest (hydration parity for free). Consumers write **local facade modules** owned by their own repo:
    ```ts
@@ -68,3 +68,19 @@ UI still ships its own copies of the components it uses. `pluginPath` was not de
 it lives at `everything-dev/ui/plugin-path`
 (`packages/everything-dev/src/ui/plugin-path.ts`) and remains the supported way to link
 to a route a plugin may not have contributed.
+
+## Amendment (2026-11-29): narrow the generic kit to root capability exports
+
+ADR [0059](./0059-host-surface-and-federated-capabilities.md) replaces the broad
+design-system-kit direction for generic UI. Button, Input, Dialog, Card, and similar
+components remain source-owned by each app/plugin by default; they follow the shared
+token, accessibility, and behavior contract rather than a mandatory runtime singleton.
+No generic `everything-dev/ui/kit` namespace is introduced.
+
+Module Federation remains the mechanism for platform capabilities that must remain
+coherent at runtime: the active HostSurface, RuntimeControl, navigation, auth, i18n,
+and a coarse optional `ui/components` export. The core `ui` root is the provider.
+Consumers use generated typed facades; a core UI override must satisfy the required
+capability contract and is checked by composition/tooling. `remoteComponent` and the
+typed capability catalog remain implementation prerequisites, while `bos routes`
+remains a separate unbuilt decision.

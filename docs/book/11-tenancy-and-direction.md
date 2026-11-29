@@ -67,6 +67,29 @@ Until it lands, a child's Railway leg depends on its token: with none the leg is
 skipped and the running instance keeps its boot-time config; with a project token it
 redeploys; with a workspace token it also repoints the service to the pinned release.
 
+## Runtime product map
+
+The platform site should make one journey observable end to end:
+**Discover → Inspect → Extend → Build → Deploy → Manage**. The direction is that
+every stage renders records that already exist rather than maintaining a second
+catalog: apps and plugins are browsed from registry records, published manifests,
+deploy history, version manifests, and the generated runtime map — nothing is
+entered by hand. ([ADR 0059](../adr/0059-host-surface-and-federated-capabilities.md))
+
+The action vocabulary for taking home someone else's work is three words:
+
+| Action | Meaning |
+|---|---|
+| **Use** | Compose another runtime's app or plugin remotely, through `extends` |
+| **Extend** | Start a child runtime that inherits the parent and overrides what it needs |
+| **Customize** | Import another runtime's pinned source into your own workspace with `bos import` |
+
+On the manage side, the first operations surface is deployment history and rollback
+([ADR 0035](../adr/0035-deploy-console-hosting-adapter.md), *proposed* — the console
+and rollback exist, the fleet hosting and full adapter set do not). Marketplace and
+dashboard surfaces beyond that remain unbuilt; this map is recorded direction, not a
+shipped feature list.
+
 ## Where the repository is going
 
 | Direction | Status | What it says |

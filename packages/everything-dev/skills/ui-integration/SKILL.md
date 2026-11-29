@@ -15,25 +15,35 @@ Routes are defined as files in `ui/src/routes/`. TanStack Router auto-generates 
 
 ```
 ui/src/routes/
-├── __root.tsx                     # Root layout (HTML shell, head, scripts)
+├── __root.tsx                     # Document/root boundary (HTML shell, head, scripts)
 ├── index.tsx                      # /
-├── _layout.tsx                    # Shell layout (sidebar, header, footer)
-├── _layout/
-│   ├── index.tsx                  # / (inside shell)
-│   ├── _authenticated.tsx         # Auth guard layout (redirects to /login)
-│   └── _authenticated/
-│       ├── index.tsx              # / (authenticated)
-│       ├── settings.tsx           # /settings
-│       └── your-plugin/
-│           └── index.tsx          # /your-plugin
-├── login.tsx                      # /login
-└── about.tsx                      # /about
+├── _public.tsx                    # Public mount layout (no gate)
+├── _public/
+│   ├── index.tsx                  # / (landing)
+│   ├── about.tsx                  # /about
+│   └── $accountId.tsx             # /:accountId
+├── _authenticated.tsx             # Mount + session gate (redirects to /login)
+├── _authenticated/
+│   ├── deploys.tsx                # /deploys
+│   ├── _dashboard.tsx             # Nested local layout (extra gate, local chrome only)
+│   └── _dashboard/
+│       └── dashboard/
+│           └── index.tsx          # /dashboard
+└── _admin.tsx                     # Mount + admin role gate
+    └── _admin/ …                  # Platform administration pages
 ```
 
-- Files starting with `_` are **layout** routes (parent components with `<Outlet />`)
-- Files starting with `_` followed by a path segment are **nested layouts**
-- Regular files become path segments (e.g., `ui/src/routes/_public/about.tsx` → `/about`)
-- Directories create nested paths (e.g., a `_dashboard/` directory nests its files beneath `/dashboard` inside the auth guard)
+- `__root.tsx` is the document/root boundary — it renders the persistent host
+  surface, not a per-app shell.
+- `_public.tsx`, `_authenticated.tsx`, and `_admin.tsx` are the mount layouts: each
+  is a pathless layout that carries a gate and nothing else (ADR 0008). Nesting a
+  file under the matching directory inherits that gate.
+- Nested layouts such as `_dashboard.tsx` may add a local layout for a group of
+  pages; they do not introduce global chrome.
+- Regular files become path segments (e.g., `ui/src/routes/_public/about.tsx` →
+  `/about`); directories create nested paths.
+- Composed plugins contribute routes into the same mounts — the auth plugin's UI
+  owns `_public/login`, so every composed app gets `/login` without core source.
 
 ### Basic Route
 
@@ -73,7 +83,7 @@ function ProjectPage() {
 ### Route with Head/Sidebar Metadata
 
 ```tsx
-export const Route = createFileRoute("/_layout/settings")({
+export const Route = createFileRoute("/_authenticated/settings")({
   component: SettingsPage,
   head: () => ({
     meta: [{ title: "Settings" }],
@@ -268,78 +278,77 @@ Returns `SessionData` with `user`, `session`, and typed auth context.
 
 ## Auth Route Guard
 
-The `_authenticated.tsx` layout protects routes that require a session:
+The `_authenticated.tsx` mount protects routes that require a session. The guard
+logic lives in the framework's `requireSession` / `requireAdmin`, re-exported from
+`@/app`:
 
 ```ts
-export const Route = createFileRoute("/_layout/_authenticated")({
-  beforeLoad: async ({ context, location }) => {
-    const { queryClient, authClient } = context;
-    const session = await queryClient.ensureQueryData(
-      sessionQueryOptions(authClient, context.session),
-    );
-    if (!session?.user) {
-      throw redirect({
-        to: "/login",
-        search: { redirect: location.href },
-      });
-    }
-    if (session.user.banned) {
-      throw redirect({ to: "/login", hash: "banned" });
-    }
-    return {
-      auth: {
-        isAuthenticated: true,
-        user: session.user,
-        session: session.session,
-        activeOrganizationId: session.session?.activeOrganizationId || null,
-        isAnonymous: session.user.isAnonymous || false,
-        isAdmin: session.user.role === "admin",
-        isBanned: session.user.banned || false,
-      },
-    };
-  },
+import { createFileRoute, Outlet } from "@tanstack/react-router";
+import { requireSession } from "@/app";
+
+export const Route = createFileRoute("/_authenticated")({
+  beforeLoad: requireSession,
   component: AuthenticatedLayout,
 });
 ```
 
-Nest routes under `_layout/_authenticated/` to inherit this guard. Unauthenticated users are redirected to `/login?redirect=<current-path>`.
+`requireSession` fetches the session through the query cache, redirects
+unauthenticated visitors to `/login?redirect=<current-path>`, redirects banned users
+to `/login#banned`, and returns `{ auth, session }` so downstream context is typed.
+`requireAdmin` wraps it and additionally redirects non-admins.
+
+Nest routes under `_authenticated/` to inherit this guard; the `_admin.tsx` mount
+applies the admin role check the same way.
 
 ## Sidebar System
 
-Sidebar items are defined inline in `ui/src/components/layout/nav-items.ts` as a `NAV_ITEMS` array:
+The navigation manifest is **composed**, not hand-edited. A route declares its own
+sidebar entry through `staticData.nav`, and the build derives the nav manifest from
+every composed route's declaration — a plugin's pages appear in the sidebar only
+when that plugin is actually composed:
 
-```ts
-import { Globe, Home } from "lucide-react";
-
-type SidebarRole = "anon" | "member" | "admin";
-
-interface SidebarItem {
-  icon: React.ComponentType<{ className?: string }>;
-  label: string;
-  to: string;
-  roleRequired: SidebarRole;
-}
+```tsx
+export const Route = createFileRoute("/_authenticated/chat")({
+  staticData: {
+    nav: {
+      label: "AI Chat",
+      icon: "sparkles",
+      group: "main",
+      order: 100,
+    },
+  },
+  component: ChatPage,
+});
 ```
 
-### Role filtering:
+Declaration fields: `label` (required), `icon` (a string name the shell maps to a
+Phosphor icon), `group`, `order`, `to` (override the link target), and `hidden`
+(expose the page but omit it from the sidebar). Entries are sorted by group, then
+`order`, then label.
 
-```ts
-function filterSidebarByRole(items: SidebarItem[], userRole: SidebarRole): SidebarItem[] {
-  return items.filter((item) => {
-    if (item.roleRequired === "anon") return true;
-    if (item.roleRequired === "member" && userRole !== "anon") return true;
-    if (item.roleRequired === "admin" && userRole === "admin") return true;
-    return false;
-  });
-}
+The core UI merges the composed plugin nav with its own shell routes
+(`useShellNav`) and renders the result in the sidebar; there is no central
+`NAV_ITEMS` array to append to. Role filtering stays in the shell — a route does
+not declare roles in its nav entry.
 
-const sidebarItems: SidebarItem[] = [
-  { icon: Home, label: "home", to: "/home", roleRequired: "anon" },
-];
-const visibleItems = filterSidebarByRole(sidebarItems, userRole);
-```
+Icons use **Phosphor** (`@phosphor-icons/react`) — component code imports the icon
+component directly (`import { CubeIcon } from "@phosphor-icons/react"`), while a
+nav declaration names it as a string (`icon: "cube"`).
 
-Add items manually to the `sidebarItems` array. Available icons: any `lucide-react` icon name.
+### Capability exports and the core UI provider
+
+- Generic components (Button, Input, Dialog, Card) are **source-owned**: each
+  app/plugin keeps its own copies under `components/ui/`, styled with semantic
+  tokens plus `data-slot`/state classes (ADR 0059). Copy the reference
+  implementation, generate a variant, or build custom — the token, accessibility,
+  and behavior contract is what stays shared.
+- Platform capabilities that must stay coherent at runtime (runtime control,
+  navigation, auth, i18n, an optional coarse `ui/components` module) are exported
+  from the core `ui` root and consumed through **generated typed facades** — never
+  a manual `loadRemote` or a build-time remote URL.
+- `bos.app.ts`'s `ui` slot selects the active provider: a child that omits `ui`
+  inherits its parent's; a child that declares `ui: UI({ path: "ui" })` replaces it
+  and must satisfy the required capability exports (`bos mf check` verifies).
 
 ## SSR Architecture
 
@@ -385,12 +394,7 @@ values there, never in the stubs:
 // ui/src/app.ts
 import type { ApiConnectionErrorCopy } from "everything-dev/ui/api";
 import type { LocaleOptions } from "everything-dev/ui/i18n";
-import {
-  type AppLocale,
-  APP_LOCALES,
-  APP_LOCALE_COOKIE,
-  DEFAULT_APP_LOCALE,
-} from "./i18n/catalogs";
+import { APP_LOCALES, APP_LOCALE_COOKIE, DEFAULT_APP_LOCALE, type AppLocale } from "./i18n/catalogs";
 
 export const appLocale: LocaleOptions<AppLocale> = {
   locales: APP_LOCALES,
@@ -439,14 +443,7 @@ export const Route = createFileRoute("/projects")({
 });
 ```
 
-The `RouterContext` type:
-
-```ts
-interface RouterContext extends BaseRouterContextWithApi<ApiClient, SessionData> {
-  apiClient: ApiClient;
-  authClient: AuthClient;
-}
-```
+The context type is `BaseRouterContextWithApi<ApiClient, SessionData>` plus `apiClient: ApiClient` and `authClient: AuthClient`.
 
 ## Component Patterns
 
@@ -482,9 +479,9 @@ function Component() {
 
 ## The tasks you will actually be given
 
-**"Add a page that lists data."** File under `ui/src/routes/` (nest under `_layout/_authenticated/` to inherit the guard) → `loader` calls `apiClient.<plugin>.<proc>(...)` from context → component reads `Route.useLoaderData()` → add the sidebar entry in `ui/src/components/layout/nav-items.ts`.
+**"Add a page that lists data."** File under `ui/src/routes/` (nest under `_authenticated/` to inherit the guard) → `loader` calls `apiClient.<plugin>.<proc>(...)` from context → component reads `Route.useLoaderData()` → declare the sidebar entry through `staticData.nav` on the route.
 
-**"Add an auth-only page."** Nest under `_layout/_authenticated/` — the guard's `beforeLoad` already redirects to `/login?redirect=<path>`; return `{ auth: … }` from `beforeLoad` to type the context downstream.
+**"Add an auth-only page."** Nest under `_authenticated/` — the mount's `beforeLoad` (`requireSession`) already redirects to `/login?redirect=<path>` and returns `{ auth, session }` to type the context downstream.
 
 **"Call the API in a component."** `const apiClient = useApiClient()` for one-shot calls; for cached reads, build options in `ui/src/lib/queries/<domain>.ts` and consume the factory (see Query Options Seam); `const orpc = useOrpc()` for quick one-off cached reads.
 
@@ -492,7 +489,7 @@ function Component() {
 
 | word | do |
 |---|---|
-| `ORPCError` with `code: "UNAUTHORIZED"` in the browser | the session middleware resolved nulls — check `authClient.getSession()`; if the guard should have caught it, verify the route actually nests under `_layout/_authenticated/` |
+| `ORPCError` with `code: "UNAUTHORIZED"` in the browser | the session middleware resolved nulls — check `authClient.getSession()`; if the guard should have caught it, verify the route actually nests under `_authenticated/` |
 | `Route.` or `apiClient.<plugin>` has no types | generated types are stale — `pnpm run typecheck` (regenerates `api-types.gen.ts`) or restart `bos dev` |
 | `TimeoutError` on `page.waitForURL` after a `<Link>` click (browser tests) | client-side nav never fires `load` — pass `{ waitUntil: "commit" }` |
 | client-only value crashes SSR | wrap it: `useClientValue(() => getAppName(), "app")` from `@/hooks` |
