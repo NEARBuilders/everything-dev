@@ -97,7 +97,7 @@ function renderOnboard(onboard?: Record<string, unknown>) {
       },
       runtimeConfig: {
         networkId: "mainnet",
-        runtime: { gatewayId: "citynode.app" },
+        runtime: { gatewayId: "everything.dev" },
         ...(onboard ? { auth: { variables: { onboard } } } : {}),
       },
     },

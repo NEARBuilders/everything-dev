@@ -27,8 +27,8 @@ describe("upload client", () => {
     });
 
     const result = await client.uploadBundle({
-      account: "v1.citynode.near",
-      gateway: "citynode.app",
+      account: "dev.everything.near",
+      gateway: "everything.dev",
       workspace: "ui",
       files: [{ path: "remoteEntry.js", contentBase64: Buffer.from("entry").toString("base64") }],
     });
@@ -38,7 +38,7 @@ describe("upload client", () => {
     expect(headers.get("x-api-key")).toBe("edk_test");
     expect(headers.get("content-type")).toBe("application/json");
     const body = JSON.parse(await new Response(captured!.init.body ?? null).text());
-    expect(body.account).toBe("v1.citynode.near");
+    expect(body.account).toBe("dev.everything.near");
     expect(result).toMatchObject({ stored: 0, unchanged: 1, totalBytes: 5 });
   });
 

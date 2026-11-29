@@ -16,8 +16,8 @@ import { BosConfigSchema } from "../../src/types";
  */
 
 const config = BosConfigSchema.parse({
-  account: "v1.citynode.near",
-  domain: "citynode.app",
+  account: "dev.everything.near",
+  domain: "everything.dev",
   app: {
     host: {
       development: "local:host",
@@ -38,7 +38,7 @@ const config = BosConfigSchema.parse({
 });
 
 const ACCOUNT = "dev.everything.near";
-const GATEWAY = "citynode.app";
+const GATEWAY = "everything.dev";
 const FETCH_ERROR = new Error("connect ECONNREFUSED registry (the outage)");
 
 const snapshot = (): BootSnapshot =>

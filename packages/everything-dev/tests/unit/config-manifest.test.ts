@@ -7,8 +7,8 @@ import { mergeBosConfigWithExtends } from "../../src/services/resolution/merge";
 import { BosConfigSchema } from "../../src/types";
 
 const configWithPins = {
-  account: "v1.citynode.near",
-  domain: "citynode.app",
+  account: "dev.everything.near",
+  domain: "everything.dev",
   app: {
     host: {
       development: "local:host",
@@ -88,8 +88,8 @@ describe("config remote `pin`", () => {
       },
     };
     const childOverride = {
-      account: "v1.citynode.near",
-      domain: "citynode.app",
+      account: "dev.everything.near",
+      domain: "everything.dev",
       app: {
         ui: {
           development: "local:ui",
@@ -98,8 +98,8 @@ describe("config remote `pin`", () => {
       },
     };
     const childInherit = {
-      account: "v1.citynode.near",
-      domain: "citynode.app",
+      account: "dev.everything.near",
+      domain: "everything.dev",
       app: { ui: { development: "local:ui" } },
     };
     // child pin replaces the parent's ATOMICALLY — no half-mixed manifest/integrity
@@ -125,7 +125,7 @@ describe("config remote `pin`", () => {
       },
     };
     const child = {
-      account: "v1.citynode.near",
+      account: "dev.everything.near",
       plugins: {
         auth: { extends: "auth", production: "https://cdn.everything.dev/auth/" },
       },

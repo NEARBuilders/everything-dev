@@ -18,8 +18,8 @@ import { BosConfigSchema } from "../../src/types";
  */
 
 const config = BosConfigSchema.parse({
-  account: "v1.citynode.near",
-  domain: "citynode.app",
+  account: "dev.everything.near",
+  domain: "everything.dev",
   app: {
     host: {
       development: "local:host",
@@ -40,7 +40,7 @@ const config = BosConfigSchema.parse({
 });
 
 const ACCOUNT = "dev.everything.near";
-const GATEWAY = "citynode.app";
+const GATEWAY = "everything.dev";
 const LEGACY = { timestamp: "2026-11-01T00:00:00.000Z", files: { ".gitignore": "hash-1" } };
 
 let dir: string;

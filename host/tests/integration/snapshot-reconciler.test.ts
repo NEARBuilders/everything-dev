@@ -32,8 +32,8 @@ import { getAvailablePort } from "../helpers/ports";
  */
 
 const CDN = "https://cdn.example.test";
-const ACCOUNT = "v1.citynode.near";
-const GATEWAY = "citynode.app";
+const ACCOUNT = "dev.everything.near";
+const GATEWAY = "everything.dev";
 
 const entryBytes = "console.log('hashed entry');";
 const entrySri = `sha384-${createHash("sha384").update(entryBytes).digest("base64")}`;

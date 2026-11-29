@@ -99,7 +99,7 @@ describe("composePlatformManifestPublishEntry", () => {
     mkdirSync(tmpRoot, { recursive: true });
     const entry = composePlatformManifestPublishEntry({
       configDir: tmpRoot,
-      account: "citynode.near",
+      account: "dev.everything.near",
       gateway: "citynode",
     });
     expect(entry).toBeNull();

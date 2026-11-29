@@ -225,7 +225,7 @@ describe("API key handlers", () => {
       const handlers = createTestHandlers(services.services);
 
       const created = await handlers.apiKeys.createDeployKey({
-        input: { account: "deploy-mint.near", gateway: "citynode.app" },
+        input: { account: "deploy-mint.near", gateway: "everything.dev" },
         context: { reqHeaders: user.reqHeaders },
       });
       expect(created.key).toMatch(/^api_/);
@@ -241,11 +241,11 @@ describe("API key handlers", () => {
 
     it("scopes the key to the requested account and gateway metadata", async () => {
       const user = await createTestUser(services.services);
-      await linkTestNearAccount(services.services, user.userId, "citynode.near");
+      await linkTestNearAccount(services.services, user.userId, "dev.everything.near");
       const handlers = createTestHandlers(services.services);
 
       const created = await handlers.apiKeys.createDeployKey({
-        input: { account: "citynode.near", gateway: "citynode.app" },
+        input: { account: "dev.everything.near", gateway: "everything.dev" },
         context: { reqHeaders: user.reqHeaders },
       });
 
@@ -255,7 +255,7 @@ describe("API key handlers", () => {
       });
       expect(verified.valid).toBe(true);
       const metadata = verified.key?.metadata;
-      expect(metadata).toMatchObject({ account: "citynode.near", gateway: "citynode.app" });
+      expect(metadata).toMatchObject({ account: "dev.everything.near", gateway: "everything.dev" });
     });
 
     it("honors a custom name and expiry", async () => {
@@ -266,7 +266,7 @@ describe("API key handlers", () => {
       const created = await handlers.apiKeys.createDeployKey({
         input: {
           account: "expiry-test.near",
-          gateway: "citynode.app",
+          gateway: "everything.dev",
           name: "ci deploy key",
           expiresIn: 7 * 24 * 60 * 60,
         },
@@ -282,7 +282,7 @@ describe("API key handlers", () => {
 
       await expect(
         handlers.apiKeys.createDeployKey({
-          input: { account: "not-linked.near", gateway: "citynode.app" },
+          input: { account: "not-linked.near", gateway: "everything.dev" },
           context: { reqHeaders: user.reqHeaders },
         }),
       ).rejects.toMatchObject({ code: "FORBIDDEN" });
@@ -294,7 +294,7 @@ describe("API key handlers", () => {
       const handlers = createTestHandlers(services.services);
 
       const created = await handlers.apiKeys.createDeployKey({
-        input: { account: CUSTODY_HEX_ACCOUNT, gateway: "citynode.app" },
+        input: { account: CUSTODY_HEX_ACCOUNT, gateway: "everything.dev" },
         context: { reqHeaders: user.reqHeaders },
       });
       expect(created.key).toMatch(/^api_/);
@@ -306,7 +306,7 @@ describe("API key handlers", () => {
       expect(verified.valid).toBe(true);
       expect(verified.key?.metadata).toMatchObject({
         account: CUSTODY_HEX_ACCOUNT,
-        gateway: "citynode.app",
+        gateway: "everything.dev",
       });
     });
   });
@@ -374,7 +374,7 @@ describe("API key handlers", () => {
       const exit = await Effect.runPromiseExit(
         apiKeys.createDeployKey(user.userId, {
           account: "not-linked.near",
-          gateway: "citynode.app",
+          gateway: "everything.dev",
         }),
       );
 
@@ -398,7 +398,7 @@ describe("API key handlers", () => {
       const created = await Effect.runPromise(
         apiKeys.createDeployKey(user.userId, {
           account: "service-mint.near",
-          gateway: "citynode.app",
+          gateway: "everything.dev",
         }),
       );
 

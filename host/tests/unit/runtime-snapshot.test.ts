@@ -11,8 +11,8 @@ import { createSsrRender } from "../../src/services/ssr-render";
 
 const baseConfig = {
   env: "production",
-  account: "v1.citynode.near",
-  domain: "citynode.app",
+  account: "dev.everything.near",
+  domain: "everything.dev",
   networkId: "mainnet",
   title: "City Nodes",
   ui: {
@@ -168,7 +168,7 @@ describe("ssr render read-through", () => {
       } as never,
     });
 
-    const request = new Request("https://citynode.app/", { headers: { host: "citynode.app" } });
+    const request = new Request("https://everything.dev/", { headers: { host: "everything.dev" } });
     await render(request, { session: null, user: null, pluginContext: {} } as never);
     const firstBase = lastBase as RuntimeConfig | undefined;
 

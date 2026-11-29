@@ -28,7 +28,7 @@ afterEach(() => {
 
 describe("tenantLabel", () => {
   it("strips the gateway suffix from a full hostname", () => {
-    expect(tenantLabel("chicago.citynode.app", "citynode.app")).toBe("chicago");
+    expect(tenantLabel("chicago.everything.dev", "everything.dev")).toBe("chicago");
   });
   it("strips the .localhost suffix", () => {
     expect(tenantLabel("chicago.localhost")).toBe("chicago");
@@ -37,13 +37,13 @@ describe("tenantLabel", () => {
     expect(tenantLabel("chicago")).toBe("chicago");
   });
   it("is case-insensitive", () => {
-    expect(tenantLabel("Chicago.CityNode.app", "citynode.app")).toBe("chicago");
+    expect(tenantLabel("chicago.everything.dev", "everything.dev")).toBe("chicago");
   });
   it("trims trailing slashes", () => {
-    expect(tenantLabel("chicago.citynode.app/", "citynode.app")).toBe("chicago");
+    expect(tenantLabel("chicago.everything.dev/", "everything.dev")).toBe("chicago");
   });
   it("returns the bare label for unrecognized suffixes", () => {
-    expect(tenantLabel("chicago.example.com", "citynode.app")).toBe("chicago");
+    expect(tenantLabel("chicago.example.com", "everything.dev")).toBe("chicago");
   });
 });
 
@@ -54,19 +54,19 @@ describe("isLocalHostname", () => {
     expect(isLocalHostname("chicago.localhost")).toBe(true);
   });
   it("does not match production hostnames", () => {
-    expect(isLocalHostname("chicago.citynode.app")).toBe(false);
+    expect(isLocalHostname("chicago.everything.dev")).toBe(false);
   });
 });
 
 describe("buildTenantUrl", () => {
   it("returns https in production", () => {
     expect(
-      buildTenantUrl("chicago", "citynode.app", { currentHostname: "chicago.citynode.app" }),
-    ).toBe("https://chicago.citynode.app");
+      buildTenantUrl("chicago", "everything.dev", { currentHostname: "chicago.everything.dev" }),
+    ).toBe("https://chicago.everything.dev");
   });
   it("returns http over localhost, preserving the current port", () => {
     expect(
-      buildTenantUrl("chicago", "citynode.app", {
+      buildTenantUrl("chicago", "everything.dev", {
         currentHostname: "localhost",
         currentPort: "3003",
       }),
@@ -74,7 +74,7 @@ describe("buildTenantUrl", () => {
   });
   it("accepts a full hostname as input", () => {
     expect(
-      buildTenantUrl("chicago.citynode.app", "citynode.app", {
+      buildTenantUrl("chicago.everything.dev", "everything.dev", {
         currentHostname: "localhost",
         currentPort: "3000",
       }),
@@ -82,7 +82,7 @@ describe("buildTenantUrl", () => {
   });
   it("appends a path", () => {
     expect(
-      buildTenantUrl("chicago", "citynode.app", {
+      buildTenantUrl("chicago", "everything.dev", {
         currentHostname: "localhost",
         currentPort: "3000",
         path: "/stake",
@@ -90,7 +90,7 @@ describe("buildTenantUrl", () => {
     ).toBe("http://chicago.localhost:3000/stake");
   });
   it("returns null when the label is empty", () => {
-    expect(buildTenantUrl("", "citynode.app")).toBeNull();
+    expect(buildTenantUrl("", "everything.dev")).toBeNull();
   });
   it("returns null when the gateway id is empty in production", () => {
     expect(
@@ -103,8 +103,8 @@ describe("gatewayForAccount", () => {
   const mainnetConfig = {
     networkId: "mainnet" as const,
     runtime: {
-      accountId: "v1.citynode.near",
-      gatewayId: "citynode.app",
+      accountId: "dev.everything.near",
+      gatewayId: "everything.dev",
       runtimeBasePath: "/",
       title: null,
       description: null,
@@ -114,8 +114,8 @@ describe("gatewayForAccount", () => {
   const testnetConfig = {
     networkId: "testnet" as const,
     runtime: {
-      accountId: "v1.citynode.testnet",
-      gatewayId: "testnet.citynode.app",
+      accountId: "dev.everything.testnet",
+      gatewayId: "testnet.everything.dev",
       runtimeBasePath: "/",
       title: null,
       description: null,
@@ -124,30 +124,33 @@ describe("gatewayForAccount", () => {
   };
 
   it("returns the runtime gateway when the account is on the runtime network", () => {
-    expect(gatewayForAccount("chicago.citynode.near", mainnetConfig)).toBe("citynode.app");
-    expect(gatewayForAccount("0s1234.testnet", testnetConfig)).toBe("testnet.citynode.app");
+    expect(gatewayForAccount("chicago.dev.everything.near", mainnetConfig)).toBe("everything.dev");
+    expect(gatewayForAccount("0s1234.testnet", testnetConfig)).toBe("testnet.everything.dev");
   });
   it("returns null when the account is on the other network", () => {
     expect(gatewayForAccount("0s1234.testnet", mainnetConfig)).toBeNull();
-    expect(gatewayForAccount("chicago.citynode.near", testnetConfig)).toBeNull();
+    expect(gatewayForAccount("chicago.dev.everything.near", testnetConfig)).toBeNull();
   });
   it("returns null when the runtime carries no gateway", () => {
     expect(
-      gatewayForAccount("chicago.citynode.near", { networkId: "mainnet", runtime: undefined }),
+      gatewayForAccount("chicago.dev.everything.near", {
+        networkId: "mainnet",
+        runtime: undefined,
+      }),
     ).toBeNull();
   });
   it("defaults to the browser runtime config", () => {
     vi.stubGlobal("window", {
       __RUNTIME_CONFIG__: {
         env: "production",
-        account: "v1.citynode.near",
+        account: "dev.everything.near",
         networkId: "mainnet",
         assetsUrl: "/",
         apiBase: "/api",
         rpcBase: "/rpc",
         runtime: {
-          accountId: "v1.citynode.near",
-          gatewayId: "citynode.app",
+          accountId: "dev.everything.near",
+          gatewayId: "everything.dev",
           runtimeBasePath: "/",
           title: null,
           description: null,
@@ -155,7 +158,7 @@ describe("gatewayForAccount", () => {
         },
       },
     });
-    expect(gatewayForAccount("chicago.citynode.near")).toBe("citynode.app");
+    expect(gatewayForAccount("chicago.dev.everything.near")).toBe("everything.dev");
     delete (window as Record<string, unknown>).__RUNTIME_CONFIG__;
   });
 });

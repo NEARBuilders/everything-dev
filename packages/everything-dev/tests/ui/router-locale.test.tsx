@@ -24,7 +24,7 @@ const about = createRoute({
 });
 const module = createServerRouterModule({
   defaultRouteTree: root.addChildren([home, about]),
-  locale: { locales: ["en", "es", "fr", "zh"], defaultLocale: "en", cookieName: "citynode_locale" },
+  locale: { locales: ["en", "es", "fr", "zh"], defaultLocale: "en", cookieName: "app_locale" },
 });
 const options = {
   runtimeConfig: {
@@ -50,9 +50,9 @@ async function render(path: string, headers: HeadersInit) {
 describe("request-scoped SSR locale", () => {
   it("renders the requested route and cookie language independently for concurrent requests", async () => {
     const [french, spanish, chinese] = await Promise.all([
-      render("/about", { cookie: "citynode_locale=fr", "accept-language": "es" }),
+      render("/about", { cookie: "app_locale=fr", "accept-language": "es" }),
       render("/", { "accept-language": "es-MX, en;q=0.5" }),
-      render("/about", { cookie: "citynode_locale=zh" }),
+      render("/about", { cookie: "app_locale=zh" }),
     ]);
     expect(french).toContain('<html lang="fr"');
     expect(french).toContain("About");

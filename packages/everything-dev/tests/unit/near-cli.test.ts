@@ -12,10 +12,12 @@ vi.mock("execa", () => ({
 import { ensureNearCli, executeKeychainTransaction } from "../../src/services/auth/near-cli";
 
 const KEYCHAIN_ARGS = {
-  account: "v1.citynode.near",
+  account: "dev.everything.near",
   contract: "dev.everything.near",
   method: "__fastdata_kv",
-  args: { "apps/v1.citynode.near/citynode.app/bos.config.json": '{"account":"v1.citynode.near"}' },
+  args: {
+    "apps/dev.everything.near/everything.dev/bos.config.json": '{"account":"dev.everything.near"}',
+  },
   network: "mainnet" as const,
 };
 

@@ -16,8 +16,8 @@ const loggerMock = vi.hoisted(() => ({
 vi.mock("../../src/utils/logger", () => ({ logger: loggerMock }));
 
 const pointer = {
-  account: "v1.citynode.near",
-  domain: "citynode.app",
+  account: "dev.everything.near",
+  domain: "everything.dev",
   app: {
     ui: {
       development: "local:ui",

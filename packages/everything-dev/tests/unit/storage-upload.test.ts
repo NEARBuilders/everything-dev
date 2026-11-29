@@ -58,8 +58,8 @@ describe("uploadBundle", () => {
     const result = await uploadBundle({
       origin: "https://everything.dev",
       apiKey: "edk_test",
-      account: "v1.citynode.near",
-      gateway: "citynode.app",
+      account: "dev.everything.near",
+      gateway: "everything.dev",
       workspace: "ui",
       files: [{ path: "remoteEntry.js", bytes: new TextEncoder().encode("entry") }],
     });
@@ -69,7 +69,7 @@ describe("uploadBundle", () => {
     expect(headers.get("x-api-key")).toBe("edk_test");
     expect(headers.get("content-type")).toBe("application/json");
     const body = JSON.parse(await new Response(captured!.init.body).text());
-    expect(body.account).toBe("v1.citynode.near");
+    expect(body.account).toBe("dev.everything.near");
     expect(body.files[0].contentBase64).toBe(Buffer.from("entry").toString("base64"));
     expect(result.integrity["remoteEntry.js"]).toBe("sha384-abc");
   });
@@ -87,8 +87,8 @@ describe("uploadBundle", () => {
 
     const result = await uploadBundle({
       origin: "https://everything.dev",
-      account: "v1.citynode.near",
-      gateway: "citynode.app",
+      account: "dev.everything.near",
+      gateway: "everything.dev",
       workspace: "ui",
       files: [{ path: "remoteEntry.js", bytes: new Uint8Array(1) }],
     });
@@ -106,8 +106,8 @@ describe("uploadBundle", () => {
     await expect(
       uploadBundle({
         origin: "https://everything.dev",
-        account: "v1.citynode.near",
-        gateway: "citynode.app",
+        account: "dev.everything.near",
+        gateway: "everything.dev",
         workspace: "ui",
         files: [{ path: "remoteEntry.js", bytes: new Uint8Array(1) }],
       }),
@@ -122,8 +122,8 @@ describe("uploadBundle", () => {
     await expect(
       uploadBundle({
         origin: "https://everything.dev",
-        account: "v1.citynode.near",
-        gateway: "citynode.app",
+        account: "dev.everything.near",
+        gateway: "everything.dev",
         workspace: "ui",
         files: [{ path: "remoteEntry.js", bytes: new Uint8Array(1) }],
       }),
@@ -140,8 +140,8 @@ describe("uploadBundle", () => {
     await expect(
       uploadBundle({
         origin: "https://everything.dev",
-        account: "v1.citynode.near",
-        gateway: "citynode.app",
+        account: "dev.everything.near",
+        gateway: "everything.dev",
         workspace: "ui",
         files: [{ path: "remoteEntry.js", bytes: new Uint8Array(1) }],
       }),
@@ -162,8 +162,8 @@ describe("uploadBundle", () => {
 
     const result = await uploadBundle({
       origin: "https://everything.dev",
-      account: "v1.citynode.near",
-      gateway: "citynode.app",
+      account: "dev.everything.near",
+      gateway: "everything.dev",
       workspace: "ui",
       files: [{ path: "remoteEntry.js", bytes: new Uint8Array(1) }],
     });
@@ -181,8 +181,8 @@ describe("uploadBundle", () => {
     await expect(
       uploadBundle({
         origin: "https://everything.dev",
-        account: "v1.citynode.near",
-        gateway: "citynode.app",
+        account: "dev.everything.near",
+        gateway: "everything.dev",
         workspace: "ui",
         files: [{ path: "remoteEntry.js", bytes: new Uint8Array(1) }],
       }),
@@ -203,8 +203,8 @@ describe("uploadBundle", () => {
 
     const result = await uploadBundle({
       origin: "https://everything.dev",
-      account: "v1.citynode.near",
-      gateway: "citynode.app",
+      account: "dev.everything.near",
+      gateway: "everything.dev",
       workspace: "ui",
       files: [{ path: "remoteEntry.js", bytes: new Uint8Array(1) }],
     });
@@ -226,8 +226,8 @@ describe("uploadBundle", () => {
     await expect(
       uploadBundle({
         origin: "https://everything.dev",
-        account: "v1.citynode.near",
-        gateway: "citynode.app",
+        account: "dev.everything.near",
+        gateway: "everything.dev",
         workspace: "ui",
         files: [{ path: "remoteEntry.js", bytes: new Uint8Array(1) }],
       }),
@@ -249,8 +249,8 @@ describe("uploadBundle", () => {
     await expect(
       uploadBundle({
         origin: "https://everything.dev",
-        account: "v1.citynode.near",
-        gateway: "citynode.app",
+        account: "dev.everything.near",
+        gateway: "everything.dev",
         workspace: "ui",
         files: [{ path: "remoteEntry.js", bytes: new Uint8Array(1) }],
       }),

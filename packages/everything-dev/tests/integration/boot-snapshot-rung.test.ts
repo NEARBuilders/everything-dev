@@ -22,8 +22,8 @@ import { BosConfigSchema } from "../../src/types";
  */
 
 const config = BosConfigSchema.parse({
-  account: "v1.citynode.near",
-  domain: "citynode.app",
+  account: "dev.everything.near",
+  domain: "everything.dev",
   app: {
     host: {
       development: "local:host",
@@ -44,7 +44,7 @@ const config = BosConfigSchema.parse({
 });
 
 const ACCOUNT = "dev.everything.near";
-const GATEWAY = "citynode.app";
+const GATEWAY = "everything.dev";
 const OUTAGE = new Error("connect ECONNREFUSED 127.0.0.1:1 (the registry is down)");
 
 let dir: string;

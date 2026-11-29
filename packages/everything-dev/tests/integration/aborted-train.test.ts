@@ -177,8 +177,8 @@ class MockStorage {
 }
 
 const bosConfig = {
-  account: "v1.citynode.near",
-  domain: "citynode.app",
+  account: "dev.everything.near",
+  domain: "everything.dev",
   cdn: { origin: "https://cdn.example.test" },
   app: {
     host: { development: "local:host", production: "https://cdn.example.test/host/" },
@@ -304,7 +304,7 @@ describe("an aborted deploy train is a no-op (ticket 05)", () => {
     const ui = (publishedPayloads[0] as { app: { ui: Record<string, string> } }).app.ui;
     expect(ui.digest.manifest).toMatch(/^versions\/[0-9a-f]{16}\.json$/);
 
-    const stored = storage.get("v1.citynode.near", "citynode.app", "ui", ui.digest.manifest);
+    const stored = storage.get("dev.everything.near", "everything.dev", "ui", ui.digest.manifest);
     expect(stored).not.toBeNull();
     expect(stored!.sri).toBe(ui.digest.integrity);
   });
@@ -316,7 +316,7 @@ describe("an aborted deploy train is a no-op (ticket 05)", () => {
     const v1Ui = (publishedPayloads[0] as { app: { ui: Record<string, string> } }).app.ui;
     const v1EntryPath = JSON.parse(
       storage
-        .get("v1.citynode.near", "citynode.app", "ui", v1Ui.digest.manifest)!
+        .get("dev.everything.near", "everything.dev", "ui", v1Ui.digest.manifest)!
         .bytes.toString("utf8"),
     ) as { entry: string };
 
@@ -329,10 +329,15 @@ describe("an aborted deploy train is a no-op (ticket 05)", () => {
     // the published pointer is untouched
     expect(publishedPayloads).toHaveLength(1);
     // v1's pinned bytes are byte-identical and SRI-verified on the storage
-    const v1Entry = storage.get("v1.citynode.near", "citynode.app", "ui", v1EntryPath.entry);
+    const v1Entry = storage.get("dev.everything.near", "everything.dev", "ui", v1EntryPath.entry);
     expect(v1Entry!.bytes.toString("utf8")).toBe('console.log("v1 entry");');
     expect(v1Entry!.sri).toBe(sriOf(v1Entry!.bytes));
-    const v1Manifest = storage.get("v1.citynode.near", "citynode.app", "ui", v1Ui.digest.manifest);
+    const v1Manifest = storage.get(
+      "dev.everything.near",
+      "everything.dev",
+      "ui",
+      v1Ui.digest.manifest,
+    );
     expect(v1Manifest!.sri).toBe(v1Ui.digest.integrity);
   });
 
@@ -343,7 +348,7 @@ describe("an aborted deploy train is a no-op (ticket 05)", () => {
     const v1Ui = (publishedPayloads[0] as { app: { ui: Record<string, string> } }).app.ui;
     const v1EntryName = JSON.parse(
       storage
-        .get("v1.citynode.near", "citynode.app", "ui", v1Ui.digest.manifest)!
+        .get("dev.everything.near", "everything.dev", "ui", v1Ui.digest.manifest)!
         .bytes.toString("utf8"),
     ).entry as string;
 
@@ -355,18 +360,23 @@ describe("an aborted deploy train is a no-op (ticket 05)", () => {
     expect(result.error).toContain("fetch failed");
     expect(publishedPayloads).toHaveLength(1);
     // GET serving: v1's pinned entry + manifest still serve their exact bytes
-    const servedEntry = await storage.fetch("v1.citynode.near", "citynode.app", "ui", v1EntryName);
+    const servedEntry = await storage.fetch(
+      "dev.everything.near",
+      "everything.dev",
+      "ui",
+      v1EntryName,
+    );
     expect(servedEntry).toBe('console.log("v1 entry");');
     const servedManifest = await storage.fetch(
-      "v1.citynode.near",
-      "citynode.app",
+      "dev.everything.near",
+      "everything.dev",
       "ui",
       v1Ui.digest.manifest,
     );
     expect(servedManifest).not.toBeNull();
-    expect(storage.get("v1.citynode.near", "citynode.app", "ui", v1Ui.digest.manifest)!.sri).toBe(
-      v1Ui.digest.integrity,
-    );
+    expect(
+      storage.get("dev.everything.near", "everything.dev", "ui", v1Ui.digest.manifest)!.sri,
+    ).toBe(v1Ui.digest.integrity);
   });
 
   it("a completed v2 train switches the pointer atomically; v1 bytes stay servable", async () => {
@@ -376,7 +386,7 @@ describe("an aborted deploy train is a no-op (ticket 05)", () => {
     const v1Ui = (publishedPayloads[0] as { app: { ui: Record<string, string> } }).app.ui;
     const v1EntryName = JSON.parse(
       storage
-        .get("v1.citynode.near", "citynode.app", "ui", v1Ui.digest.manifest)!
+        .get("dev.everything.near", "everything.dev", "ui", v1Ui.digest.manifest)!
         .bytes.toString("utf8"),
     ).entry as string;
 
@@ -389,9 +399,14 @@ describe("an aborted deploy train is a no-op (ticket 05)", () => {
     expect(v2Ui.digest.manifest).not.toBe(v1Ui.digest.manifest);
 
     // retention: v1's hashed entry + version manifest are still exactly v1's bytes
-    const v1Entry = storage.get("v1.citynode.near", "citynode.app", "ui", v1EntryName);
+    const v1Entry = storage.get("dev.everything.near", "everything.dev", "ui", v1EntryName);
     expect(v1Entry!.bytes.toString("utf8")).toBe(v1.entryContent);
-    const v1Manifest = storage.get("v1.citynode.near", "citynode.app", "ui", v1Ui.digest.manifest);
+    const v1Manifest = storage.get(
+      "dev.everything.near",
+      "everything.dev",
+      "ui",
+      v1Ui.digest.manifest,
+    );
     expect(v1Manifest!.bytes.toString("utf8")).toContain("mf-manifest");
     expect(v1Manifest!.sri).toBe(v1Ui.digest.integrity);
   });
@@ -417,7 +432,7 @@ describe("an aborted deploy train is a no-op (ticket 05)", () => {
     const state = JSON.parse(
       readFileSync(join(configDir, ".bos", "deploy-state.json"), "utf8"),
     ) as { apps: Record<string, Record<string, { manifest: string; integrity: string }>> };
-    expect(state.apps["v1.citynode.near/citynode.app"].ui).toEqual({
+    expect(state.apps["dev.everything.near/everything.dev"].ui).toEqual({
       manifest: v1Ui.digest.manifest,
       integrity: v1Ui.digest.integrity,
     });
@@ -430,7 +445,7 @@ describe("an aborted deploy train is a no-op (ticket 05)", () => {
     const v1Ui = (publishedPayloads[0] as { app: { ui: Record<string, string> } }).app.ui;
     const v1Manifest = JSON.parse(
       storage
-        .get("v1.citynode.near", "citynode.app", "ui", v1Ui.digest.manifest)!
+        .get("dev.everything.near", "everything.dev", "ui", v1Ui.digest.manifest)!
         .bytes.toString("utf8"),
     ) as { files: Record<string, string> };
     const batchesAfterFirst = storage.batches.length;
@@ -468,7 +483,7 @@ describe("an aborted deploy train is a no-op (ticket 05)", () => {
     // server-computed SRI, unchanged files carry the previous manifest's SRI
     const v2Manifest = JSON.parse(
       storage
-        .get("v1.citynode.near", "citynode.app", "ui", v2Ui.digest.manifest)!
+        .get("dev.everything.near", "everything.dev", "ui", v2Ui.digest.manifest)!
         .bytes.toString("utf8"),
     ) as { files: Record<string, string> };
     expect(v2Manifest.files[addedPath]).toBe(sriOf("console.log('added');"));
@@ -505,7 +520,7 @@ describe("an aborted deploy train is a no-op (ticket 05)", () => {
       JSON.stringify({
         version: 1,
         apps: {
-          "v1.citynode.near/citynode.app": {
+          "dev.everything.near/everything.dev": {
             ui: {
               manifest: "versions/0000000000000000.json",
               integrity: sriOf("no-such-object"),
@@ -531,8 +546,8 @@ describe("a pipelined folder-form plugin ui upload started mid-build", () => {
   let publishedPayloads: Array<Record<string, unknown>>;
 
   const pluginConfig = {
-    account: "v1.citynode.near",
-    domain: "citynode.app",
+    account: "dev.everything.near",
+    domain: "everything.dev",
     cdn: { origin: "https://cdn.example.test" },
     app: { host: {}, ui: {}, api: {} },
     plugins: {
@@ -661,8 +676,8 @@ describe("a pipelined folder-form plugin ui upload started mid-build", () => {
     ).plugins.auth;
     expect(auth.ui.digest.manifest).toMatch(/^versions\/[0-9a-f]{16}\.json$/);
     const storedManifest = storage.get(
-      "v1.citynode.near",
-      "citynode.app",
+      "dev.everything.near",
+      "everything.dev",
       "auth-ui",
       auth.ui.digest.manifest,
     );

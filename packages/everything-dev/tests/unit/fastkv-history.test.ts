@@ -37,8 +37,8 @@ describe("fetchConfigHistory", () => {
     );
 
     const history = await fetchConfigHistory({
-      accountId: "v1.citynode.near",
-      gatewayId: "citynode.app",
+      accountId: "dev.everything.near",
+      gatewayId: "everything.dev",
     });
 
     expect(history).toHaveLength(2);
@@ -52,15 +52,15 @@ describe("fetchConfigHistory", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     await fetchConfigHistory({
-      accountId: "v1.citynode.near",
-      gatewayId: "citynode.app",
+      accountId: "dev.everything.near",
+      gatewayId: "everything.dev",
       limit: 20,
       registry: "dev.custom.registry",
     });
 
     const [url] = fetchMock.mock.calls[0] as [string];
     expect(url).toBe(
-      "https://kv.main.fastnear.com/v0/history/dev.custom.registry/v1.citynode.near/apps%2Fv1.citynode.near%2Fcitynode.app%2Fbos.config.json?limit=20",
+      "https://kv.main.fastnear.com/v0/history/dev.custom.registry/dev.everything.near/apps%2Fdev.everything.near%2Feverything.dev%2Fbos.config.json?limit=20",
     );
   });
 
@@ -69,8 +69,8 @@ describe("fetchConfigHistory", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     await fetchConfigHistory({
-      accountId: "v1.citynode.near",
-      gatewayId: "citynode.app",
+      accountId: "dev.everything.near",
+      gatewayId: "everything.dev",
       limit: 5000,
     });
 
@@ -85,8 +85,8 @@ describe("fetchConfigHistory", () => {
     );
 
     const history = await fetchConfigHistory({
-      accountId: "v1.citynode.near",
-      gatewayId: "citynode.app",
+      accountId: "dev.everything.near",
+      gatewayId: "everything.dev",
     });
 
     expect(history).toEqual([]);
@@ -103,8 +103,8 @@ describe("fetchConfigHistory", () => {
     );
 
     const history = await fetchConfigHistory({
-      accountId: "v1.citynode.near",
-      gatewayId: "citynode.app",
+      accountId: "dev.everything.near",
+      gatewayId: "everything.dev",
     });
 
     expect(history[0]?.value).toEqual({ account: "a" });
@@ -116,43 +116,43 @@ describe("fetchDeployManifests", () => {
     const fetchMock = vi.fn(async () =>
       historyResponse([
         {
-          key: "apps/v1.citynode.near/citynode.app/deploys/2026-11-12T01-16-17-604Z.json",
+          key: "apps/dev.everything.near/everything.dev/deploys/2026-11-12T01-16-17-604Z.json",
           block_height: 900,
           block_timestamp: "1794446188348446544",
-          value: JSON.stringify({ account: "v1.citynode.near", publishedAt: "b" }),
+          value: JSON.stringify({ account: "dev.everything.near", publishedAt: "b" }),
         },
         {
-          key: "apps/v1.citynode.near/citynode.app/deploys/2026-11-11T23-24-21-688Z.json",
+          key: "apps/dev.everything.near/everything.dev/deploys/2026-11-11T23-24-21-688Z.json",
           block_height: 880,
           block_timestamp: "1794439468723765494",
-          value: JSON.stringify({ account: "v1.citynode.near", publishedAt: "a" }),
+          value: JSON.stringify({ account: "dev.everything.near", publishedAt: "a" }),
         },
       ]),
     );
     vi.stubGlobal("fetch", fetchMock);
 
     const entries = await fetchDeployManifests({
-      accountId: "v1.citynode.near",
-      gatewayId: "citynode.app",
+      accountId: "dev.everything.near",
+      gatewayId: "everything.dev",
       limit: 20,
     });
 
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe(
-      "https://kv.main.fastnear.com/v0/history/dev.everything.near/v1.citynode.near",
+      "https://kv.main.fastnear.com/v0/history/dev.everything.near/dev.everything.near",
     );
     const body = JSON.parse(init?.body as string) as {
       key_prefix: string;
       asc: boolean;
       limit: number;
     };
-    expect(body.key_prefix).toBe("apps/v1.citynode.near/citynode.app/deploys/");
+    expect(body.key_prefix).toBe("apps/dev.everything.near/everything.dev/deploys/");
     expect(body.asc).toBe(false);
     expect(body.limit).toBe(20);
 
     expect(entries).toHaveLength(2);
     expect(entries[0]?.key).toBe(
-      "apps/v1.citynode.near/citynode.app/deploys/2026-11-12T01-16-17-604Z.json",
+      "apps/dev.everything.near/everything.dev/deploys/2026-11-12T01-16-17-604Z.json",
     );
     expect(entries[0]?.blockHeight).toBe(900);
     expect(entries[1]?.blockHeight).toBe(880);

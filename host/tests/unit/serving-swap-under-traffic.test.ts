@@ -121,8 +121,8 @@ const assetBaseUrl = "http://cdn.invalid";
 const genConfig = (gen: number): RuntimeConfig =>
   ({
     env: "production",
-    account: "v1.citynode.near",
-    domain: "citynode.app",
+    account: "dev.everything.near",
+    domain: "everything.dev",
     networkId: "mainnet",
     host: {
       name: "host",
@@ -151,8 +151,8 @@ const genConfig = (gen: number): RuntimeConfig =>
   }) as unknown as RuntimeConfig;
 
 const publishedPointer = {
-  account: "v1.citynode.near",
-  domain: "citynode.app",
+  account: "dev.everything.near",
+  domain: "everything.dev",
   app: {
     host: { development: "local:host" },
     api: { development: "local:api" },
@@ -275,8 +275,8 @@ describe("swap under traffic (C7: shadow-flip, ESM disposal, leak measurement)",
           } as never,
         });
 
-        const request = new Request("https://citynode.app/", {
-          headers: { host: "citynode.app" },
+        const request = new Request("https://everything.dev/", {
+          headers: { host: "everything.dev" },
         });
         const ctx = { session: null, user: null, pluginContext: {} } as never;
         const doRequest = () => render(request, ctx).then((r) => r.text());

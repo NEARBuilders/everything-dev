@@ -399,11 +399,11 @@ describe("child-owned block protocol (#538)", () => {
       'import "dotenv/config";',
       "export const x = {",
       "  // child-owned-start",
-      '  variables: { domain: "citynode.app" },',
+      '  variables: { domain: "everything.dev" },',
       "  // child-owned-end",
       "};",
     ].join("\n");
-    expect(extractChildOwnedBlock(local)).toBe('variables: { domain: "citynode.app" },');
+    expect(extractChildOwnedBlock(local)).toBe('variables: { domain: "everything.dev" },');
 
     const template = [
       "/* template */",
@@ -412,8 +412,8 @@ describe("child-owned block protocol (#538)", () => {
       "  // child-owned-end",
       "/* end */",
     ].join("\n");
-    const spliced = spliceChildOwnedBlock(template, 'variables: { domain: "citynode.app" },');
-    expect(spliced).toContain('variables: { domain: "citynode.app" },');
+    const spliced = spliceChildOwnedBlock(template, 'variables: { domain: "everything.dev" },');
+    expect(spliced).toContain('variables: { domain: "everything.dev" },');
     expect(spliced).toContain("/* template */");
     expect(spliced).not.toContain("variables: {}");
   });
@@ -436,10 +436,10 @@ describe("child-owned block protocol (#538)", () => {
       "  // child-owned-end",
       "/* end */",
     ].join("\n");
-    const childBlock = 'variables: { domain: "citynode.app" },';
+    const childBlock = 'variables: { domain: "everything.dev" },';
     const spliced = spliceChildOwnedBlock(template, childBlock);
     expect(spliced).toBe(
-      '/* template */\n  // child-owned-start\n  variables: { domain: "citynode.app" },\n  // child-owned-end\n/* end */',
+      '/* template */\n  // child-owned-start\n  variables: { domain: "everything.dev" },\n  // child-owned-end\n/* end */',
     );
     // the spliced file is the fixed point: extracting from it reproduces the span
     expect(extractChildOwnedBlock(spliced)).toBe(childBlock);
@@ -451,7 +451,7 @@ describe("child-owned block protocol (#538)", () => {
       "export default {",
       "  config: {",
       "    variables: {",
-      '      domain: "citynode.app",',
+      '      domain: "everything.dev",',
       "      nested: { a: 1 },",
       "    },",
       '    secrets: { K: "v" },',
@@ -459,6 +459,6 @@ describe("child-owned block protocol (#538)", () => {
       "};",
     ].join("\n");
     const block = extractChildOwnedBlock(local);
-    expect(block).toBe('variables: {\n  domain: "citynode.app",\n  nested: { a: 1 },\n},');
+    expect(block).toBe('variables: {\n  domain: "everything.dev",\n  nested: { a: 1 },\n},');
   });
 });
