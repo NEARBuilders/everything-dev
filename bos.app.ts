@@ -1,8 +1,7 @@
 import { API, App, Plugin, UI } from "everything-dev/descriptor";
 
 /**
- * The everything.dev runtime — the framework's own app. This repo hosts it
- * until the fork merges upstream; citynode.app extends it (bos.citynode.app.ts).
+ * The everything.dev runtime — the framework's own app.
  * Authored fields only — production URLs and integrity are pipeline state.
  * Workspace secret lists are declared by the deploying runtime (the child
  * overrides own its secret surface); the base declares composition.

@@ -244,14 +244,14 @@ _Avoid_: trust chain (implies transitive trust — nothing is inherited; each ho
 
 **Attestation**:
 One identity-bytes-digest claim at a layer edge of the spine — these bytes, at this layer, hash to this digest, per this identity. The walker reports each leg separately; an attestation fails loud and named, never degrades to a warning.
-_Avoid_: signature (reserved for the cryptographic kind — the manifest attribution, ADR 0056)
+_Avoid_: signature (reserved for the cryptographic kind — the manifest attribution, ADR 0057)
 
 **`Verified<T>`**:
 A branded artifact that has passed the Verifier engine — bytes whose digest matched the pin at fetch time, a parsed document whose SRI verified. Consumers take `Verified<T>` and unverified bytes don't flow: the type is the gate, `mark` is the only door, and every production fetch path goes through the engine.
 _Avoid_: checked value, SRI'd value (informal — the brand is the term)
 
 **Attribution**:
-The cryptographic "published by the runtime's identity" property signatures add on top of integrity (ADR 0056): the deploy train signs each slot's version manifest with the existing publish identity, and the verifying key record publishes inside the on-chain config — so the record inherits chain authenticity and rotation is a config publish, never a silent key swap.
+The cryptographic "published by the runtime's identity" property signatures add on top of integrity (ADR 0057): the deploy train signs each slot's version manifest with the existing publish identity, and the verifying key record publishes inside the on-chain config — so the record inherits chain authenticity and rotation is a config publish, never a silent key swap.
 _Avoid_: authentication of bytes (overloaded — sessions authenticate, bytes are attributed), trust (the property exists so you don't need it)
 
 **Drift**:
@@ -283,3 +283,15 @@ _Avoid_: extends (that composes the targeted entry — merging, UI adoption, pin
 **Call-only proxy endpoint**:
 The attachment's `proxy` value — the live app origin whose `/api/rpc` serves the plugin's traffic. The host forwards `/api/rpc/{key}/*` to it with the declared secret as `x-api-key` (server-side only), through the same dispatch seam as composed-plugin routers; readiness probes its rpc ping, because a manifest-200 from the artifact CDN says nothing about whether the API serves.
 _Avoid_: contract origin (the CDN serving types — the other locator), reverse proxy (uncharged term)
+
+## App composition
+The entries a runtime composes at the app level — beside `host`/`ui`/`api`: today exactly one plugin, `auth` (sign-in, orgs, API keys). App-level composition flows to extending runtimes through the ordinary app-section inheritance and is omittable explicitly (`auth: null` — ADR 0057). Placement is the taxonomy: app-level = platform plumbing; the `plugins` map = declared usage.
+_Avoid_: core plugin (there is no marker flag — placement is the taxonomy), default plugin (the declared default is an empty `plugins` map)
+
+## Declared composition
+The authored `plugins` map of a runtime — the explicit list of plugins it composes. Under ADR 0057 it never merges across `extends`: the declaring runtime's map is its composition. Authored by `bos init` per starter level, editable by `bos plugin add/remove` (ADR 0058), preserved verbatim by the upgrade migration. The resolved config and runtime map are the inspection surface for what a composition actually loads.
+_Avoid_: inheritance (declared plugins never inherit), denylist (composition is explicit, not a list of banned things)
+
+## Capability recipe
+A one-command onboarding flow that wraps plugin composition with the authored-surface affordance, secrets printout, and intent skill a capability needs (ADR 0058): `auth` (plugin + sign-in affordance + env), `i18n` (lingui catalogs + selector — a ui primitive, not a plugin), `docs` (plugin + content-source reminder). Recipes run non-interactively by default and print machine-parsable deltas.
+_Avoid_: plugin add (the raw command a recipe wraps), template (recipes write authored surface only, never framework-owned files)

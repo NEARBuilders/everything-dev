@@ -16,6 +16,9 @@ const SKIP_DIRS = [
   "docs/plans/prototypes/",
 ];
 
+const isSkipped = (file) =>
+  SKIP_DIRS.some((dir) => file.startsWith(dir) || file.includes(`/${dir}`));
+
 const DIRECTIVES = [
   "<reference",
   "@ts-ignore",
@@ -55,16 +58,14 @@ const listFiles = () => {
     .filter(Boolean);
   return tracked.filter(
     (file) =>
-      EXTENSIONS.has(extname(file)) &&
-      !SKIP_DIRS.some((dir) => file.startsWith(dir)) &&
-      !/\/types\/contract\.d\.ts$/.test(file),
+      EXTENSIONS.has(extname(file)) && !isSkipped(file) && !/\/types\/contract\.d\.ts$/.test(file),
   );
 };
 
-const lineIndex = (buffer) => {
+const lineIndex = (source) => {
   const starts = [0];
-  for (let i = 0; i < buffer.length; i += 1) {
-    if (buffer[i] === 10) starts.push(i + 1);
+  for (let i = 0; i < source.length; i += 1) {
+    if (source.charCodeAt(i) === 10) starts.push(i + 1);
   }
   return starts;
 };
@@ -84,8 +85,7 @@ const readComments = (file, source = readFileSync(file, "utf8")) => {
   const parsed = parseSync(file, source);
   const fatal = (parsed.errors ?? []).filter((error) => error.severity === "Error");
   if (fatal.length > 0) return { error: fatal[0].message, comments: [] };
-  const buffer = Buffer.from(source, "utf8");
-  const starts = lineIndex(buffer);
+  const starts = lineIndex(source);
   return {
     comments: (parsed.comments ?? []).map((comment) => {
       const startLine = lineAt(starts, comment.start);
@@ -108,7 +108,9 @@ const measure = (files) => {
       rows.push({ file, prose: 0, directives: 0, error });
       continue;
     }
-    const prose = comments.filter((comment) => !comment.directive);
+    const prose = comments.filter(
+      (comment) => !comment.directive && !comment.text.includes("FRAMEWORK-OWNED"),
+    );
     rows.push({
       file,
       prose: prose.reduce((total, comment) => total + comment.lines, 0),

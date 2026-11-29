@@ -96,6 +96,30 @@ describe("GET /.well-known/version build identity (#537)", () => {
     });
   });
 
+  it("reports a boot identity that differs per server instance", async () => {
+    await withUpstream(async (upstreamUrl) => {
+      host = runServer({ config: config(upstreamUrl) });
+      await host.ready;
+      const first = (await (await fetch(`${origin}/.well-known/version`)).json()) as {
+        bootId: string;
+        startedAt: number;
+      };
+      expect(first.bootId).toMatch(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+      );
+      expect(first.startedAt).toBeLessThanOrEqual(Date.now());
+      expect(first.startedAt).toBeGreaterThan(Date.now() - 60_000);
+
+      await host.shutdown();
+      host = runServer({ config: config(upstreamUrl) });
+      await host.ready;
+      const second = (await (await fetch(`${origin}/.well-known/version`)).json()) as {
+        bootId: string;
+      };
+      expect(second.bootId).not.toBe(first.bootId);
+    });
+  });
+
   it("serves the injected platform manifest as the build object", async () => {
     await withUpstream(async (upstreamUrl) => {
       host = runServer({ config: config(upstreamUrl), platform: PLATFORM });

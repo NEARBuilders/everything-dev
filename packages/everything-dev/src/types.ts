@@ -508,7 +508,7 @@ export const BosConfigSchema = z.object({
     host: HostConfigSchema,
     ui: UiConfigSchema,
     api: ApiPluginConfigSchema,
-    auth: ComposableAppEntrySchema.optional(),
+    auth: ComposableAppEntrySchema.nullable().optional(),
   }),
 });
 export type BosConfig = z.infer<typeof BosConfigSchema>;

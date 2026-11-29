@@ -462,14 +462,14 @@ describe("mergeBosConfigWithExtends laws", () => {
     expect(fc.assert(prop, { numRuns: 100, seed: PROPERTY_SEED })).toBeUndefined();
   });
 
-  it("plugins: child without plugins inherits the parent list verbatim", () => {
+  it("plugins: child without a plugins map composes nothing — declared maps never inherit", () => {
     const prop = fc.property(
       fc.dictionary(WORD, jsonValue, { minKeys: 1, maxKeys: 4 }),
       fc.record({ account: WORD }),
       (parentPlugins, childRest) => {
         const parent = { plugins: parentPlugins };
         const merged = mergeExtends(parent, childRest);
-        return canon((merged as Record<string, Json>).plugins) === canon(parentPlugins);
+        return (merged as Record<string, Json>).plugins === undefined;
       },
     );
     expect(fc.assert(prop, { numRuns: 100, seed: PROPERTY_SEED })).toBeUndefined();

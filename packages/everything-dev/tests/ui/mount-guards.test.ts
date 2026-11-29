@@ -99,7 +99,7 @@ describe("mount guards wired through the composition shim", () => {
     expect(redirect?.href).toBe("/login#banned");
   });
 
-  it("guards the admin mount with requireAdmin — non-admins to /dashboard, admins through", async () => {
+  it("guards the admin mount with requireAdmin — non-admins home, admins through", async () => {
     const beforeLoad = await mountBeforeLoad("admin");
     const member = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     member.setQueryData(sessionQueryKey, sessionOf({ id: "user-1", role: "user" }));
@@ -107,7 +107,7 @@ describe("mount guards wired through the composition shim", () => {
       context: { queryClient: member, authClient: authClientOf(null) },
       location: { href: "/admin" },
     });
-    expect(redirect?.to).toBe("/dashboard");
+    expect(redirect?.href).toBe("/");
 
     const admin = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     admin.setQueryData(sessionQueryKey, sessionOf({ id: "user-1", role: "admin" }));

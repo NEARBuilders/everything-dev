@@ -87,6 +87,7 @@ export function resolveDocHref(href: string, file: string, context: DocLinkConte
 export function dedupeLeadingTitle(raw: string, title: string): string {
   const match = /^\s*#\s+(.+?)\s*\r?\n/.exec(raw);
   if (!match) return raw;
-  if (match[1]?.trim() !== title.trim()) return raw;
+  const lead = match[1]?.trim().toLowerCase();
+  if (lead !== title.trim().toLowerCase()) return raw;
   return raw.slice(match[0].length);
 }

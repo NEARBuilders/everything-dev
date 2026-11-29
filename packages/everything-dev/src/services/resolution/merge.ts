@@ -103,13 +103,24 @@ export function resolveExtendsRef(
 export function mergeBosConfigWithExtends(
   parent: BosConfigInput,
   child: BosConfigInput,
+  opts?: { pluginsInherit?: "never" | "patch" },
 ): BosConfigInput {
+  const patchPlugins = opts?.pluginsInherit === "patch";
+  const omitAppAuth =
+    isPlainObject(child.app) && (child.app as Record<string, unknown>).auth === null;
   const merged = bosConfigMerger(child, parent) as BosConfigInput;
 
   if (child.plugins !== undefined && isPlainObject(child.plugins)) {
     (merged as Record<string, unknown>).plugins = cleanNullSentinels(
       child.plugins as Record<string, unknown>,
     );
+  } else if (!patchPlugins) {
+    delete (merged as Record<string, unknown>).plugins;
+  }
+
+  const mergedApp = (merged as Record<string, unknown>).app;
+  if (omitAppAuth && isPlainObject(mergedApp)) {
+    delete (mergedApp as Record<string, unknown>).auth;
   }
 
   const mergedRecord = merged as Record<string, unknown>;

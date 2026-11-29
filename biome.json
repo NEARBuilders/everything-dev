@@ -51,6 +51,7 @@
     "includes": [
       "**",
       "!!repos",
+      "!!apps/ejlbraem.com",
       "!!**/ui/src/routeTree.gen.ts",
       "!!**/plugins/**/types/**/*.d.ts",
       "!!**/env.d.ts",

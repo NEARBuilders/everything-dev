@@ -21,11 +21,12 @@ import { phase, stepFail, stepOk } from "./output";
 import { deriveImageRefFromPlatformManifest } from "./platform-manifest";
 import {
   PROMOTE_PROBE_BUDGET_MS,
-  PROMOTE_PROBE_INTERVAL_MS,
+  PROMOTE_PROBE_CONFIRM_BUDGET_MS,
   type RuntimeStateSample,
   sampleRuntimeState,
   waitForPromotion,
 } from "./promote-probe";
+import { type RailwayDeploymentWatch, waitForRailwayDeployment } from "./railway-deployment";
 import { rollbackToPreviousSnapshot } from "./rollback-flow";
 import { runSmoke } from "./smoke";
 
@@ -361,6 +362,7 @@ export interface PostPublishLegsDeps {
   rollbackToPreviousSnapshot: typeof rollbackToPreviousSnapshot;
   sampleRuntimeState: typeof sampleRuntimeState;
   waitForPromotion: typeof waitForPromotion;
+  waitForRailwayDeployment?: typeof waitForRailwayDeployment;
 }
 
 export const realPostPublishLegsDeps: PostPublishLegsDeps = {
@@ -373,6 +375,22 @@ export const realPostPublishLegsDeps: PostPublishLegsDeps = {
   rollbackToPreviousSnapshot,
   sampleRuntimeState,
   waitForPromotion,
+  waitForRailwayDeployment,
+};
+
+const watchRailwayDeployment = async (
+  deps: PostPublishLegsDeps,
+  input: { service: string; configDir: string; notBefore: number },
+): Promise<RailwayDeploymentWatch | undefined> => {
+  if (!deps.waitForRailwayDeployment) return undefined;
+  try {
+    return await deps.waitForRailwayDeployment({
+      ...input,
+      budgetMs: PROMOTE_PROBE_BUDGET_MS - PROMOTE_PROBE_CONFIRM_BUDGET_MS,
+    });
+  } catch {
+    return undefined;
+  }
 };
 
 export async function runPostPublishLegs(
@@ -679,17 +697,51 @@ export async function runPostPublishLegs(
           before = undefined;
         }
       }
+      const redeployedAt = Date.now();
       await deps.deployImageToRailway({
         service: railwayStep.service,
         configDir: input.sessionRoot,
       });
       if (probeBaseUrl && input.publishedPointerDigest) {
+        const deployment = await watchRailwayDeployment(deps, {
+          service: railwayStep.service,
+          configDir: input.sessionRoot,
+          notBefore: redeployedAt,
+        });
+        if (deployment?.status === "failed") {
+          const detail =
+            `Railway deployment ${deployment.deployment.id} ended ${deployment.deployment.status} — ` +
+            `the previous deployment keeps serving. Read the deployment log in the Railway dashboard ` +
+            `for service "${railwayStep.service}".`;
+          legs.railway = { status: "failed", detail };
+          console.log(colors.yellow(`  ${detail}`));
+          return { legs, image, imageDigest, service, failure: `Config published but ${detail}` };
+        }
+        if (deployment?.status === "success") {
+          console.log(
+            colors.green(
+              `  Railway deployment ${deployment.deployment.id} is live — confirming the serving runtime`,
+            ),
+          );
+        } else if (deployment?.status === "unknown") {
+          console.log(
+            colors.dim(
+              `  Railway deployment status unavailable (${deployment.detail}) — confirming from the serving runtime`,
+            ),
+          );
+        }
         const poll = await deps.waitForPromotion({
           baseUrl: probeBaseUrl,
           expectedPointerDigest: input.publishedPointerDigest,
           before,
-          budgetMs: PROMOTE_PROBE_BUDGET_MS,
-          intervalMs: PROMOTE_PROBE_INTERVAL_MS,
+          windowStart: redeployedAt,
+          budgetMs:
+            deployment?.status === "success"
+              ? PROMOTE_PROBE_CONFIRM_BUDGET_MS
+              : Math.max(
+                  PROMOTE_PROBE_CONFIRM_BUDGET_MS,
+                  redeployedAt + PROMOTE_PROBE_BUDGET_MS - Date.now(),
+                ),
         });
         if (!poll.verified) {
           const detail =
