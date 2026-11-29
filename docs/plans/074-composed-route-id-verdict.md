@@ -1,9 +1,9 @@
-# 073 — Composed route ID verdict: #684 reproduces at the current router versions
+# 074 — Composed route ID verdict: #684 reproduces at the current router versions
 
 Written 2026-11-29. This is the verdict record for plan 070 ("Regression-test composed
 route hooks and settle #684") against issue
-[#684](https://github.com/NEARBuilders/everything-dev/issues/684). The regression test
-reproduces the reported failure, so no composition change was made and no fix is claimed
+[#684](https://github.com/NEARBuilders/everything-dev/issues/684). The regression tests
+reproduce the reported failure, so no composition change was made and no fix is claimed
 here — the architecture verdict is deliberately left to the operator.
 
 ## Verdict: B — the regression fails
@@ -12,23 +12,37 @@ A child route composed under a mount throws the reported invariant when its comp
 calls a from-bound hook with the authored (file-based) route ID. The failure is
 reproduced with the real `constructTree` composition shim and a real rendered router;
 see `packages/everything-dev/tests/ui/composed-route-hooks.test.tsx` on branch
-`test/composed-route-hooks-684` (the test is preserved failing, by design of plan 070).
+`test/composed-route-hooks-684` (the tests are preserved failing, by design of plan 070).
+Each from-bound hook has its own failing test — one component calling only
+`useLoaderData({ from: ... })`, one calling only `useParams({ from: ... })` — so the
+stack below is direct evidence for each hook, not inference from a shared component.
 
-## The exact hook error
+## The exact hook errors
+
+`useLoaderData({ from: ... })` throws:
 
 ```
 Error: Invariant failed: Could not find an active match from "/_authenticated/profile/$accountId"
     at useMatch (node_modules/@tanstack/react-router/dist/esm/useMatch.js:42:52)
     at useLoaderData (node_modules/@tanstack/react-router/dist/esm/useLoaderData.js:15:9)
-    at ProfilePage (packages/everything-dev/tests/ui/composed-route-hooks.test.tsx:22:16)
+    at LoaderDataPage (packages/everything-dev/tests/ui/composed-route-hooks.test.tsx:22:16)
 ```
 
-`useLoaderData({ from: ... })` throws; `useParams({ from: ... })` resolves through the
-same `useMatch` path and would throw identically.
+`useParams({ from: ... })` throws the same invariant through the same `useMatch` path:
+
+```
+Error: Invariant failed: Could not find an active match from "/_authenticated/profile/$accountId"
+    at useMatch (node_modules/@tanstack/react-router/dist/esm/useMatch.js:42:52)
+    at useParams (node_modules/@tanstack/react-router/dist/esm/useParams.js:16:9)
+    at ParamsPage (packages/everything-dev/tests/ui/composed-route-hooks.test.tsx:32:18)
+```
 
 ## Active match route IDs
 
-`router.state.matches.map((match) => match.routeId)` at the moment of failure:
+`router.state.matches.map((match) => match.routeId)` at the moment of failure — identical
+for both hooks, logged by each test's failing path as
+`composed-route-hooks useLoaderData active match ids` /
+`composed-route-hooks useParams active match ids`:
 
 ```
 ["__root__", "/__mount_authenticated", "/__mount_authenticated/profile/$accountId"]
@@ -68,18 +82,19 @@ commit `833afb3d`.
   `_authenticated` layout declaring the `authenticated` mount, and a child
   `_authenticated/profile/$accountId` with `parentId` and a `routeConfigLoaders` entry
   returning `{ loader, component }` — the same bundle shape the generated
-  `routeConfig` modules produce.
-- The test renders `RouterProvider` with `createRouter` +
-  `createMemoryHistory({ initialEntries: ["/profile/user-1"] })` under React 19 `act`
-  (jsdom). The router actually loads: the mount guard runs, the profile loader runs, and
+  `routeConfig` modules produce. A shared `renderComposedProfile` helper builds this
+  composed tree, creates the memory-history router, and renders `RouterProvider` under
+  React 19 `act` (jsdom) for both tests; each test passes its own component
+  (`LoaderDataPage` or `ParamsPage`) so the hooks are exercised independently.
+- The router actually loads: the mount guard runs, the profile loader runs, and
   the active match chain above is the loaded match state.
 
 ## What was deliberately not done
 
 Per plan 070's Verdict B contract: `constructTree`, routeConfig generation, generated
 types, the router catalog, and all composition code are unchanged. No nearest-match hook
-rewriting, route-ID aliasing, or generated-hook patching was attempted. The failing test
-is preserved on the branch as the current-version guard for #684.
+rewriting, route-ID aliasing, or generated-hook patching was attempted. The failing tests
+are preserved on the branch as the current-version guard for #684.
 
 ## Reproduction
 
@@ -88,5 +103,6 @@ cd packages/everything-dev
 ../../node_modules/.bin/vitest run tests/ui/composed-route-hooks.test.tsx
 ```
 
-Expected: 1 failing test with the invariant above and the active match IDs logged as
-`composed-route-hooks active match ids: [...]`.
+Expected: 2 failing tests with the invariants above — one failing on the
+`useLoaderData` stack, one on the `useParams` stack — and each failing path logging the
+active match IDs as `composed-route-hooks <hook> active match ids: [...]`.
