@@ -5,7 +5,7 @@ import type { BootMode } from "../../services/boot/types";
 import { type ProgressEvent, pluginEvents } from "../../services/dev/progress";
 import type { DevSessionData } from "../../services/dev/session";
 import { exitCodeFor } from "../exit-codes";
-import { clearSpinnerStopLine, printStartSummary } from "../render/dev";
+import { clearSpinnerStopLine, printStartSummary, printTimingSummary } from "../render/dev";
 import type { CommandContext } from "./context";
 
 const _runWithProgress = async <T>(
@@ -76,6 +76,7 @@ export const runDev = async (ctx: CommandContext): Promise<void> => {
 
   devSpinner.stop();
   clearSpinnerStopLine();
+  printTimingSummary(result.timings);
 
   const session = result.session;
   void outdatedWarning;

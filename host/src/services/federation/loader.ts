@@ -12,7 +12,6 @@ import {
 import type { RouterModule } from "../../types";
 import type { RuntimeConfig } from "../config";
 import { ExposeModuleMissing, FederationError } from "../errors";
-import { enforceCacheLimit } from "../ttl-cache";
 import { CompositionRuntime, type CompositionSession } from "./instance";
 
 const EXPOSE_CACHE_TTL = "5 minutes";
@@ -241,7 +240,11 @@ const rememberLoad = (
   // pinned forever (#974).
   params.delete(cacheKey);
   params.set(cacheKey, load);
-  enforceCacheLimit(params, capacity);
+  while (params.size > capacity) {
+    const oldestKey = params.keys().next().value;
+    if (oldestKey === undefined) break;
+    params.delete(oldestKey);
+  }
 };
 
 /**
@@ -249,8 +252,7 @@ const rememberLoad = (
  * init, retry-bounded load, unwrap per the expose's contract. The session's
  * instance already carries this remote at this entry — reconciliation
  * happened when the compose opened its session.
- */
-const loadExposeLookup = <T>(
+ */ const loadExposeLookup = <T>(
   runtime: CompositionRuntime["Service"],
   cached: CachedLoad,
 ): Effect.Effect<T, FederationError> =>

@@ -91,4 +91,32 @@ describe("composeSpawnEnv", () => {
     expect(env.PORT).toBeUndefined();
     expect(env.CORS_ORIGIN).toBe("http://localhost:3000");
   });
+
+  describe("NODE_ENV session default (plan 059)", () => {
+    it("dev session: NODE_ENV=development when the shell tier omits it", () => {
+      const env = composeSpawnEnv({}, {}, 3001, {}, "development");
+
+      expect(env.NODE_ENV).toBe("development");
+    });
+
+    it("shell-exported NODE_ENV wins over the session default (CI/regression pin)", () => {
+      const env = composeSpawnEnv(
+        { NODE_ENV: "production" },
+        {},
+        3001,
+        { NODE_ENV: "test" },
+        "development",
+      );
+
+      expect(env.NODE_ENV).toBe("test");
+    });
+
+    it("no session default: ambient NODE_ENV passes through untouched (start/deploy path)", () => {
+      const withAmbient = composeSpawnEnv({ NODE_ENV: "production" }, {}, 3001, {});
+      const unset = composeSpawnEnv({}, {}, 3001, {});
+
+      expect(withAmbient.NODE_ENV).toBe("production");
+      expect(unset.NODE_ENV).toBeUndefined();
+    });
+  });
 });
