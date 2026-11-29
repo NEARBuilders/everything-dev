@@ -318,11 +318,11 @@ catalogs:
       specifier: 4.1.4
       version: 4.1.4
     every-plugin:
-      specifier: ^3.0.0-rc.18
-      version: ^3.0.0-rc.18
+      specifier: ^3.0.0-rc.19
+      version: ^3.0.0-rc.19
     everything-dev:
-      specifier: ^2.0.0-rc.46
-      version: ^2.0.0-rc.46
+      specifier: ^2.0.0-rc.47
+      version: ^2.0.0-rc.47
     near-kit:
       specifier: ^0.20.2
       version: 0.20.2
