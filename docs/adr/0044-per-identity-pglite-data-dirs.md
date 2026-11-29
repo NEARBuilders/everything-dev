@@ -70,9 +70,12 @@ Two adjacent sharp edges:
   legacy-pin matching and repair; drivers must use
   `pgliteDefaultUrlForSlug`. The per-identity default is runtime resolution,
   so an explicit `.env` pin still wins.
-- Cross-process sharing of one dir still relies on pglite's own file locking
-  (tools vs a running dev stack). The guard is process-local by design; this
-  ADR does not change the cross-process story.
+- Cross-process sharing of one dir has **no lock**: pglite takes no cross-process
+  file lock on the Node filesystem (upstream electric-sql/pglite#1106; the fix
+  PR is still unmerged). The guard is process-local by design — a second process
+  opening a live dir corrupts it rather than queueing. Our mitigations are the
+  driver's in-process registry, the dev preflight, and the PID registry; an
+  in-driver cross-process lockfile is the tracked follow-up (#1071).
 - Tier-3 — one shared PGlite instance per dir with schema-qualified
   namespaces — remains the future direction if shared-dir topology on pglite
   is ever wanted: today's driver does session-level `SET search_path`, which

@@ -49,8 +49,10 @@ share a file.
 **One directory, one instance.** PGlite keeps a private buffer cache and does not
 coordinate across instances; two instances on one directory corrupt it silently. The
 driver refuses a second open, and `bos dev` preflight refuses any setup where two
-services resolve to the same directory. Cross-process access, such as a tool reading
-while a dev stack runs, queues on PGlite's own file lock.
+services resolve to the same directory. Cross-process access has no lock at all —
+PGlite takes none on the Node filesystem, so a tool opening a live dir corrupts it
+instead of queueing: stop the stack (`bos kill`) before pointing tools at its data
+dirs.
 ([ADR 0038](../adr/0038-pglite-only-local-db.md),
 [ADR 0044](../adr/0044-per-identity-pglite-data-dirs.md))
 
