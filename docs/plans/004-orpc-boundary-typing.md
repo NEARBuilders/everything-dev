@@ -17,14 +17,14 @@
 - **Priority**: P1
 - **Effort**: M
 - **Risk**: MED
-- **Depends on**: done/001-buildscoped-helper.md (same files; land 001 first)
+- **Depends on**: none outstanding — the landed buildScoped helper (`packages/every-plugin/src/effect-helpers.ts`, see `docs/agents/effect-patterns.md`; the former done/001) touched the same files and landed first
 - **Category**: tech-debt / type-safety
 - **Planned at**: commit `c9ca44e1`, 2026-09-15
-- **Re-based** (2026-11-28, verified at `01454f9f`): Step 4's shape exists — `createPlugin.withPlugins<PluginsClient>()` threads the plugin-client types. Of the excerpt sites, `packages/every-plugin/src/orpc.ts`, `api/src/lib/auth.ts` and `every-plugin/src/build/rspack/dev-server-middleware.ts` are gone, and `plugin.ts` / `plugin.service.ts` carry no `as any` / `as unknown as` casts any more. The chain now lives in the host: `host/src/routes/api.ts:52,173,316,330,336` (`RPCHandler`, `OpenAPIHandler` and `openApiGenerator.generate` all take `apiRouter as any`), `host/src/services/mcp.ts:129,145,146,165`, and one config cast at `host/src/services/plugins.ts:714`. Re-target Steps 1/3 at those sites.
+- **Re-based** (2026-11-28, verified at `01454f9f`): Step 4's shape exists — `createPlugin.withPlugins<PluginsClient>()` threads the plugin-client types. Of the excerpt sites, `packages/every-plugin/src/orpc.ts`, `api/src/lib/auth.ts` and `every-plugin/src/build/rspack/dev-server-middleware.ts` are gone, and `packages/every-plugin/src/plugin.ts` still carries four `any`-typed casts — `Layer.empty as unknown as Layer.Layer<any, …>` at `:191`, `builder as any` at `:205`, `CreatedPlugin as unknown as {…}` at `:209` and `config as any` at `:248` (plus typed `as TRequestContext`/`as P` assertions at `:174`, `:194`, `:224`, `:228`). `runtime/services/plugin.service.ts` has no casts but keeps `config: any` (`:35`), and `runtime/index.ts` keeps `createClient as any` (`:203`) and `config: any` (`:265`). The rest of the chain lives in the host: `host/src/routes/api.ts:52,173,316,330,336` (`RPCHandler`, `OpenAPIHandler` and `openApiGenerator.generate` all take `apiRouter as any`), `host/src/services/mcp.ts:129,145,146,165`, and one config cast at `host/src/services/plugins.ts:714`. Re-target Steps 1/3 at those sites.
 
 ## Why this matters
 
-The framework's headline promise is inferred, end-to-end types from plugin contract to host handler. Today the single most load-bearing path — where a plugin's contract becomes a router — is fully untyped: four consecutive `as any` casts in `every-plugin/src/plugin.ts:188-192`, propagating to `runtime/index.ts` and then to **six** more `as any` casts in `host/src/routes/api.ts` and three in `host/src/services/mcp.ts`. On top of that, `PluginServiceShape.initializePlugin` discards its typed config as `config: any` (the fully typed version exists one layer down in the loader), and `api/src/index.ts:68-97` hand-maintains a 30-line inline type duplicating the template plugin's contract because the typed `withPlugins` surface was not trusted at point of use. On beta-pinned oRPC (`2.0.0-beta.35`), any decorator/router typing change surfaces as production Module Federation breakage instead of a compile error — and the dead `__mfInstance` bug (plan 003) is a direct example of what these casts hide.
+The framework's headline promise is inferred, end-to-end types from plugin contract to host handler. Today the single most load-bearing path — where a plugin's contract becomes a router — is fully untyped: four consecutive `as any` casts in `every-plugin/src/plugin.ts:188-192`, propagating to `runtime/index.ts` and then to **six** more `as any` casts in `host/src/routes/api.ts` and three in `host/src/services/mcp.ts`. On top of that, `PluginServiceShape.initializePlugin` discards its typed config as `config: any` (the fully typed version exists one layer down in the loader), and `api/src/index.ts:68-97` hand-maintains a 30-line inline type duplicating the template plugin's contract because the typed `withPlugins` surface was not trusted at point of use. On beta-pinned oRPC (`2.0.0-beta.45`), any decorator/router typing change surfaces as production Module Federation breakage instead of a compile error — and the dead `__mfInstance` bug (plan 003) is a direct example of what these casts hide.
 
 ## Current state
 
@@ -49,7 +49,7 @@ return router as ContractedRouter<TContract, any>,
 
 **What exists to build on**:
 - oRPC v2 exports `RouterContract`, `AnyContractRouter` (deprecated alias) and `RouterContractClient` from `@orpc/contract`, and `DecoratedMiddleware` from `@orpc/server` (5 type args).
-- `api/src/lib/auth.ts:65-109` shows the repo's current `DecoratedMiddleware` usage pattern.
+- `packages/everything-dev/src/api/auth-middleware.ts` shows the repo's current `DecoratedMiddleware` usage pattern (the former `api/src/lib/auth.ts` is gone).
 - `ui/src/lib/api-types.gen.ts` shows cross-workspace contract imports are an accepted pattern (`import type { ContractType as BaseApiContract } from "../../../api/src/contract.ts"`).
 - Conventions: no comments in implementation; match neighboring file style; conventional commits.
 
@@ -57,13 +57,13 @@ return router as ContractedRouter<TContract, any>,
 
 | Purpose | Command | Expected on success |
 |---|---|---|
-| Typecheck (all) | `bun typecheck` | exit 0 |
-| Lint | `bun lint` | exit 0 |
-| every-plugin unit / integration | `cd packages/every-plugin && bun run test:unit` / `bun run test:integration` | 67+ / 27 pass |
-| every-plugin dist | `cd packages/every-plugin && bun run build` | success |
-| Host tests | `bun run --cwd host test` | 150 pass + 2 known deploy-gated failures |
-| api tests | `cd api && bun run test tests/unit/` | 66 pass |
-| HTTP regression (needs docker test DBs up: `bun run test:db:up`) | `bun run test:regression:http:dev` | all pass |
+| Typecheck (all) | `pnpm run typecheck` | exit 0 |
+| Lint | `pnpm run lint` | exit 0 |
+| every-plugin unit / integration | `cd packages/every-plugin && pnpm run test:unit` / `pnpm run test:integration` | 67+ / 27 pass |
+| every-plugin dist | `cd packages/every-plugin && pnpm run build` | success |
+| Host tests | `pnpm --filter host test` | 150 pass + 2 known deploy-gated failures |
+| api tests | `cd api && pnpm run test tests/unit/` | 66 pass |
+| HTTP regression (suites load `.env.test` — in-memory PGlite, no test DBs to start) | `pnpm run test:regression:http:dev` | all pass |
 
 ## Scope
 
@@ -82,7 +82,7 @@ return router as ContractedRouter<TContract, any>,
 ## Git workflow
 
 - Branch: `improve/004-orpc-boundary-typing`.
-- Commit style: `refactor(every-plugin,host)!: typed router boundary replaces as-any chain` (breaking only if exported types change shape — add a changeset if `PluginRouterType` or the `Plugin` interface change publicly: `bun run changeset`).
+- Commit style: `refactor(every-plugin,host)!: typed router boundary replaces as-any chain` (breaking only if exported types change shape — add a changeset if `PluginRouterType` or the `Plugin` interface change publicly: `pnpm run changeset`).
 - Do NOT push unless instructed.
 
 ## Steps
@@ -91,9 +91,9 @@ Work one boundary at a time; the codebase must typecheck after each step.
 
 ### Step 1: Contain the framework-internal casts in one typed helper
 
-In `packages/every-plugin/src/orpc.ts`, add a typed helper (name it `attachErrorMiddleware`) that applies the error `onError` interceptor + middleware to the builder using oRPC's published types (`Middleware`/`DecoratedMiddleware` from `@orpc/server`), and use it in `src/plugin.ts:178-192` in place of the inline `as any` chain. Goal: the ONLY casts left in `plugin.ts` are inside this one helper. If oRPC `2.0.0-beta.35` generics genuinely cannot express the `builder.use(...)` combination, keep a single documented cast inside the helper and remove the other three (`onError(...) as any`, `config.createRouter(deps, builder as any)`, the return cast) — the helper is then the containment boundary. Report which path you took.
+In `packages/every-plugin/src/orpc.ts`, add a typed helper (name it `attachErrorMiddleware`) that applies the error `onError` interceptor + middleware to the builder using oRPC's published types (`Middleware`/`DecoratedMiddleware` from `@orpc/server`), and use it in `src/plugin.ts:178-192` in place of the inline `as any` chain. Goal: the ONLY casts left in `plugin.ts` are inside this one helper. If oRPC `2.0.0-beta.45` generics genuinely cannot express the `builder.use(...)` combination, keep a single documented cast inside the helper and remove the other three (`onError(...) as any`, `config.createRouter(deps, builder as any)`, the return cast) — the helper is then the containment boundary. Report which path you took.
 
-**Verify**: `cd packages/every-plugin && bunx tsc --noEmit -p tsconfig.json` → exit 0; `grep -c "as any" src/plugin.ts` → 0 (or 1, only inside `src/orpc.ts`).
+**Verify**: `cd packages/every-plugin && pnpm run typecheck` → exit 0; `grep -c "as any" src/plugin.ts` → 0 (or 1, only inside `src/orpc.ts`).
 
 ### Step 2: Type `HostPluginEntry.router` and delete the host-side casts
 
@@ -101,13 +101,13 @@ In `packages/every-plugin/src/orpc.ts`, add a typed helper (name it `attachError
 - Replace `router as any` / `apiRouter as any` in `host/src/routes/api.ts:39,181,195,200` and the `<any>` generics at `:33,65` with the typed values; same for `host/src/services/mcp.ts:46,62,126`.
 - `host/src/services/plugins.ts:334`: `loadPluginEntryEffect(runtime: any, ...)` → type as `PluginRuntime<Record<string, PluginRegistryEntry>>` (exported from `packages/every-plugin/src/runtime/index.ts` — check its exact export name with `grep -n "export" packages/every-plugin/src/runtime/index.ts | head`).
 
-**Verify**: `bunx tsc --noEmit -p host/tsconfig.json` → exit 0; `grep -c "as any" host/src/routes/api.ts host/src/services/mcp.ts` → 0 in both.
+**Verify**: `pnpm --filter host run typecheck` → exit 0; `grep -c "as any" host/src/routes/api.ts host/src/services/mcp.ts` → 0 in both.
 
 ### Step 3: Thread the typed config through `initializePlugin`
 
 - `packages/every-plugin/src/runtime/services/plugin.service.ts:29-33` and `src/runtime/index.ts:~218`: make `initializePlugin` generic over the plugin exactly as `plugin-loader.service.ts:96-103` already is (copy that signature), removing `config: any`.
 
-**Verify**: `cd packages/every-plugin && bun run test:unit && bun run test:integration` → all pass; `bunx tsc --noEmit -p tsconfig.json` → exit 0.
+**Verify**: `cd packages/every-plugin && pnpm run test:unit && pnpm run test:integration` → all pass; `pnpm run typecheck` (in the package) → exit 0.
 
 ### Step 4: Delete api's hand-written template client type
 
@@ -120,13 +120,13 @@ import type { ContractType as TemplateContract } from "../_template/src/contract
 
 (verify the exact relative path with `ls plugins/_template/src/contract.ts` and how `api/tsconfig.json` includes paths — if cross-workspace import is awkward in api's tsconfig, the alternative is registering the template plugin in `bos.config.json` so `bos types gen` emits `template: ClientFactory<...>` into `api/src/lib/plugins-types.gen.ts` and using `PluginsClient["template"]`; choose whichever typechecks cleanly and report the choice). Replace `plugins as Record<string, unknown>` with the typed `plugins` argument the `withPlugins` generics already provide.
 
-**Verify**: `cd api && bun run test tests/unit/` → 66 pass; `bun typecheck` → exit 0.
+**Verify**: `cd api && pnpm run test tests/unit/` → 66 pass; `pnpm run typecheck` → exit 0.
 
 ### Step 5: Full verification
 
 Rebuild every-plugin dist, run the full gates, and run the HTTP regression suite to prove wire behavior is unchanged (error statuses, RPC envelope).
 
-**Verify**: `bun typecheck && bun lint` → exit 0; every-plugin 67+/27; host 150 + 2 known; api 66; `bun run test:regression:http:dev` → all pass.
+**Verify**: `pnpm run typecheck && pnpm run lint` → exit 0; every-plugin 67+/27; host 150 + 2 known; api 66; `pnpm run test:regression:http:dev` → all pass.
 
 ## Test plan
 
@@ -139,14 +139,14 @@ Rebuild every-plugin dist, run the full gates, and run the HTTP regression suite
 - [ ] `grep -n "as any" host/src/routes/api.ts host/src/services/mcp.ts` → no matches
 - [ ] `grep -n "config: any" packages/every-plugin/src/runtime/services/plugin.service.ts packages/every-plugin/src/runtime/index.ts` → no matches
 - [ ] The 30-line inline type no longer exists in `api/src/index.ts`
-- [ ] `bun typecheck`, `bun lint`, all listed suites, and `bun run test:regression:http:dev` pass (host: 150 + 2 known deploy-gated)
-- [ ] Changeset added if exported types changed (`bun run changeset`)
+- [ ] `pnpm run typecheck`, `pnpm run lint`, all listed suites, and `pnpm run test:regression:http:dev` pass (host: 150 + 2 known deploy-gated)
+- [ ] Changeset added if exported types changed (`pnpm run changeset`)
 - [ ] `docs/plans/README.md` status row updated
 
 ## STOP conditions
 
 - Drift beyond plan 001's expected edits.
-- oRPC `2.0.0-beta.35` typing cannot express a boundary after two honest attempts at the generics — stop with the exact TS errors rather than accumulating new casts elsewhere (casting inside ONE named helper per boundary is the accepted fallback, not per call site).
+- oRPC `2.0.0-beta.45` typing cannot express a boundary after two honest attempts at the generics — stop with the exact TS errors rather than accumulating new casts elsewhere (casting inside ONE named helper per boundary is the accepted fallback, not per call site).
 - Removing a cast changes runtime behavior (e.g. decorator invocation order) — revert that step and report; wire compatibility is non-negotiable.
 - The api template-typing step requires changes to `bos.config.json` plugins registration that alter runtime plugin loading — do not register new runtime plugins; use the type-import path instead.
 

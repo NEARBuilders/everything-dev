@@ -14,12 +14,11 @@
 - **Category**: tech-debt / migration
 - **Planned at**: commit `1e435601`, 2026-10-28
 - **Re-entry trigger — corrected** (2026-11-28, verified at `01454f9f`): the stated trigger ("before the first new DB-layer feature — the approvals plugin's schema, #925") already fired elsewhere: `plugins/agent-connect` shipped new DB schema on 2026-11-02 (`e8fc814a`; `plugins/agent-connect/src/db/{schema.ts,layer.ts,migrations}`) without this spike. The plan is therefore no longer gated on #925 — the go/no-go `search_path` spike is owed now. The plumbing it targets is unchanged: `src/db/driver.ts:64,276` still sets `search_path` by hand and `effect/unstable/sql` appears nowhere in the tree.
-- **Deferred** (#922, 2026-11-23): re-entry before the first new DB-layer feature — the approvals plugin's schema work (#925) is the named trigger. The go/no-go spike (per-connection `search_path` gate) runs then.
 - **Issue**: https://github.com/NEARBuilders/everything-dev/issues/647
 
 ## Why this matters
 
-The repo pins `effect 4.0.0-rc.117`, whose core now ships `effect/unstable/sql` — SQL client, migrations, and schema-typed queries — plus `@effect/sql-pg` (Postgres driver) and `@effect/sql-pglite` (PGlite driver). The platform hand-rolls the same surface in `packages/everything-dev/src/db/`: engine selection by URL scheme, pglite/pg pool management, per-plugin `search_path` namespace isolation, migrate-on-boot with a journal-scoped advisory lock. Notably, the ecosystem is converging from both directions: Drizzle (the repo's ORM, staying) now ships its own `@effect/sql-pg` driver. ADR 0033 declared the db seam "scaffolded once, owned by this app, free to swap" — this plan exercises that freedom: swap the *connection/driver/migration* plumbing to the Effect core modules and delete the hand-rolled equivalent, keeping `drizzle` as the query builder and `DatabaseTag` (the app-facing interface) unchanged so handlers and plugins are untouched.
+The repo pins `effect 4.1.4`, whose core now ships `effect/unstable/sql` — SQL client, migrations, and schema-typed queries — plus `@effect/sql-pg` (Postgres driver) and `@effect/sql-pglite` (PGlite driver). The platform hand-rolls the same surface in `packages/everything-dev/src/db/`: engine selection by URL scheme, pglite/pg pool management, per-plugin `search_path` namespace isolation, migrate-on-boot with a journal-scoped advisory lock. Notably, the ecosystem is converging from both directions: Drizzle (the repo's ORM, staying) now ships its own `@effect/sql-pg` driver. ADR 0033 declared the db seam "scaffolded once, owned by this app, free to swap" — this plan exercises that freedom: swap the *connection/driver/migration* plumbing to the Effect core modules and delete the hand-rolled equivalent, keeping `drizzle` as the query builder and `DatabaseTag` (the app-facing interface) unchanged so handlers and plugins are untouched.
 
 ## Current state
 
@@ -40,9 +39,9 @@ export const DatabaseLive = (config: { pluginId: string; secrets: { API_DATABASE
 ```
 
 - **The hand-rolled layer** — `packages/everything-dev/src/db/driver.ts:203-231`, `createDatabaseDriver(url, schema, namespace?)`: URL-scheme engine selection (`pglite:`/`:memory:` → embedded PGlite with `CREATE SCHEMA IF NOT EXISTS "<namespace>"` + `SET search_path` on the connection; anything else → `pg.Pool` via `buildPoolConfig(url, namespace)`), drivers deliberately externalized (dynamic `import()`, never in the MF singleton share set — comment at `:196-201`). Pool teardown via `pool.end()` finalizers (`:185-188`).
-- **Migration machinery** — `databaseLayer` (in `everything-dev/db` per plan 017's landed core): migrate-on-boot, journal-scoped advisory lock (ADR 0019 serialization), drift detection.
-- **Consumers**: `api/` (namespace: false, public schema), `plugins/*` (namespace: `plugin_<slug>` schema isolation on the shared dev DB — set via `search_path` on every connection), `auth` (dedicated database). Test DBs: `.env.test` maps every `*_DATABASE_URL` to the compose test databases (`pnpm run test:db:up`).
-- **Candidate modules** (already in the dependency tree via `effect`): `effect/unstable/sql` (client, migrations), `@effect/sql-pg` (PgClient — check its `searchPath` option), `@effect/sql-pglite` (check availability/parity in the installed rc), Drizzle's `@effect/sql-pg` driver integration (for running drizzle over an effect-sql client).
+- **Migration machinery** — `databaseLayer` (in `everything-dev/db`, the landed seam of ADR 0033): migrate-on-boot, journal-scoped advisory lock (ADR 0019 serialization), drift detection.
+- **Consumers**: `api/` (namespace: false, public schema), `plugins/*` (namespace: `plugin_<slug>` schema isolation on the shared dev DB — set via `search_path` on every connection), `auth` (dedicated database). Test DBs: none to start — suites load `.env.test`, which maps every `*_DATABASE_URL` to in-memory PGlite (ADR 0038); `TEST_DATABASE=postgres` plus an external URL is the parity escape hatch.
+- **Candidate modules** (already in the dependency tree via `effect`): `effect/unstable/sql` (client, migrations), `@effect/sql-pg` (PgClient — check its `searchPath` option), `@effect/sql-pglite` (check availability/parity in the installed `effect` 4.1.4), Drizzle's `@effect/sql-pg` driver integration (for running drizzle over an effect-sql client).
 
 ## Commands you will need
 
@@ -53,8 +52,8 @@ export const DatabaseLive = (config: { pluginId: string; secrets: { API_DATABASE
 | Framework tests | `pnpm run test:framework` | all pass |
 | API tests | `pnpm --filter api test` | all pass |
 | Plugin tests | `pnpm --filter everything-dev test && pnpm --filter every-plugin test` | pass |
-| Test DBs | `pnpm run test:db:up` | compose up healthy |
-| Effect SQL module inspection | `ls node_modules/effect/unstable/ | grep sql; ls node_modules/@effect/sql-pg 2>/dev/null` | modules present at the installed rc |
+| Test DBs | none — suites load `.env.test` (in-memory PGlite, ADR 0038) | — |
+| Effect SQL module inspection | `ls node_modules/effect/unstable/ | grep sql; ls node_modules/@effect/sql-pg 2>/dev/null` | modules present at the installed `effect` 4.1.4 |
 
 ## Scope
 
@@ -78,12 +77,12 @@ export const DatabaseLive = (config: { pluginId: string; secrets: { API_DATABASE
 
 ### Step 1: the go/no-go spike (read-only + throwaway checks)
 
-Against the INSTALLED rc (`node_modules/effect/unstable/sql`, `node_modules/@effect/sql-pg`):
+Against the INSTALLED `effect` 4.1.4 (`node_modules/effect/unstable/sql`, `node_modules/@effect/sql-pg`):
 1. **search_path per connection**: does `@effect/sql-pg`'s client config support `searchPath` (or equivalent) applied on EVERY pooled connection (not just the first)? The namespace contract is `plugin_<slug>` isolation on a shared database — check the driver source for how it applies search_path. If missing, can it be injected per-connection (a connection hook/initializer)? Record the mechanism verbatim.
 2. **PGlite**: does `@effect/sql-pglite` exist at this rc, and does it accept a data dir + in-memory mode (parity with `driver.ts:208-220`)?
 3. **Migrations**: does `effect/unstable/sql` migrations support journal-scoped advisory locking (ADR 0019 parity), or is the existing `runMigrations` advisory-lock wrapper kept on top?
 4. **Drizzle interop**: can a drizzle `node-postgres`-shaped db be constructed over an effect-sql client (Drizzle's `@effect/sql-pg` driver), or does drizzle keep its own pool (meaning the swap is pool-only, drizzle over `pg.Pool` unchanged)?
-Write findings into `docs/plans/v1-current/effect-sql-spike.md` (create). A single "no" on (1) without an injection mechanism = migration blocked → STOP and report.
+Write findings into `docs/plans/effect-sql-spike.md` (create). A single "no" on (1) without an injection mechanism = migration blocked → STOP and report.
 
 **Verify**: spike doc exists with the four answers, each with a file:line from the installed modules.
 
@@ -95,13 +94,13 @@ Behind the SAME `createDatabaseDriver(url, schema, namespace?)` signature: repla
 
 ### Step 3: migrations under the new client
 
-Run the existing `runMigrations` (advisory-lock wrapper) against the new client, or adopt `effect/unstable/sql` migrations if Step 1(3) showed parity — pick ONE, state it in the spike doc's follow-up section. The journal/advisory-lock behavior is the invariant: two processes migrating concurrently must serialize (test exists per plan 017's landed work — locate and keep it green).
+Run the existing `runMigrations` (advisory-lock wrapper) against the new client, or adopt `effect/unstable/sql` migrations if Step 1(3) showed parity — pick ONE, state it in the spike doc's follow-up section. The journal/advisory-lock behavior is the invariant: two processes migrating concurrently must serialize (test exists per the landed seam, ADR 0033 — locate and keep it green).
 
 **Verify**: `pnpm --filter everything-dev test -- migrate` → green (or the equivalent existing suite name; grep for it first).
 
 ### Step 4: full parity sweep
 
-All DB-backed surfaces against the real test DBs: `pnpm run test:db:up` then `pnpm run test:framework && pnpm --filter api test`. Manually boot `pnpm run dev` (pglite zero-config path) and confirm: plugin schema isolation (`\dt` inside `plugin_votes` etc. shows the plugin's tables), migrate-on-boot, pool cleanup on `bos kill` (no lingering connections: `SELECT count(*) FROM pg_stat_activity` returns to baseline).
+All DB-backed surfaces against the suites' databases (`.env.test`: in-memory PGlite — ADR 0038; set `TEST_DATABASE=postgres` plus an external URL for the pg parity leg): `pnpm run test:framework && pnpm --filter api test`. Manually boot `pnpm run dev` (pglite zero-config path) and confirm: plugin schema isolation (`\dt` inside `plugin_votes` etc. shows the plugin's tables), migrate-on-boot, pool cleanup on `bos kill` (no lingering connections: `SELECT count(*) FROM pg_stat_activity` returns to baseline).
 
 **Verify**: all suites green; manual checks recorded in the PR description.
 
@@ -113,7 +112,7 @@ Remove whatever `driver.ts` internals are now absorbed (pool construction, conne
 
 ## Test plan
 
-- Existing suites are the parity gate (framework + api). Locate the concurrent-migration/advisory-lock test (plan 017's landed work) and keep it green — it is THE invariant test for this migration.
+- Existing suites are the parity gate (framework + api). Locate the concurrent-migration/advisory-lock test (the landed seam, ADR 0033) and keep it green — it is THE invariant test for this migration.
 - New: one unit test asserting namespace isolation through the new client on a real pglite instance (two namespaces, table created in one invisible in the other) if an equivalent test doesn't already exist — grep before writing.
 - Structural pattern: existing `packages/everything-dev/src/db/*.test.ts` if present.
 
@@ -130,8 +129,8 @@ Remove whatever `driver.ts` internals are now absorbed (pool construction, conne
 
 Stop and report back (do not improvise) if:
 
-- Step 1(1) fails: no per-connection `search_path` mechanism at the installed rc — the namespace contract is structural; report and halt the migration.
-- `@effect/sql-pglite` is absent/parity-broken at the installed rc — the zero-config dev path is load-bearing.
+- Step 1(1) fails: no per-connection `search_path` mechanism at the installed `effect` 4.1.4 — the namespace contract is structural; report and halt the migration.
+- `@effect/sql-pglite` is absent/parity-broken at the installed `effect` 4.1.4 — the zero-config dev path is load-bearing.
 - The advisory-lock migration invariant test fails under the new client after one genuine fix attempt — serialization correctness outranks the LOC win.
 - The swap would leak into MF shared singletons (the externalized-driver rule) — report the bundling conflict instead of adding exclusions ad hoc.
 

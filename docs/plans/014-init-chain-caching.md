@@ -39,10 +39,10 @@ One `bos init` re-fetches the parent config and re-downloads **full GitHub tarba
 
 | Purpose | Command | Expected on success |
 |---|---|---|
-| Typecheck (all) | `bun typecheck` | exit 0 |
-| Lint | `bun lint` | exit 0 |
-| everything-dev tests | `cd packages/everything-dev && bun run test` | 420+ pass (2 skipped) |
-| everything-dev dist | `cd packages/everything-dev && bun run build` | success |
+| Typecheck (all) | `pnpm run typecheck` | exit 0 |
+| Lint | `pnpm run lint` | exit 0 |
+| everything-dev tests | `cd packages/everything-dev && pnpm run test` | 420+ pass (2 skipped) |
+| everything-dev dist | `cd packages/everything-dev && pnpm run build` | success |
 
 ## Scope
 
@@ -52,7 +52,7 @@ One `bos init` re-fetches the parent config and re-downloads **full GitHub tarba
 - New/updated tests under `packages/everything-dev/tests/`
 
 **Out of scope**:
-- Changing WHAT init scaffolds (the minimal-vs-tarball default is ticket 02 — this plan only stops redundant resolution).
+- Changing WHAT init scaffolds (the minimal-vs-tarball default is plan 020 — shipped in a different shape in `packages/everything-dev/src/services/scaffold/init-flow.ts`; this plan only stops redundant resolution).
 - FastKV client behavior, retry policy internals.
 - `bos sync` / `bos upgrade` flows.
 
@@ -78,7 +78,7 @@ export interface ResolvedChainContext {
 
 and a `resolveExtendsChain(entryConfig, opts): Promise<ResolvedChainContext>` that walks the chain ONCE: fetch each ancestor config once (memoized by ref), read ancestor **catalogs from the already-fetched configs** (a config embeds its workspace catalog — verify by reading `fetchParentConfig`'s return shape; if catalogs genuinely require the tarball for some ancestors, download at most ONE tarball: the immediate parent's, and only when workspace files are actually needed).
 
-**Verify**: `bunx tsc --noEmit` in the package → exit 0.
+**Verify**: `cd packages/everything-dev && pnpm run typecheck` → exit 0.
 
 ### Step 2: Thread the context through the phases
 
@@ -86,17 +86,17 @@ and a `resolveExtendsChain(entryConfig, opts): Promise<ResolvedChainContext>` th
 - `plugin.ts` init handler (~1390-1480): resolve the chain once after the interactive flow confirms the parent, pass it down; delete the duplicate `fetchParentConfig` calls at `:1398`/`:1440` (reuse `cli.ts:321`'s fetch result via the chain context) and the duplicate `resolveSourceDir` at `:1464-1470`.
 - Keep every externally observable behavior: same prompts, same scaffold output, same snapshot/personalization, same error messages on fetch failure (the `init.ts:350-368` semantics move into the single resolver).
 
-**Verify**: `cd packages/everything-dev && bun run test` → init integration suites pass unchanged (they are the behavioral contract).
+**Verify**: `cd packages/everything-dev && pnpm run test` → init integration suites pass unchanged (they are the behavioral contract).
 
 ### Step 3: Count the fetches (test)
 
 Add/extend a test asserting call counts: stub `fetchParentConfig` and `downloadTarball` (follow the existing init tests' stubbing pattern — read one to copy the technique) and run a 2-deep-chain init scenario asserting: `fetchParentConfig` called once per unique ancestor (not 2-3×), `downloadTarball` called at most once.
 
-**Verify**: the count test passes; `bun run test` green.
+**Verify**: the count test passes; `pnpm --filter everything-dev test` green.
 
 ### Step 4: Full gates
 
-`bun typecheck && bun lint`; rebuild dist.
+`pnpm run typecheck && pnpm run lint`; rebuild dist.
 
 **Verify**: all green per the commands table.
 
@@ -111,7 +111,7 @@ Add/extend a test asserting call counts: stub `fetchParentConfig` and `downloadT
 - [ ] `grep -c "resolveCatalogChainSource" packages/everything-dev/src` → defined once, called once per init
 - [ ] `grep -c "fetchParentConfig" packages/everything-dev/src/plugin.ts` → zero (handler uses the chain context)
 - [ ] Call-count test proves ≤1 tarball download and 1 fetch per unique ancestor on a 2-deep chain
-- [ ] Init integration suites pass unchanged; `bun typecheck`, `bun lint` exit 0
+- [ ] Init integration suites pass unchanged; `pnpm run typecheck`, `pnpm run lint` exit 0
 - [ ] Changeset added (everything-dev patch — pure perf/DX, no behavior change)
 - [ ] `docs/plans/README.md` status row updated
 
@@ -123,5 +123,5 @@ Add/extend a test asserting call counts: stub `fetchParentConfig` and `downloadT
 
 ## Maintenance notes
 
-- Ticket 02 (minimal-scaffold default) builds directly on `ResolvedChainContext` — its "sparse fetch of only selected override workspaces" extends this structure.
+- Plan 020 (the minimal-scaffold default, shipped in a different shape in `packages/everything-dev/src/services/scaffold/init-flow.ts`) was designed to build directly on `ResolvedChainContext` — its "sparse fetch of only selected override workspaces" extends this structure.
 - Reviewer: confirm no new global mutable cache (the context is per-invocation; a module-level memo would leak across `bos` invocations in tests).

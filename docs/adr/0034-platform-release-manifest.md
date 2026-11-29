@@ -5,7 +5,7 @@ Status: Accepted (amended 2026-10-23, #546; 2026-10-24, #573/#574; 2026-10-28; 2
 
 Depends on: ADR 0001 (FastKV registry — namespace=signer, action-indexed writes), ADR 0020/0021 (universal runtime image, identity-driven boot), ADR 0031 (package shape), ADR 0032 (framework-owned files inventory), ADR 0033 (database seam), ADR 0040 (the registry wire cutover — the thin tag + immutable version records this decision now publishes through).
 
-Implements [docs/plans/054-platform-release-manifest.md](../plans/054-platform-release-manifest.md).
+Implements the platform-release-manifest plan (retired 2026-11-28; this record is where its decisions live).
 
 ## Context
 

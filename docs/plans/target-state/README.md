@@ -3,7 +3,7 @@
 > **Category**: direction — this is a vision doc, not an executor plan. It
 > records the target state of the platform and the decisions and open design
 > space that follow from it. Decisions recorded here graduate into ADRs when
-> they land; open items graduate into wayfinder tickets when they are ready
+> they land; open items become plan files when they are ready
 > to be decided. Nothing in this doc gates an executor.
 
 ## Thesis
@@ -38,7 +38,7 @@ stays open.
 | **Tenancy & compute** | Tiers: shared-host tenants (`*.<root>`), own-instance children (`.<child>`), sandboxes (`*.*.<child>` — platform image on provisioned machines, lease-scoped) | ADR 0020/0021, plan 032 (spike) | Hot-swap lifecycle, request drain (wayfinder ticket 10); lease pricing |
 | **Money** | NEAR Intents: policy (what may happen), grant (who may act), atomic integer amounts, idempotency keys, UNCERTAIN/NEEDS_REVIEW semantics | Agent API (api.agentsonintents.com), `@near-intents-agent-api/sdk`, better-near-auth agent-connect | Platform-side policy templates for apps |
 | **Gas** | Three gasless planes (see below) | ADR 0017 (gas keys primary, relayer fallback), custody prepaid balance | Sponsored first publishes (economy, below) |
-| **Access** | Platform API keys minted self-serve, permission statements/roles, org delegation | auth plugin permission registry, plan 053 | Key distribution economy (economy, below) |
+| **Access** | Platform API keys minted self-serve, permission statements/roles, org delegation | auth plugin permission registry, ADR 0028 | Key distribution economy (economy, below) |
 | **Agent education** | MCP tools from OpenAPI, `/llms.txt`, `/skill.md`, vendored agent skills | host MCP surface, `.agents/skills/near-intents-agent-api` | Refresh cadence from NEAR-Intents-Agent-API/skills upstream |
 
 ### The five credentials, five planes
@@ -116,7 +116,7 @@ Decisions (operator, 2026-10-16):
   `apps/<hex-account>/<gateway>`; branding and routing ride on
   `domain`/`gateway`. A named-account bridge (link or delegate) may be
   designed later; it is not required.
-- **Child CI signs with a scoped publish delegate** — the plan 042 "mint the
+- **Child CI signs with a scoped publish delegate** — the deploy-key "mint the
   token to set in CI" pattern extended from bundle uploads to FastKV writes:
   minted from the custody wallet, scoped to account/gateway, revocable, one
   secret in CI, no raw NEAR key anywhere.
@@ -134,8 +134,7 @@ Decisions (operator, 2026-10-16):
 
 ## The economy layer (open design space)
 
-Mapped, not decided. Each item graduates into a wayfinder ticket when it is
-ready to be decided.
+Mapped, not decided. Each item becomes a plan when it is ready to be decided.
 
 ### Staking — the two senses
 
@@ -155,7 +154,7 @@ access grants and their revocations auditable.
 ### Key issuance and distribution
 
 - Platform `api_` keys: self-serve minting in Settings → API Keys (exists);
-  org-scoped delegation and per-member/agent distribution (plan 053
+  org-scoped delegation and per-member/agent distribution (ADR 0028
   permissioning is the base); quotas as statements.
 - Partner `naa_` keys: the hosted Agent API's partner dashboard — apps
   integrate by holding one backend key.
@@ -173,7 +172,7 @@ users (the two-level distribution problem).
 | Publish gas | custody wallet prepaid balance | sponsored first publishes; publish fees |
 | Browser user writes | Sponsor (capped) | sponsor budget tiers; stake-to-raise caps |
 | Sandbox compute | `wk_` payments (planned, plan 032) | lease pricing; marketplace of hosts |
-| Bundle storage / CDN | platform (R2) | borrowed-storage cold start (plan 042); storage rent |
+| Bundle storage / CDN | platform (R2) | borrowed-storage cold start (recorded in `README.md`); storage rent |
 | Agent executions | users move their own funds inside policies | platform fee via Intents solver spread |
 
 ### Revenue surfaces the primitives already expose
@@ -188,7 +187,7 @@ users (the two-level distribution problem).
 4. **Staking float** — staked access collateral earns yield while locked
    (stNEAR-style), aligning the platform's carry with users' security.
 5. **Tenant services** — premium composition features (SSR gating is already
-   a per-tenant column; provisioned infra per plan 031).
+   a per-tenant column; provisioned infra (unbuilt)).
 
 ## Use cases this unlocks
 
@@ -218,15 +217,47 @@ the stable seam — the vendoring decision is reversible without touching
 call sites, and tickets 14–15 (upstream proposals to
 NEARFDE/near-intents-agent-api) remain the long-run convergence path.
 
-## Consulted parents
+## Lineage
 
-- [beta-v2/](../beta-v2/) — composition vision (`app.ts`, tiers, tenants)
-- [wayfinder/beta-v2-map.md](../wayfinder/beta-v2-map.md) — decision map;
-  the "Everything is a node" wayfinder (citynode.app#233–#252) re-derives
-  tenancy in node/zone vocabulary and consults this doc
-- [deploy-agents-rebuild/](../deploy-agents-rebuild/) — deploy consolidation
-  (landed) + agents rebuild sprint (paused, hosted-first)
-- ADRs 0001, 0011, 0017, 0020, 0021, 0022, 0030; plans 031, 032, 042, 053
+This doc consolidates the direction material that used to sit beside it — the v2
+architecture docs, the wayfinder decision map and the deploy/agents rebuild sprint —
+retired on 2026-11-28 ([README.md](../README.md) lists what went where). The decisions
+they reached are ADRs 0001, 0005, 0007, 0008, 0011, 0017, 0020, 0021, 0022, 0027, 0030
+and 0040.
+
+## Recorded, not built
+
+- **A native (React Native) target** — a `NativePlugin()` in the authored descriptor,
+  Re.Pack bundles, token auth. Nothing exists.
+- **Browser-executed plugins** — a `runtime: "client"` plugin field, wasm-git and OPFS
+  storage in the browser. Unimplemented.
+- **Offline support** — a service-worker shell cache and an IndexedDB request queue
+  with replay. Unimplemented.
+- **A resource provisioner seam** — `resources`/`bindings` in the descriptor with an
+  Alchemy materializer. Not started; the docker-era types it assumed are gone
+  (ADR 0038).
+- **A deploy orchestration page for sandboxes** — waits on the sandbox tier
+  ([plan 032](../032-sandbox-orchestrator-spike.md)).
+
+## Open questions
+
+Carried from the retired wayfinder tickets.
+
+- **Plugin-to-plugin type dependencies** — how a plugin depends on a sibling's types
+  without importing it; the published manifest is the only channel today.
+- **The legacy `bos.config.json`** — the host still accepts it beside `bos.app.ts`;
+  when does the JSON form go?
+- **Hot-swap lifecycle in production** — in-flight requests, teardown and ESM disposal
+  during an adopt. Development's answer is ADR 0051; production still waits on an
+  instance replacement.
+- **Build-tooling absorption, phase 2** — the `railway.toml` slice and whatever else of
+  the root build tooling belongs in the framework.
+- **Transitive `extends`** — fetched (`bos://`) chains resolve several levels deep;
+  an imported `App` parent is depth-1
+  (`packages/everything-dev/src/descriptor/resolve.ts`).
+
+## References
+
 - Agent API skill: `.agents/skills/near-intents-agent-api/` (vendored from
   NEAR-Intents-Agent-API/skills; upstream currently ships no LICENSE file —
   flagged for an upstream MIT request)

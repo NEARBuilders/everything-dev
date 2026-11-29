@@ -3,7 +3,7 @@
 Date: 2026-09-21
 Status: Accepted (amended 2026-09-22 — §8 self-probe is telemetry-only)
 
-Supersedes: nothing (first SSR-model ADR). Related: ADR 0005 (`app.ts` authored descriptor), ADR 0008 (manifest composition + mount registry v2), [plan 034](../plans/done/034-manifest-composition-rework.md). (The ui route-grafting-migration plan was never filed as a doc — its content is superseded by ADR 0008; see map issue citynode.app#108.)
+Supersedes: nothing (first SSR-model ADR). Related: ADR 0005 (`app.ts` authored descriptor), ADR 0008 (manifest composition + mount registry v2; its appendix carries the rework plan's integration notes). (The ui route-grafting-migration plan was never filed as a doc — its content is superseded by ADR 0008; see map issue citynode.app#108.)
 
 ## Context
 
@@ -46,3 +46,16 @@ Two architectural temptations were evaluated and rejected:
 "Exactly one MF composition instance per process" is superseded by ADR 0049: the unit
 of coherence is a generation, and a process may hold a live and a retired instance
 while a swap completes (`host/src/services/federation/instance.ts`, `lifecycle.ts`).
+
+## Appendix (2026-11-28): why the client stays on Module Federation
+
+The manifest-compose prototype also built an import-map client — hand-built browser
+ESM vendor artifacts with cross-artifact externals — and rejected it (2026-09-21).
+Three bundlers hit three facets of the same wall: `bun build` emits dead code for
+`export *` from a CommonJS module; `rolldown`/`tsdown` and `esbuild` reduce a
+CommonJS entry to `export default`, losing the named surface; and a generated
+re-export wrapper fixed the names but a router dependency's runtime `require("react")`
+is unsupported in browser ESM. The MF share scope is the module-identity primitive for
+the client; the import map added a bespoke interop layer with a new failure mode per
+bundler. The seam stays recorded for a future attempt (`docs/plans/README.md`, plan
+063) and is not re-opened without a concrete need.

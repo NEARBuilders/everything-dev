@@ -1,6 +1,23 @@
 # Plan: the boot seam — one supervision core for `bos dev` and `bos start`
 
-Status: Draft — awaiting challenge on the two flagged risks (see §7)
+Status: Accepted as [ADR 0048](../adr/0048-the-boot-seam.md) (2026-11-27; the two
+risks flagged in §7 are resolved there). Migration stages 1–4 of §5 landed (the
+dev restart policy lives in `services/dev/session.ts:497-543`, not a named
+`BootPolicy` type); stage 5 — the rest of the §3 deletion list — is still open.
+Still present under `packages/everything-dev/src` at HEAD: `ProcessHandle` and
+`ProcessCallbacks` (`services/boot/units.ts`); `DevSessionHandle` (+ its
+`shutdown`), `DevSessionDeps`, `DevSessionData`, `StartSummary`,
+`getProcessStates`, `markForceExitInFlight` and the
+`force`/`armForce`/`disarmForce` trio (`services/dev/session.ts`);
+`AppOrchestrator`, `buildDescription`,
+`buildServiceDescriptorMapFromPlan` and `SERVICE_CONFIGS` (its regex fields
+already gone) (`services/dev/service-descriptor.ts`); `_runWithProgress`
+(`cli/commands/dev.ts`). Already deleted: `waitForExit`, `noLogs`,
+`ServiceStartFailure`, `detectStatus`, the `readyPatterns`/`errorPatterns` and
+`PLUGIN_READY_PATTERNS`/`PLUGIN_ERROR_PATTERNS` lists,
+`STARTUP_ORDER`/`sortByOrder`, `spawnRemoteProbe`. (The `orElseSucceed` dummy
+handle and `runApp`'s signal duplication were not re-verified.)
+
 Origin: the 2026-11-20 rc.46 incident post-mortem; designs A–D of the
 design-it-twice exercise (minimal-interface / service-kind / common-caller /
 ports-and-adapters), hybridized.

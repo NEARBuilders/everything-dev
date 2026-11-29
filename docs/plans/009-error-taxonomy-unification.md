@@ -14,10 +14,10 @@
 - **Priority**: P2
 - **Effort**: M
 - **Risk**: MED
-- **Depends on**: done/002-effect-bridge-dedupe.md, plans/004-orpc-boundary-typing.md (adjacent code; land after both)
+- **Depends on**: plans/004-orpc-boundary-typing.md (adjacent code; land after it). The former co-dependency (done/002, effect-bridge dedupe) is settled — the bridges were deleted, no artifact survives
 - **Category**: tech-debt
 - **Planned at**: commit `c9ca44e1`, 2026-09-15
-- **Re-based** (2026-11-28, verified at `01454f9f`): `packages/every-plugin/src/effect-bridge.ts` and `build/rspack/dev-server-middleware.ts` are gone. The interceptors are now four `onError` sites, not six: `host/src/routes/api.ts:55-56` and `:319` (the fetch `RPCHandler` and the OpenAPI handler), and `packages/every-plugin/src/dev/serve.ts:285-287` and `:302-304` (both route through `formatORPCError` in `every-plugin/src/errors`).
+- **Re-based** (2026-11-28, verified at `01454f9f`): `packages/every-plugin/src/effect-bridge.ts` and `build/rspack/dev-server-middleware.ts` are gone. The interceptors are now five `onError` sites, not six: `host/src/routes/api.ts:56`, `:320` and `:349` (the `buildRpcHandler` helper, the fetch `RPCHandler` and the OpenAPI handler — all three rethrow), and `packages/every-plugin/src/dev/serve.ts:286` and `:303` (log only, no rethrow); all five route through `formatORPCError` in `every-plugin/src/errors`. `plugin.ts` carries no interceptor any more, so no interceptor unwraps FiberFailure today — Step 2's model is the surviving `extractFromFiberFailure` helper (`packages/every-plugin/src/runtime/errors.ts:435`, called only from `classifyPluginFailure` at `:347`). Re-target Step 3 at those five sites.
 
 ## Why this matters
 
@@ -34,7 +34,7 @@ The repo carries **three overlapping error taxonomies** for the same failure cla
 - `host/src/services/plugins.ts:15-47` — `unwrapErrorMessage` (hand-walked `(current as any).cause/_tag` chain — excerpt in the repo at those lines).
 - `host/src/services/plugins.ts:114-131` — `formatError`.
 - `packages/every-plugin/src/runtime/errors.ts:25-44` — `extractErrorMessage`.
-- `packages/every-plugin/src/effect-bridge.ts:4-15` — `flattenError` (the one plan 002 makes canonical for plugins).
+- The effect bridge's `flattenError` (the unwrapper plan 002 made canonical for plugins) — `packages/every-plugin/src/effect-bridge.ts` is deleted, no artifact; the surviving cause-chain walker is `extractErrorMessage` (`packages/every-plugin/src/runtime/errors.ts:44`).
 - `host/src/utils/errors.ts:3-56` — `extractErrorDetails` (already imports `Cause.squash` — the closest to the target pattern; see its use at lines 21, 41).
 
 **Interceptor duplication** — the same options block, six sites:
@@ -53,11 +53,11 @@ Conventions: host imports every-plugin symbols via `"every-plugin"` root/facades
 
 | Purpose | Command | Expected on success |
 |---|---|---|
-| Typecheck (all) | `bun typecheck` | exit 0 |
-| Lint | `bun lint` | exit 0 |
-| every-plugin unit / integration / dist | `cd packages/every-plugin && bun run test:unit` / `bun run test:integration` / `bun run build` | 67+ / 27 / success |
-| Host tests | `bun run --cwd host test` | 150 pass + 2 known deploy-gated |
-| HTTP regression (test DBs up) | `bun run test:regression:http:dev` | all pass |
+| Typecheck (all) | `pnpm run typecheck` | exit 0 |
+| Lint | `pnpm run lint` | exit 0 |
+| every-plugin unit / integration / dist | `cd packages/every-plugin && pnpm run test:unit` / `pnpm run test:integration` / `pnpm run build` | 67+ / 27 / success |
+| Host tests | `pnpm --filter host test` | 150 pass + 2 known deploy-gated |
+| HTTP regression (suites load `.env.test` — in-memory PGlite, no test DBs to start) | `pnpm run test:regression:http:dev` | all pass |
 
 ## Scope
 
@@ -88,9 +88,9 @@ Add to `packages/every-plugin/src/runtime/errors.ts` (re-export from `src/errors
 export const squashToMessage = (error: unknown): string => { /* Cause.squash + flattenError chain */ }
 ```
 
-Semantics: `Cause.squash` first (model after `host/src/utils/errors.ts:21,41` — the host's best existing implementation), then the cause-chain flattening from `flattenError` (`effect-bridge.ts:4-15`), then the `_tag`-aware JSON fallback from `unwrapErrorMessage` (`plugins.ts:31-44`) for tagged non-Error objects. Unit-test against: plain Error, Error with cause chain, Data.TaggedError (no message getter), FiberFailure-shaped object, non-object.
+Semantics: `Cause.squash` first (model after `host/src/utils/errors.ts:21,41` — the host's best existing implementation), then the cause-chain flattening the deleted `flattenError` bridge implemented (no artifact; `extractErrorMessage` at `packages/every-plugin/src/runtime/errors.ts:44` is the surviving walker), then the `_tag`-aware JSON fallback from `unwrapErrorMessage` (`plugins.ts:31-44`) for tagged non-Error objects. Unit-test against: plain Error, Error with cause chain, Data.TaggedError (no message getter), FiberFailure-shaped object, non-object.
 
-**Verify**: `cd packages/every-plugin && bun run test:unit` → new cases pass.
+**Verify**: `cd packages/every-plugin && pnpm run test:unit` → new cases pass.
 
 ### Step 2: `createRpcHandlerOptions` factory
 
@@ -108,13 +108,13 @@ export function createRpcHandlerOptions(opts?: { openapi?: boolean }) {
 
 Shape it from the **plugin.ts variant** (`packages/every-plugin/src/plugin.ts:178-188`) — it is the most complete (FiberFailure unwrap included). Keep the factory's return type loose enough for both `RPCHandler` and `OpenAPIHandler` options (check both constructors' option types; if they diverge beyond one field, two factories `createRpcOptions()` / `createOpenApiOptions()` sharing a common interceptor const is acceptable — report which). Logging: the host sites currently use `console.error` while `host/src/routes/api.ts:20` imports a `logger` — route the shared interceptor through an injectable sink defaulting to `console.error` (do not change host log destinations silently; the host passes its logger).
 
-**Verify**: `cd packages/every-plugin && bunx tsc --noEmit -p tsconfig.json` → exit 0.
+**Verify**: `cd packages/every-plugin && pnpm run typecheck` → exit 0.
 
 ### Step 3: Adopt the factory at all six sites
 
 Replace the inline options blocks in `host/src/routes/api.ts:39-49,181-189,195-218`, `packages/every-plugin/src/plugin.ts:178-188`, and `dev-server-middleware.ts:151-171` with `createRpcHandlerOptions(...)` (host passes its `logger`; the api.ts OpenAPI handler keeps its `OpenAPIReferenceHandlerPlugin({ spec })` — the spec callback is per-site and stays at the call site).
 
-**Verify**: `grep -c "errorStatusMap: PLUGIN_ERROR_STATUS_MAP" host/src/routes/api.ts packages/every-plugin/src` → 0 (only the factory defines it); `bun run --cwd host test` → 150 pass + 2 known.
+**Verify**: `grep -c "errorStatusMap: PLUGIN_ERROR_STATUS_MAP" host/src/routes/api.ts packages/every-plugin/src` → 0 (only the factory defines it); `pnpm --filter host test` → 150 pass + 2 known.
 
 ### Step 4: Collapse the host unwrappers onto `squashToMessage`
 
@@ -122,11 +122,11 @@ Replace the inline options blocks in `host/src/routes/api.ts:39-49,181-189,195-2
 - `host/src/utils/errors.ts` (`extractErrorDetails`): where its logic duplicates `squashToMessage`, delegate; keep any host-specific detail extraction (status, headers) it additionally provides.
 - `host/src/services/errors.ts` — `FederationError`/`PluginError` stay (SSR tests assert their tags — `host/tests/integration/ssr-federation-error.test.ts` checks `_tag === "FederationError"`); only their message getters may delegate to `squashToMessage`.
 
-**Verify**: `bun run --cwd host test` → 150 pass + 2 known (SSR error tests are the direct guard); `grep -n "as any" host/src/services/plugins.ts` → reduced (the cause-chain casts gone).
+**Verify**: `pnpm --filter host test` → 150 pass + 2 known (SSR error tests are the direct guard); `grep -n "as any" host/src/services/plugins.ts` → reduced (the cause-chain casts gone).
 
 ### Step 5: Full gates
 
-Rebuild every-plugin dist; `bun typecheck && bun lint`; HTTP regression (error-kind mapping cases are the wire-format guard).
+Rebuild every-plugin dist; `pnpm run typecheck && pnpm run lint`; HTTP regression (error-kind mapping cases are the wire-format guard).
 
 **Verify**: all green per the commands table.
 
@@ -140,7 +140,7 @@ Rebuild every-plugin dist; `bun typecheck && bun lint`; HTTP regression (error-k
 - [ ] `grep -rn "onError((error" host/src packages/every-plugin/src | wc -l` → 1 (the factory) 
 - [ ] `grep -n "(current as any)" host/src/services/plugins.ts` → no matches
 - [ ] `squashToMessage` unit tests pass; factory smoke test passes
-- [ ] `bun typecheck`, `bun lint`, every-plugin (67+/27), host (150+2 known), and HTTP regression all pass
+- [ ] `pnpm run typecheck`, `pnpm run lint`, every-plugin (67+/27), host (150+2 known), and HTTP regression all pass
 - [ ] Changeset added (every-plugin minor: new exports; host internal)
 - [ ] `docs/plans/README.md` status row updated
 
