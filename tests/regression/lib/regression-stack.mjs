@@ -91,6 +91,7 @@ const waitForDatabases = async () => {
   const deadline = Date.now() + 60_000;
   for (const url of Object.values(regressionEnv.dbUrls)) {
     const parsed = new URL(url);
+    if (parsed.protocol !== "postgres:" && parsed.protocol !== "postgresql:") continue;
     let reachable = false;
     while (Date.now() < deadline && !reachable) {
       reachable = await new Promise((resolve) => {
