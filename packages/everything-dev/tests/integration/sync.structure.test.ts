@@ -97,14 +97,19 @@ describe("framework-owned marker guardrail (ADR 0032)", () => {
   const REPO_ROOT = join(import.meta.dirname, "../../../../");
 
   function trackedFiles(): string[] {
-    // Tracked + untracked-but-not-ignored: a brand-new file must be scanned
-    // locally too, not only after it is committed (the CI trap).
-    return execSync("git ls-files --cached --others --exclude-standard", {
+    // Tracked + untracked-but-not-ignored, so brand-new files are scanned before commit.
+    const files = execSync("git ls-files --cached --others --exclude-standard", {
       cwd: REPO_ROOT,
       encoding: "utf-8",
     })
       .split("\n")
       .filter(Boolean);
+    // Spawned children under apps/ (plan 068) are independent runtimes — never framework surface.
+    return files.filter((file) => {
+      const match = /^apps\/([^/]+)\//.exec(file);
+      if (!match) return true;
+      return !existsSync(join(REPO_ROOT, "apps", match[1]!, "pnpm-workspace.yaml"));
+    });
   }
 
   function fileStartsWithMarker(file: string): boolean {
@@ -130,9 +135,7 @@ describe("framework-owned marker guardrail (ADR 0032)", () => {
   it("no stale warning headers remain in template or source files", () => {
     const staleNeedle = ["BE CAREFUL", "MODIFYING"].join(" ");
     const offenders = trackedFiles().filter((file) => {
-      // Dated records — historical ADRs and plans may quote the retired
-      // header verbatim (the same exclusion docs-link-check applies to
-      // ADR bodies), and CHANGELOG.md is historical by convention.
+      // Dated records — historical ADRs, plans, and CHANGELOG may quote the retired header verbatim.
       if (
         file.endsWith("CHANGELOG.md") ||
         file.startsWith("docs/plans/") ||

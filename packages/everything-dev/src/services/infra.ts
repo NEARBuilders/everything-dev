@@ -287,6 +287,10 @@ const OPERATOR_FLAGS: ReadonlyArray<readonly [name: string, comment: string]> = 
     "BOS_LOG_LEVEL",
     "Console log level: error, warn (default), info or debug. The log file always gets everything; --log-level overrides this.",
   ],
+  [
+    "AUTH_ALLOW_PGLITE_DEFAULT",
+    "1 lets auth bind the per-workspace PGlite data dir in a production-mode host (local dev). Generated child .env stamps it; deployed environments should set a postgres:// AUTH_DATABASE_URL instead.",
+  ],
 ];
 
 export function renderOperatorFlags(): string[] {

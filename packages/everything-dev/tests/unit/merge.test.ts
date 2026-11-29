@@ -317,7 +317,7 @@ describe("mergeBosConfigWithExtends", () => {
     });
   });
 
-  it("child inherits parent plugins when not declared", () => {
+  it("child with no plugins key composes nothing — declared maps never inherit", () => {
     const parent = {
       plugins: {
         apps: { development: "local:plugins/apps" },
@@ -326,10 +326,25 @@ describe("mergeBosConfigWithExtends", () => {
     };
     const child = { account: "child.near" };
     const merged = mergeBosConfigWithExtends(parent, child);
-    const plugins = merged.plugins as Record<string, Record<string, unknown>>;
-    expect(plugins.apps).toBeDefined();
-    expect(plugins.example).toBeDefined();
-    expect(plugins.apps.development).toBe("local:plugins/apps");
+    expect(merged.plugins).toBeUndefined();
+  });
+
+  it("app-level auth flows to children and auth:null omits it", () => {
+    const parent = {
+      app: {
+        auth: { development: "local:plugins/auth", production: "https://cdn.example.com/auth" },
+      },
+    };
+    const inheriting = mergeBosConfigWithExtends(parent, { account: "child.near" });
+    const inheritingApp = (inheriting as Record<string, unknown>).app as Record<string, unknown>;
+    expect(inheritingApp.auth).toBeDefined();
+
+    const omitted = mergeBosConfigWithExtends(parent, {
+      account: "child.near",
+      app: { auth: null },
+    } as never);
+    const omittedApp = (omitted as Record<string, unknown>).app as Record<string, unknown>;
+    expect(omittedApp.auth).toBeUndefined();
   });
 
   it("child with empty plugins object does not inherit parent plugins", () => {
@@ -362,7 +377,7 @@ describe("mergeBosConfigWithExtends", () => {
       account: "parent.near",
       domain: "parent.dev",
     };
-    const child = { account: "child.near" };
+    const child = { account: "child.near", plugins: {} };
     const merged = mergeBosConfigWithExtends(parent, child);
     const keys = Object.keys(merged);
     expect(keys.indexOf("account")).toBeLessThan(keys.indexOf("repository"));

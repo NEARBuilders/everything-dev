@@ -1,3 +1,4 @@
+import { CaretDownIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useMemo } from "react";
@@ -6,7 +7,6 @@ import { extractToc, MarkdownRenderer } from "@/components/docs/markdown-rendere
 import { NavTree } from "@/components/docs/nav-tree";
 import { StatusBadge } from "@/components/docs/status-badge";
 import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
 import { isNotFound, repositoryOf, resolveDocsClient } from "@/lib/api";
 import { useDocLinks } from "@/lib/doc-links";
 import { docsNavQueryOptions } from "@/lib/queries";
@@ -109,14 +109,18 @@ function DocPage() {
   }
 
   return (
-    <div className="grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_15rem]">
-      <div className="min-w-0">
+    <div className="grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_14rem]">
+      <div className="mx-auto w-full max-w-[42rem] min-w-0">
         {nav && (
-          <details className="mb-4 lg:hidden" data-testid="docs.mobile-tree">
-            <summary className="cursor-pointer list-none px-2 py-1 text-xs font-bold tracking-wider text-muted-foreground uppercase select-none hover:text-foreground">
+          <details
+            className="group mb-5 rounded-xl border border-border bg-card/50 lg:hidden"
+            data-testid="docs.mobile-tree"
+          >
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-xl px-4 py-3 text-sm font-medium text-foreground select-none [&::-webkit-details-marker]:hidden">
               Browse docs
+              <CaretDownIcon className="size-4 text-muted-foreground transition-transform duration-200 ease-out group-open:rotate-180" />
             </summary>
-            <div className="mt-2">
+            <div className="border-t border-border px-3 py-2">
               <NavTree nodes={nav} currentSlug={doc.slug} />
             </div>
           </details>
@@ -124,11 +128,11 @@ function DocPage() {
         {crumbs.length > 0 && (
           <nav
             aria-label="Breadcrumb"
-            className="mb-4 flex flex-wrap items-center gap-1 text-xs text-muted-foreground"
+            className="mb-5 flex flex-wrap items-center gap-1.5 text-[13px] text-muted-foreground"
             data-testid="docs.breadcrumbs"
           >
             {crumbs.map((crumb, i) => (
-              <span key={`${crumb.label}-${i}`} className="flex items-center gap-1">
+              <span key={`${crumb.label}-${i}`} className="flex items-center gap-1.5">
                 {i > 0 && <span aria-hidden>/</span>}
                 {crumb.slug ? (
                   <Link
@@ -147,9 +151,12 @@ function DocPage() {
             <span className="text-foreground">{doc.title}</span>
           </nav>
         )}
-        <Card className="px-6 py-8 sm:px-10" data-testid="docs.reader">
-          <header className="mb-8 border-b border-border/40 pb-6">
-            <h1 className="text-3xl font-semibold" data-testid="docs.reader-title">
+        <article data-testid="docs.reader">
+          <header className="mb-8 border-b border-border/60 pb-6">
+            <h1
+              className="text-[1.75rem] font-semibold tracking-tight text-foreground sm:text-[2rem]"
+              data-testid="docs.reader-title"
+            >
               {doc.title}
             </h1>
             {(doc.tags.length > 0 || doc.status) && (
@@ -166,48 +173,81 @@ function DocPage() {
               </div>
             )}
           </header>
-          <div className="max-w-[48rem]">
-            <MarkdownRenderer
-              content={dedupeLeadingTitle(doc.raw, doc.title)}
-              file={doc.file}
-              links={links}
-            />
-          </div>
+          {toc.length > 0 && (
+            <details
+              className="group mb-8 rounded-xl border border-border bg-card/50 xl:hidden"
+              data-testid="docs.mobile-toc"
+            >
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-xl px-4 py-3 text-sm font-medium text-foreground select-none [&::-webkit-details-marker]:hidden">
+                On this page
+                <CaretDownIcon className="size-4 text-muted-foreground transition-transform duration-200 ease-out group-open:rotate-180" />
+              </summary>
+              <ul className="flex flex-col gap-1 border-t border-border px-4 py-3 text-sm">
+                {toc.map((entry) => (
+                  <li key={entry.id}>
+                    <a
+                      href={`#${entry.id}`}
+                      className={`block py-1 transition-colors hover:text-foreground ${
+                        entry.depth === 2 ? "text-muted-foreground" : "pl-4 text-xs"
+                      }`}
+                    >
+                      {entry.text}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+          <MarkdownRenderer
+            content={dedupeLeadingTitle(doc.raw, doc.title)}
+            file={doc.file}
+            links={links}
+          />
           {(prev || next) && (
             <nav
-              className="mt-10 flex justify-between gap-4 border-t border-border/40 pt-5"
+              className="mt-12 grid grid-cols-1 gap-2 border-t border-border pt-6 sm:grid-cols-2 sm:gap-3"
               data-testid="docs.reader-nav"
             >
               {prev ? (
                 <Link
                   to="/docs/$"
                   params={{ _splat: prev.slug }}
-                  className="min-w-0 truncate text-sm text-primary hover:underline"
+                  className="rounded-xl border border-border px-4 py-3 transition-colors hover:bg-accent/50 active:bg-accent/70"
                   data-testid="docs.prev"
                 >
-                  ← {prev.title}
+                  <span className="block text-xs font-medium tracking-wider text-muted-foreground uppercase">
+                    Previous
+                  </span>
+                  <span className="mt-1 block truncate text-sm font-medium text-foreground">
+                    {prev.title}
+                  </span>
                 </Link>
               ) : (
-                <span />
+                <span className="hidden sm:block" />
               )}
               {next && (
                 <Link
                   to="/docs/$"
                   params={{ _splat: next.slug }}
-                  className="ml-auto min-w-0 truncate text-right text-sm text-primary hover:underline"
+                  className="rounded-xl border border-border text-right transition-colors hover:bg-accent/50 active:bg-accent/70"
                   data-testid="docs.next"
                 >
-                  {next.title} →
+                  <span className="block text-xs font-medium tracking-wider text-muted-foreground uppercase">
+                    Next
+                  </span>
+                  <span className="mt-1 block truncate text-sm font-medium text-foreground">
+                    {next.title}
+                  </span>
                 </Link>
               )}
             </nav>
           )}
-        </Card>
+        </article>
       </div>
       {toc.length > 0 && (
         <nav
           aria-label="On this page"
-          className="sticky top-6 hidden max-h-[calc(100dvh-3rem)] self-start overflow-y-auto text-sm xl:block"
+          className="sticky top-6 hidden max-h-[calc(100dvh-3rem)] self-start overflow-y-auto text-[13px] xl:block"
           data-testid="docs.toc"
         >
           <h2 className="mb-2 text-xs font-bold tracking-wider text-muted-foreground uppercase">

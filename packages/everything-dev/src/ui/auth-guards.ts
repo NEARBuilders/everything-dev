@@ -63,7 +63,7 @@ export async function requireSession({ context, location }: AuthGuardArgs) {
 export async function requireAdmin(args: AuthGuardArgs) {
   const result = await requireSession(args);
   if (result.session.user?.role !== "admin") {
-    throw redirect({ to: "/dashboard" });
+    throw redirect({ href: "/" });
   }
   return result;
 }

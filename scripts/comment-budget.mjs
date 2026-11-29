@@ -16,6 +16,9 @@ const SKIP_DIRS = [
   "docs/plans/prototypes/",
 ];
 
+const isSkipped = (file) =>
+  SKIP_DIRS.some((dir) => file.startsWith(dir) || file.includes(`/${dir}`));
+
 const DIRECTIVES = [
   "<reference",
   "@ts-ignore",
@@ -55,9 +58,7 @@ const listFiles = () => {
     .filter(Boolean);
   return tracked.filter(
     (file) =>
-      EXTENSIONS.has(extname(file)) &&
-      !SKIP_DIRS.some((dir) => file.startsWith(dir)) &&
-      !/\/types\/contract\.d\.ts$/.test(file),
+      EXTENSIONS.has(extname(file)) && !isSkipped(file) && !/\/types\/contract\.d\.ts$/.test(file),
   );
 };
 
@@ -107,7 +108,9 @@ const measure = (files) => {
       rows.push({ file, prose: 0, directives: 0, error });
       continue;
     }
-    const prose = comments.filter((comment) => !comment.directive);
+    const prose = comments.filter(
+      (comment) => !comment.directive && !comment.text.includes("FRAMEWORK-OWNED"),
+    );
     rows.push({
       file,
       prose: prose.reduce((total, comment) => total + comment.lines, 0),
