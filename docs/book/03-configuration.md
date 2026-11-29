@@ -68,17 +68,18 @@ That is what lets an app be a few dozen lines.
 
 `release:` records the one framework version an app tracks. Everything else follows
 from the resolved release manifest: the dependency catalog, the image the app runs,
-the source `bos sync` pulls from, and the inherited remotes' exact bytes. One field
+the source `bos upgrade` pulls from, and the inherited remotes' exact bytes. One field
 in, no hand-correlated pins out. Absent means the latest release via `extends`.
 ([ADR 0034](../adr/0034-platform-release-manifest.md))
 
 ## The lockfile
 
-`bos.lock.json` sits beside `bos.app.ts` and is committed. It is derived — never
-hand-edited — and it is the **only committed runtime state**. It freezes two things:
+`bos.lock.json` sits beside `bos.app.ts` and is committed in every app repo. It is
+derived — never hand-edited — and it is the **only committed runtime state**. (The
+platform's own repository is the root runtime and carries none.) It freezes two things:
 
 - the **composition** — every remote's digest, the release, the shared-singleton versions;
-- the **sync baseline** — per-file template hashes that `bos sync` compares against.
+- the **sync baseline** — per-file template hashes that `bos upgrade` compares against.
 
 Everything under `.bos/` is local-only: the resolved config, logs, ports, caches.
 `bos lock --check` fails CI when the lockfile no longer matches a fresh resolution —

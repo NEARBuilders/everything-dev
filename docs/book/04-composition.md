@@ -36,7 +36,7 @@ the files:
 |---|---|---|
 | `routeTree.gen.ts` | The plugin's own route tree | Local dev and typecheck — stock TanStack DX |
 | `manifest.gen.json` | Pure data: route ids, paths, nesting, mount, file refs | The host, when it builds the tree |
-| `route-config.gen.ts` | An import map of real functions — loaders, guards, heads, components | The host, once at boot |
+| `routeConfig.gen.ts` | An import map of real functions — loaders, guards, heads, components | The host, once at boot |
 
 **The host owns the route graph.** It constructs its *own* route objects from every
 remote's manifest, through public router APIs, and parents them into one tree. No

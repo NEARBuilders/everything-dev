@@ -11,13 +11,15 @@
  */
 import { deployRecordTsOf } from "./deploy-record";
 import { fetchRegistryKey } from "./fastkv";
+import { MANIFEST_TAG_REL_KEY } from "./keys";
+
+export { MANIFEST_TAG_REL_KEY };
 
 /** The pointer key relative to `apps/<account>/<gateway>/` — the form
  * `fetchRegistryKey` takes (it wraps with the runtime prefix) and the form
  * the history endpoint's `keyPath` parameter takes. The full-key helpers
  * below are derived from these — one derivation per wire key, so ticket 10's
  * cutover flips this file and nothing else. */
-export const MANIFEST_TAG_REL_KEY = "manifest.json";
 
 export function getVersionRelKey(version: string): string {
   return `versions/${version}.json`;

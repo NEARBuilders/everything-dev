@@ -16,7 +16,7 @@ The lookup tables the rest of the book points back at.
 |---|---|
 | Develop | `bos dev` · `bos ps` · `bos kill` · `bos logs` · `bos config` |
 | Build | `pnpm run build [target]` — the train; `bos build` for the workspaces alone |
-| Scaffold and evolve | `bos init` · `bos import` · `bos sync` · `bos upgrade` |
+| Scaffold and evolve | `bos init` · `bos import` · `bos upgrade` |
 | Freeze and inspect | `bos lock` (`--check`) · `bos manifest` (`--check`) · `bos status` |
 | Publish | `bos login` · `bos secrets set\|list\|remove` · `bos publish` · `bos deploy` · `bos plugin publish` |
 | Verify | `bos verify` · `bos mf check` · `bos upgrade --check` |
@@ -41,7 +41,7 @@ credentials — a session or an `x-api-key` header:
 | MCP | `POST /api/mcp` · `/.well-known/mcp.json` | Tools generated from the OpenAPI spec; the discovery descriptor |
 | OpenAPI | `/api`, `/api/spec.json` | Scalar docs; the machine-readable spec |
 | Typed RPC | `/api/rpc/{procedure}`, `/api/rpc/{plugin}/{procedure}` | Typed JSON-RPC |
-| Deployed state | `/.well-known/version` | Fingerprint and per-remote digests |
+| Deployed state | `/.well-known/version` | Deployment digest and per-remote digests |
 
 ## Reading the runtime's own state
 
@@ -55,7 +55,7 @@ When a document and the runtime disagree, believe the runtime. `.bos/` is its le
 | `.bos/logs/` | What actually ran — the truth of last resort |
 | `.bos/deploy-state.json` | What was last published |
 | `.bos/sync-backup/` | Copies of template-owned files a sync replaced |
-| `bos.lock.json` (committed) | The frozen composition and the sync baseline |
+| `bos.lock.json` (committed in app repos; the platform root has none) | The frozen composition and the sync baseline |
 
 ## Status words
 
@@ -69,6 +69,6 @@ When a document and the runtime disagree, believe the runtime. `.bos/` is its le
 ## Indexes
 
 - [The ADR ledger](../adr/README.md) — every decision by number, with its status.
-- [Plans](../plans/README.md) — the audit queue, architecture docs, and decision maps.
+- [Plans](../plans/README.md) — the queue of executor plans and the target state (in the repository; not published).
 - [Glossary](../../GLOSSARY.md) — the vocabulary.
 - [The documentation map](../README.md) — where everything lives.

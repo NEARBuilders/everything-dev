@@ -1,5 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { MF_MANIFEST_FILENAME } from "every-plugin/build/artifact-names";
+import { MISSING_MANIFEST } from "../../contract-strings";
 
 /**
  * The auth app remote's local workspace, derived from the resolved config:
@@ -30,7 +32,7 @@ export type FederationTrainCheck =
   | { ok: true; stamp: string }
   | {
       ok: false;
-      reason: "missing-manifest" | "no-stamp" | "mismatch";
+      reason: typeof MISSING_MANIFEST | "no-stamp" | "mismatch";
       stamp: string | null;
     };
 
@@ -41,15 +43,15 @@ export type FederationTrainCheck =
  * /api/* route 503s. `distDir` is the workspace's built dist root.
  */
 export function checkFederationTrain(distDir: string, expectedTrain: string): FederationTrainCheck {
-  const manifestPath = join(distDir, "mf-manifest.json");
+  const manifestPath = join(distDir, MF_MANIFEST_FILENAME);
   if (!existsSync(manifestPath)) {
-    return { ok: false, reason: "missing-manifest", stamp: null };
+    return { ok: false, reason: MISSING_MANIFEST, stamp: null };
   }
   let manifest: MfManifest;
   try {
     manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as MfManifest;
   } catch {
-    return { ok: false, reason: "missing-manifest", stamp: null };
+    return { ok: false, reason: MISSING_MANIFEST, stamp: null };
   }
   const stamp = everyPluginStamp(manifest);
   if (!stamp) return { ok: false, reason: "no-stamp", stamp: null };

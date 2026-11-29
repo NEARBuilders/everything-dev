@@ -77,7 +77,7 @@ wrong for the idea. The child's authored surface is exactly:
 
 - `bos.app.ts` — identity fields (title, description, account, domain), the
   `app.ui`/`app.api` sections, and the **declared composition** (`plugins` map —
-  under ADR 0056 only `auth` auto-flows; everything else composes because this
+  under ADR 0057 only `auth` auto-flows; everything else composes because this
   config declares it)
 - `ui/src/routes/**`, `ui/src/components/**`, `ui/src/lib/**`
 - `api/src/contract.ts` + `api/src/index.ts` (when the api override exists)

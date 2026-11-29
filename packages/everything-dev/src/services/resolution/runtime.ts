@@ -1,7 +1,11 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { Effect } from "effect";
-import { MANIFEST_FILENAME, sanitizeContainerName } from "every-plugin/ui/manifest/contract";
+import {
+  MANIFEST_FILENAME,
+  MF_MANIFEST_FILENAME,
+  sanitizeContainerName,
+} from "every-plugin/ui/manifest/contract";
 import { getProcessEnv } from "../../env/process-env";
 import { DEFAULT_HOST_PORT } from "../../infra/ports";
 import type {
@@ -179,7 +183,9 @@ export const buildRuntimeConfigEffect = Effect.fn("buildRuntimeConfig")(function
         name: authName,
         extendsRef: authExtendsRef,
         url: authRuntime.url,
-        entry: authRuntime.url ? `${authRuntime.url}/mf-manifest.json` : "/mf-manifest.json",
+        entry: authRuntime.url
+          ? `${authRuntime.url}/${MF_MANIFEST_FILENAME}`
+          : `/${MF_MANIFEST_FILENAME}`,
         localPath: authRuntime.localPath,
         port: authRuntime.port,
         source: authRuntime.source,
@@ -219,7 +225,7 @@ export const buildRuntimeConfigEffect = Effect.fn("buildRuntimeConfig")(function
     host: {
       name: "host",
       url: hostListeningUrl,
-      entry: `${hostListeningUrl}/mf-manifest.json`,
+      entry: `${hostListeningUrl}/${MF_MANIFEST_FILENAME}`,
       localPath: hostRuntime.localPath,
       port:
         env === "development"
@@ -233,7 +239,9 @@ export const buildRuntimeConfigEffect = Effect.fn("buildRuntimeConfig")(function
     ui: {
       name: resolvePluginRuntimeName(uiConfig.name, uiRuntime.localPath, "ui"),
       url: uiRuntime.url,
-      entry: uiRuntime.url ? `${uiRuntime.url}/mf-manifest.json` : "/mf-manifest.json",
+      entry: uiRuntime.url
+        ? `${uiRuntime.url}/${MF_MANIFEST_FILENAME}`
+        : `/${MF_MANIFEST_FILENAME}`,
       publicUrl: typeof uiConfig.publicUrl === "string" ? uiConfig.publicUrl : undefined,
       localPath: uiRuntime.localPath,
       port: uiRuntime.port,
@@ -245,7 +253,9 @@ export const buildRuntimeConfigEffect = Effect.fn("buildRuntimeConfig")(function
     api: {
       name: resolvedApiName,
       url: apiRuntime.url,
-      entry: apiRuntime.url ? `${apiRuntime.url}/mf-manifest.json` : "/mf-manifest.json",
+      entry: apiRuntime.url
+        ? `${apiRuntime.url}/${MF_MANIFEST_FILENAME}`
+        : `/${MF_MANIFEST_FILENAME}`,
       localPath: apiRuntime.localPath,
       port: apiRuntime.port,
       source: apiRuntime.source,
@@ -654,8 +664,8 @@ function buildRuntimePluginConfig(
     name: apiName,
     url: runtimeTarget.url,
     entry: runtimeTarget.url
-      ? `${runtimeTarget.url.replace(/\/$/, "")}/mf-manifest.json`
-      : "/mf-manifest.json",
+      ? `${runtimeTarget.url.replace(/\/$/, "")}/${MF_MANIFEST_FILENAME}`
+      : `/${MF_MANIFEST_FILENAME}`,
     source: runtimeTarget.source,
     extendsRef: pluginExtendsRef,
     localPath: runtimeTarget.localPath,
@@ -758,8 +768,8 @@ function buildRuntimeUiConfig(
     name: resolveUiRuntimeName(uiConfig, uiRuntime.localPath, apiName),
     url: uiRuntime.url,
     entry: uiRuntime.url
-      ? `${uiRuntime.url.replace(/\/$/, "")}/mf-manifest.json`
-      : "/mf-manifest.json",
+      ? `${uiRuntime.url.replace(/\/$/, "")}/${MF_MANIFEST_FILENAME}`
+      : `/${MF_MANIFEST_FILENAME}`,
     source: uiRuntime.source,
     publicUrl: typeof uiConfig?.publicUrl === "string" ? uiConfig.publicUrl : undefined,
     localPath: uiRuntime.localPath,

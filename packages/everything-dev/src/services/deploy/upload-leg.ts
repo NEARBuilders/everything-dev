@@ -6,6 +6,7 @@ import type {
   WorkspaceVersionManifest,
 } from "every-plugin/version-manifest";
 import { signaturePayloadOf, versionDirPath } from "every-plugin/version-manifest";
+import { MISSING_MANIFEST } from "../../contract-strings";
 import { diffWorkspaceFiles, localSriMap, mergedFileIntegrity, type PreviousPin } from "./diff";
 import { buildSourceArchive, makeSourceArchiveTempDir } from "./source-archive";
 import {
@@ -320,7 +321,7 @@ export type WorkspaceBundleUpload =
     }
   | { kind: "memory" }
   /** the dist predates hashed entry names — the train aborts (atomic-deploys hard break) */
-  | { kind: "missing-manifest" }
+  | { kind: typeof MISSING_MANIFEST }
   | { kind: "error"; message: string };
 
 export async function uploadWorkspaceBundle(
@@ -417,7 +418,7 @@ export async function uploadWorkspaceBundle(
       ...(input.sign ? { sign: input.sign } : {}),
       notes,
     });
-    if (!pinned) return { kind: "missing-manifest" };
+    if (!pinned) return { kind: MISSING_MANIFEST };
     const pin = pinned.pin;
     if (outcome.result.storage === "memory" || pin.storage === "memory") {
       return { kind: "memory" };

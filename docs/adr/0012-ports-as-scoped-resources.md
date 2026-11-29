@@ -67,3 +67,12 @@ therefore the registry at `~/.cache/everything-dev/pids.json`):
    deadline restarts a healthy-in-progress boot mid-startup — feeding the
    same crash loop. Start-periods are now sized above the worst-case cold
    boot (120s/180s), above the entrypoint's 180s deadline.
+
+## Amendment (2026-11-28): carried from the port-lease plan
+
+Three rules the executed port-lease plan added belong to this record, though it did
+not list them. Startup adoption group-kills any still-alive child of a dead registry
+entry even when it holds no port — otherwise orphaned bundler watchers outlive their
+dev server. The process registry writes through pid-unique temporary paths with
+registration guarded, because a shared temporary path interleaves writers. And no
+code path rewrites the developer's `.env` to materialize dev variables.

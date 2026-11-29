@@ -23,7 +23,6 @@ vi.mock("../../src/services/auth/near-signer", async (importOriginal) => {
   return {
     ...actual,
     resolveSigningStrategy: resolveSigningStrategyMock,
-    checkPublishKeyHealth: () => Promise.resolve({ ok: true }),
     submitRegistryWrite: submitRegistryWriteMock,
   };
 });
@@ -45,9 +44,14 @@ vi.mock("../../src/services/resolution/session", async (importOriginal) => {
   return { ...actual, openResolution: vi.fn() };
 });
 
-import { publishToFastKv } from "../../src/services/deploy/train";
+import { publishToFastKv, realTrainDeps, type TrainDeps } from "../../src/services/deploy/train";
 import { openResolution } from "../../src/services/resolution/session";
 import { buildWorkspaceTargets } from "../../src/services/workspace/build-train";
+
+const hermeticTrainDeps: TrainDeps = {
+  ...realTrainDeps,
+  preflight: { checkPublishKeyHealth: async () => ({ ok: true }) },
+};
 
 const sriOf = (content: Buffer | string) =>
   `sha384-${createHash("sha384").update(content).digest("base64")}`;
@@ -218,9 +222,7 @@ describe("an aborted deploy train is a no-op (ticket 05)", () => {
         typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
       const url = new URL(inputUrl);
       if (url.hostname.endsWith("fastnear.com")) {
-        // Registry reads degrade by design: a missing config reads as "first
-        // publish", a failed manifest read skips the manifest leg, and empty
-        // history means no rollback base.
+        // Missing config reads as "first publish"; an absent (404) pointer classifies the release leg from live state; a read *failure* hard-fails (#573); empty history means no rollback base.
         return Promise.resolve(new Response(null, { status: 404 }));
       }
       if (url.origin === "https://cdn.example.test") {
@@ -275,18 +277,21 @@ describe("an aborted deploy train is a no-op (ticket 05)", () => {
   });
 
   const runDeploy = () =>
-    publishToFastKv({
-      bosConfig,
-      runtimeConfig: null,
-      configDir,
-      env: "production",
-      build: true,
-      dryRun: false,
-      verbose: false,
-      packages: "all",
-      network: "mainnet",
-      privateKey: "ed25519:test",
-    });
+    publishToFastKv(
+      {
+        bosConfig,
+        runtimeConfig: null,
+        configDir,
+        env: "production",
+        build: true,
+        dryRun: false,
+        verbose: false,
+        packages: "all",
+        network: "mainnet",
+        privateKey: "ed25519:test",
+      },
+      hermeticTrainDeps,
+    );
 
   it("v1 deploys, pins its version manifest, and stores its bytes", async () => {
     const dist = join(configDir, "ui", "dist");
@@ -547,9 +552,7 @@ describe("a pipelined folder-form plugin ui upload started mid-build", () => {
         typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
       const url = new URL(inputUrl);
       if (url.hostname.endsWith("fastnear.com")) {
-        // Registry reads degrade by design: a missing config reads as "first
-        // publish", a failed manifest read skips the manifest leg, and empty
-        // history means no rollback base.
+        // Missing config reads as "first publish"; an absent (404) pointer classifies the release leg from live state; a read *failure* hard-fails (#573); empty history means no rollback base.
         return Promise.resolve(new Response(null, { status: 404 }));
       }
       if (url.origin === "https://cdn.example.test") {
@@ -630,18 +633,21 @@ describe("a pipelined folder-form plugin ui upload started mid-build", () => {
       };
     });
 
-    const result = await publishToFastKv({
-      bosConfig: pluginConfig,
-      runtimeConfig: null,
-      configDir,
-      env: "production",
-      build: true,
-      dryRun: false,
-      verbose: false,
-      packages: "all",
-      network: "mainnet",
-      privateKey: "ed25519:test",
-    });
+    const result = await publishToFastKv(
+      {
+        bosConfig: pluginConfig,
+        runtimeConfig: null,
+        configDir,
+        env: "production",
+        build: true,
+        dryRun: false,
+        verbose: false,
+        packages: "all",
+        network: "mainnet",
+        privateKey: "ed25519:test",
+      },
+      hermeticTrainDeps,
+    );
 
     expect(result.status).toBe("published");
     expect(publishedPayloads).toHaveLength(1);

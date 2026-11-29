@@ -7,8 +7,6 @@
 
 <h1 style="font-size: 4.25rem; font-weight: 800; line-height: 1; margin: 0;">everything.dev</h1>
 
-<img src="ui/src/assets/under-construction.gif" alt="everything.dev" width="380" />
-
 </div>
 
 The open runtime for apps on NEAR — compose published plugins, own your runtime config, and extend the platform with your own deployments.
@@ -22,7 +20,7 @@ everything.dev is a **Module Federation runtime platform**:
 - **Better-Auth + NEAR SIWN** for sign-in, with passkeys, API keys, and organizations
 - a **CLI** (`bos`) for dev, builds, publishing, and deploys
 
-Apps are composed at runtime: a child runtime `extends` the base platform, overrides the slots it cares about (UI, plugins), and deploys its own instance — no forks, no host rebuilds.
+Apps are composed at runtime: a child runtime `extends` the base platform, overrides only what it changes (its UI, its plugins), and deploys its own instance — no forks, no host rebuilds.
 
 ## For builders
 

@@ -17,6 +17,7 @@ import { constructTree } from "./compose";
 import {
   CORE_UI_PLUGIN_KEY,
   ComposePayloadSchema,
+  MF_MANIFEST_FILENAME,
   type NavManifest,
   type PluginManifest,
   parsePluginManifest,
@@ -167,7 +168,7 @@ async function composeFromPayload(
         // register the wrong container.
         entry: isAbsoluteHttpUrl(remote.manifestUrl)
           ? remote.manifestUrl
-          : remote.entry.replace(/\/?remoteEntry\.js$/, "/mf-manifest.json"),
+          : remote.entry.replace(/\/?remoteEntry\.js$/, `/${MF_MANIFEST_FILENAME}`),
       })),
     );
     for (const remote of payload.remotes) {

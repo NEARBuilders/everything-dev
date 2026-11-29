@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { loadAppDescriptorConfig } from "../../config";
+import { loadAppDescriptorConfig, RESOLVED_CONFIG_FILENAME } from "../../config";
 import { type SharedDepConfig, SharedDepMapSchema } from "../../types";
 import {
   type BosEnv,
@@ -205,7 +205,7 @@ export async function syncResolvedSharedDeps(opts: {
   env?: BosEnv;
   extendsChain?: string[];
 }): Promise<SharedDepsSyncResult> {
-  const resolvedConfigPath = join(opts.configDir, ".bos", "bos.resolved-config.json");
+  const resolvedConfigPath = join(opts.configDir, ".bos", RESOLVED_CONFIG_FILENAME);
   const workspaceRoot = findWorkspaceRoot(opts.configDir)?.dir ?? opts.configDir;
   const generatedPath = join(opts.configDir, ".bos", "generated", "shared-deps.json");
 

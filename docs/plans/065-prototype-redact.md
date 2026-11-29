@@ -23,7 +23,7 @@ Redact is TanStack's smaller, synchronous React replacement for the browser: sam
 - The ui workspace builds with rsbuild (`packages/every-plugin/src/build/ui/rsbuild-config.ts` — dual web/node environments via `@module-federation/rsbuild-plugin`); the CSR default path is what tenants' browsers load.
 - Shared singletons today: React, react-dom, TanStack Router/Query, Sonner (ADR 0037 — the Toaster lives in core ui so remotes resolve the same sonner instance).
 - Redact's model: server keeps React (SSR), browser runs Redact (hydrates HTML, runs client components); feature flags (`activity`, `fragmentRefs`, `portal`, …) or a `nano` preset.
-- Prototype conventions: `docs/plans/prototypes/` (TS 5-pinned, own tooling); reference `manifest-compose/` for structure.
+- Prototype conventions: one workspace per bundle under `docs/plans/prototypes/`, each with its own `package.json`/`tsconfig.json`, TypeScript 5 pinned locally, not part of the root workspace.
 
 ## Commands you will need
 

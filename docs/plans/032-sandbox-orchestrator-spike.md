@@ -13,10 +13,12 @@
 
 ## Status
 
+> Re-base note (2026-11-28): `ResourceProvisioner` is absent from the tree, so this plan's own prerequisite STOP fires, and its prerequisite plan 031 is retired as premise-gone (see the Retired table in `docs/plans/README.md`) — re-verify the premise before executing.
+
 - **Priority**: P2
 - **Effort**: M
 - **Risk**: MED
-- **Depends on**: done/029-platform-cdn.md, 031-resource-provisioner-seam.md
+- **Depends on**: ADR 0015, ADR 0020, ADR 0021 (where the platform-CDN work of the former done/029 landed); plan 031 (`ResourceProvisioner`) — retired as premise-gone, see the Retired table in `docs/plans/README.md`
 - **Category**: direction / spike
 - **Planned at**: commit `00d162cb`, 2026-09-18
 - **Deferred** (#922, 2026-11-23): re-entry when a tenant actually needs Tier-2 instances (this plan's own framing). Spike stays unwritten; the lease/lifecycle questions live on in the plan body.
@@ -28,15 +30,16 @@ org-owned App instance with `stage: "sandbox"`; sandbox host processes run
 **the platform image on alchemy-managed machines** (children never ship
 Dockerfiles); the subdomain binding routes visitors to the tenant's host.
 This is the productionization path beyond shared-host Tier-1 composition.
-Two upstream questions remain unresolved (hot-swap lifecycle = wayfinder
-ticket 10; in-flight request drain on teardown) — which is exactly why this
+Two upstream questions remain unresolved (hot-swap lifecycle = the former
+wayfinder ticket 10, still an open item in `target-state/README.md`;
+in-flight request drain on teardown) — which is exactly why this
 is a spike: prove the lease model, measure the lifecycle behavior, and write
 the design before committing the platform to it.
 
 ## Current state
 
-- **BindingResolver** (`host/src/services/binding-resolver.ts`, design per
-  `plans/beta-v2/tenants.md`): `resolve(hostname) → { configAccount,
+- **BindingResolver** (`host/src/services/binding-resolver.ts`; tenancy
+  direction per `target-state/README.md`): `resolve(hostname) → { configAccount,
   configGateway, allowUi, allowBackend, allowSsr, status }`; full-map fetch,
   30s refresh, O(1) lookup. Tenant statuses: `suspended` (503) /
   `pending_deletion` (410) handled in `resolveRequestRuntime`.
@@ -54,7 +57,7 @@ the design before committing the platform to it.
   Layer built against the plugin's lifecycle scope; teardown = Layer
   finalizers (post-#97). The sandbox lease reuses this idiom: acquire on
   spawn, release on idle-TTL/shutdown.
-- **Platform storage** (post-029): bundles served at
+- **Platform storage** (ADR 0015/0020/0021 — the landed plan-029 work): bundles served at
   `/bundles/<account>/<gateway>/<workspace>/…` — a sandbox host's own
   published artifacts are already addressable without any new storage.
 
@@ -62,15 +65,15 @@ the design before committing the platform to it.
 
 | Purpose | Command | Expected on success |
 |---------|---------|---------------------|
-| Typecheck | `bun typecheck` | 8/8 workspaces pass |
-| Lint | `bun lint` | exit 0 |
-| Framework tests | `bun run --cwd packages/everything-dev test` | all pass |
+| Typecheck | `pnpm run typecheck` | 8/8 workspaces pass |
+| Lint | `pnpm run lint` | exit 0 |
+| Framework tests | `pnpm --filter everything-dev test` | all pass |
 | Spike e2e | `BOS_SANDBOX=1 bos dev` + scratch tenant | tenant renders via sandbox host |
 
 ## Scope
 
 **In scope**:
-- `plans/extensions/sandbox-orchestrator.md` (create — the design doc)
+- `docs/plans/sandbox-orchestrator.md` (create — the design doc)
 - `packages/everything-dev/src/sandbox/**` (prototype orchestrator)
 - `host/src/services/binding-resolver.ts` (prototype: `hostMode` field,
   `BOS_SANDBOX=1` gated)
@@ -92,7 +95,7 @@ the design before committing the platform to it.
 
 ### Step 1: Design doc
 
-`plans/extensions/sandbox-orchestrator.md`:
+`docs/plans/sandbox-orchestrator.md`:
 - Lease model: `SandboxOrchestrator` as `Context.Service`;
   `acquire(descriptor) -> Lease` as a scoped Effect resource —
   `acquireRelease` with idle-TTL finalizer; crash cleanup; replacement on
@@ -121,7 +124,7 @@ the design before committing the platform to it.
 - Trigger path (spike): a CLI command (`bos sandbox start --account …
   --gateway …`) rather than automatic spawn — keeps production paths clean.
 
-**Verify**: `bun run --cwd packages/everything-dev test` → orchestrator unit
+**Verify**: `pnpm --filter everything-dev test` → orchestrator unit
 tests (fake provider): lease acquire/release, TTL teardown, crash cleanup.
 
 ### Step 3: Gateway prototype + local e2e
@@ -132,7 +135,7 @@ tests (fake provider): lease acquire/release, TTL teardown, crash cleanup.
 - E2E (local): publish a scratch tenant config (`stage: "sandbox"`) →
   `bos sandbox start` → binding row with `hostMode: "sandbox"` → request
   `<slug>.localhost:<port>` → proxy → sandbox host renders the tenant
-  (bundles from platform storage, plan 029).
+  (bundles from platform storage — ADR 0015/0020/0021).
   Teardown: idle TTL expires → container stops → subsequent request
   re-acquires (cold start measured).
 
@@ -161,7 +164,7 @@ behavior, in-flight drain measurement, failure modes hit.
   beyond env injection — report (this invalidates the "children never ship
   Dockerfiles" premise; operator decision needed).
 - Subdomain routing on the local spike requires DNS machinery out of scope —
-  use `<slug>.localhost` and note the production DNS path (tenants.md custom
+  use `<slug>.localhost` and note the production DNS path (custom
   domains) in the design doc instead of building it.
 - Any need to weaken the extends-chain/integrity verification to make the
   spike work.

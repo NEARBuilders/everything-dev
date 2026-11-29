@@ -186,6 +186,10 @@ exports[`public-surface guard > symbol list per entry matches the snapshot (upda
   },
   {
     "kind": "reexport",
+    "name": "RESOLVED_CONFIG_FILENAME",
+  },
+  {
+    "kind": "reexport",
     "name": "resolveExtendsRef",
   },
   {
@@ -1830,6 +1834,10 @@ exports[`public-surface guard > symbol list per entry matches the snapshot (upda
   {
     "kind": "reexport",
     "name": "ManifestSchema",
+  },
+  {
+    "kind": "reexport",
+    "name": "MF_MANIFEST_FILENAME",
   },
   {
     "kind": "reexport",

@@ -1,5 +1,6 @@
 import { access, readFile } from "node:fs/promises";
 import os from "node:os";
+import { resolve } from "node:path";
 import process from "node:process";
 import { Context, Effect, Layer, Option } from "effect";
 import { resolveLocalDevelopmentPath } from "../../config";
@@ -8,7 +9,16 @@ import type { BosConfig, BosPluginRef, RuntimeConfig } from "../../types";
 import { run } from "../../utils/run";
 import { readInstalledFrameworkVersion } from "../framework-version";
 import { syncResolvedSharedDeps } from "./shared-deps";
-import { contentHashStalenessOracle, ensureFreshDeps, findWorkspaceRoot } from "./workspace";
+import {
+  contentHashStalenessOracle,
+  ensureFreshDeps,
+  findWorkspaceRoot,
+  judgeStaleness,
+  localDepsOf,
+  mtimeStalenessOracle,
+  type StalenessOracleKind,
+  type StalenessReason,
+} from "./workspace";
 
 const buildCommands: Record<string, { cmd: string; args: string[] }> = {
   host: { cmd: "pnpm", args: ["run", "build"] },
@@ -111,18 +121,26 @@ export type WorkspaceBuildOutcome = {
   error?: string;
   durationMs: number;
   stderr: string;
-  /** Warning segments extracted from the build's own output — attributed to
-   * this workspace and rendered in the Build section, never interleaved raw. */
+  /** Warning segments from the build's own stderr (#431), never interleaved raw. */
   warnings: string[];
 };
 
-/** Render events the build train emits (#424) — the ✓/✗ table, the deploy
- * banner, and the prerequisite line are presentation: the service only
- * decides WHEN, `cli/render/workspace-build` decides HOW. */
+/** Dry-run staleness row (#483): one closure member's verdict, in build order. */
+export interface WorkspaceStalenessRow {
+  member: string;
+  verdict: "fresh" | "stale" | "forced";
+  reason: StalenessReason | null;
+  oracle: StalenessOracleKind;
+}
+
+/** Render events the build train emits (#424): the service only decides WHEN,
+ * `cli/render/workspace-build` decides HOW. */
 export interface WorkspaceBuildRender {
   banner?(total: number): void;
   prerequisites?(names: readonly string[]): void;
   outcome?(outcome: WorkspaceBuildOutcome): void;
+  /** Dry-run staleness report (#483); fires instead of any build. */
+  verdicts?(rows: readonly WorkspaceStalenessRow[]): void;
   end?(): void;
 }
 
@@ -133,12 +151,12 @@ export interface BuildTargetsInput {
   targets: string[];
   deploy: boolean;
   verbose?: boolean;
-  /** Parallel-build cap (#430) — defaults to ~os.cpus(). Unbounded parallelism
-   * oversubscribes 2-4 core CI runners. */
+  /** Parallel-build cap (#430); defaults to ~os.cpus(). */
   concurrency?: number;
-  /** Escape hatch for the content-hash oracle (#430): force every prerequisite
-   * rebuild (the pre-#430 deploy behavior). */
+  /** Force every prerequisite rebuild (the pre-#430 deploy behavior). */
   forceBuild?: boolean;
+  /** Report staleness verdicts without building (#483); built stays empty. */
+  dryRun?: boolean;
 }
 
 export interface BuildTargetsDeps {
@@ -146,8 +164,7 @@ export interface BuildTargetsDeps {
   freshDeps?: typeof ensureFreshDeps;
   fileExists?: typeof fileExists;
   render?: WorkspaceBuildRender;
-  /** Fired as each workspace's build SUCCEEDS (#430) — the deploy train
-   * pipelines that workspace's upload while the rest of the train builds. */
+  /** Fired as each workspace's build succeeds (#430) for pipelined uploads. */
   onWorkspaceBuilt?: (key: string) => void;
 }
 
@@ -158,14 +175,9 @@ export interface BuildTargetsResult {
 }
 
 /**
- * The train's build-mode env contract (ADR 0018): NODE_ENV and DEPLOY carry
- * the build shape, MF_BUILD_VERSION stamps deploy bundles with the installed
- * platform version, and BOS_SSR never rides — it is the dev session's
- * SSR-container flag, and a build-shape train build that half-included the
- * node env would emit hashed server entries over a live dev container
- * (#940). A web-only train build leaves `dist/ssr` alone instead (the
- * rsbuild factory's clean-keep); BOS_DEV_SERVER passes through as the
- * deliberate dev-shape rebuild escape hatch.
+ * The train's build-mode env contract (ADR 0018, #940): NODE_ENV/DEPLOY carry
+ * the shape, MF_BUILD_VERSION stamps deploy bundles, BOS_SSR never rides, and
+ * BOS_DEV_SERVER passes through as the dev-shape rebuild escape hatch.
  */
 export function trainBuildEnv(
   input: { configDir: string; deploy: boolean },
@@ -175,16 +187,12 @@ export function trainBuildEnv(
     ...ambient,
     NODE_ENV: input.deploy ? "production" : "development",
   };
-  // Dist-first deploy builds (ADR 0018): a deploy build must never inherit a
-  // DEPLOY value from the operator's shell, and a dev build must never see one.
+  // Dist-first deploy builds (ADR 0018): never inherit DEPLOY from the shell.
   if (input.deploy) env.DEPLOY = "true";
   else delete env.DEPLOY;
   delete env.BOS_SSR;
-  // MF_BUILD_VERSION (#546): the toolchain's buildInfo.buildVersion otherwise
-  // stamps the building workspace's own package.json version — an unrelated
-  // number that made deployed bundles advertise a stale platform identity.
-  // Deploy builds stamp the installed everything-dev version instead, so a
-  // bundle's manifest names the platform release it was built against.
+  // MF_BUILD_VERSION (#546): stamp the installed platform version; the
+  // toolchain's workspace fallback made bundles advertise a stale identity.
   if (input.deploy) {
     const frameworkVersion = readInstalledFrameworkVersion(input.configDir, "everything-dev");
     if (frameworkVersion) env.MF_BUILD_VERSION = frameworkVersion;
@@ -193,8 +201,7 @@ export function trainBuildEnv(
   return env;
 }
 
-/** Pulls warning segments out of a build's stderr: a WARNING/⚠ line opens a
- * segment that runs to the next blank line; `$ ` command echoes never count. */
+/** Warning segments: a WARNING/⚠ line opens a segment to the next blank line. */
 export function extractBuildWarnings(stderr: string): string[] {
   const warnings: string[] = [];
   let current: string[] | null = null;
@@ -231,8 +238,7 @@ async function buildOneWorkspace(
     capture: true,
     onChunk: (stream, chunk) => {
       if (stream === "stderr") {
-        // Raw streaming is verbose-only; by default stderr is buffered and
-        // surfaced attributed — as warnings in the Build section (#431).
+        // Raw streaming is verbose-only; stderr is buffered and attributed (#431).
         if (verbose) process.stderr.write(chunk);
         stderrBuffer.push(chunk.toString());
       } else if (verbose) {
@@ -291,6 +297,52 @@ export async function buildWorkspaceTargets(
     return { built: [], skipped };
   }
 
+  const root = findWorkspaceRoot(input.configDir);
+  const force = input.deploy && (input.forceBuild === true || process.env.BOS_FORCE_BUILD === "1");
+
+  // Dry run (#483): judge the closure, render rows, run nothing, exit 0.
+  // Oracle matches a real run: hash for deploy trains, mtime otherwise.
+  if (input.dryRun) {
+    const useHashOracle = input.deploy && !force;
+    const oracle =
+      useHashOracle && root
+        ? contentHashStalenessOracle(root.dir, root.members)
+        : mtimeStalenessOracle;
+    if (root) {
+      const closure = localDepsOf(
+        root,
+        existing.map((entry) => entry.path),
+      );
+      const byDir = new Map(root.members.map((member) => [member.dir, member]));
+      const seen = new Set(closure.map((member) => member.name));
+      const targets = existing.flatMap((entry) => {
+        const member = byDir.get(resolve(entry.path));
+        return member && !seen.has(member.name) ? [member] : [];
+      });
+      const rows: WorkspaceStalenessRow[] = await Promise.all(
+        [...closure, ...targets].map(async (member): Promise<WorkspaceStalenessRow> => {
+          if (force) {
+            return {
+              member: member.name,
+              verdict: "forced",
+              reason: null,
+              oracle: input.deploy ? "content-hash" : "mtime",
+            };
+          }
+          const judged = await judgeStaleness(oracle, member);
+          return {
+            member: member.name,
+            verdict: judged.stale ? "stale" : "fresh",
+            reason: judged.reason,
+            oracle: judged.oracle,
+          };
+        }),
+      );
+      render?.verdicts?.(rows);
+    }
+    return { built: [], skipped };
+  }
+
   const sharedSync = await syncResolvedSharedDeps({
     configDir: input.configDir,
     hostMode: "local",
@@ -303,20 +355,12 @@ export async function buildWorkspaceTargets(
     });
   }
 
-  // Prerequisite train: every target's local workspace deps get fresh dists
-  // before the target builds (runtime subpaths resolve from dist — ADR 0018;
-  // bundler-config factories resolve from src, so the config chain cannot go
-  // stale). Fresh members no-op; failures are loud. Deploy prerequisite
-  // builds run in the same build mode as the target builds below — one env
-  // contract for every deploy build child.
+  // Prerequisite train (ADR 0018): local workspace deps get fresh dists
+  // before targets build; fresh members no-op, failures are loud, one env.
   const env = trainBuildEnv({ configDir: input.configDir, deploy: input.deploy }, process.env);
 
-  const root = findWorkspaceRoot(input.configDir);
-  // Deploy prerequisite freshness (#430): the content-hash oracle replaces the
-  // blanket force-rebuild — unknown hash or missing dist errs toward building.
-  // The force flag (input or BOS_FORCE_BUILD=1) keeps the old behavior as an
-  // escape hatch: a forced build never judges.
-  const force = input.deploy && (input.forceBuild === true || process.env.BOS_FORCE_BUILD === "1");
+  // Deploy freshness (#430): the content-hash oracle replaces blanket
+  // force-rebuild; --force/BOS_FORCE_BUILD=1 keeps a never-judging build.
   const depsReport = await (deps.freshDeps ?? ensureFreshDeps)(
     input.configDir,
     existing.map((entry) => entry.path),
@@ -410,8 +454,7 @@ export function buildConcurrencyCap(requested?: number): number {
   return cap;
 }
 
-/** Runs `fn` over `items` with at most `limit` in flight; results keep input
- * order. Rejections propagate after all in-flight work settles. */
+/** Runs `fn` over `items` with at most `limit` in flight; results keep input order. */
 export async function mapWithConcurrency<T, R>(
   items: readonly T[],
   fn: (item: T, index: number) => Promise<R>,
@@ -440,11 +483,8 @@ export class WorkspaceBuildRenderService extends Context.Service<
   WorkspaceBuildRender
 >()("everything-dev/workspace/build-render") {}
 
-/**
- * The build train as a Context.Service (ticket #424): parallel/sequential
- * group logic and the prerequisite train behind one tag; the ✓ table renders
- * through the composition root's render, never the service.
- */
+/** The build train as a Context.Service (#424): groups and the prerequisite
+ * train behind one tag; rendering stays in cli/render. */
 export class BuildTrainService extends Context.Service<
   BuildTrainService,
   {

@@ -18,6 +18,8 @@
 
 export type RuntimeRef = `bos://${string}/${string}`;
 
+export const MANIFEST_TAG_REL_KEY = "manifest.json";
+
 export interface RuntimeRefParts {
   accountId: string;
   gatewayId: string;
@@ -88,7 +90,7 @@ export function keyPathOf(key: RegistryKey): string {
       return ["apps", accountId, gatewayId, ...suffix, "bos.config.json"].join("/");
     }
     case "manifest":
-      return ["apps", accountId, gatewayId, "manifest.json"].join("/");
+      return ["apps", accountId, gatewayId, MANIFEST_TAG_REL_KEY].join("/");
     case "version":
       return [
         "apps",

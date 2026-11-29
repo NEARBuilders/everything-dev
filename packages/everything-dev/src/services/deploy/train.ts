@@ -6,6 +6,7 @@ import { hasFolderFormUi } from "every-plugin/build/ui";
 import type { ManifestSignature } from "every-plugin/version-manifest";
 import { findConfigPath, isAppDescriptorPath, resolveUiRuntimeName } from "../../config";
 import type { WorkspaceDeployResult } from "../../contract";
+import { MISSING_MANIFEST } from "../../contract-strings";
 import {
   type ResolvedBootShape,
   resolveBootShape,
@@ -69,7 +70,7 @@ import {
   runCompositionGate,
   stampRemotesFromRelease,
 } from "./composition";
-import { BundleStorage, RegistryStore, type RegistryStoreShape } from "./deps";
+import { BundleStorage, PreflightService, RegistryStore, type RegistryStoreShape } from "./deps";
 import {
   digestsFromPublishedConfig,
   type PreviousPin,
@@ -90,7 +91,12 @@ import {
   type PlatformManifestPublishEntry,
   platformTruthViolations,
 } from "./platform-manifest";
-import { type PublishPreflightPlan, preflightPublish } from "./preflight";
+import {
+  defaultPreflightDeps,
+  type PreflightDeps,
+  type PublishPreflightPlan,
+  preflightPublish,
+} from "./preflight";
 import { type DeployTrainRender, DeployTrainRenderService } from "./render";
 import { verifyRollbackSnapshot } from "./rollback";
 import {
@@ -147,6 +153,9 @@ export interface TrainDeps {
   storage: StorageLegDeps;
   registry: RegistryStoreShape;
   signer: SignerServiceShape;
+  /** the preflight's outbound probe seam (issue #783) — real in production,
+   * faked in tests so train suites stay hermetic */
+  preflight: PreflightDeps;
   /** presentation seam (#431) — sections render; the train never prints */
   render?: DeployTrainRender;
   buildTrain: {
@@ -200,7 +209,7 @@ export async function runPublishTrain(
   input: DeployTrainInput,
   deps: TrainDeps,
 ): Promise<PublishTrainOk> {
-  const preflight = await preflightPublish(input);
+  const preflight = await preflightPublish(input, deps.preflight);
   if (preflight.kind === "error") {
     throw new PublishTrainError({
       kind: "preflight",
@@ -378,9 +387,9 @@ export async function runPublishTrain(
       });
     }
     if (outcome.kind === "memory") throw memoryBackendAbort();
-    if (outcome.kind === "missing-manifest") {
+    if (outcome.kind === MISSING_MANIFEST) {
       throw new PublishTrainError({
-        kind: "missing-manifest",
+        kind: MISSING_MANIFEST,
         registryUrl,
         built,
         skipped,
@@ -441,9 +450,9 @@ export async function runPublishTrain(
           });
         }
         if (uiOutcome.kind === "memory") throw memoryBackendAbort();
-        if (uiOutcome.kind === "missing-manifest") {
+        if (uiOutcome.kind === MISSING_MANIFEST) {
           throw new PublishTrainError({
-            kind: "missing-manifest",
+            kind: MISSING_MANIFEST,
             registryUrl,
             built,
             skipped,
@@ -538,6 +547,7 @@ export async function runPublishTrain(
         targets,
         deploy: true,
         verbose: input.verbose,
+        dryRun: input.dryRun,
         ...(input.forceBuild ? { forceBuild: true } : {}),
       },
       {
@@ -1393,10 +1403,14 @@ export async function runPublishTrain(
 
 /** Procedural entry point: the train behind a plain promise — legacy callers
  * and tests see the string-error result shape, the Effect service maps the
- * typed channel. */
-export async function publishToFastKv(input: DeployTrainInput): Promise<PublishToFastKvResult> {
+ * typed channel. `deps` defaults to the real train; tests inject fakes
+ * through it (issue #783's preflight seam). */
+export async function publishToFastKv(
+  input: DeployTrainInput,
+  deps: TrainDeps = realTrainDeps,
+): Promise<PublishToFastKvResult> {
   try {
-    const ok = await runPublishTrain(input, realTrainDeps);
+    const ok = await runPublishTrain(input, deps);
     return ok;
   } catch (error) {
     if (error instanceof PublishTrainError) return error.toResult();
@@ -1413,6 +1427,7 @@ export const realTrainDeps: TrainDeps = {
   buildTrain: defaultBuildTrain,
   storage: realStorageLegDeps,
   registry: { fetchConfig: fetchBosConfigFromFastKv, fetchHistory: fetchConfigHistory },
+  preflight: defaultPreflightDeps,
   signer: {
     submitRegistryWrite,
     submitRegistryWriteDelegated,
@@ -1442,6 +1457,7 @@ export class DeployTrainService extends Context.Service<
       const storage = yield* BundleStorage;
       const registry = yield* RegistryStore;
       const signer = yield* SignerService;
+      const preflight = yield* PreflightService;
       const buildTrainOption = yield* Effect.serviceOption(BuildTrainService);
       const renderOption = yield* Effect.serviceOption(DeployTrainRenderService);
       return DeployTrainService.of({
@@ -1452,6 +1468,7 @@ export class DeployTrainService extends Context.Service<
                 storage,
                 registry,
                 signer,
+                preflight,
                 buildTrain: Option.getOrUndefined(buildTrainOption) ?? defaultBuildTrain,
                 render: Option.getOrUndefined(renderOption),
               }),

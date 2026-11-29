@@ -20,6 +20,7 @@ import type { AuthVariables } from "./lib/auth";
 import { getCspStrict, SecurityMiddleware } from "./middleware/security";
 import { createStaticAssetProxyHandler } from "./middleware/static-proxy";
 import { setupApiRoutes } from "./routes/api";
+import { mountTlsAskRoute } from "./routes/edge";
 import { getSnapshotBootHealth, type HealthLoadingState } from "./routes/health";
 import { createSsrFallbackHandler } from "./routes/ssr";
 import { createSessionMiddleware, registerAuthHandler } from "./services/auth";
@@ -35,7 +36,12 @@ import { PluginsService } from "./services/plugins";
 import { deploymentDigest, RuntimeSnapshot } from "./services/runtime-snapshot";
 import { SnapshotCoordinator } from "./services/snapshot-coordinator";
 import { SnapshotReconciler } from "./services/snapshot-reconciler";
-import { SnapshotWatch, watchIntervalMs } from "./services/snapshot-watch";
+import {
+  type AdoptLedger,
+  emptyAdoptLedger,
+  SnapshotWatch,
+  watchIntervalMs,
+} from "./services/snapshot-watch";
 import { composeUi, isSsrAvailable, type UiComposeCacheState } from "./services/ui-compose";
 import { minimumLogLevel } from "./utils/effect-run";
 import { extractErrorDetails } from "./utils/errors";
@@ -107,6 +113,13 @@ export const createStartServer = (onReady?: () => void, platform?: PlatformBuild
           return Option.isSome(coordinator) ? yield* coordinator.value.pendingRestart : [];
         }),
       );
+    const getWatchLedger = async (): Promise<AdoptLedger> =>
+      Effect.runPromiseWith(effectContext)(
+        Effect.gen(function* () {
+          const watch = yield* Effect.serviceOption(SnapshotWatch);
+          return Option.isSome(watch) ? watch.value.adoptLedger : { ...emptyAdoptLedger };
+        }),
+      );
     const bootedFromSnapshot = process.env.BOS_BOOT_SNAPSHOT === "1";
     const app = new Hono<HonoEnv>();
 
@@ -154,6 +167,7 @@ export const createStartServer = (onReady?: () => void, platform?: PlatformBuild
       const probeFailed = compositionHealth.selfProbe?.status === "failed";
       const serving = await getServingState();
       const pendingRestart = await getPendingRestart();
+      const watchLedger = await getWatchLedger();
       const snapshotBoot = getSnapshotBootHealth(bootedFromSnapshot, serving.pointer !== undefined);
       return c.json(
         {
@@ -164,7 +178,10 @@ export const createStartServer = (onReady?: () => void, platform?: PlatformBuild
           api: apiProxyMode || plugins.api ? "ready" : "unavailable",
           auth: plugins.auth ? "ready" : "unavailable",
           ssr: compositionHealth,
-          snapshot: snapshotBoot,
+          snapshot: {
+            ...snapshotBoot,
+            ...(watchLedger.consecutiveFailures > 0 ? { adopt: watchLedger } : {}),
+          },
           ...(serving.restartRequired?.length
             ? {
                 restartRequired: serving.restartRequired,
@@ -254,6 +271,8 @@ export const createStartServer = (onReady?: () => void, platform?: PlatformBuild
         spec: `${url.origin}/api/spec.json`,
       });
     });
+
+    mountTlsAskRoute(app, config);
 
     const loadingState: HealthLoadingState = {
       status: "ready",

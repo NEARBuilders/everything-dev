@@ -1,7 +1,7 @@
 # ADR 0017: Session gas keys are the primary gasless write path, the relayer is the fallback
 
 Date: 2026-09-24
-Status: Accepted
+Status: Accepted (amended 2026-10-01 — the connector decision below was reversed; see the in-body update)
 
 ## Context
 

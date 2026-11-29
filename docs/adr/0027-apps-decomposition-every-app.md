@@ -1,7 +1,7 @@
 # ADR 0027: The `/apps` decomposition — verifiable apps, a runtime composer, and the `every-app` seam
 
 Date: 2026-10-12
-Status: Accepted
+Status: Accepted (direction, phased — the `every-app` seam is not built as of 2026-11-28; `apps/upload` is the only live app)
 Builds on: [ADR 0020](0020-child-bundle-storage-r2.md) (bundle store + version manifests), [ADR 0021](0021-universal-runtime-image.md) (universal image, tier model), [ADR 0022](0022-two-roots-app-and-workspace.md) (two-roots workspace model)
 
 ## Context

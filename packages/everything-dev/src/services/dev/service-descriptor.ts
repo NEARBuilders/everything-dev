@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { Context, Layer } from "effect";
+import { MF_MANIFEST_FILENAME } from "every-plugin/build/artifact-names";
 import { DEFAULT_HOST_PORT } from "../../infra/ports";
 import type { JsonObject, RuntimeConfig, SourceMode } from "../../types";
 
@@ -149,8 +150,8 @@ export function buildServiceDescriptorMap(
     remoteUrl: runtimeConfig.host.remoteUrl,
     entry: hostIsRemote
       ? hostProbeUrl
-        ? `${hostProbeUrl}/mf-manifest.json`
-        : "/mf-manifest.json"
+        ? `${hostProbeUrl}/${MF_MANIFEST_FILENAME}`
+        : `/${MF_MANIFEST_FILENAME}`
       : runtimeConfig.host.entry,
     name: runtimeConfig.host.name,
     localPath: runtimeConfig.host.localPath,

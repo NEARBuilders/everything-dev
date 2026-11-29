@@ -466,6 +466,8 @@ describe("runPostPublishLegs", () => {
       repointServiceSource: vi.fn().mockResolvedValue(undefined),
       resolveChildImagePin: vi.fn().mockResolvedValue(undefined),
       rollbackToPreviousSnapshot: vi.fn(),
+      sampleRuntimeState: vi.fn().mockResolvedValue(undefined),
+      waitForPromotion: vi.fn().mockResolvedValue({ verified: true, reason: "ok", samples: 3 }),
       detectOwedWork: vi.fn().mockResolvedValue({
         npmOwed: false,
         manifestOwed: false,
@@ -519,6 +521,85 @@ describe("runPostPublishLegs", () => {
       configDir: sessionRoot,
     });
     expect(outcome.legs.railway?.detail).toBe(`pinned ${pin.image}:${pin.tag}, redeployed app`);
+  });
+
+  it("the promote probe: a baseline sample precedes the redeploy and the poll verifies against the published pointer", async () => {
+    sessionRoot = mkdtempSync(join(tmpdir(), "bos-legs-probe-ok-"));
+    vi.stubEnv("BOS_IMAGE", "");
+    vi.stubEnv("RAILWAY_TOKEN", "project-token");
+    const deps = { ...baseDeps(), resolveChildImagePin: vi.fn().mockResolvedValue(pin) };
+    const order: string[] = [];
+    deps.sampleRuntimeState.mockImplementation(async () => {
+      order.push("sample");
+      return undefined;
+    });
+    deps.deployImageToRailway.mockImplementation(async () => {
+      order.push("redeploy");
+    });
+    deps.waitForPromotion.mockImplementation(async () => {
+      order.push("poll");
+      return { verified: true, reason: "fresh process serving this train's pointer", samples: 3 };
+    });
+
+    const outcome = await runPostPublishLegs(
+      {
+        sessionRoot,
+        env: "production",
+        smoke: true,
+        railwayService: "app",
+        runtimeConfig: null,
+        account: "acct",
+        domain: "gw",
+        localConfig: { extends: "bos://acct/gateway" },
+        publishedPointerDigest: "ptr-digest-train",
+        probeBaseUrl: "https://gw.example.test",
+      },
+      deps,
+    );
+
+    expect(outcome.failure).toBeUndefined();
+    expect(order).toEqual(["sample", "redeploy", "poll"]);
+    expect(deps.waitForPromotion).toHaveBeenCalledWith(
+      expect.objectContaining({
+        baseUrl: "https://gw.example.test",
+        expectedPointerDigest: "ptr-digest-train",
+      }),
+    );
+    expect(outcome.legs.railway?.status).toBe("ok");
+  });
+
+  it("the promote probe: an unverified rotation fails the leg loud instead of reporting green", async () => {
+    sessionRoot = mkdtempSync(join(tmpdir(), "bos-legs-probe-stale-"));
+    vi.stubEnv("BOS_IMAGE", "");
+    vi.stubEnv("RAILWAY_TOKEN", "project-token");
+    const deps = { ...baseDeps(), resolveChildImagePin: vi.fn().mockResolvedValue(pin) };
+    deps.waitForPromotion.mockResolvedValue({
+      verified: false,
+      reason:
+        "the same process that served before the redeploy is still serving (rotation did not happen)",
+      samples: 48,
+    });
+
+    const outcome = await runPostPublishLegs(
+      {
+        sessionRoot,
+        env: "production",
+        smoke: true,
+        railwayService: "app",
+        runtimeConfig: null,
+        account: "acct",
+        domain: "gw",
+        localConfig: { extends: "bos://acct/gateway" },
+        publishedPointerDigest: "ptr-digest-train",
+        probeBaseUrl: "https://gw.example.test",
+      },
+      deps,
+    );
+
+    expect(outcome.failure).toContain("Railway deploy unverified");
+    expect(outcome.failure).toContain("rotation did not happen");
+    expect(outcome.legs.railway?.status).toBe("failed");
+    expect(deps.deployImageToRailway).toHaveBeenCalled();
   });
 
   it("the manifest leg: a release pointer serving the published version passes and boots", async () => {

@@ -60,8 +60,8 @@ sequence, which is what the existing nine files already do wrong. v3's premise:
 Scope: `packages/everything-dev/src/services/scaffold/`, the init test tiers, the
 regression matrix. Companions: 003 (starter levels), 004 (slim API shell), 006
 (init test-baseline hardening), 016 (shared Effect test helpers — this plan's
-fixture is a consumer of its convention when it lands, never a parallel one), 056
-(regression tiering doctrine).
+fixture is a consumer of its convention when it lands, never a parallel one), the
+regression tiering doctrine (`docs/agents/testing.md`; the retired plan 056).
 
 ## The two real defects (unchanged since v1)
 

@@ -43,7 +43,7 @@ overrides anything, because it is its own runtime.
 
 Because passkeys are bound to the gateway origin, a tenant on a custom domain signs
 users in with a NEAR wallet or device link rather than a passkey; the cross-app
-wallet claim covers wallets created elsewhere.
+wallet claim (decided, not built) is the recorded answer for wallets created elsewhere.
 ([ADR 0013](../adr/0013-passkeys-bound-to-gateway-origin.md),
 [ADR 0039](../adr/0039-cross-app-wallet-claim.md))
 
@@ -74,7 +74,7 @@ redeploys; with a workspace token it also repoints the service to the pinned rel
 | Verifiable apps and a runtime composer | Accepted, phased | The repository decomposes into standalone apps plus a thin composer that consumes them only through typed clients, with an `every-app` seam between module and composer |
 | Renderer-agnostic UI readiness | Accepted, in progress | Contracts move to Effect Schema through Standard Schema, data access flows through `lib/queries/`, logic leaves `.tsx` — so a future renderer rewrites views only |
 | Published source archives | Accepted | A runtime may publish its workspace source beside its dists; `bos import` prefers the archive over GitHub |
-| Deploy console and reconciler | Proposed | Above |
+| Deploy console and reconciler | Proposed, partly built | The `/deploys` page, rollback and the in-instance reconciler exist (the last off by default); only a Docker hosting adapter exists; adapters for production substrates and the fleet reconciler are not built |
 | Sandboxes, an import-map browser plane, a TanStack Start host | Deferred | Recorded as plans, re-entered when a concrete need appears |
 
 ([ADR 0027](../adr/0027-apps-decomposition-every-app.md),
@@ -95,5 +95,5 @@ work may be partial; **proposed** means the design exists but is not committed;
 
 - The [`everything-dev#super-app`](../../packages/everything-dev/skills/super-app/SKILL.md) skill — setting up a base runtime with tenant apps.
 - ADRs [0027](../adr/0027-apps-decomposition-every-app.md), [0035](../adr/0035-deploy-console-hosting-adapter.md), [0050](../adr/0050-renderer-agnostic-ui-readiness.md).
-- [Target state](../plans/target-state/README.md) and the [decision maps](../plans/wayfinder/beta-v2-map.md) — the longer view and the open questions.
+- [Target state](../plans/target-state/README.md) — the longer view, what is recorded but not built, and the open questions.
 - Next: [12 · Contributing](12-contributing.md).

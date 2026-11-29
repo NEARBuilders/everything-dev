@@ -1,5 +1,5 @@
 import { Data, Effect, Schedule, Stream } from "effect";
-import { MANIFEST_DOCUMENT_PATTERN } from "every-plugin/ui/manifest/contract";
+import { MANIFEST_DOCUMENT_PATTERN, MF_MANIFEST_FILENAME } from "every-plugin/ui/manifest/contract";
 import type { RuntimeConfig } from "../../types";
 import { fetchWithRetryEff } from "../../utils/http-client";
 import { pinnedManifestDocumentUrl, resolveRemoteVersion } from "../deploy/version-manifest";
@@ -54,7 +54,7 @@ interface ServerInput {
   port?: number;
   env?: Record<string, string>;
   /** The serving build's identity (#537) — the host remote answers
-   * /.well-known/version with it. */
+   * WELL_KNOWN_VERSION_PATH with it. */
   platform?: {
     frameworkVersion: string;
     everyPluginVersion?: string;
@@ -177,7 +177,7 @@ export const spawnRemoteHost = (
     // pin's immutable coordinates — the fixed name at the mutable slot root is
     // the generation-skew tier (#874: a root publish moved bytes the child's
     // pin never named, and the boot composed them anyway).
-    const slotRootManifestUrl = `${baseUrl}/mf-manifest.json`;
+    const slotRootManifestUrl = `${baseUrl}/${MF_MANIFEST_FILENAME}`;
     const hostPin = runtimeConfig.host.digest;
     const imageManifest = readInImagePlatformManifest();
     let manifestUrl = slotRootManifestUrl;

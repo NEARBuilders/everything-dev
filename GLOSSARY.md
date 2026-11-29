@@ -8,20 +8,28 @@ The open runtime for apps on NEAR — composed from published config and loaded 
 A published app configuration (`bos.app.ts` authored, resolved through `extends`) that the host loads as remotes.
 _Avoid_: app (ambiguous between the runtime and a tenant), project
 
+**FastKV**:
+A key-value contract on NEAR. A namespace is its signer — a value is readable under an account only if that account signed the write — and a write is indexed from the transaction rather than executed by a reader (ADR 0001). Runtime configs and release records live here under `apps/<account>/<gateway>/…` (ADR 0040).
+_Avoid_: registry (the typed key layout and tooling built over FastKV — say which), database, chain storage
+
+**Extends**:
+The lineage edge between runtimes: a child names a parent (a `bos://<account>/<gateway>` reference, one per environment or one for all, or an imported `App` value), inherits everything it does not declare, and wins per key where it does (ADR 0005).
+_Avoid_: inherits from (reserve for code), parent/child without saying which is the base, layer
+
+**Tenant**:
+A runtime served through the shared host: it `extends` the base, is rooted at its `account`, is reached on its `domain`, and may override only its UI and its plugins' UIs — the server core stays the base's.
+_Avoid_: app (ambiguous), customer, workspace (that is the pnpm or app root)
+
 **EntryResolver**:
 The host's entry-URL seam (`entryUrls` in `everything-dev/ui/remote-entry`) — one pure derivation from a stamped remote (`RemoteEntry`) to the URLs each surface loads: `ui` (browser entry — bustered fixed name in development, digest-derived hashed outside it), `ssr` (server container entry; undefined when the remote has no SSR coordinates), and `browserManifest` (the digest-derived hashed mf-manifest, structurally absent for local remotes — atomic-deploys 08). Surfaces resolve lazily and throw loudly outside development naming remote + surface; buster arithmetic (integrity for ui, ssrIntegrity→containerVersion for the server) lives inside the module, never at call sites.
 _Avoid_: `web` surface (retired — the browser surface is `ui`), resolveEntryUrlForEnv (the deleted per-surface helper), remoteEntryUrlOf/ssrEntryUrlOf/getSsrEntryUrl (the deleted per-site wrappers), buster at the call site
-
-**Quiet build**:
-The prerequisite dist builder in `everything-dev/build` — one function (`buildPackageQuietly`) over the three framework packages (every-plugin, better-near-auth, everything-dev), each identified by its staleness-check dist entry. Skips when the dist is fresh, rebuilds captured-output-quietly, and fails loudly on nonzero exit; used by `bos build`'s train and the `bos dev` boot build.
-_Avoid_: buildEverythingDevQuietly/buildEveryPluginQuietly/buildBetterNearAuthQuietly (the deleted triplication), force-rebuild as the default path
 
 **Authored surface**:
 The ui files an app owns and edits freely — routes, lib, components, plus the scaffolded-once `router.tsx` (router policy) and `app.ts` (`@/app` public surface). The framework owns none of it after init.
 _Avoid_: framework files (ambiguous — the generated stubs are framework-owned too), boilerplate
 
 **Framework-owned file**:
-A child-repo file in the `src/services/scaffold/ownership.ts` inventory (everything-dev package) — reconciled from the parent template by `bos sync` / `bos upgrade` with three-way hash comparison, template-wins-on-conflict, and backups under `.bos/sync-backup/` (ADR 0032). Local edits are legitimate; a permanent change requires an upstream issue at the framework repo, which ships it in package versions.
+A child-repo file in the `src/services/scaffold/ownership.ts` inventory (everything-dev package) — reconciled from the parent template by `bos upgrade` with three-way hash comparison, template-wins-on-conflict, and backups under `.bos/sync-backup/` (ADR 0032). Local edits are legitimate; a permanent change requires an upstream issue at the framework repo, which ships it in package versions.
 _Avoid_: sync file (implementation detail), boilerplate (ambiguous), "don't touch" framing (the marker says edits are allowed)
 
 **Upstream-change protocol**:
@@ -44,17 +52,25 @@ _Avoid_: root vs consumer (the account naming, not the image-ownership question)
 A named position in the composition — `app.<key>`, `app.<key>.ui`, `plugins.<id>`, `plugins.<id>.ui` — and (loosely) the workspace it loads bytes from. The walker in `src/services/remotes.ts` derives every dotted path; never fork the traversal.
 _Avoid_: config slot (retired — the ticket-11 vocabulary; attachment slots in the descriptor domain and port slots in the infra planner are different concepts), surface (a remote's `ui`/`ssr` loading surfaces are not remotes)
 
+**Mount**:
+A pathless layout position that plugin routes parent onto — `_public`, `_authenticated`, `_admin` — declared by a root-level `_`-prefixed route file and carrying a gate and nothing else (ADR 0008).
+_Avoid_: slot (retired), mount point (the pre-manifest term), layout (any layout route; a mount is the gate kind)
+
+**Shared singleton**:
+A dependency every UI remote negotiates as one copy with the page — React, the TanStack router and query libraries, `everything-dev/ui/auth` and `ui/i18n`, sonner — because two copies crash or disagree (ADR 0018, ADR 0037).
+_Avoid_: shared dep (the federation config key's name), singleton (unqualified)
+
 **Registry key**:
 One of the four typed keys in `src/services/registry/keys.ts` (ADR 0040), each with one wire form: `runtimeConfig` (`apps/<account>/<gateway>/bos.config.json`), `manifest` (`apps/<account>/<gateway>/manifest.json` — the thin tag: version + digest), `version` (`versions/<v>.json` — the immutable per-release record, written once), `deployRecord` (`deploys/<ts>.json` — the audit trail). A `RuntimeRef` (`bos://<account>/<gateway>`) names the identity every key hangs from. Never hand-build registry paths.
 _Avoid_: slot (a key is not a slot), hand-built path strings (the golden tests pin the wire forms)
 
 **Platform release manifest**:
-The machine-readable contract of one framework release (ADR 0034): framework + every-plugin versions, the release catalog, exact shared-dep versions with their flags, the hashed template inventory, and the compat floor — composed once by the deploy train and published to two homes with byte-identical content (FastKV as the thin tag `apps/<root-account>/<root-gateway>/manifest.json` naming the immutable `versions/<v>.json` record — ADR 0040 — and the in-image copy generated inside the docker build). Carries image `ref` + tags, never the digest.
+The machine-readable contract of one framework release (ADR 0034): framework + every-plugin versions, the release catalog, exact shared-dep versions with their flags, the hashed template inventory, the compat floor, and the release's slot-pin map (`remotes` — the inherited slots the release stamps pinned children with, ADR 0034's release-scoped inheritance) — composed once by the deploy train and published to two homes with byte-identical content (FastKV as the thin tag `apps/<root-account>/<root-gateway>/manifest.json` naming the immutable `versions/<v>.json` record — ADR 0040 — and the in-image copy generated inside the docker build). The record is written once on the release leg and never rewritten, so old release pins resolve forever; the thin tag is the moving pointer. Carries image `ref` + tags, never the digest.
 _Avoid_: version manifest (that's the per-workspace deploy pin), plugin manifest (the per-plugin bundle metadata), release notes
 
-**Derived release**:
-The child's single authored `release: "<framework-version>"` field in `bos.app.ts` — everything else (catalog entries, the deploy-time image ref `ref@v<version>` with its registry digest, the release-scoped sync source, compat verification) derives from the resolved manifest, so no hand-correlated pin pairs remain. Exact in v1: no ranges; absent means latest via extends. The old `ci.image` hand-pin is removed — a deploy fails fast on it.
-_Avoid_: platform version (ambiguous with the manifest's own `frameworkVersion`), image pin (the digest is derived, not authored), version bump, platform pin (retired — the authored field is `release:`)
+**Release pin**:
+The child's single authored `release: "<framework-version>"` field in `bos.app.ts` — everything else (catalog entries, the deploy-time image ref `ref@v<version>` with its registry digest, the release-scoped template source, compat verification) derives from the resolved manifest, so no hand-correlated pin pairs remain. Exact in v1: no ranges; absent means latest via extends. Resolution is release-scoped and record-first: the authored release resolves from the chain's immutable `versions/<v>.json` record (ADR 0040), so a root republish that flips the thin tag never invalidates it; only a release whose record never published fails loud. The offline `.bos/manifest.json` cache is an offline-dev aid, not stale-pin grace. The old `ci.image` hand-pin is removed — a deploy fails fast on it.
+_Avoid_: platform version (ambiguous with the manifest's own `frameworkVersion`), image pin (the digest is derived, not authored), version bump, platform pin (retired — the authored field is `release:`), stale pin (a published record never goes stale — the term survives only for pins whose record never published)
 
 **Runtime map**:
 The generated composition inventory (ADR 0034-adjacent, #591/#594) — every `bos types gen` run composes the ui sources (core, auth-ui, plugin UIs) with core-wins precedence and emits `.bos/generated/runtime-map.json` + `ui/src/lib/runtime-map.gen.ts`: mounts, every route with its owner and full path, shadowed claims, and the backend inventory (host, api, the auth server, plugin backends — remote ones carry the composed plugin version + contract hash from their published `plugin.manifest.json`). A static model of `constructTree`, kept honest by a parity test against the real engine. The first lookup for route/service ownership and local-vs-upstream classification (`docs/agents/runtime-map.md`); never grep `node_modules`.
@@ -69,7 +85,7 @@ One of the three independently-pinned byte sources a booting runtime consumes �
 _Avoid_: trust layer, security layer (nothing is layered — the planes are peers), integrity plane (integrity is one pin among three)
 
 **Release composition**:
-The version-scoped composition surface a release-authored runtime composes from (ADR 0034 consumer boot): every inherited remote — `app.*` and `plugins.*` — stamps at resolution with the authored release's recorded `{ production, digest }` (`ResolutionSession.releaseManifest` → `release-composition.ts`), so production, local dev, and type generation all share one co-versioned byte set. Child-authored remotes stay untouched; remotes provisioned by later parent releases are omitted from an older release's composition and surfaced at dev boot ("present upstream from rc.N — run `bos upgrade` to inherit") rather than silently live-followed. `bos upgrade` is the release mover.
+The version-scoped composition surface a release-authored runtime composes from (ADR 0034 consumer boot): every inherited remote — `app.*` and `plugins.*` — stamps at resolution by merging `{ production, pin }` into each inherited entry (`ResolutionSession.releaseManifest` → `release-composition.ts`), so production, local dev, and type generation all share one co-versioned byte set. Child-authored remotes stay untouched; remotes provisioned by later parent releases are omitted from an older release's composition and surfaced at dev boot ("present upstream from rc.N — run `bos upgrade` to inherit") rather than silently live-followed. `bos upgrade` is the release mover.
 _Avoid_: version plane, release plane (retired), plane stamping (the mechanism; the release composition is the outcome), pointer-live (what it replaces: extends inheritance that drifted with the parent's latest deploy), remotes override (it is not a config source — it stamps the inherited entries)
 
 ## Documentation
@@ -135,7 +151,7 @@ _Avoid_: device pairing, sync, cross-device passkey (the browser-native hybrid f
 ## Regression stacks
 
 **Stack**:
-The fixture a regression suite runs against: `start` (the production command — the host booted over locally built, statically served artifacts via `bos start --config`) or `dev` (the dev server, `bos dev` — smoke-covered only).
+The fixture a regression suite runs against: `start` (the production command — the host booted over locally built, statically served artifacts via `bos start --config-path`) or `dev` (the dev server, `bos dev` — smoke-covered only).
 _Avoid_: environment (that's `production`/`staging`), target
 
 **Variant**:
@@ -211,15 +227,15 @@ The whole of a console rollback, FastKV-first: re-publish the previous verified 
 _Avoid_: redeploy (the instance half alone), image rollback (implies the image is the unit)
 
 **Reconciler**:
-The platform-side watcher that converges platform-hosted instances to each namespace's latest published pointer digest — making publish the deploy action. Idempotent; failures surface as drift.
+The platform-side watcher that converges platform-hosted instances to each namespace's latest published pointer digest — making publish the deploy action. Idempotent; failures surface as drift. Distinct from the in-instance reconciler (`host/src/services/snapshot-reconciler.ts`, ADR 0051) — the default-off in-process consumer that commits the replacement of a held generation.
 _Avoid_: relay, agent, deploy trigger
 
 **Digest identity**:
-The two composition-plane hashes (ADR 0046 ticket 04), both derived in `everything-dev/digest` so the planes can't drift: **pointer digest** (what is pinned — a hash over every remote's pin coordinates; the lockfile's identity per ADR 0042, the watch's change-detection hash, what deployment records name) and **deployment digest** (what is served — the pointer inputs plus resolved entry coordinates per slot; the client soft-refresh signal and the host's adopt comparison). Relation: pointer stable + entries stable ⇒ deployment stable; the converse is deliberately not a guarantee — adopt treats an unchanged deployment digest as skip (a heuristic), and the watch tracks the pointer independently. Species, never compared across: content digests (the engine's `Digest` SRI brand, version id/dirId), the compose digest (SSR/client parity), the lockfile digest (serialized content), the compose variant cache key (dev mtimes — a cache key, not an identity).
+The two composition-plane hashes (ADR 0046), both derived in `everything-dev/digest` so the planes can't drift: **pointer digest** (what is pinned — a hash over every remote's pin coordinates; the lockfile's identity per ADR 0042, the watch's change-detection hash, what deployment records name) and **deployment digest** (what is served — the pointer inputs plus resolved entry coordinates per slot; the client soft-refresh signal and the host's adopt comparison). Relation: pointer stable + entries stable ⇒ deployment stable; the converse is deliberately not a guarantee — adopt treats an unchanged deployment digest as skip (a heuristic), and the watch tracks the pointer independently. Species, never compared across: content digests (the engine's `Digest` SRI brand, version id/dirId), the compose digest (SSR/client parity), the lockfile digest (serialized content), the compose variant cache key (dev mtimes — a cache key, not an identity).
 _Avoid_: fingerprint (retired word — pre-cutover lockfiles/snapshots/records carry `fingerprint` fields and are regenerated on next `bos lock` / first adopt; the old `everything-dev/fingerprint` subpath is removed), hash (never says what is hashed)
 
 **Sync baseline (template.sync)**:
-The per-file template hash record `bos sync`'s three-way comparison reads (ADR 0047) — committed as the optional `template.sync` section of `bos.lock.json`, with `.bos/sync-snapshot.json` as the lock-less fallback and the migration's absorb source. A local annotation on the lock: never produced by `lockfileOf`, never enters the pointer or lockfile digest, carried forward by every writer. Missing baseline + local divergence ⇒ `conflicted`, never a silent template win.
+The per-file template hash record `bos upgrade`'s three-way comparison reads (ADR 0047) — committed as the optional `template.sync` section of `bos.lock.json`, with `.bos/sync-snapshot.json` as the lock-less fallback and the migration's absorb source. A local annotation on the lock: never produced by `lockfileOf`, never enters the pointer or lockfile digest, carried forward by every writer. Missing baseline + local divergence ⇒ `conflicted`, never a silent template win.
 _Avoid_: snapshot (ambiguous — the boot snapshot and the legacy sync-snapshot file are different artifacts; say "sync baseline" or "boot snapshot"), lock (the lock is the whole file; the baseline is one section)
 
 **Verification spine**:
@@ -228,14 +244,14 @@ _Avoid_: trust chain (implies transitive trust — nothing is inherited; each ho
 
 **Attestation**:
 One identity-bytes-digest claim at a layer edge of the spine — these bytes, at this layer, hash to this digest, per this identity. The walker reports each leg separately; an attestation fails loud and named, never degrades to a warning.
-_Avoid_: signature (reserved for the cryptographic kind — the manifest attribution, ADR 0046)
+_Avoid_: signature (reserved for the cryptographic kind — the manifest attribution, ADR 0057)
 
 **`Verified<T>`**:
 A branded artifact that has passed the Verifier engine — bytes whose digest matched the pin at fetch time, a parsed document whose SRI verified. Consumers take `Verified<T>` and unverified bytes don't flow: the type is the gate, `mark` is the only door, and every production fetch path goes through the engine.
 _Avoid_: checked value, SRI'd value (informal — the brand is the term)
 
 **Attribution**:
-The cryptographic "published by the runtime's identity" property signatures add on top of integrity (ADR 0046): the deploy train signs each slot's version manifest with the existing publish identity, and the verifying key record publishes inside the on-chain config — so the record inherits chain authenticity and rotation is a config publish, never a silent key swap.
+The cryptographic "published by the runtime's identity" property signatures add on top of integrity (ADR 0057): the deploy train signs each slot's version manifest with the existing publish identity, and the verifying key record publishes inside the on-chain config — so the record inherits chain authenticity and rotation is a config publish, never a silent key swap.
 _Avoid_: authentication of bytes (overloaded — sessions authenticate, bytes are attributed), trust (the property exists so you don't need it)
 
 **Drift**:
@@ -269,13 +285,13 @@ The attachment's `proxy` value — the live app origin whose `/api/rpc` serves t
 _Avoid_: contract origin (the CDN serving types — the other locator), reverse proxy (uncharged term)
 
 ## App composition
-The entries a runtime composes at the app level — beside `host`/`ui`/`api`: today exactly one plugin, `auth` (sign-in, orgs, API keys). App-level composition flows to extending runtimes through the ordinary app-section inheritance and is omittable explicitly (`auth: null` — ADR 0056). Placement is the taxonomy: app-level = platform plumbing; the `plugins` map = declared usage.
+The entries a runtime composes at the app level — beside `host`/`ui`/`api`: today exactly one plugin, `auth` (sign-in, orgs, API keys). App-level composition flows to extending runtimes through the ordinary app-section inheritance and is omittable explicitly (`auth: null` — ADR 0057). Placement is the taxonomy: app-level = platform plumbing; the `plugins` map = declared usage.
 _Avoid_: core plugin (there is no marker flag — placement is the taxonomy), default plugin (the declared default is an empty `plugins` map)
 
 ## Declared composition
-The authored `plugins` map of a runtime — the explicit list of plugins it composes. Under ADR 0056 it never merges across `extends`: the declaring runtime's map is its composition. Authored by `bos init` per starter level, editable by `bos plugin add/remove` (ADR 0057), preserved verbatim by the upgrade migration. The resolved config and runtime map are the inspection surface for what a composition actually loads.
+The authored `plugins` map of a runtime — the explicit list of plugins it composes. Under ADR 0057 it never merges across `extends`: the declaring runtime's map is its composition. Authored by `bos init` per starter level, editable by `bos plugin add/remove` (ADR 0058), preserved verbatim by the upgrade migration. The resolved config and runtime map are the inspection surface for what a composition actually loads.
 _Avoid_: inheritance (declared plugins never inherit), denylist (composition is explicit, not a list of banned things)
 
 ## Capability recipe
-A one-command onboarding flow that wraps plugin composition with the authored-surface affordance, secrets printout, and intent skill a capability needs (ADR 0057): `auth` (plugin + sign-in affordance + env), `i18n` (lingui catalogs + selector — a ui primitive, not a plugin), `docs` (plugin + content-source reminder). Recipes run non-interactively by default and print machine-parsable deltas.
+A one-command onboarding flow that wraps plugin composition with the authored-surface affordance, secrets printout, and intent skill a capability needs (ADR 0058): `auth` (plugin + sign-in affordance + env), `i18n` (lingui catalogs + selector — a ui primitive, not a plugin), `docs` (plugin + content-source reminder). Recipes run non-interactively by default and print machine-parsable deltas.
 _Avoid_: plugin add (the raw command a recipe wraps), template (recipes write authored surface only, never framework-owned files)

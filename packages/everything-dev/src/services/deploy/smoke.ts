@@ -2,8 +2,10 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import process from "node:process";
+import { MF_MANIFEST_FILENAME } from "every-plugin/build/artifact-names";
 import { pgliteDefaultUrlForSlug } from "../../db/binding";
 import { DEFAULT_HOST_PORT } from "../../infra/ports";
+import { REGISTRY_NAMESPACE_MAINNET } from "../registry/client";
 import { formatElapsed, stepFail, stepOk } from "./output";
 
 /**
@@ -163,7 +165,7 @@ function probeCdnFromContainer(
   const script = `
 const base = ${JSON.stringify(base)};
 (async () => {
-  const urls = [base + "/mf-manifest.json"];
+  const urls = [base + "/${MF_MANIFEST_FILENAME}"];
   try {
     const manifest = await fetch(urls[0]).then((r) => (r.ok ? r.json() : null));
     const expose = manifest?.exposes?.[0] ?? {};
@@ -250,7 +252,7 @@ export async function runSmoke(options: SmokeOptions): Promise<SmokeResult> {
   const docker = options.docker ?? dockerCli;
 
   const envPairs: Record<string, string> = {
-    BOS_ACCOUNT: options.account ?? process.env.SMOKE_BOS_ACCOUNT ?? "dev.everything.near",
+    BOS_ACCOUNT: options.account ?? process.env.SMOKE_BOS_ACCOUNT ?? REGISTRY_NAMESPACE_MAINNET,
     BOS_GATEWAY: options.gateway ?? process.env.SMOKE_BOS_GATEWAY ?? "everything.dev",
     // Boot-gate only: the container's own persistent-by-path PGlite defaults
     // (in-container fs, one data dir per workspace) are enough — no external

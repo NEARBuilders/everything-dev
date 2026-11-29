@@ -1,7 +1,7 @@
 # ADR 0036: The three pin planes — cross-plane verification as the security model
 
 Date: 2026-10-21
-Status: Proposed
+Status: Accepted (accepted 2026-11-28 — a codification of shipped behaviour, as the Context states)
 
 Depends on: ADR 0001 (FastKV registry — namespace=signer, action-indexed writes), ADR 0020 (child bundle storage — CDN distribution), ADR 0021 (universal runtime image), ADR 0026 (pnpm/node toolchain — catalog pinning), ADR 0034 (platform release manifest — one pin, everything derived). Shares the hosting plane with ADR 0035 (the deploy console — thin hosting adapter, substrate-independent state, landing via branch `deploy-console/01-adr-adapter-seam`).
 

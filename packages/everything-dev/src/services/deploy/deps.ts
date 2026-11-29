@@ -1,5 +1,7 @@
 import { Context, Layer } from "effect";
+import { checkPublishKeyHealth } from "../auth/near-signer";
 import { fetchBosConfigFromFastKv, fetchConfigHistory } from "../registry/fastkv";
+import type { PreflightDeps } from "./preflight";
 import { buildSourceArchive } from "./source-archive";
 import { collectDistFiles, uploadBundle, uploadWorkspaceDist } from "./storage";
 import type { StorageLegDeps } from "./upload-leg";
@@ -48,4 +50,10 @@ export class RegistryStore extends Context.Service<RegistryStore, RegistryStoreS
       fetchHistory: fetchConfigHistory,
     }),
   );
+}
+
+export class PreflightService extends Context.Service<PreflightService, PreflightDeps>()(
+  "everything-dev/deploy/preflight",
+) {
+  static readonly Live = Layer.succeed(this, PreflightService.of({ checkPublishKeyHealth }));
 }

@@ -2,6 +2,7 @@ import { dirname, resolve } from "node:path";
 import { Context, Effect, Layer } from "effect";
 import { findConfigPath, MISSING_CONFIG_MESSAGE } from "../config";
 import type { KillResult, LogsResult, StatusResult } from "../contract";
+import { WELL_KNOWN_VERSION_PATH } from "../contract-strings";
 import { ownerOfPort } from "../infra/port-ownership";
 import { probePortBindable } from "../infra/ports";
 import { readDevLatestLog, resolveDevLatestFile } from "./dev/logs";
@@ -199,7 +200,7 @@ async function deployedVersionStatus(
     return computeDeployedVersionStatus({ publishedDigest, servedDigest: null });
   }
   try {
-    const response = await fetch(new URL("/.well-known/version", hostUrl));
+    const response = await fetch(new URL(WELL_KNOWN_VERSION_PATH, hostUrl));
     if (!response.ok) {
       return computeDeployedVersionStatus({
         publishedDigest,

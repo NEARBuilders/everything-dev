@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { RESOLVED_CONFIG_FILENAME } from "./resolution/serialize";
 
 /**
  * `bos clean` — the local-only rule's exit valve (ADR 0047): one command that
@@ -54,7 +55,7 @@ export function planClean(configDir: string): CleanTarget[] {
     { id: "import-backup", path: bosPath(configDir, "import-backup"), kind: "dir" },
     { id: "compose-retired", path: bosPath(configDir, "compose-retired"), kind: "dir" },
     { id: "manifest-cache", path: bosPath(configDir, "manifest.json"), kind: "file" },
-    { id: "resolved-config", path: bosPath(configDir, "bos.resolved-config.json"), kind: "file" },
+    { id: "resolved-config", path: bosPath(configDir, RESOLVED_CONFIG_FILENAME), kind: "file" },
     { id: "build-cache", path: bosPath(configDir, "build-cache.json"), kind: "file" },
   ];
   const guarded: CleanTarget[] = CLEAN_NEVER_TOUCH.map(({ name, reason }) => ({

@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import process from "node:process";
 import { Effect } from "effect";
-import { findConfigPath, MISSING_CONFIG_MESSAGE } from "../config";
+import { findConfigPath, MISSING_CONFIG_MESSAGE, RESOLVED_CONFIG_FILENAME } from "../config";
 import { generateCodeArtifacts } from "../services/codegen/artifacts";
 import { openResolution } from "../services/resolution/session";
 import type { BosBuilder } from "./shared";
@@ -88,7 +88,7 @@ export function registerTypesGen(builder: BosBuilder) {
             const generated = [
               "ui/src/lib/api-types.gen.ts",
               "ui/src/lib/auth-types.gen.ts",
-              ".bos/bos.resolved-config.json",
+              `.bos/${RESOLVED_CONFIG_FILENAME}`,
             ];
             if (hasLocalApiWorkspace) {
               generated.push("api/src/lib/plugins-types.gen.ts", "api/src/lib/auth-types.gen.ts");
@@ -179,7 +179,7 @@ export function registerTypesGen(builder: BosBuilder) {
             status: "success" as const,
             generated: [
               ...generated,
-              ".bos/bos.resolved-config.json",
+              `.bos/${RESOLVED_CONFIG_FILENAME}`,
               // the composition inventory (#594) — emitted when the map's
               // sources resolve (skipped with a note otherwise)
               ...(existsSync(join(projectDir, ".bos/generated/runtime-map.json"))

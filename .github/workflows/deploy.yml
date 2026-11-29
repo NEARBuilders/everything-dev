@@ -2,9 +2,18 @@
 # Local edits are allowed: on the next sync the template version wins and your copy
 # is backed up under `.bos/sync-backup/`. To make a change permanent, file an issue:
 # https://github.com/NEARBuilders/everything-dev/issues
-# Deploy train: preflight → build → upload bundles → publish config + platform
-# manifest → image (pre-pushed digest or local docker build) → post-publish
-# smoke (--smoke) → Railway.
+# The release train (#575): ONE workflow owns push-to-main, end to end —
+#
+#   gate → owed-work → regression (release legs) → npm leg (npmOwed, CI-gated
+#   at last) → image (version tags release-conditional) → bos deploy
+#   (preflight → build → upload → config + platform-manifest publish → smoke
+#   → Railway → promote probe) → post-train invariant → skill-drift dispatch.
+#
+# Recovery is re-dispatch from HEAD — every leg is idempotent (npm staging is
+# registry-idempotent, image tags are content-addressed, the config publish
+# is an atomic snapshot write, the invariant re-reads live state). release.yml
+# keeps only the changesets version-PR role; no ungated npm publish path
+# remains anywhere.
 #
 # Triggers directly on push to main and re-verifies, per run: the commit is
 # still the main tip and the merged diff is runtime-relevant.
@@ -94,17 +103,178 @@ jobs:
             while IFS= read -r f; do echo "  $f"; done <<< "$FILES"
           fi
 
+  # Owed-work step (#575): the release decision comes from live state — the
+  # npm registry and the FastKV platform-manifest pointer — through the same
+  # decision core the CLI train uses (computeOwedWork; the script runs it via
+  # tsx over the package source, the registry-sentinel pattern). npm read
+  # failures read as not-owed (the CLI's preflight npm gate re-checks npm
+  # later); a pointer read failure fails the step loud. Outputs drive three
+  # gates: `release` gates the regression + npm legs and the image job's
+  # version tags; `npm_owed` gates the npm leg itself.
+  owed:
+    name: Detect owed work (npm + platform pointer)
+    needs: [gate]
+    if: needs.gate.outputs.deploy == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      release: ${{ steps.owed.outputs.release }}
+      npm-owed: ${{ steps.owed.outputs.npm_owed }}
+      manifest-owed: ${{ steps.owed.outputs.manifest_owed }}
+      local-version: ${{ steps.owed.outputs.local_version }}
+      pointer-version: ${{ steps.owed.outputs.pointer_version }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0 (Node 24)
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Guard — no stray bun artifacts
+        run: |
+          if [ -f bun.lock ]; then
+            echo "::error::bun.lock present — bun re-migrated the workspace (ADR 0026). Delete bun.lock and re-run pnpm install."
+            exit 1
+          fi
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+
+      - name: Setup Node
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: "24"
+
+      - name: Get pnpm store dir
+        id: pnpm-cache
+        run: echo "STORE_PATH=$(pnpm store path)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache pnpm store
+        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5 (Node 24)
+        with:
+          path: ${{ steps.pnpm-cache.outputs.STORE_PATH }}
+          key: ${{ runner.os }}-pnpm-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Compute owed work
+        id: owed
+        # --conditions=development matches the deploy step: the script imports
+        # through packages/everything-dev/src, whose every-plugin imports
+        # resolve src under the development condition (ADR 0018) — no
+        # prerequisite build exists in this job.
+        run: node --import tsx --conditions=development scripts/train-owed-work.mts >> "$GITHUB_OUTPUT"
+
+  # The release gate: the regression matrix must be green before npm sees
+  # anything. Tier 'release' = unit + start + backcompat — the production
+  # artifact and the published-chain contract. This is the CI-gate-at-last
+  # (#575): the publish waits for validation instead of racing it. The dev
+  # and framework planes are nightly canaries (regression-full.yml's header).
+  regression:
+    name: Release gate — regression (unit + start)
+    needs: [gate, owed]
+    if: needs.gate.outputs.deploy == 'true' && needs.owed.outputs.release == 'true'
+    uses: ./.github/workflows/regression-full.yml
+    with:
+      tier: release
+
+  # The npm leg: publish the framework packages (and cut their git-tagged
+  # releases) ONLY when a version is missing from npm, ONLY after the
+  # regression gate went green, and BEFORE the image/config publish — the
+  # manifest a child resolves must never name packages npm does not serve
+  # yet. `pnpm run release` (scripts/publish-release-packages.ts) builds
+  # every publishable workspace itself before staging and publishing, so no
+  # pre-build here. rc dist-tag while .changeset/pre.json pre mode is on.
+  npm:
+    name: Publish framework packages to npm
+    needs: [gate, owed, regression]
+    if: >-
+      !cancelled() &&
+      needs.gate.outputs.deploy == 'true' &&
+      needs.owed.outputs.npm-owed == 'true' &&
+      needs.regression.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      id-token: write
+    outputs:
+      published: ${{ steps.publish.outputs.published }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0 (Node 24)
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+
+      # No registry-url: it injects an empty `_authToken` into the job's
+      # .npmrc, which blocks npm's OIDC trusted-publishing exchange
+      # (publish fails with ENEEDAUTH instead of using the OIDC token).
+      - name: Setup Node
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: "24"
+
+      - name: Get pnpm store dir
+        id: pnpm-cache
+        run: echo "STORE_PATH=$(pnpm store path)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache pnpm store
+        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5 (Node 24)
+        with:
+          path: ${{ steps.pnpm-cache.outputs.STORE_PATH }}
+          key: ${{ runner.os }}-pnpm-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Publish to npm (+ release git tags)
+        id: publish
+        run: |
+          pnpm run release
+          echo "published=true" >> "$GITHUB_OUTPUT"
+
+      # npm's OIDC helper never throws — when the registry rejects the token
+      # exchange (e.g. trusted-publisher mismatch or missing "npm publish"
+      # allowance), publish fails with a bare ENEEDAUTH and the real reason
+      # is only logged at verbose level inside npm's debug log.
+      - name: Dump npm OIDC diagnostics
+        if: failure()
+        run: |
+          echo "::group::npm OIDC diagnostics"
+          if compgen -G "/home/runner/.npm/_logs/*.log" >/dev/null; then
+            grep -i oidc /home/runner/.npm/_logs/*.log || echo "no OIDC lines in the npm debug logs — the failure is not token-exchange related"
+          else
+            echo "no npm debug logs found — publish failed before npm ran"
+          fi
+          echo "::endgroup::"
+
   # Image leg: build the `runtime` stage and push it to GHCR (sha-<short> +
   # version tags, latest held on prereleases) BEFORE any config/bundle publish,
   # so a failed image push cannot leave a partially published deploy. The
   # captured digest is handed to the deploy job (BOS_IMAGE_DIGEST), which pins
-  # the pull-only Railway deploy to it. No pnpm install here — the Dockerfile
-  # builds all workspaces from source in-image; the runner's preinstalled Node
-  # reads the workspace version.
+  # the pull-only Railway deploy to it. Version tags are release-conditional
+  # (#575 alignment with conditionImageTags): on a non-release deploy only
+  # sha-<short> moves — version tags stay append-only, the property pinned
+  # children's digest derivation depends on. No pnpm install here — the
+  # Dockerfile builds all workspaces from source in-image; the runner's
+  # preinstalled Node reads the workspace version.
   image:
     name: Build and push runtime image
-    needs: [gate]
-    if: needs.gate.outputs.deploy == 'true'
+    needs: [gate, owed, npm]
+    if: >-
+      !cancelled() &&
+      needs.gate.outputs.deploy == 'true' &&
+      needs.owed.result == 'success' &&
+      ((needs.owed.outputs.release != 'true' && needs.npm.result == 'skipped') ||
+       needs.npm.result == 'success')
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     outputs:
@@ -122,16 +292,17 @@ jobs:
       - name: Build and push the runtime image
         id: push
         # Mirrors the CLI image leg (packages/everything-dev/src/services/deploy/image.ts
-        # — buildAndPushImage/computeImageTags): image ref via BOS_IMAGE →
-        # derived from the repository (ci.image in bos.app.ts is not parsed
-        # here); tags sha-<short> always, the exact v<version> tag, and the
-        # floating v<major> + :latest on stable releases only — :latest is held
-        # during prereleases, and :rc is pushed as the floating prerelease-train
-        # ref. A non-semver workspace version pushes sha-<short> plus :latest
-        # (same parity as computeImageTags). Keep in sync with
-        # computeImageTags when either side changes.
+        # — buildAndPushImage/computeImageTags/conditionImageTags): image ref
+        # via BOS_IMAGE → derived from the repository; sha-<short> always; the
+        # exact v<version> tag and the floating v<major> + :latest on the
+        # release leg only, with :rc pushed as the floating prerelease-train
+        # ref (:latest held during prereleases). A non-semver workspace
+        # version pushes sha-<short> + :latest on a release leg, sha-<short>
+        # only otherwise. Keep in sync with computeImageTags when either side
+        # changes.
         env:
           BOS_IMAGE: ${{ vars.BOS_IMAGE }}
+          RELEASE_LEG: ${{ needs.owed.outputs.release == 'true' && '1' || '0' }}
         run: |
           set -euo pipefail
           IMAGE="${BOS_IMAGE:-ghcr.io/$(echo "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')}"
@@ -140,7 +311,7 @@ jobs:
 
           PUSH_LATEST=0
           PUSH_RC=0
-          if [[ "$VERSION" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)(-[0-9A-Za-z.-]+)?$ ]]; then
+          if [ "$RELEASE_LEG" = "1" ] && [[ "$VERSION" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)(-[0-9A-Za-z.-]+)?$ ]]; then
             EXACT="v${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${BASH_REMATCH[3]}${BASH_REMATCH[4]}"
             if [ -n "${BASH_REMATCH[4]}" ]; then
               TAGS=("sha-$SHORT_SHA" "$EXACT")
@@ -152,7 +323,13 @@ jobs:
             fi
           else
             TAGS=("sha-$SHORT_SHA")
-            PUSH_LATEST=1
+            if [ "$RELEASE_LEG" = "1" ]; then
+              # Non-semver workspace version (computeImageTags parity):
+              # sha tag + :latest, no version tags to move.
+              PUSH_LATEST=1
+            else
+              echo "::notice::non-release deploy — version tags stay append-only; they move on the release leg (conditionImageTags parity)"
+            fi
           fi
 
           REFS=("${TAGS[@]/#/$IMAGE:}")
@@ -226,8 +403,13 @@ jobs:
 
   deploy:
     name: Deploy Production
-    needs: [gate, image]
-    if: needs.gate.outputs.deploy == 'true'
+    needs: [gate, owed, npm, image]
+    if: >-
+      !cancelled() &&
+      needs.gate.outputs.deploy == 'true' &&
+      needs.image.result == 'success' &&
+      ((needs.owed.outputs.release != 'true' && needs.npm.result == 'skipped') ||
+       needs.npm.result == 'success')
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     # Secrets and deployment inputs live on the step that consumes them —
@@ -300,9 +482,7 @@ jobs:
           RAILWAY_ENVIRONMENT_ID: ${{ vars.RAILWAY_ENVIRONMENT_ID }}
           # Pre-pushed image from the image job — bos deploy skips its local
           # image build/push and pins the Railway deploy to this digest. BOS_IMAGE
-          # carries the exact pushed ref so the pin pairs with the digest (with a
-          # digest present, ci.image is excluded from ref resolution — it is a
-          # build-time choice, not a pin-time one).
+          # carries the exact pushed ref so the pin pairs with the digest.
           BOS_IMAGE: ${{ needs.image.outputs.image }}
           BOS_IMAGE_DIGEST: ${{ needs.image.outputs.digest }}
         # One command runs the deploy train (ADR 0020/0021, image leg split
@@ -311,11 +491,13 @@ jobs:
         # publish with read-back confirmation, then the post-publish boot
         # smoke — the runtime image pinned by this train boots against the
         # just-published config (health/SSR/OpenAPI/in-image mf check) — and
-        # only then a pull-only Railway deploy pinned to the digest pushed by
-        # the image job (BOS_IMAGE_DIGEST) via a generated thin Dockerfile. A
+        # only then a pull-only Railway redeploy pinned to the digest pushed
+        # by the image job (BOS_IMAGE_DIGEST). A
         # red smoke rolls the config back to the previous snapshot; the image
         # and the published bundles are same-SHA by construction, so the
-        # gate is where image/bundle/version lockstep is enforced.
+        # gate is where image/bundle/version lockstep is enforced. The CLI's
+        # preflight npm gate stays as the backstop: bundles never ship ahead
+        # of npm.
         run: pnpm run bos deploy${{ inputs.verbose == true && ' --verbose' || '' }} --smoke
 
       - name: Upload smoke artifacts on failure
@@ -325,13 +507,65 @@ jobs:
           name: image-smoke-artifacts
           path: .bos/logs/**
 
-      # The former "Deploy smoke" step (host test:integration:remote) is
-      # retired (plan 051): its premise — a local bos.config.json carrying
-      # production URLs — no longer holds (production URLs are pipeline
-      # state, published to FastKV; bos.app.ts:6). Its coverage is kept by
-      # the post-publish smoke above (boots the pinned image against the
-      # published config: /health, SSR HTML, spec.json, in-image mf check)
-      # and the CI browser start:* regression modes. The host helper
-      # (host/tests/helpers/runtime-remote.ts) now reads the resolved config
-      # and remains a local diagnostic with honest skip reasons when
-      # production URLs are absent.
+  # Post-train invariant (#575): on a release leg, npm's dist-tag, the FastKV
+  # pointer, the versioned slot's digest readback, and the image version tag's
+  # digest must all name the same release. Any mismatch fails the workflow
+  # loudly — recovery is re-dispatch from HEAD, never a hand-pinned surface.
+  # Skips entirely on non-release pushes (nothing moved to disagree).
+  invariant:
+    name: Post-train invariant (npm == pointer == slot == image)
+    needs: [gate, owed, npm, image, deploy]
+    if: >-
+      !cancelled() &&
+      needs.owed.outputs.release == 'true' &&
+      needs.deploy.result == 'success' &&
+      needs.image.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0 (Node 24)
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Setup Node
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: "24"
+
+      # Zero-dependency script (no install): reads the workspace version from
+      # the checkout, the npm packument, the FastKV pointer + version record,
+      # and the GHCR manifest for the version tag. --expect-digest is the
+      # image job's captured digest — the same digest the Railway deploy
+      # pinned.
+      - name: Verify the release surfaces agree
+        env:
+          BOS_IMAGE: ${{ vars.BOS_IMAGE }}
+        run: |
+          node scripts/train-invariant.mjs \
+            --image "${BOS_IMAGE:-ghcr.io/$(echo "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')}" \
+            --expect-digest "${{ needs.image.outputs.digest }}"
+
+  # Version bumps structurally outdate the skills' library_version markers,
+  # and the release event created with GITHUB_TOKEN is swallowed by GitHub's
+  # event-recursion guard — check-skills' review job would never fire on its
+  # own. Dispatch it explicitly after a successful npm publish (moved here
+  # from release.yml by #575 — this is now the only publish path).
+  # Own job so `actions: write` never coexists with the publish job's
+  # id-token scope.
+  dispatch-skills:
+    name: Dispatch skill drift review
+    needs: [npm]
+    if: >-
+      !cancelled() &&
+      needs.npm.result == 'success' &&
+      needs.npm.outputs.published == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Dispatch check-skills
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: gh workflow run check-skills.yml --ref main

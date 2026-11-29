@@ -54,3 +54,14 @@ At every cold boot the host re-derives the composition: extends-merge over the l
 - Sprint: `.scratch/composition-lockfile/` (tickets 01–05).
 - Implementation: `packages/everything-dev/src/services/lockfile/schema.ts` (wire schema); producer and boot-consumer tickets follow.
 - [ADR 0040](./0040-registry-wire-cutover.md) for the descriptor shape and the digest chain the lockfile's entries point into.
+
+## Amendment (2026-11-28): as shipped
+
+- **Two digests, one module.** The composition identity is a pair — the pointer digest
+  (what is pinned) and the deployment digest (what is served) — both derived in
+  `everything-dev/digest`. Where this record speaks of a single composition hash, the
+  pair is what shipped; the vocabulary is in `GLOSSARY.md` under *Digest identity*.
+- **Boot stamps, it does not skip.** A registry-fetched boot still resolves the
+  config; the lockfile's frozen descriptors stamp over the resolved result and every
+  disagreement is reported (`packages/everything-dev/src/services/lockfile/boot.ts`).
+  Decision 4's "zero extends-walk resolution on the boot path" overstates it.

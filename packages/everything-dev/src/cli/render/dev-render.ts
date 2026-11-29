@@ -1,7 +1,6 @@
 import chalk from "chalk";
 import { Layer } from "effect";
 import { DEFAULT_HOST_PORT } from "../../infra/ports";
-import { stripAnsi } from "../../services/dev/logs";
 import {
   type DevLogLine,
   type DevProcessState,
@@ -26,6 +25,109 @@ export type {
 const PLUGIN_PREFIX = "plugin:";
 const VIEW_WIDTH = 52;
 const LOG_TAIL = 12;
+
+const ZERO_WIDTH_RANGES: Array<readonly [start: number, end: number]> = [
+  [0x0300, 0x036f],
+  [0x1160, 0x11ff],
+  [0x1ab0, 0x1aff],
+  [0x1dc0, 0x1dff],
+  [0x200b, 0x200f],
+  [0x2060, 0x2064],
+  [0x20d0, 0x20ff],
+  [0xfe00, 0xfe0f],
+  [0xfe20, 0xfe2f],
+  [0x1f3fb, 0x1f3ff],
+  [0xe0100, 0xe01ef],
+];
+
+const WIDE_RANGES: Array<readonly [start: number, end: number]> = [
+  [0x1100, 0x115f],
+  [0x2e80, 0x303e],
+  [0x3041, 0x33ff],
+  [0x3400, 0x4dbf],
+  [0x4e00, 0x9fff],
+  [0xa000, 0xa4cf],
+  [0xa960, 0xa97f],
+  [0xac00, 0xd7a3],
+  [0xf900, 0xfaff],
+  [0xfe10, 0xfe19],
+  [0xfe30, 0xfe6f],
+  [0xff00, 0xff60],
+  [0xffe0, 0xffe6],
+  [0x26a0, 0x26a1],
+  [0x1f300, 0x1f64f],
+  [0x1f680, 0x1f6ff],
+  [0x1f900, 0x1f9ff],
+  [0x1fa70, 0x1faff],
+  [0x20000, 0x2fffd],
+  [0x30000, 0x3fffd],
+];
+
+const inRanges = (cp: number, ranges: Array<readonly [number, number]>): boolean => {
+  for (const [start, end] of ranges) {
+    if (cp >= start && cp <= end) return true;
+  }
+  return false;
+};
+
+const codePointWidth = (cp: number): 0 | 1 | 2 => {
+  if (cp < 0x300) return 1;
+  if (inRanges(cp, ZERO_WIDTH_RANGES)) return 0;
+  if (inRanges(cp, WIDE_RANGES)) return 2;
+  return 1;
+};
+
+const skipAnsiEscape = (line: string, i: number): number => {
+  const next = line[i + 1];
+  if (next === "[") {
+    let j = i + 2;
+    while (j < line.length && !(line.charCodeAt(j) >= 64 && line.charCodeAt(j) <= 126)) j++;
+    return j + 1;
+  }
+  if (next === "]") {
+    const bel = line.indexOf("\x07", i + 2);
+    return bel === -1 ? line.length : bel + 1;
+  }
+  return i + 2;
+};
+
+export const displayWidth = (line: string): number => {
+  let width = 0;
+  let i = 0;
+  while (i < line.length) {
+    if (line[i] === "\x1b") {
+      i = skipAnsiEscape(line, i);
+      continue;
+    }
+    const cp = line.codePointAt(i)!;
+    width += codePointWidth(cp);
+    i += cp > 0xffff ? 2 : 1;
+  }
+  return width;
+};
+
+export const clipLine = (line: string, cols: number): string => {
+  if (displayWidth(line) <= cols) return line;
+  const budget = cols - 1;
+  let consumed = 0;
+  let cut = line.length;
+  let i = 0;
+  while (i < line.length) {
+    if (line[i] === "\x1b") {
+      i = skipAnsiEscape(line, i);
+      continue;
+    }
+    const cp = line.codePointAt(i)!;
+    const width = codePointWidth(cp);
+    if (consumed + width > budget) {
+      cut = i;
+      break;
+    }
+    consumed += width;
+    i += cp > 0xffff ? 2 : 1;
+  }
+  return `${line.slice(0, cut)}\u2026`;
+};
 
 interface DevRendererInput {
   setRawMode?: (mode: boolean) => void;
@@ -377,40 +479,6 @@ export function createDevRenderer(
 
   const viewportRows = (): number => Math.max(4, ttyOutput.rows ?? 24);
   const viewportCols = (): number => Math.max(20, ttyOutput.columns ?? 80);
-
-  const clipLine = (line: string, cols: number): string => {
-    const visible = stripAnsi(line);
-    if (visible.length <= cols) return line;
-    let consumed = 0;
-    let cut = line.length;
-    let i = 0;
-    while (i < line.length) {
-      const ch = line[i];
-      if (ch === "\x1b") {
-        const next = line[i + 1];
-        if (next === "[") {
-          i += 2;
-          while (i < line.length && !(line.charCodeAt(i) >= 64 && line.charCodeAt(i) <= 126)) i++;
-          i++;
-          continue;
-        }
-        if (next === "]") {
-          const bel = line.indexOf("\x07", i + 2);
-          i = bel === -1 ? line.length : bel + 1;
-          continue;
-        }
-        i += 2;
-        continue;
-      }
-      consumed++;
-      if (consumed > cols - 1) {
-        cut = i;
-        break;
-      }
-      i++;
-    }
-    return `${line.slice(0, cut)}…`;
-  };
 
   const repaint = () => {
     const maxRows = viewportRows() - 1;

@@ -131,3 +131,21 @@ a runtime that composes the docs UI remotely and cannot re-source its classes.
   fast. The length budget is a maintenance property.
 - **Absolute site URLs in documents.** Unverifiable in the repository and broken on
   GitHub; the repo-relative form is checkable before publish and resolved after.
+
+## Amendment (2026-11-28): the duplicate number is resolved
+
+The consequence above ("Two ADRs share the number 0046… The numbers are not
+reassigned") no longer holds. Manifest attribution — the second record to take the
+number — was renumbered to [0056](./0056-manifest-attribution.md); the verification
+spine keeps [0046](./0046-verification-spine.md). The ledger is back to one number
+per record.
+
+## Amendment (2026-11-28): plans leave the published corpus
+
+Decision 5 said plans, audits and design maps join the published corpus. They no
+longer do: `plugins/docs/velite.config.ts` excludes `docs/plans/**`, and the same
+cleanup retired the finished, superseded and unimplemented plans. The published
+corpus is the manual — the book, the ledger, the agent docs, the guides — plus the
+glossary and plugin docs. Plans stay in git for the people executing them, and the
+[plans index](../plans/README.md) records what was retired and where each decision
+lives.

@@ -33,7 +33,7 @@ Visit http://localhost:3003 (UI), http://localhost:3001 (API), and http://localh
 ### Making Changes
 
 - **UI Changes**: Edit `ui/src/` → hot reload automatically
-- **API Changes**: Edit `api/src/` → hot reload automatically
+- **API Changes**: Edit `api/src/` → the api child rebuilds; host-mediated `/api/*` serving needs a `bos dev` restart
 - **Plugin Changes**: Edit `plugins/*/src/` → hot reload automatically → deploy per plugin
 - **Host Changes**: Edit `host/src/` or the authored config (`bos.app.ts`)
 
@@ -47,8 +47,10 @@ Business logic lives in independent plugins. A plugin entry in the authored conf
 - **`plugins/proposals/`** — Proposal lifecycle (local)
 - **`plugins/votes/`** — Voting feed (local)
 - **`plugins/ai/`** — OpenAI-compatible chat (local)
+- **`plugins/docs/`** — publishes the repository's markdown at `/docs` (local)
+- **`plugins/agent-connect/`** — agent accounts on NEAR Intents (local)
 
-Each plugin has its own `contract.ts`, `index.ts`, and generated rspack config, and `package.json`. Routes are namespaced in the UI: `apiClient.registry.*()`, `apiClient.proposals.*()`, etc.
+Each plugin has its own `contract.ts`, `index.ts`, and `package.json` — no bundler config; the framework composes the standard rspack stack. Routes are namespaced in the UI: `apiClient.registry.*()`, `apiClient.proposals.*()`, etc.
 
 The `api/` package is a slim shell (ping/error routes + DB layer). It composes across plugins in-process via `createPlugin.withPlugins<PluginsClient>()` — the API receives typed client factories for all other plugins and calls their routers directly without HTTP roundtrips.
 
@@ -56,15 +58,15 @@ Plugin and API variables are configured in the authored config (`bos.app.ts`):
 - API variables: `app.api.variables` → `config.variables` in `initialize`
 - Plugin variables: `plugins.{key}.variables` → plugin's own `config.variables` in `initialize`
 
-Plugins are accessible both directly via HTTP (`/api/{key}/*`) and in-process via `services.plugins.{key}()`. The UI uses HTTP; the API uses in-process for composition.
+Plugins are reachable over HTTP (`/api/rpc/{key}/*`) and in-process through the `pluginsClient` map the API receives from `createPlugin.withPlugins<PluginsClient>()`. The UI uses HTTP; the API uses in-process for composition.
 
 ### Environment Configuration
 
-All runtime URLs are configured in the authored config - no rebuild needed! Switch environments:
+All runtime URLs come from the authored config — no rebuild needed. To run with a piece loaded from the published platform instead of your source (for example, to tell a local bug from a platform one):
 
 ```bash
-NODE_ENV=development bos dev  # Use local services (default)
-NODE_ENV=production bos dev   # Use production CDN URLs
+bos dev --ui remote   # load the UI from the pinned release
+bos dev --api remote  # load the API from the pinned release
 ```
 
 Secrets go in `.env` (see [.env.example](./.env.example) for required variables).
@@ -161,7 +163,7 @@ Added new capability to the framework CLI
 
 1. **Before creating PR:**
    ```bash
-   pnpm run test    # Run all tests
+   pnpm run test    # ui, api, host e2e and the framework packages
    pnpm run typecheck   # Type check all packages
    pnpm run lint        # Run linting
    ```
@@ -209,7 +211,7 @@ We use [Biome](https://biomejs.dev/) for linting and formatting:
 
 ```bash
 pnpm run lint        # Check linting
-pnpm run lint --fix    # Fix auto-fixable issues
+pnpm run lint:fix    # Fix auto-fixable issues
 pnpm run format      # Format code
 ```
 

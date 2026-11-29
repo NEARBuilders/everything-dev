@@ -17,9 +17,8 @@ import { SnapshotCoordinator } from "./snapshot-coordinator";
 
 export const DEFAULT_WATCH_INTERVAL_MS = 30_000;
 
-/** Repeated adopt failures back off exponentially from the base interval,
- * capped here — a deterministically failing adopt must not flood the logs
- * every tick. Reset on any clean/swapped tick. */
+/** Repeated adopt failures back off exponentially, capped — a deterministically
+ * failing adopt must not flood the logs every tick. Reset on any clean/swapped tick. */
 export const ADOPT_BACKOFF_CAP_MS = 5 * 60_000;
 
 export const adoptBackoffMs = (intervalMs: number, consecutiveFailures: number): number => {
@@ -43,6 +42,46 @@ export function watchIntervalMs(): number {
 export { pointerDigest } from "everything-dev/digest";
 
 export type WatchTickOutcome = "clean" | "swapped" | "held" | "swap-failed" | "pointer-unreachable";
+
+export interface TickFailure {
+  digest?: string;
+  message: string;
+}
+
+export interface AdoptLedger {
+  consecutiveFailures: number;
+  lastFailureAt: number | undefined;
+  lastFailureOutcome: WatchTickOutcome | undefined;
+  lastFailureDigest: string | undefined;
+  lastFailureMessage: string | undefined;
+}
+
+export const emptyAdoptLedger: AdoptLedger = {
+  consecutiveFailures: 0,
+  lastFailureAt: undefined,
+  lastFailureOutcome: undefined,
+  lastFailureDigest: undefined,
+  lastFailureMessage: undefined,
+};
+
+export function recordTickOutcome(
+  ledger: AdoptLedger,
+  outcome: WatchTickOutcome,
+  failure: TickFailure | undefined,
+  at: number,
+): AdoptLedger {
+  if (outcome === "swap-failed" || outcome === "pointer-unreachable") {
+    return {
+      consecutiveFailures: ledger.consecutiveFailures + 1,
+      lastFailureAt: at,
+      lastFailureOutcome: outcome,
+      lastFailureDigest: failure?.digest,
+      lastFailureMessage: failure?.message,
+    };
+  }
+  if (ledger.consecutiveFailures === 0) return ledger;
+  return { ...emptyAdoptLedger };
+}
 
 /**
  * The full cause chain of a watch-tick failure. A bare `Effect.tryPromise`
@@ -94,7 +133,11 @@ export interface WatchTickDeps {
  */
 export const runWatchTick = (
   deps: WatchTickDeps,
-): Effect.Effect<{ lastSeen: string | undefined; outcome: WatchTickOutcome }> =>
+): Effect.Effect<{
+  lastSeen: string | undefined;
+  outcome: WatchTickOutcome;
+  failure?: TickFailure;
+}> =>
   Effect.gen(function* () {
     const state = yield* deps.snapshot.get;
     const config = state.config;
@@ -107,10 +150,17 @@ export const runWatchTick = (
         return Effect.succeed(null);
       }),
     );
-    if (!pointer) return { lastSeen: deps.lastSeen, outcome: "pointer-unreachable" };
+    if (!pointer) {
+      return {
+        lastSeen: deps.lastSeen,
+        outcome: "pointer-unreachable",
+        failure: { message: "the published pointer fetch failed (registry unreachable or empty)" },
+      };
+    }
 
     const digest = pointerDigest(pointer);
     if (digest !== deps.lastSeen) {
+      let failure: TickFailure | undefined;
       const adoptStatus = yield* Effect.tryPromise(() => deps.adopt(pointer)).pipe(
         Effect.match({
           onSuccess: (outcome) => {
@@ -122,9 +172,11 @@ export const runWatchTick = (
             return outcome.status;
           },
           onFailure: (cause) => {
+            const message = describeCauseChain(cause);
+            failure = { digest, message };
             logger.error(
               `[SnapshotWatch] adopt failed for ${digest} — retrying next tick:`,
-              describeCauseChain(cause),
+              message,
             );
             return undefined;
           },
@@ -140,6 +192,7 @@ export const runWatchTick = (
               : adoptStatus !== undefined
                 ? "clean"
                 : "swap-failed",
+        ...(failure ? { failure } : {}),
       };
     }
 
@@ -305,6 +358,7 @@ export class SnapshotWatch extends Context.Service<
   {
     readonly tick: Effect.Effect<{ lastSeen: string | undefined; outcome: WatchTickOutcome }>;
     readonly lastOutcome: WatchTickOutcome | undefined;
+    readonly adoptLedger: AdoptLedger;
   }
 >()("host/SnapshotWatch") {
   static readonly layer = (intervalMs = watchIntervalMs()) =>
@@ -319,6 +373,7 @@ export class SnapshotWatch extends Context.Service<
         let lastSeen: string | undefined;
         let lastOutcome: WatchTickOutcome | undefined;
         let consecutiveAdoptFailures = 0;
+        let adoptLedger: AdoptLedger = { ...emptyAdoptLedger };
         const watchTarget = config.domain ? `bos://${config.account}/${config.domain}` : undefined;
         const tick = Effect.gen(function* () {
           const result = yield* runWatchTick({
@@ -336,6 +391,7 @@ export class SnapshotWatch extends Context.Service<
           });
           lastSeen = result.lastSeen;
           lastOutcome = result.outcome;
+          adoptLedger = recordTickOutcome(adoptLedger, result.outcome, result.failure, Date.now());
           return result;
         });
 
@@ -347,6 +403,9 @@ export class SnapshotWatch extends Context.Service<
             tick,
             get lastOutcome() {
               return lastOutcome;
+            },
+            get adoptLedger() {
+              return adoptLedger;
             },
           });
         }
@@ -360,6 +419,9 @@ export class SnapshotWatch extends Context.Service<
             get lastOutcome() {
               return lastOutcome;
             },
+            get adoptLedger() {
+              return adoptLedger;
+            },
           });
         }
 
@@ -371,6 +433,9 @@ export class SnapshotWatch extends Context.Service<
             tick,
             get lastOutcome() {
               return lastOutcome;
+            },
+            get adoptLedger() {
+              return adoptLedger;
             },
           });
         }
@@ -399,6 +464,9 @@ export class SnapshotWatch extends Context.Service<
           tick,
           get lastOutcome() {
             return lastOutcome;
+          },
+          get adoptLedger() {
+            return adoptLedger;
           },
         });
       }),
