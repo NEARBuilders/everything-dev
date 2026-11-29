@@ -203,7 +203,7 @@ users (the two-level distribution problem).
   accounts via better-near-auth's agent-connect (hosted API, `naa_`/`ngt_`),
   so its users' agents hold and move funds inside owner-signed policies.
 - **A marketplace of runtimes** — the spreadability tree
-  (everything.dev → citynode.app → chicago.citynode.app) extends downward
+  (everything.dev → app.example → tenant.app.example) extends downward
   forever; each hop is a FastKV record, not a fork.
 
 ## Agents domain engine posture

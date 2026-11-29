@@ -1,5 +1,5 @@
 {
-  "name": "citynode-infra",
+  "name": "everything-dev-infra",
   "private": true,
   "type": "module",
   "dependencies": {

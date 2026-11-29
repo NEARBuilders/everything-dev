@@ -34,7 +34,7 @@ Today the host boots from one base `RuntimeConfig` snapshot and keeps auth, API,
 On top of that fixed server core, the host now supports request-scoped tenant UI resolution:
 
 - base config boots the host, auth, API, and plugin routers once
-- subdomains resolve tenants by convention, for example `alice.citynode.app -> alice.near`
+- subdomains resolve tenants by convention, for example `alice.everything.dev -> alice.dev.everything.near`
 - tenant config must extend the base BOS runtime
 - tenant requests may override UI-facing remotes and sidebar metadata without changing the server core
 
@@ -108,15 +108,15 @@ Set `BOS_ACCOUNT` and `BOS_GATEWAY` to fetch the published config from FastKV in
 ```bash
 # BOS_ACCOUNT: the NEAR account that owns the published config on-chain
 # BOS_GATEWAY: the core domain this app is served on
-BOS_ACCOUNT=v1.citynode.near BOS_GATEWAY=citynode.app bos start --no-interactive
+BOS_ACCOUNT=dev.everything.near BOS_GATEWAY=everything.dev bos start --no-interactive
 ```
 
 Example tenant behavior:
 
-- `citynode.app` serves the base runtime
-- `alice.citynode.app` resolves `bos://alice.citynode.near/citynode.app`
-- `bob.citynode.app` resolves `bos://bob.citynode.near/citynode.app`
-- nested labels compose too, such as `chicago.alice.citynode.app` -> `bos://chicago.alice.citynode.near/citynode.app`
+- `everything.dev` serves the base runtime
+- `alice.everything.dev` resolves `bos://alice.dev.everything.near/everything.dev`
+- `bob.everything.dev` resolves `bos://bob.dev.everything.near/everything.dev`
+- nested labels compose too, such as `chicago.alice.everything.dev` -> `bos://chicago.alice.dev.everything.near/everything.dev`
 
 Tenant config rules:
 
