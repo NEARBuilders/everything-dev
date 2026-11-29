@@ -108,7 +108,11 @@ function CodeBlock({ className, children }: { className?: string; children?: Rea
   };
 
   if (!lang) {
-    return <pre className="overflow-x-auto rounded-lg bg-muted p-4 text-sm">{children}</pre>;
+    return (
+      <pre className="overflow-x-auto rounded-lg bg-muted p-4 text-[13px] leading-6 sm:text-sm">
+        {children}
+      </pre>
+    );
   }
   return (
     <div className="relative my-4" data-testid="docs.code-block">
@@ -146,7 +150,7 @@ function Heading({
 }) {
   const Tag = level as (typeof headingLevels)[number];
   return (
-    <Tag id={id} className="group relative scroll-mt-6">
+    <Tag id={id} className="group relative scroll-mt-24">
       {children}
       {id && (
         <a
@@ -206,7 +210,7 @@ export function MarkdownRenderer({
 }) {
   return (
     <div
-      className="max-w-none text-foreground [&_a]:text-primary [&_a]:underline [&_blockquote]:rounded-r-lg [&_blockquote]:border-l-[3px] [&_blockquote]:border-muted-foreground [&_blockquote]:bg-muted/60 [&_blockquote]:px-4 [&_blockquote]:py-2.5 [&_blockquote]:text-[0.93em] [&_blockquote]:text-muted-foreground [&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_code]:py-0.5 [&_code]:text-[0.86em] [&_h2]:mt-8 [&_h2]:mb-3 [&_h2]:text-xl [&_h2]:font-semibold [&_h3]:mt-6 [&_h3]:mb-2 [&_h3]:text-xs [&_h3]:font-bold [&_h3]:tracking-wider [&_h3]:text-muted-foreground [&_h3]:uppercase [&_h4]:mt-5 [&_h4]:mb-2 [&_h4]:text-sm [&_h4]:font-semibold [&_h5]:mt-4 [&_h5]:mb-1 [&_h5]:text-sm [&_h5]:font-medium [&_h6]:mt-4 [&_h6]:mb-1 [&_h6]:text-sm [&_li]:my-1 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:my-3 [&_pre]:not-italic [&_pre]:border-0 [&_pre]:bg-transparent [&_pre]:p-0 [&_pre_code]:border-0 [&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_strong]:font-semibold [&_table]:w-full [&_table]:text-sm [&_td]:border [&_td]:border-border [&_td]:p-2 [&_th]:border [&_th]:border-border [&_th]:bg-muted/60 [&_th]:p-2 [&_ul]:list-disc [&_ul]:pl-6"
+      className="max-w-none text-base leading-7 text-foreground sm:text-[17px] sm:leading-[1.8] [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2 [&_blockquote]:rounded-r-lg [&_blockquote]:border-l-[3px] [&_blockquote]:border-muted-foreground/40 [&_blockquote]:bg-muted/60 [&_blockquote]:px-4 [&_blockquote]:py-3 [&_blockquote]:text-[0.95em] [&_blockquote]:text-muted-foreground [&_code]:rounded [&_code]:bg-muted [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:text-[0.875em] [&_h1]:mb-4 [&_h1]:text-[1.375rem] [&_h1]:font-semibold [&_h1]:tracking-tight [&_h2]:mt-10 [&_h2]:mb-4 [&_h2]:text-[1.375rem] [&_h2]:font-semibold [&_h2]:tracking-tight [&_h3]:mt-8 [&_h3]:mb-3 [&_h3]:text-lg [&_h3]:font-semibold [&_h4]:mt-6 [&_h4]:mb-2 [&_h4]:text-base [&_h4]:font-semibold [&_h5]:mt-5 [&_h5]:mb-2 [&_h5]:text-[15px] [&_h5]:font-semibold [&_h6]:mt-5 [&_h6]:mb-2 [&_h6]:text-sm [&_h6]:font-semibold [&_h6]:text-muted-foreground [&_hr]:my-10 [&_hr]:border-border [&_li]:my-1.5 [&_li]:marker:text-muted-foreground [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:my-4 [&_pre]:not-italic [&_pre]:border-0 [&_pre]:bg-transparent [&_pre]:p-0 [&_pre_code]:border-0 [&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_pre_code]:text-[13px] [&_pre_code]:leading-6 [&_strong]:font-semibold [&_table]:w-full [&_table]:text-sm [&_td]:border [&_td]:border-border [&_td]:p-2.5 [&_th]:border [&_th]:border-border [&_th]:bg-muted/60 [&_th]:p-2.5 [&_ul]:list-disc [&_ul]:pl-6 sm:[&_pre_code]:text-sm"
       data-testid="docs.markdown"
     >
       <Markdown

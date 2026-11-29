@@ -1,3 +1,4 @@
+import { CaretDownIcon } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import type { NavNodeShape } from "../../../../src/contract";
 
@@ -25,7 +26,7 @@ export function NavTree({ nodes, currentSlug, depth = 0 }: NavTreeProps) {
             <Link
               to="/docs/$"
               params={{ _splat: node.slug }}
-              className={`block truncate rounded-md px-2 py-1 text-sm transition-colors ${
+              className={`block truncate rounded-lg px-2.5 py-1.5 text-[13px] transition-colors sm:text-sm ${
                 currentSlug === node.slug
                   ? "bg-accent/60 font-medium text-foreground"
                   : "text-muted-foreground hover:bg-accent/40 hover:text-foreground"
@@ -41,8 +42,9 @@ export function NavTree({ nodes, currentSlug, depth = 0 }: NavTreeProps) {
               open={node.path === leadSection || isAncestor(node.path, currentSlug)}
               data-testid="docs.tree-dir"
             >
-              <summary className="cursor-pointer list-none px-2 py-1 text-xs font-bold tracking-wider text-muted-foreground uppercase select-none hover:text-foreground">
+              <summary className="group/branch flex cursor-pointer list-none items-center justify-between gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase select-none hover:text-foreground [&::-webkit-details-marker]:hidden">
                 {node.label}
+                <CaretDownIcon className="size-3.5 shrink-0 transition-transform duration-200 ease-out group-open/branch:rotate-180" />
               </summary>
               <div className="mt-0.5 mb-1">
                 <NavTree nodes={node.children} currentSlug={currentSlug} depth={depth + 1} />

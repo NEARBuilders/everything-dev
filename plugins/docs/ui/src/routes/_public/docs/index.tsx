@@ -100,46 +100,32 @@ function DocsIndexPage() {
   const showingResults = !searching && results !== null;
 
   return (
-    <div>
+    <div className="mx-auto w-full max-w-[42rem] min-w-0">
       <header className="mb-6">
-        <h1 className="text-2xl font-semibold" data-testid="docs.heading">
+        <h1
+          className="text-[1.75rem] font-semibold tracking-tight text-foreground sm:text-[2rem]"
+          data-testid="docs.heading"
+        >
           {map?.title ?? "Docs"}
         </h1>
         {!map && (
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="mt-2 text-base text-muted-foreground">
             Guides, ADRs, and reference for this runtime — the repository's own markdown, served
             read-only.
           </p>
         )}
       </header>
 
-      {map && (
-        <section className="mb-8 border-b border-border/40 pb-8" data-testid="docs.map">
-          <div className="max-w-[48rem]">
-            <MarkdownRenderer
-              content={dedupeLeadingTitle(map.raw, map.title)}
-              file={map.file}
-              links={links}
-            />
-          </div>
-        </section>
-      )}
-
-      <div className="mb-6 flex flex-wrap items-baseline justify-between gap-2">
-        <div className="relative w-full sm:max-w-xs">
-          <MagnifyingGlassIcon className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            type="search"
-            placeholder="Search docs…"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            className="pl-9"
-            data-testid="docs.search"
-          />
-        </div>
-        <span className="text-sm text-muted-foreground" data-testid="docs.count">
-          {searching ? "…" : `${results ? results.length : total} / ${total} docs`}
-        </span>
+      <div className="relative mb-8" data-testid="docs.search-row">
+        <MagnifyingGlassIcon className="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          type="search"
+          placeholder="Search docs…"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          className="pl-10"
+          data-testid="docs.search"
+        />
       </div>
 
       {searching ? (
@@ -147,20 +133,42 @@ function DocsIndexPage() {
           Searching…
         </div>
       ) : showingResults ? (
-        <SearchResults results={results ?? []} />
-      ) : nav ? (
-        <div data-testid="docs.list">
-          {map && (
-            <h2 className="mb-3 text-lg font-semibold" data-testid="docs.all-documents">
-              All documents
-            </h2>
-          )}
-          <NavTree nodes={nav} />
-        </div>
+        <>
+          <p className="mb-4 text-sm text-muted-foreground" data-testid="docs.count">
+            {results?.length ?? 0} / {total} docs
+          </p>
+          <SearchResults results={results ?? []} />
+        </>
       ) : (
-        <div className="py-16 text-sm text-muted-foreground" data-testid="docs.loading">
-          Loading docs…
-        </div>
+        <>
+          {map && (
+            <section className="mb-10" data-testid="docs.map">
+              <MarkdownRenderer
+                content={dedupeLeadingTitle(map.raw, map.title)}
+                file={map.file}
+                links={links}
+              />
+            </section>
+          )}
+          {nav && (
+            <div data-testid="docs.list">
+              {map && (
+                <div className="mb-3 flex items-baseline justify-between gap-3">
+                  <h2
+                    className="text-lg font-semibold tracking-tight text-foreground"
+                    data-testid="docs.all-documents"
+                  >
+                    All documents
+                  </h2>
+                  <span className="text-sm text-muted-foreground" data-testid="docs.count">
+                    {total} docs
+                  </span>
+                </div>
+              )}
+              <NavTree nodes={nav} />
+            </div>
+          )}
+        </>
       )}
     </div>
   );
@@ -184,11 +192,13 @@ function SearchResults({ results }: { results: DocSummary[] }) {
           className="rounded-xl focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
           data-testid="docs.item"
         >
-          <Card className="px-6 transition-colors hover:bg-accent/50">
+          <Card className="px-5 py-4 transition-colors hover:bg-accent/50">
             <div className="min-w-0">
-              <div className="font-medium text-card-foreground">{doc.title}</div>
+              <div className="text-[15px] font-medium text-card-foreground">{doc.title}</div>
               {doc.description && (
-                <div className="mt-1 text-sm text-muted-foreground">{doc.description}</div>
+                <div className="mt-1 text-sm leading-6 text-muted-foreground">
+                  {doc.description}
+                </div>
               )}
               {doc.tags.length > 0 && (
                 <div className="mt-2 flex flex-wrap gap-1.5">
