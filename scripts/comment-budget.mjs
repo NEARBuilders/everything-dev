@@ -16,7 +16,6 @@ const SKIP_DIRS = [
   "docs/plans/prototypes/",
 ];
 
-// Spawned children under apps/ are independent runtimes; vendored paths inside them stay vendored.
 const isSkipped = (file) =>
   SKIP_DIRS.some((dir) => file.startsWith(dir) || file.includes(`/${dir}`));
 
