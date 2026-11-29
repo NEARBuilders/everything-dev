@@ -505,9 +505,9 @@ export function buildChildRootScripts(sections: {
 
   if (sections.api) {
     scripts["db:push"] = "pnpm --dir api exec drizzle-kit push";
-    scripts["db:studio"] = "bos db:studio";
-    scripts["db:doctor"] = "bos db:doctor";
-    scripts["db:repair"] = "bos db:repair";
+    scripts["db:studio"] = "bos db studio";
+    scripts["db:doctor"] = "bos db doctor";
+    scripts["db:repair"] = "bos db repair";
     scripts["db:generate"] = "pnpm --dir api exec drizzle-kit generate";
     scripts["db:migrate"] = "pnpm --dir api exec drizzle-kit migrate";
     scripts["test:api"] = "pnpm --dir api --if-present run test";

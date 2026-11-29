@@ -169,8 +169,8 @@ export const AppDescriptorSchema = z
     host: HostRefSchema.optional(),
     api: ApiRefSchema.optional(),
     ui: UiRefSchema.optional(),
-    /** attachment landing in the `app.auth` slot */
-    auth: AttachmentRefSchema.optional(),
+    /** attachment landing in the `app.auth` slot; null omits (ADR 0057) */
+    auth: AttachmentRefSchema.nullable().optional(),
     plugins: z.record(z.string(), PluginAttachmentRefSchema).optional(),
   })
   .strict();

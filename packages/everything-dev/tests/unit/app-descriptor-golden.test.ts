@@ -152,10 +152,10 @@ describe("descriptor golden fixture — bos.app.ts ↔ bos.config.json", () => {
     });
   });
 
-  it("the child inherits base slots it does not override", () => {
+  it("the child's declared plugins map is its composition — undeclared composes nothing", () => {
     const child = exampleChildApp();
     delete (child as Record<string, unknown>).plugins;
     const resolved = resolveApp("example.app", { "example.app": child });
-    expect(resolved.plugins?.registry).toMatchObject({ development: "local:plugins/registry" });
+    expect(resolved.plugins).toBeUndefined();
   });
 });

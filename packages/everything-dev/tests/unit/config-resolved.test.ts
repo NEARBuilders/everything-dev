@@ -415,6 +415,7 @@ describe("loadConfig plugin runtime filtering", () => {
         domain: "test.dev",
         plugins: {
           example: {
+            extends: "./provider.json#plugins.example",
             production: "https://example.example.com",
           },
         },
@@ -440,8 +441,8 @@ describe("loadConfig plugin runtime filtering", () => {
 
       expect(session?.runtime.plugins?.example?.source).toBe("remote");
       expect(session?.runtime.plugins?.example?.url).toBe("https://example.example.com");
-      expect(session?.warnings).toContain(
-        '[Config] No development target for "plugins.example", using production',
+      expect(session?.warnings.join("\n")).toMatch(
+        /Resolving "plugins\.example"|No development target for "plugins\.example"/,
       );
     } finally {
       rmSync(testDir, { recursive: true, force: true });

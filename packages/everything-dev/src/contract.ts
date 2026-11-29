@@ -947,9 +947,45 @@ export const DeployedVersionStatusSchema = z.object({
   error: z.string().optional(),
 });
 
+export const StalenessFindingSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("nested-singleton"),
+    workspace: z.string(),
+    pkg: z.string(),
+    nestedVersion: z.string(),
+    rootVersion: z.string(),
+    remediation: z.string(),
+  }),
+  z.object({
+    kind: z.literal("stale-dist"),
+    pkg: z.enum(["everything-dev", "every-plugin"]),
+    remediation: z.string(),
+  }),
+  z.object({
+    kind: z.literal("stale-cli-binary"),
+    note: z.string(),
+    remediation: z.string(),
+  }),
+  z.object({
+    kind: z.literal("tsgo-patch-drift"),
+    note: z.string(),
+    remediation: z.string(),
+  }),
+  z.object({
+    kind: z.literal("sibling-session"),
+    pid: z.number(),
+    configDir: z.string(),
+    note: z.string(),
+    remediation: z.string(),
+  }),
+]);
+
+export type StalenessFinding = z.infer<typeof StalenessFindingSchema>;
+
 export const StatusResultSchema = z.object({
   status: z.enum(["ok", "error"]),
   deployedVersion: DeployedVersionStatusSchema.optional(),
+  staleness: z.array(StalenessFindingSchema).optional(),
   extends: z.string().optional(),
   account: z.string().optional(),
   domain: z.string().optional(),

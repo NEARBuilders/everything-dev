@@ -8,17 +8,16 @@
 
 ## Reporting a Vulnerability
 
-**Do not open a public GitHub issue for a security vulnerability.**
+Use GitHub's private vulnerability reporting: the **Report a vulnerability** link under
+the repository's [Security tab](https://github.com/NEARBuilders/everything-dev/security/advisories/new).
+It opens a private advisory that only the maintainers can see. Nothing becomes public
+until a disclosure date is agreed, and the advisory can carry a CVE.
 
-GitHub private vulnerability reporting is not enabled on this repository, and no security
-email address is published. The contact route the project does publish is the maintainers'
-Telegram group, [`@nearbuilderschat`](https://t.me/nearbuilderschat), named in
-[CONTRIBUTING.md](CONTRIBUTING.md).
+**Do not** open a public GitHub issue or pull request for a security vulnerability, and
+do not post details to the community Telegram group.
 
-1. Ask in that group for a private channel. Keep the vulnerability details out of the group.
-2. Send the report through the private channel a maintainer gives you.
-3. Include a description, steps to reproduce, the potential impact, and a suggested fix if
-   you have one.
+Include a description, steps to reproduce, the potential impact, and a suggested fix if
+you have one.
 
 Response targets: a first response within 48 hours, a status update within 7 days, and
 critical vulnerabilities addressed within 14 days.

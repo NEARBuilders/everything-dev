@@ -199,7 +199,7 @@ describe("resolveRemoteConfigChain", () => {
     await expect(resolveRemoteConfigChain("bad.near", "bad.dev")).rejects.toThrow();
   });
 
-  it("child without plugins key inherits parent plugins", async () => {
+  it("child without plugins key composes nothing — declared maps never inherit", async () => {
     const childConfig: BosConfigInput = {
       extends: "bos://parent.near/parent.dev",
       account: "child.near",
@@ -224,7 +224,7 @@ describe("resolveRemoteConfigChain", () => {
 
     const result = await resolveRemoteConfigChain("child.near", "child.dev");
 
-    expect(result.plugins).toEqual(parentConfig.plugins);
+    expect(result.plugins?.analytics).toBeUndefined();
   });
 
   it("child with null-sentinel plugin removes parent plugin", async () => {
@@ -427,6 +427,12 @@ describe("resolveRemoteConfigChain", () => {
       app: {
         ui: { production: "https://ui.child.dev" },
         api: { production: "https://api.child.dev" },
+      },
+      plugins: {
+        myplugin: {
+          extends: "bos://plugin.near/plugin.dev",
+          variables: { overrideKey: "override-value" },
+        },
       },
     };
 

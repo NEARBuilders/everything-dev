@@ -4,12 +4,13 @@ import * as Output from "alchemy/Output";
 import * as RemovalPolicy from "alchemy/RemovalPolicy";
 import * as Effect from "effect/Effect";
 
-// The CDN domain belongs to the base runtime — cdn.everything.dev for the
-// everything.dev base; a sovereign base overrides it via env.
+// The base runtime's CDN domain (cdn.everything.dev); a sovereign base overrides it via env.
 export const BUNDLE_CDN_DOMAIN = process.env.BOS_BUNDLE_CDN_DOMAIN ?? "cdn.everything.dev";
 
 const bucketName = process.env.BOS_STORAGE_BUCKET ?? "everything-bundles";
 
+// KEEP: the stack name is Alchemy's state namespace. The deployed bucket and token
+// are recorded under it, so a rename makes Alchemy see an empty stack and recreate both.
 export default Alchemy.Stack(
   "CityNodeInfra",
   {

@@ -102,7 +102,7 @@ export const CHILD_OWNED_BLOCK_END = "// child-owned-end";
  * indent (splice re-indents with the template's marker indentation, so
  * extract→splice→extract is byte-stable). Files synced before #538 carry no
  * markers; for the api/bos.dev.ts shape a legacy fallback lifts the entire
- * `variables: { … },` literal so children's existing dev variables (citynode's
+ * `variables: { … },` literal so children's existing dev variables (an app's
  * domain/gatewayDomains) migrate onto the marker protocol on the next sync.
  */
 export function extractChildOwnedBlock(localContent: string): string | null {

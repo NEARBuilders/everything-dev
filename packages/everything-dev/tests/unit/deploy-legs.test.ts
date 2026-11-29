@@ -10,6 +10,7 @@ import {
   resolveRuntimeTier,
   runPostPublishLegs,
 } from "../../src/services/deploy/legs";
+import { PROMOTE_PROBE_CONFIRM_BUDGET_MS } from "../../src/services/deploy/promote-probe";
 import { digestOfManifest } from "../../src/services/platform/manifest-schema";
 
 const { readManifestTagMock } = vi.hoisted(() => ({
@@ -1018,5 +1019,101 @@ describe("runPostPublishLegs", () => {
     });
     expect(outcome.legs.railway?.status).toBe("ok");
     expect(outcome.legs.railway?.detail).toBe(`redeployed app`);
+  });
+
+  const probeInput = (sessionRoot: string) => ({
+    sessionRoot,
+    env: "production" as const,
+    smoke: true,
+    railwayService: "app",
+    runtimeConfig: null,
+    account: "acct",
+    domain: "gw",
+    localConfig: { extends: "bos://acct/gateway" },
+    publishedPointerDigest: "ptr-digest-train",
+    probeBaseUrl: "https://gw.example.test",
+  });
+
+  const railwayDeployment = {
+    id: "d-new",
+    status: "SUCCESS",
+    createdAt: "2026-11-29T16:25:02.000Z",
+    createdMs: Date.parse("2026-11-29T16:25:02.000Z"),
+  };
+
+  it("the promote probe: a deployment Railway reports FAILED fails the leg without polling", async () => {
+    sessionRoot = mkdtempSync(join(tmpdir(), "bos-legs-probe-railway-failed-"));
+    vi.stubEnv("BOS_IMAGE", "");
+    vi.stubEnv("RAILWAY_TOKEN", "project-token");
+    const deps = {
+      ...baseDeps(),
+      resolveChildImagePin: vi.fn().mockResolvedValue(pin),
+      waitForRailwayDeployment: vi.fn().mockResolvedValue({
+        status: "failed",
+        deployment: { ...railwayDeployment, status: "CRASHED" },
+        attempts: 4,
+      }),
+    };
+
+    const outcome = await runPostPublishLegs(probeInput(sessionRoot), deps);
+
+    expect(outcome.failure).toContain("Railway deployment d-new ended CRASHED");
+    expect(outcome.legs.railway?.status).toBe("failed");
+    expect(deps.deployImageToRailway).toHaveBeenCalled();
+    expect(deps.waitForRailwayDeployment).toHaveBeenCalledWith(
+      expect.objectContaining({
+        service: "app",
+        configDir: sessionRoot,
+        notBefore: expect.any(Number),
+      }),
+    );
+    expect(deps.waitForPromotion).not.toHaveBeenCalled();
+  });
+
+  it("the promote probe: once Railway reports the deployment live, the confirmation gets the short budget", async () => {
+    sessionRoot = mkdtempSync(join(tmpdir(), "bos-legs-probe-railway-live-"));
+    vi.stubEnv("BOS_IMAGE", "");
+    vi.stubEnv("RAILWAY_TOKEN", "project-token");
+    const deps = {
+      ...baseDeps(),
+      resolveChildImagePin: vi.fn().mockResolvedValue(pin),
+      waitForRailwayDeployment: vi.fn().mockResolvedValue({
+        status: "success",
+        deployment: railwayDeployment,
+        attempts: 3,
+      }),
+    };
+
+    const outcome = await runPostPublishLegs(probeInput(sessionRoot), deps);
+
+    expect(outcome.failure).toBeUndefined();
+    expect(outcome.legs.railway?.status).toBe("ok");
+    expect(deps.waitForPromotion).toHaveBeenCalledWith(
+      expect.objectContaining({
+        budgetMs: PROMOTE_PROBE_CONFIRM_BUDGET_MS,
+        windowStart: expect.any(Number),
+      }),
+    );
+  });
+
+  it("the promote probe: when Railway cannot say, the confirmation keeps the full budget", async () => {
+    sessionRoot = mkdtempSync(join(tmpdir(), "bos-legs-probe-railway-unknown-"));
+    vi.stubEnv("BOS_IMAGE", "");
+    vi.stubEnv("RAILWAY_TOKEN", "project-token");
+    const deps = {
+      ...baseDeps(),
+      resolveChildImagePin: vi.fn().mockResolvedValue(pin),
+      waitForRailwayDeployment: vi.fn().mockResolvedValue({
+        status: "unknown",
+        detail: "railway deployment list failed or printed an unreadable shape",
+        attempts: 3,
+      }),
+    };
+
+    const outcome = await runPostPublishLegs(probeInput(sessionRoot), deps);
+
+    expect(outcome.failure).toBeUndefined();
+    const poll = deps.waitForPromotion.mock.calls[0]?.[0] as { budgetMs: number };
+    expect(poll.budgetMs).toBeGreaterThan(PROMOTE_PROBE_CONFIRM_BUDGET_MS);
   });
 });

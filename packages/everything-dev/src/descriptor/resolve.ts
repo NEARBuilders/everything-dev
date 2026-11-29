@@ -244,19 +244,17 @@ function flattenParent(parentRaw: unknown): BosConfigInput {
 
 /**
  * Dev-time overlay — merged child-wins over a resolved config by the dev
- * runner (ports, local-vs-remote sources, seeding). Overlays are never
- * published: they exist only in `bos.dev.ts` and apply when the environment
- * is development.
+ * runner (ports, local-vs-remote sources, seeding). Never published; applies
+ * only in development.
  */
 export function applyDevOverlay(
   resolved: BosConfigInput,
   overlay: Partial<AppDescriptor>,
 ): BosConfigInput {
-  const merged = mergeBosConfigWithExtends(resolved, toConfigInput(overlay as AppDescriptor));
-  // The overlay is dev-only, but it may carry the authoring-only starter
-  // level — never let it bleed into the resolved shape (JSON parents' starter
-  // *block* is parent-publish metadata and survives; only the string level is
-  // authoring-only).
+  const merged = mergeBosConfigWithExtends(resolved, toConfigInput(overlay as AppDescriptor), {
+    pluginsInherit: "patch",
+  });
+  // a string starter level is authoring-only — never enters resolved shapes (#565)
   if (typeof merged.starter === "string") delete merged.starter;
   return merged;
 }

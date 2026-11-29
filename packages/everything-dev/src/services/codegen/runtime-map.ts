@@ -366,6 +366,24 @@ async function fetchRemoteManifest(url: string): Promise<PluginManifest> {
   return (await response.json()) as PluginManifest;
 }
 
+function runtimeIdentity(config: RuntimeConfig): string {
+  return config.domain ? `bos://${config.account}/${config.domain}` : config.account;
+}
+
+function slotOrigin(config: RuntimeConfig, descriptor: SourceDescriptor): string {
+  const extendsRef =
+    descriptor.kind === "plugin-ui"
+      ? config.plugins?.[descriptor.key]?.extendsRef
+      : descriptor.kind === "auth-ui"
+        ? config.auth?.extendsRef
+        : undefined;
+  return extendsRef ? `slot inherited from ${extendsRef} via extends` : "slot declared by this app";
+}
+
+function attributedFetchFailure(config: RuntimeConfig, descriptor: SourceDescriptor): string {
+  return `runtime ${runtimeIdentity(config)}, ${slotOrigin(config, descriptor)}`;
+}
+
 async function fetchPluginManifestAsset(url: string): Promise<PluginManifestAsset> {
   const response = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
   if (!response.ok) throw new Error(`HTTP ${response.status} ${response.statusText}`);
@@ -678,10 +696,11 @@ export const generateRuntimeMapEffect = Effect.fn("generateRuntimeMap")(function
             validateManifest(descriptor, manifest);
             sources.push({ ...descriptor, manifest });
           } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
             unresolved.push({
               key: descriptor.key,
               kind: descriptor.kind,
-              reason: `fetch ${descriptor.manifestUrl} failed: ${error instanceof Error ? error.message : String(error)}`,
+              reason: `fetch ${descriptor.manifestUrl} failed: ${message} — ${attributedFetchFailure(runtimeConfig, descriptor)}`,
             });
           }
         },

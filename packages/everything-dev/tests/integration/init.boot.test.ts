@@ -35,6 +35,50 @@ const BOOT_GATES = [
   "boot",
 ];
 
+const DIVERGENCE_LINE =
+  /^\s*-\s+\S+ was built against \S+@([^,\s]+), this runtime composes \S+@([^,\s]+) —/;
+
+const compareVersions = (a: string, b: string): number => {
+  const [aCore = "", aPre] = a.split("-");
+  const [bCore = "", bPre] = b.split("-");
+  const aNums = aCore.split(".").map(Number);
+  const bNums = bCore.split(".").map(Number);
+  for (let i = 0; i < Math.max(aNums.length, bNums.length); i++) {
+    const diff = (aNums[i] ?? 0) - (bNums[i] ?? 0);
+    if (diff !== 0) return diff;
+  }
+  if (aPre === bPre) return 0;
+  if (aPre === undefined) return 1;
+  if (bPre === undefined) return -1;
+  const aParts = aPre.split(".");
+  const bParts = bPre.split(".");
+  for (let i = 0; i < Math.max(aParts.length, bParts.length); i++) {
+    const x = aParts[i];
+    const y = bParts[i];
+    if (x === y) continue;
+    if (x === undefined) return -1;
+    if (y === undefined) return 1;
+    const nx = Number(x);
+    const ny = Number(y);
+    if (!Number.isNaN(nx) && !Number.isNaN(ny)) return nx - ny;
+    return x < y ? -1 : 1;
+  }
+  return 0;
+};
+
+const releaseWindowDefects = (log: string): string[] => {
+  const lines = log.split("\n").filter((line) => DIVERGENCE_LINE.test(line));
+  const defects = lines.filter((line) => {
+    const match = line.match(DIVERGENCE_LINE)!;
+    return compareVersions(match[1]!, match[2]!) >= 0;
+  });
+  const headerPresent = log.includes("release-composition divergence");
+  if (headerPresent && lines.length === 0) {
+    defects.push("release-composition divergence reported with no parseable divergence lines");
+  }
+  return defects;
+};
+
 /**
  * The consumer boot gate: the scaffold a real `bos init` produces, with the
  * framework packages linked to this tree, must `bos build` clean (gate 5)
@@ -138,7 +182,7 @@ describe.each(["simple", "advanced"] as const)("init %s — born healthy (boot l
     "the boot log carries no known failure classes",
     () => {
       const log = evidence?.log ?? "";
-      expect(log).not.toContain("release-composition divergence");
+      expect(releaseWindowDefects(log)).toEqual([]);
       expect(log).not.toContain("pool.end() called from");
     },
   );

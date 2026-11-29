@@ -25,10 +25,11 @@ Execute in this order unless a plan's dependencies say otherwise.
 | Plan | Title | Priority | Depends on | Status |
 |---|---|---|---|---|
 | [067](./067-init-starter-quality-and-scaffold-regression.md) | `bos init` starter quality — the born-healthy matrix driving the real init flow | P1 | 016 | IN PROGRESS (phases 3–5 open) |
+| [068](./068-spawn-app-loop.md) | The spawn loop — reusable `bos init` spawn skill + prompt, exercised by the ejlbraem.com portfolio consumer (067 Phase 5) | P2 | 067 (Phase 5) | IN PROGRESS (PR #1018; composition policy → ADR 0057/0058; tickets #1019–#1026) |
 | [boot-seam](./boot-seam.md) | The boot seam — stage 5, the remaining deletions | P1 | — | IN PROGRESS (ADR 0048 accepted; stages 1–4 landed) |
 | [004](./004-orpc-boundary-typing.md) | oRPC boundary typing — the `as any` chain at the contract edge | P1 | — | TODO |
 | [009](./009-error-taxonomy-unification.md) | Error taxonomy and `createRpcHandlerOptions` | P2 | 004 | TODO |
-| [013](./013-doctor-staleness-checks.md) | Doctor staleness checks (dist + nested `node_modules`) | P1 | — | TODO |
+| [013](./013-doctor-staleness-checks.md) | Doctor staleness checks (dist + nested `node_modules`) | P1 | — | DONE — `packages/everything-dev/src/infra/staleness.ts` ships 5 probes (nested-singleton + stale-dist fail dev preflight; stale-cli-binary, tsgo-patch-drift, sibling-session warn); stale-dist reuses the mtime oracle (`mtimeStalenessOracle`/`isWorkspaceDistStale`); `bos status` gains a non-blocking staleness section; `bos typecheck` warns on sibling sessions; +350 amendment probes |
 | [014](./014-init-chain-caching.md) | Init extends-chain caching | P3 | — | TODO |
 | [016](./016-test-helpers.md) | Shared Effect test helpers + port 0 | P2 | — | TODO |
 | [059](./059-dev-boot-timings-parallel-host.md) | Dev boot timings, development-mode plugin builds, parallel host spawn | P1 | — | TODO |

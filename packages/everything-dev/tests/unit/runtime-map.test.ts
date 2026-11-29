@@ -483,3 +483,146 @@ describe("generateRuntimeMapEffect — backend inventory (#594 review)", () => {
     expect(map.lockfile).toBeUndefined();
   });
 });
+
+describe("generateRuntimeMapEffect — unresolved fetch attribution (#652)", () => {
+  let tempDir: string;
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    if (tempDir) rmSync(tempDir, { recursive: true, force: true });
+    vi.restoreAllMocks();
+  });
+
+  const routeManifest: PluginManifest = {
+    manifestVersion: 2,
+    routes: [{ id: "_public", type: "layout", mount: "public" }],
+  } as PluginManifest;
+
+  const pluginManifestAsset = {
+    schemaVersion: 1,
+    kind: "every-plugin/manifest",
+    plugin: { name: "x", version: "1.0.0" },
+    runtime: { remoteEntry: "./remoteEntry.js" },
+  };
+
+  function attributionRuntime(): RuntimeConfig {
+    tempDir = mkdtempSync(join(tmpdir(), "runtime-map-attribution-"));
+    mkdirSync(join(tempDir, "ui", "src", "lib"), { recursive: true });
+    writeFileSync(join(tempDir, "ui", "src", "manifest.gen.json"), JSON.stringify(routeManifest));
+    return {
+      env: "development",
+      account: "child.near",
+      domain: "child.dev",
+      networkId: "mainnet",
+      host: {
+        name: "host",
+        url: "http://localhost:3000",
+        entry: "/mf-manifest.json",
+        source: "local",
+        localPath: join(tempDir, "host"),
+      },
+      ui: {
+        name: "ui",
+        url: "http://localhost:3003",
+        entry: "/mf-manifest.json",
+        source: "local",
+        localPath: join(tempDir, "ui"),
+      },
+      api: {
+        name: "api",
+        url: "https://cdn.example.test/api/",
+        entry: "/mf-manifest.json",
+        source: "remote",
+      },
+      auth: {
+        name: "@everything-dev/auth-plugin",
+        url: "https://cdn.example.test/auth/",
+        entry: "/mf-manifest.json",
+        source: "remote",
+      },
+      plugins: {
+        nostr: {
+          name: "nostr",
+          url: "https://nostr-backend.example.test/",
+          entry: "/mf-manifest.json",
+          source: "remote",
+          extendsRef: "bos://nostr.nearbuilders.org/nostr",
+          ui: {
+            name: "nostr-ui",
+            url: "https://rotted-preview.example.test/ui/",
+            entry: "/manifest.gen.json",
+            source: "remote",
+          },
+        },
+        pinned: {
+          name: "pinned",
+          url: "https://pinned-backend.example.test/",
+          entry: "/mf-manifest.json",
+          source: "remote",
+          ui: {
+            name: "pinned-ui",
+            url: "https://declared.example.test/ui/",
+            entry: "/manifest.gen.json",
+            source: "remote",
+          },
+        },
+      },
+    } as RuntimeConfig;
+  }
+
+  const stubManifestFetches = () => {
+    vi.stubGlobal("fetch", (async (url: string | URL) => {
+      const href = url.toString();
+      if (href.endsWith("/plugin.manifest.json")) {
+        return { ok: true, json: async () => pluginManifestAsset };
+      }
+      throw new Error(`HTTP 404 Not Found`);
+    }) as typeof fetch);
+  };
+
+  it("a failed ui manifest fetch is attributed — runtime identity, declared/inherited origin, URL, underlying error", async () => {
+    const { Effect } = await vi.importActual<typeof import("effect")>("effect");
+    const runtime = attributionRuntime();
+    stubManifestFetches();
+
+    const result = await Effect.runPromise(
+      generateRuntimeMapEffect(tempDir, runtime, { env: "development" }),
+    );
+
+    const uiUnresolved = result!.unresolved.filter((entry) => entry.kind === "plugin-ui");
+    const byKey = Object.fromEntries(uiUnresolved.map((entry) => [entry.key, entry.reason]));
+
+    expect(byKey.nostr).toContain("https://rotted-preview.example.test/ui/manifest.gen.json");
+    expect(byKey.nostr).toContain("HTTP 404 Not Found");
+    expect(byKey.nostr).toContain("bos://child.near/child.dev");
+    expect(byKey.nostr).toContain(
+      "slot inherited from bos://nostr.nearbuilders.org/nostr via extends",
+    );
+    expect(byKey.pinned).toContain("https://declared.example.test/ui/manifest.gen.json");
+    expect(byKey.pinned).toContain("bos://child.near/child.dev");
+    expect(byKey.pinned).toContain("slot declared by this app");
+  });
+
+  it("strict mode fails with the enriched reason and keeps the offline-work hint", async () => {
+    const { Effect } = await vi.importActual<typeof import("effect")>("effect");
+    const runtime = attributionRuntime();
+    stubManifestFetches();
+
+    const error = await Effect.runPromise(
+      generateRuntimeMapEffect(tempDir, runtime, {
+        env: "development",
+        strict: true,
+      }),
+    ).then(
+      () => null,
+      (e: Error) => e,
+    );
+
+    expect(error).not.toBeNull();
+    expect(error!.message).toContain("bos://child.near/child.dev");
+    expect(error!.message).toContain(
+      "nostr (plugin-ui): fetch https://rotted-preview.example.test/ui/manifest.gen.json failed: HTTP 404 Not Found — runtime bos://child.near/child.dev, slot inherited from bos://nostr.nearbuilders.org/nostr via extends",
+    );
+    expect(error!.message).toContain("fix the source or set BOS_MAP_ALLOW_UNRESOLVED=1");
+  });
+});

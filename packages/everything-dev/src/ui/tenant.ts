@@ -56,8 +56,8 @@ export interface BuildTenantUrlOptions {
 /**
  * Builds the absolute origin for a tenant, dev-aware.
  *
- * `buildTenantUrl("chicago", "citynode.app")`
- *   -> `https://chicago.citynode.app` in production
+ * `buildTenantUrl("chicago", "everything.dev")`
+ *   -> `https://chicago.everything.dev` in production
  *   -> `http://chicago.localhost:3000` when served from localhost
  */
 export function buildTenantUrl(
