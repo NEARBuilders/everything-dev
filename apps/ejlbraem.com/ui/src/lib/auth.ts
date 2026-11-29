@@ -1,8 +1,3 @@
-/**
- * Better-Auth client surface for this app — re-exports the framework auth
- * client factory (plugin inference is preserved there; no app-specific
- * additional fields exist to bind).
- */
 
 export type {
   AuthClient,

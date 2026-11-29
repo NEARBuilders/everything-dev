@@ -3,13 +3,6 @@ import { startVersionWatch, type VersionWatchHandle } from "everything-dev/ui/ve
 import { useEffect, useState } from "react";
 import { useAuthClient } from "@/lib/auth";
 
-/**
- * Soft refresh (atomic-deploys 10): polls the host's version endpoint while
- * the document is visible and offers a reload when a newer deploy is served
- * — for signed-in sessions only (anonymous navigation picks the new version
- * up naturally). The reload is always safe: old bytes are retained, so the
- * old session keeps running until the user chooses to refresh.
- */
 const VERSION_DISMISSED_KEY = "version-refresh-dismissed";
 
 export function VersionRefreshBanner({

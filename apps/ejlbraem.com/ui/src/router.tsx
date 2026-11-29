@@ -1,20 +1,3 @@
-/**
- * Client router — the app's authored router factory, the single customization
- * seam for router policy (notFound/pending/error components, scroll behavior,
- * query timings via the `createQueryClient` export). Minted through the
- * framework's client factory; the composed manifest tree arrives at call
- * time and wins over the bundled core-only tree.
- *
- * This file is yours — scaffolded once by `bos init`, never overwritten by
- * `bos sync` (ADR 0023). Edit the policy defaults below freely.
- *
- * Customizing the default error/pending/not-found components: set
- * `defaultErrorComponent` / `defaultPendingComponent` / `defaultNotFoundComponent`
- * inside `createRouter` after the `...opts` spread — your values win. The
- * generated stubs (hydrate.gen.tsx / router.server.gen.tsx) route every
- * router mint through this factory, so client and SSR stay in parity. App
- * copy/locale overrides (apiConnectionError, appLocale) live in ./app.
- */
 
 import { QueryClient } from "@tanstack/react-query";
 import { createRouter as createCoreRouter } from "everything-dev/ui/router-client";
@@ -35,10 +18,6 @@ export function createRouter(opts: CreateRouterOptions) {
   });
 }
 
-/**
- * Query timings — the client and SSR query clients mint through this. Edit
- * the defaults here to change data-freshness behavior app-wide.
- */
 export function createQueryClient(): QueryClient {
   return new QueryClient({
     defaultOptions: {
