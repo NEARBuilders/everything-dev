@@ -64,11 +64,6 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-function logActiveMatchIds(router: ReturnType<typeof createRouter>, hook: string) {
-  const matchIds = router.state.matches.map((match) => match.routeId);
-  console.log(`composed-route-hooks ${hook} active match ids:`, JSON.stringify(matchIds));
-}
-
 async function renderComposedProfile(component: () => ReactNode) {
   const tree = await constructTree({
     name: "hook-regression",
@@ -110,42 +105,38 @@ describe("composed route hooks", () => {
   it("renders from-bound useLoaderData under a composed mount route", async () => {
     const router = await renderComposedProfile(LoaderDataPage);
 
-    try {
-      await vi.waitFor(
-        () => {
-          const node = document.querySelector('[data-testid="profile"]');
-          expect(node).not.toBeNull();
-          expect(node?.getAttribute("data-loader-account")).toBe("user-1");
-        },
-        { timeout: 5000 },
-      );
-    } catch (error) {
-      logActiveMatchIds(router, "useLoaderData");
-      throw error;
-    }
+    await vi.waitFor(
+      () => {
+        const node = document.querySelector('[data-testid="profile"]');
+        expect(node).not.toBeNull();
+        expect(node?.getAttribute("data-loader-account")).toBe("user-1");
+      },
+      { timeout: 5000 },
+    );
 
-    const matchIds = router.state.matches.map((match) => match.routeId);
-    expect(matchIds).toEqual(expect.arrayContaining([expect.stringContaining("__mount_")]));
+    expect(router.state.matches.map((match) => match.routeId)).toEqual([
+      "__root__",
+      "/_authenticated",
+      "/_authenticated/profile/$accountId",
+    ]);
   });
 
   it("renders from-bound useParams under a composed mount route", async () => {
     const router = await renderComposedProfile(ParamsPage);
 
-    try {
-      await vi.waitFor(
-        () => {
-          const node = document.querySelector('[data-testid="profile"]');
-          expect(node).not.toBeNull();
-          expect(node?.getAttribute("data-param-account")).toBe("user-1");
-        },
-        { timeout: 5000 },
-      );
-    } catch (error) {
-      logActiveMatchIds(router, "useParams");
-      throw error;
-    }
+    await vi.waitFor(
+      () => {
+        const node = document.querySelector('[data-testid="profile"]');
+        expect(node).not.toBeNull();
+        expect(node?.getAttribute("data-param-account")).toBe("user-1");
+      },
+      { timeout: 5000 },
+    );
 
-    const matchIds = router.state.matches.map((match) => match.routeId);
-    expect(matchIds).toEqual(expect.arrayContaining([expect.stringContaining("__mount_")]));
+    expect(router.state.matches.map((match) => match.routeId)).toEqual([
+      "__root__",
+      "/_authenticated",
+      "/_authenticated/profile/$accountId",
+    ]);
   });
 });

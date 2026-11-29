@@ -106,3 +106,15 @@ cd packages/everything-dev
 Expected: 2 failing tests with the invariants above — one failing on the
 `useLoaderData` stack, one on the `useParams` stack — and each failing path logging the
 active match IDs as `composed-route-hooks <hook> active match ids: [...]`.
+
+## Resolution (2026-11-29, plan 075)
+
+This fix was applied on branch `fix/composed-route-ids`: `construct.ts` now builds mount
+routes with the authored custom-ID segment, `id: "_${mountId}"` where it was
+`id: "__mount_${mountId}"`, so TanStack computes the composed subtree's IDs from the
+authored mount file IDs — the active match chain is now
+`["__root__", "/_authenticated", "/_authenticated/profile/$accountId"]`, matching the
+authored ID the hooks request. The reproduction above now passes: both from-bound hook
+tests assert the authored match chain and the rendered loader/param data. The evidence
+above is preserved as the historical record of the bug at router
+1.170.46 / router-core 1.171.39.

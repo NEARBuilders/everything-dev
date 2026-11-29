@@ -87,12 +87,12 @@ describe("constructTree over the auth route shape", () => {
 
     const root = tree.rootRoute as unknown as { children: Array<{ options: { id: string } }> };
     expect(root.children.map((child) => child.options.id).sort()).toEqual([
-      "__mount_authenticated",
-      "__mount_public",
+      "_authenticated",
+      "_public",
     ]);
 
     const publicMount = root.children.find(
-      (child) => child.options.id === "__mount_public",
+      (child) => child.options.id === "_public",
     ) as unknown as {
       children: Array<{ options: { path?: string; isIndex?: boolean } }>;
     };

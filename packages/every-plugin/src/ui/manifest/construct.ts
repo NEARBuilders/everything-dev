@@ -228,7 +228,7 @@ export async function constructTree(input: ConstructInput): Promise<ConstructedT
     }
     const options = declaration.options;
     const route = createRoute({
-      id: `__mount_${mountId}`,
+      id: `_${mountId}`,
       getParentRoute: () => rootRoute,
       ...(guard || options.beforeLoad
         ? { beforeLoad: layoutBeforeLoad(guard, options.beforeLoad) }
