@@ -19,6 +19,13 @@ import {
 } from "./image";
 import { phase, stepFail, stepOk } from "./output";
 import { deriveImageRefFromPlatformManifest } from "./platform-manifest";
+import {
+  PROMOTE_PROBE_BUDGET_MS,
+  PROMOTE_PROBE_INTERVAL_MS,
+  type RuntimeStateSample,
+  sampleRuntimeState,
+  waitForPromotion,
+} from "./promote-probe";
 import { rollbackToPreviousSnapshot } from "./rollback-flow";
 import { runSmoke } from "./smoke";
 
@@ -330,6 +337,12 @@ export interface PostPublishLegsInput {
   diff?: PublishedDiff;
   /** Override the ui-only Railway skip. */
   forceRailway?: boolean;
+  /** The published pointer's digest — what the serving runtime must have
+   * adopted before the promote leg counts as verified. */
+  publishedPointerDigest?: string;
+  /** The runtime's public origin — the promote probe's target. Defaults to
+   * `https://<runtimeConfig.domain>`. */
+  probeBaseUrl?: string;
 }
 
 export interface PostPublishLegsOutcome {
@@ -350,6 +363,8 @@ export interface PostPublishLegsDeps {
   repointServiceSource: typeof repointServiceSource;
   resolveChildImagePin: typeof resolveChildImagePin;
   rollbackToPreviousSnapshot: typeof rollbackToPreviousSnapshot;
+  sampleRuntimeState: typeof sampleRuntimeState;
+  waitForPromotion: typeof waitForPromotion;
 }
 
 export const realPostPublishLegsDeps: PostPublishLegsDeps = {
@@ -360,6 +375,8 @@ export const realPostPublishLegsDeps: PostPublishLegsDeps = {
   repointServiceSource,
   resolveChildImagePin,
   rollbackToPreviousSnapshot,
+  sampleRuntimeState,
+  waitForPromotion,
 };
 
 export async function runPostPublishLegs(
@@ -655,10 +672,56 @@ export async function runPostPublishLegs(
           configDir: input.sessionRoot,
         });
       }
+      // Rotation baseline + promote verification (the read-back): green
+      // means a fresh process is serving this train's published pointer —
+      // not merely that the API accepted the redeploy (Railway keeps the
+      // previous deployment serving while a replacement starts or crashes,
+      // so a wrong service/environment target or a boot failure is
+      // invisible without this read-back).
+      const probeBaseUrl =
+        input.probeBaseUrl ??
+        (input.runtimeConfig?.domain ? `https://${input.runtimeConfig.domain}` : undefined);
+      let before: RuntimeStateSample | undefined;
+      if (probeBaseUrl && input.publishedPointerDigest) {
+        try {
+          before = await deps.sampleRuntimeState(probeBaseUrl);
+        } catch {
+          before = undefined;
+        }
+      }
       await deps.deployImageToRailway({
         service: railwayStep.service,
         configDir: input.sessionRoot,
       });
+      if (probeBaseUrl && input.publishedPointerDigest) {
+        const poll = await deps.waitForPromotion({
+          baseUrl: probeBaseUrl,
+          expectedPointerDigest: input.publishedPointerDigest,
+          before,
+          budgetMs: PROMOTE_PROBE_BUDGET_MS,
+          intervalMs: PROMOTE_PROBE_INTERVAL_MS,
+        });
+        if (!poll.verified) {
+          const detail =
+            `Railway deploy unverified — ${poll.reason} (${poll.samples} samples over ` +
+            `${PROMOTE_PROBE_BUDGET_MS / 60_000}m against ${probeBaseUrl}). ` +
+            `Check the Railway dashboard: is a new deployment active for service "${railwayStep.service}", ` +
+            `did a replacement crash (the previous deployment keeps serving), and does ` +
+            `RAILWAY_ENVIRONMENT_ID target the environment the ${input.runtimeConfig?.domain ?? "domain"} is attached to?`;
+          legs.railway = { status: "failed", detail };
+          console.log(colors.yellow(`  ${detail}`));
+          return {
+            legs,
+            image,
+            imageDigest,
+            service,
+            failure: `Config published but ${detail}`,
+          };
+        }
+        console.log(
+          colors.green(`  ${icons.ok} Promote verified — ${poll.reason} (${poll.samples} samples)`),
+        );
+      }
       legs.railway = {
         status: "ok",
         detail:
