@@ -15,8 +15,8 @@ The host orchestrates both UI and API federation:
 │  │  Hono.js + oRPC handlers                       │     │
 │  └────────────────────────────────────────────────┘     │
 │           ↑                         ↑                   │
-│           │      bos.config.json    │                   │
-│           │    (single source)      │                   │
+│           │   authored bos.app.ts →   │                   │
+│           │  resolved RuntimeConfig │                   │
 │  ┌────────┴────────┐       ┌────────┴────────┐          │
 │  │ UI Federation   │       │ API Plugins     │          │
 │  │ (remoteEntry)   │       │ (every-plugin)  │          │
@@ -44,7 +44,6 @@ For full host/plugin/auth/api hot-swap, see the open questions in `docs/plans/ta
 
 ```bash
 bos dev                 # Start development (host mode auto-detected)
-bos dev                 # Full local development
 ```
 
 ## Production
@@ -53,28 +52,23 @@ bos dev                 # Full local development
 bos start --no-interactive   # All remotes, production URLs
 ```
 
-For the temporary publish registry, use `bos publish` or `bos publish --deploy`.
+To publish without the deploy legs, use `bos publish`.
 
 ## Configuration
 
-**bos.config.json**:
+**bos.app.ts** — the host slot (production URLs and integrity are pipeline-owned):
 
-```json
-{
-  "app": {
-    "host": {
-      "title": "App Title",
-      "description": "Description of the application",
-      "development": "local:host",
-      "production": "https://example.com/bundles/<account>/<gateway>/host/",
-      "secrets": [
-        "CORS_ORIGIN",
-        "CSP_STRICT"
-      ]
-    }
-  }
-}
+```ts
+export default App({
+  name: "my-app",
+  account: "my-account.near",
+  domain: "my-app.example",
+  host: { path: "host", secrets: ["CORS_ORIGIN"] },
+  ui: UI({ path: "ui" }),
+});
 ```
+
+The authored descriptor: [03 · Configuration](../docs/book/03-configuration.md).
 
 **Environment Variables:**
 
@@ -82,8 +76,6 @@ For the temporary publish registry, use `bos publish` or `bos publish --deploy`.
 |----------|-------------|---------|
 | `BOS_ACCOUNT` | The NEAR account that owns this app's published configuration on-chain — signs `bos publish` transactions and namespaces the FastKV registry | From `bos.config.json` |
 | `BOS_GATEWAY` | The core domain where this app is served — combined with `BOS_ACCOUNT`, forms the registry lookup path `bos://<account>/<gateway>` | From `bos.config.json` |
-| `UI_SOURCE` | `local` or `remote` | Based on NODE_ENV |
-| `API_SOURCE` | `local` or `remote` | Based on NODE_ENV |
 | `API_PROXY` | Proxy API requests to another host URL | - |
 | `NETWORK_ID` | Tenant account suffix resolution: `mainnet` or `testnet` | `mainnet` |
 | `AUTH_DATABASE_URL` | PostgreSQL URL for auth; defaults to the local persistent `pglite:.bos/db` PGlite (ADR 0038) | `pglite:.bos/db` |
@@ -103,7 +95,7 @@ For the temporary publish registry, use `bos publish` or `bos publish --deploy`.
 
 ## Tenant Mode
 
-Set `BOS_ACCOUNT` and `BOS_GATEWAY` to fetch the published config from FastKV instead of using the local `bos.config.json`:
+Set `BOS_ACCOUNT` and `BOS_GATEWAY` to fetch the published config from FastKV instead of the local authored config:
 
 ```bash
 # BOS_ACCOUNT: the NEAR account that owns the published config on-chain
@@ -152,21 +144,13 @@ API_PROXY=https://production.example.com bos dev
 
 ## Scripts
 
-- `bun dev` - Start dev server (port 3000)
-- `bun build` - Build MF bundle for production
-- `bun preview` - Run production server locally
-- `bun test` - Run tests
-- `bun typecheck` - Type check
+- `pnpm dev` - Start the dev server (`tsx server.ts`)
+- `pnpm build` - Build the MF bundle for production
+- `pnpm preview` - Run the production server locally
+- `pnpm test` - Run tests (`NODE_ENV=production vitest`)
+- `pnpm typecheck` - Type check
 
-## Remote Host Mode
-
-The host can be deployed as a Module Federation remote:
-
-```bash
-# Build and deploy
-bos build host
-bos deploy host
-```
+The host bundle is built and uploaded by the deploy train (`pnpm run build host` from the app root, then `bos deploy`).
 
 ## API Routes
 
