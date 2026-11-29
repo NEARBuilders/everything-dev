@@ -218,9 +218,7 @@ describe("an aborted deploy train is a no-op (ticket 05)", () => {
         typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
       const url = new URL(inputUrl);
       if (url.hostname.endsWith("fastnear.com")) {
-        // Registry reads degrade by design: a missing config reads as "first
-        // publish", a failed manifest read skips the manifest leg, and empty
-        // history means no rollback base.
+        // Missing config reads as "first publish"; an absent (404) pointer classifies the release leg from live state; a read *failure* hard-fails (#573); empty history means no rollback base.
         return Promise.resolve(new Response(null, { status: 404 }));
       }
       if (url.origin === "https://cdn.example.test") {
@@ -547,9 +545,7 @@ describe("a pipelined folder-form plugin ui upload started mid-build", () => {
         typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
       const url = new URL(inputUrl);
       if (url.hostname.endsWith("fastnear.com")) {
-        // Registry reads degrade by design: a missing config reads as "first
-        // publish", a failed manifest read skips the manifest leg, and empty
-        // history means no rollback base.
+        // Missing config reads as "first publish"; an absent (404) pointer classifies the release leg from live state; a read *failure* hard-fails (#573); empty history means no rollback base.
         return Promise.resolve(new Response(null, { status: 404 }));
       }
       if (url.origin === "https://cdn.example.test") {
