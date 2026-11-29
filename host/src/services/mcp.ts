@@ -116,12 +116,14 @@ export async function mountMcpRoute(
   app: Hono<HonoEnv>,
   options: {
     apiRouter: unknown;
-    apiHandler: OpenAPIHandler<any>;
     config: RuntimeConfig;
-    effectContext?: unknown;
+    /** Live accessors (#1032): tool calls dispatch through the serving
+     * generation's handler and effect context. */
+    getApiHandler: () => OpenAPIHandler<any>;
+    getEffectContext: () => unknown;
   },
 ) {
-  const { apiRouter, apiHandler, config, effectContext } = options;
+  const { apiRouter, config, getApiHandler, getEffectContext } = options;
   const generator = new OpenAPIGenerator({
     converters: [new ZodToJsonSchemaConverter()],
   });
@@ -236,9 +238,9 @@ export async function mountMcpRoute(
           });
 
           try {
-            const result = await apiHandler.handle(req, {
+            const result = await getApiHandler().handle(req, {
               prefix: "/api",
-              context: { ...store.context, "effect/context": effectContext },
+              context: { ...store.context, "effect/context": getEffectContext() },
             });
 
             if (!result.response) {

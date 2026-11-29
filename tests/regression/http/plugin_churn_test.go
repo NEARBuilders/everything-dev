@@ -137,3 +137,97 @@ func pluginVoteCount(t *testing.T, client *http.Client, entityID string, phase s
 	}
 	return envelope.JSON.TotalCount
 }
+
+// TestApiChurnAdopt is the api-slot half of the dev-loop money test (#1032):
+// churn the api shell's ping route, rebuild it dev-shape while the stack
+// keeps running, and verify the host-mediated composed /api surface serves
+// the new generation with NO manual restart — the api slot joins the dev
+// adopt's set alongside the plugin children (ADR 0051 amendment). The
+// coherence invariant rides the poll: status is either the boot generation's
+// "ok" or the adopted generation's "ok-<marker>", never an error.
+func TestApiChurnAdopt(t *testing.T) {
+	if os.Getenv("BOS_FIXTURE_CHURN") != "1" {
+		t.Skip("fixture-churn acceptance — run with BOS_FIXTURE_CHURN=1 (pnpm run test:regression:http:churn:dev)")
+	}
+
+	client := regtest.NewCookieClient()
+
+	if baseline := apiPingStatus(t, client, baseURL, "baseline"); baseline != "ok" {
+		t.Fatalf("[baseline] expected the boot generation's status %q, got %q", "ok", baseline)
+	}
+	time.Sleep(3 * time.Second)
+
+	marker := regtest.EditApiSourceWithMarker(t)
+	regtest.DevShapeRebuildPlugin(t, "api")
+
+	deadline := time.Now().Add(90 * time.Second)
+	swapped := false
+	for time.Now().Before(deadline) {
+		served := apiPingStatus(t, client, baseURL, "post-churn")
+		if served == fmt.Sprintf("ok-%d", marker) {
+			swapped = true
+			break
+		}
+		if served != "ok" {
+			t.Fatalf("[post-churn] incoherent generation — status %q is neither the old generation (ok) nor the new (ok-%d)", served, marker)
+		}
+		time.Sleep(2 * time.Second)
+	}
+	if !swapped {
+		t.Fatalf("churn marker %d never served — the api generation did not adopt without a restart", marker)
+	}
+
+	healthDeadline := time.Now().Add(10 * time.Second)
+	adopted := false
+	for time.Now().Before(healthDeadline) && !adopted {
+		status, _, body := regtest.GetRaw(t, client, baseURL+"/health")
+		if status != 200 {
+			t.Fatalf("[health] expected 200 during the adopt check, got %d: %s", status, body)
+		}
+		var payload struct {
+			DevAdopt struct {
+				Generations map[string]int `json:"generations"`
+			} `json:"devAdopt"`
+		}
+		if err := json.Unmarshal([]byte(body), &payload); err != nil {
+			t.Fatalf("[health] undecodable body: %v\nBody: %s", err, body)
+		}
+		adopted = payload.DevAdopt.Generations["api"] >= 1
+		if !adopted {
+			time.Sleep(500 * time.Millisecond)
+		}
+	}
+	if !adopted {
+		t.Fatalf("/health never reported a dev-adopt generation for api — the serving plane did not commit the adopt")
+	}
+}
+// apiPingStatus GETs the api shell's ping route through the host's composed
+// /api surface and returns the served `status` — the churn poll's
+// coherence signal: "ok" (boot generation) or "ok-<marker>" (adopted). Any
+// other shape fails the test.
+func apiPingStatus(t *testing.T, client *http.Client, baseURL string, phase string) string {
+	t.Helper()
+	status, headers, body := regtest.GetRaw(t, client, baseURL+"/api/ping")
+	if status != 200 {
+		t.Fatalf("[%s] expected 200, got %d: %s\nBody: %s", phase, status, regtest.HeadersToString(headers), body)
+	}
+	var payload struct {
+		Status   string `json:"status"`
+		Envelope struct {
+			JSON struct {
+				Status string `json:"status"`
+			} `json:"json"`
+		}
+	}
+	if err := json.Unmarshal([]byte(body), &payload); err != nil {
+		t.Fatalf("[%s] undecodable response: %v\nBody: %s", phase, err, body)
+	}
+	served := payload.Status
+	if served == "" {
+		served = payload.Envelope.JSON.Status
+	}
+	if served == "" {
+		t.Fatalf("[%s] response carries no status — unexpected shape\nBody: %s", phase, body)
+	}
+	return served
+}

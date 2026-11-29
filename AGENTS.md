@@ -498,8 +498,8 @@ own host instance, all while inheriting the base platform via `extends`. Local d
 
 - **Host Changes**: Edit `host/src/` when changing runtime resolution, auth wiring, SSR, proxying, or plugin mounting
 - **UI Changes**: Edit `ui/src/` files → hot reload automatically
-- **Plugin Changes**: Edit `plugins/<id>/src/` files → the dev adopt picks the rebuilt generation up without a restart (ADR 0051): the host reloads the in-process plugin and swaps the serving router, and the dev session replaces the plugin child. The `api` and `auth` app slots keep their boot-frozen serving on the host — restart `bos dev` for those
-- **API Changes**: Edit `api/src/` files → the api child replaces on rebuild; host-mediated `/api/*` serving still needs a restart (ADR 0051)
+- **Plugin Changes**: Edit `plugins/<id>/src/` files → the dev adopt picks the rebuilt generation up without a restart (ADR 0051): the host reloads the in-process plugin and swaps the serving router, and the dev session replaces the plugin child
+- **API / Auth Changes**: Edit `api/src/` or the auth plugin's backend → adopted live like plugins (ADR 0051 amendment, #1032): the host's dev adopt reloads the app slot and swaps the api cell, the session middleware, and `/api/rpc/auth` + `/api/auth/*`. The MCP tool LIST stays boot-frozen until a restart (tool calls follow the serving generation)
 - **Documentation Changes**: Edit `docs/book/` for concepts and `docs/adr/` for decisions; link by repository path (the docs reader resolves it); run `pnpm run docs:check`
 - **CLI/Scaffolding Changes**: Edit `packages/everything-dev/` when changing init/dev/publish flows or child-project scaffolding
 - **New Components**: Create in `ui/src/components/ui/`, export from `ui/src/components/index.ts`

@@ -11,16 +11,18 @@ import {
 } from "everything-dev/dev-adopt";
 import type { RuntimeConfig } from "everything-dev/types";
 import type { PluginRpcServing } from "../routes/api";
+import { mergedEffectContextOf } from "../routes/api";
 import { logger } from "../utils/logger";
 import type { HostPluginEntry, PluginResult } from "./plugins";
 import { describeCauseChain } from "./snapshot-watch";
 
 /**
  * The dev serving plane's adopt set (issue #942): plugin children the host
- * federation-loads in-process. The `api` and `auth` app slots keep their
- * boot-frozen serving (their routers mount through the api handler, the MCP
- * route, and the session middleware — a live swap there re-architects the
- * routes layer, not the adopt), and call-only attachments never load.
+ * federation-loads in-process. Since #1032 the adopt set also covers the
+ * `api` and `auth` app slots — their serving seams (the api slot cell, the
+ * auth rpc cell, the session middleware's per-request factory read, the
+ * per-request auth services resolution) read live entries, so a reload can
+ * swap them like any plugin. Call-only attachments never load.
  */
 export const localPluginSlots = (
   config: RuntimeConfig,
@@ -36,6 +38,21 @@ export const localPluginSlots = (
   return slots;
 };
 
+/**
+ * The full adopt set in reload order (#1032): auth → plugins → api — the api
+ * shell re-binds sibling clients at initialize, so it reloads after them.
+ * Local AND loaded only (a boot failure has no load args to reload).
+ */
+export const adoptSlotKeys = (config: RuntimeConfig, loaded: PluginResult["plugins"]): string[] => {
+  const keys: string[] = [];
+  const auth = config.auth;
+  if (auth?.source === "local" && auth.localPath && loaded.auth?.loadArgs) keys.push("auth");
+  keys.push(...localPluginSlots(config, loaded));
+  const api = config.api;
+  if (api?.source === "local" && api.localPath && loaded.api?.loadArgs) keys.push("api");
+  return keys;
+};
+
 export interface DevAdoptSample {
   readonly key: string;
   readonly label: string;
@@ -49,6 +66,9 @@ export interface DevAdoptTickDeps {
    * serving cell. Failure keeps the old generation serving and the move
    * re-owed on the next tick. */
   readonly reload: (key: string) => Promise<void>;
+  /** Run once after the tick's moves commit (#1032): the api slot re-loads
+   * when siblings moved, and the merged context cell follows. */
+  readonly afterMoves?: (committedKeys: readonly string[]) => Promise<void>;
   readonly logMove: (line: string) => void;
   readonly logFailure: (line: string) => void;
   /** The settle window and the clock — seams for the tick tests. */
@@ -89,6 +109,7 @@ export const runDevAdoptTick = (deps: DevAdoptTickDeps, state: AdoptState) =>
     if (advanced.moves.length === 0) return advanced.state;
 
     let working = advanced.state;
+    const committedKeys: string[] = [];
     for (const move of advanced.moves) {
       const sample = samples.find((candidate) => candidate.key === move.key);
       const label = sample?.label ?? move.key;
@@ -111,7 +132,22 @@ export const runDevAdoptTick = (deps: DevAdoptTickDeps, state: AdoptState) =>
         working = { ...working, served };
         continue;
       }
+      committedKeys.push(move.key);
       deps.logMove(`[DevPluginAdopt] ${label} moved to generation ${move.generation}`);
+    }
+    const afterMoves = deps.afterMoves;
+    if (committedKeys.length > 0 && afterMoves) {
+      yield* Effect.tryPromise(() => afterMoves(committedKeys)).pipe(
+        Effect.match({
+          onSuccess: () => true,
+          onFailure: (cause) => {
+            deps.logFailure(
+              `[DevPluginAdopt] post-move refresh failed — the composed /api surface keeps its current generation: ${describeCauseChain(cause)}`,
+            );
+            return false;
+          },
+        }),
+      );
     }
     return working;
   });
@@ -154,12 +190,23 @@ export const forkDevPluginAdopt = (input: {
     if (input.config.env !== "development") return { generations: new Map() };
     if (!input.plugins.runtime) return { generations: new Map() };
 
-    const slots = localPluginSlots(input.config, input.plugins.plugins);
+    const slots = adoptSlotKeys(input.config, input.plugins.plugins);
     if (slots.length === 0) return { generations: new Map() };
+
+    const localPathOf = (key: string): string | undefined =>
+      key === "api"
+        ? input.config.api?.source === "local"
+          ? input.config.api.localPath
+          : undefined
+        : key === "auth"
+          ? input.config.auth?.source === "local"
+            ? input.config.auth.localPath
+            : undefined
+          : input.config.plugins?.[key]?.localPath;
 
     const samplers = new Map<string, () => Promise<BackendDistFingerprint | null>>();
     for (const key of slots) {
-      const localPath = input.config.plugins?.[key]?.localPath;
+      const localPath = localPathOf(key);
       if (!localPath) continue;
       samplers.set(key, createBackendFingerprintSampler(localPath));
     }
@@ -177,17 +224,31 @@ export const forkDevPluginAdopt = (input: {
       ? path.dirname(path.resolve(process.cwd(), hostLocalPath))
       : undefined;
     const labelOf = (key: string) =>
-      workspaceLabel(input.config.plugins?.[key]?.localPath ?? key, rootHint);
+      key === "api" || key === "auth"
+        ? key
+        : workspaceLabel(input.config.plugins?.[key]?.localPath ?? key, rootHint);
+
     const reload = async (key: string): Promise<void> => {
       const record: HostPluginEntry | undefined = input.plugins.plugins[key];
       const loadArgs = record?.loadArgs;
       if (!record || !loadArgs) {
         throw new Error(`no captured load args for ${key} — cannot reload`);
       }
+      // Sibling clients re-bind to the CURRENT entries — the boot-captured
+      // map would re-bind old generations into the fresh initialize.
+      const freshSiblings = Object.fromEntries(
+        Object.entries(loadArgs.plugins ?? {}).map(([depKey, captured]) => {
+          const current = input.plugins.plugins[depKey];
+          return [
+            depKey,
+            current ? { client: current.createClient, router: current.router } : captured,
+          ];
+        }),
+      );
       const fresh = (await pluginRuntime.reloadPlugin(
         loadArgs.runtimeId,
         loadArgs.config as never,
-        loadArgs.plugins,
+        Object.keys(freshSiblings).length > 0 ? freshSiblings : undefined,
       )) as unknown as {
         createClient: (context?: unknown) => unknown;
         router: unknown;
@@ -200,10 +261,31 @@ export const forkDevPluginAdopt = (input: {
         router: fresh.router,
         metadata: fresh.metadata,
         initialized: fresh.initialized as HostPluginEntry["initialized"],
-        loadArgs,
+        loadArgs: { ...loadArgs, plugins: freshSiblings },
       };
       input.plugins.plugins[key] = updated;
+      if (key === "auth") {
+        input.plugins.auth = updated;
+        input.plugins.authClient = fresh.createClient as HostPluginEntry["createClient"];
+      }
+      if (key === "api") {
+        input.plugins.api = updated;
+      }
       input.serving.swap(key, updated.router, fresh.initialized?.effectContext);
+    };
+
+    const apiAdopted = samplers.has("api");
+    const afterMoves = async (committedKeys: readonly string[]): Promise<void> => {
+      // A sibling move invalidates the composed router (it embeds the sibling
+      // procedures captured at initialize) — reload api when adopted, then
+      // refresh the merged context cell.
+      if (apiAdopted && committedKeys.some((key) => key !== "api")) {
+        await reload("api");
+      }
+      const apiRouter = input.plugins.api?.router;
+      if (apiRouter) {
+        input.serving.swapApi(apiRouter, input.config, mergedEffectContextOf(input.plugins));
+      }
     };
 
     logger.info(
@@ -226,6 +308,7 @@ export const forkDevPluginAdopt = (input: {
                   })),
                 ),
               reload,
+              afterMoves,
               logMove: (line) => logger.info(line),
               logFailure: (line) => logger.warn(line),
             },
