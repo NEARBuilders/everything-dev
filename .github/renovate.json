@@ -43,7 +43,9 @@
     },
     {
       "matchPackagePatterns": ["^@rspack/", "^@rsbuild/"],
-      "allowedVersions": "<2.0.0"
+      "groupName": "rspack + rsbuild build toolchain (lockstep — bump together)",
+      "automerge": false,
+      "separateMajorMinor": false
     },
     {
       "matchPackageNames": ["@effect/tsgo", "oxlint", "oxlint-tsgolint"],
@@ -54,7 +56,13 @@
     {
       "matchDepTypes": ["devDependencies"],
       "matchUpdateTypes": ["patch"],
-      "matchPackagePatterns": ["!oxlint", "!oxlint-tsgolint", "!@effect/tsgo"],
+      "matchPackagePatterns": [
+        "!oxlint",
+        "!oxlint-tsgolint",
+        "!@effect/tsgo",
+        "!^@rspack/",
+        "!^@rsbuild/"
+      ],
       "automerge": true
     },
     {

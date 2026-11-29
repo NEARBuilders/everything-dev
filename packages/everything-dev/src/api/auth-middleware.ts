@@ -1,7 +1,7 @@
 /**
  * Server-side auth middleware factory — framework home for the factory that
  * used to live as five near-identical copies (`api/src/lib/auth.ts` and each
- * plugin's `src/lib/auth.ts`). See citynode.app#207.
+ * plugin's `src/lib/auth.ts`). See #207.
  *
  * Generic over the workspace's auth context (the generated `AuthPluginContext`
  * satisfies `AuthContextShape`), so each workspace imports the same factory and
