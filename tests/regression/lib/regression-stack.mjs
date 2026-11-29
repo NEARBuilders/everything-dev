@@ -266,14 +266,24 @@ const watch = async () => {
   const tail = spawn("docker", ["logs", "-f", "--tail", "100", name], {
     stdio: ["ignore", "inherit", "inherit"],
   });
+  const dumpContainerDiagnostics = () => {
+    spawnSync("docker", ["logs", "--tail", "500", name], { stdio: "inherit" });
+    spawnSync("docker", ["cp", `${name}:/app/.bos/logs`, path.join(root, ".bos", "logs")], {
+      stdio: "ignore",
+    });
+  };
   const teardownOnSignal = () => {
+    dumpContainerDiagnostics();
     spawnSync("docker", ["rm", "-f", name], { stdio: "ignore" });
     tail.kill("SIGKILL");
     process.exit(0);
   };
   process.on("SIGTERM", teardownOnSignal);
   process.on("SIGINT", teardownOnSignal);
-  tail.on("exit", () => process.exit(1));
+  tail.on("exit", () => {
+    dumpContainerDiagnostics();
+    process.exit(1);
+  });
 };
 
 if (mode === "cleanup") await cleanup();
