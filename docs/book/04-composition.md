@@ -58,6 +58,28 @@ Guards are ordinary `beforeLoad`s supplied by the composing framework, so the
 composition engine itself knows nothing about auth — and a plugin cannot ship a route
 that escapes its mount's gate, because it never constructs the route.
 
+### HostSurface and platform capabilities
+
+Mounts are gates; they do not choose global chrome. The platform-owned core UI
+renders one persistent **`HostSurface`** for every route — public, authenticated,
+admin, docs, and plugin pages all live inside the same document-level surface, with
+the persistent **`RuntimeControl`** floating above it. The document root stays in
+normal flow: no imposed full-height sidebar, no nested page scroller. Public pages
+scroll as documents; a fixed-height dashboard or editor layout is a local opt-in
+taken by the route that needs it, never a global decision. Authentication changes
+guards and available actions, not the outer chrome.
+
+Capabilities whose implementation must stay coherent at runtime are exposed as
+**coarse root exports** from the core `ui` — runtime control, navigation, auth, i18n,
+and an optional `ui/components` module — consumed through generated typed facades
+rather than manual remote loading. Generic components (Button, Input, Dialog, Card)
+remain **source-owned** by each app or plugin, following the shared token,
+accessibility, and behavior contract instead of a mandatory shared kit. The `ui` slot
+in `bos.app.ts` selects the active provider: omit it to inherit the parent's, declare
+a local UI to replace it — a replacement must satisfy the required capability
+exports, and `bos mf check` fails loudly when it does not.
+([ADR 0059](../adr/0059-host-surface-and-federated-capabilities.md))
+
 ### Lazy by construction
 
 Each route splits into eager **meta** — search validation, guards, head, nav — and a
@@ -131,10 +153,17 @@ adds a `docs/` folder gets a docs lane: its pages mount under
 
 ## Decided, not yet built
 
-[ADR 0010](../adr/0010-composition-contracts-kit-and-precedence.md) also records two
-pieces that are not implemented: the design-system kit as a module shared from the
-core UI, and `remoteComponent` facades for cross-plugin components. Until they land,
-each plugin UI ships its own copies of the components it uses.
+[ADR 0010](../adr/0010-composition-contracts-kit-and-precedence.md) records
+cross-source contracts that are not implemented yet — and
+[ADR 0059](../adr/0059-host-surface-and-federated-capabilities.md) narrowed the
+broadest of them: the generic design-system kit as a module shared from the core UI
+is no longer the direction. Generic components stay **source-owned** by each app or
+plugin under the shared token/accessibility/behavior contract; Module Federation is
+reserved for platform capabilities (runtime control, navigation, auth, i18n, an
+optional coarse `ui/components` export). What remains unbuilt today: each plugin UI
+still ships its own copies of the components it uses, the `remoteComponent` facades
+and the typed capability catalog that would let consumers resolve the active core-UI
+provider without build-time remote URLs, and the `bos routes` composition inspector.
 
 ## Check it
 

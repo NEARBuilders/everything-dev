@@ -71,6 +71,7 @@ One row per record; the status column restates the record's own `Status` line.
 | [0056](./0056-manifest-attribution.md) | Manifest attribution — the deploy train signs version manifests; the key record lives in the on-chain config | Accepted |
 | [0057](./0057-plugin-composition-policy.md) | Plugin composition policy — placement-as-taxonomy: app-level auth flows, the declared plugins map never inherits, surgical `null` omission | Accepted |
 | [0058](./0058-capability-onboarding.md) | Capability onboarding — compose by command (`bos plugin add/remove`), capability recipes, agent ergonomics | Accepted |
+| [0059](./0059-host-surface-and-federated-capabilities.md) | A persistent HostSurface, root capability exports, and source-owned components | Accepted |
 
 ## Gaps and renumberings
 
@@ -84,7 +85,7 @@ One row per record; the status column restates the record's own `Status` line.
 ## Number assignment discipline
 
 - Take the next free number (`ls docs/adr | sort | grep -v README | tail -1`, then
-  +1 — next free is **0059**). Never reuse a number, even for a rejected ADR.
+  +1 — next free is **0060**). Never reuse a number, even for a rejected ADR.
 - Every record starts with a title line, a `Date:` line and a `Status:` line of its
   own (the docs reader parses it for the status badge): *Accepted*, *Proposed*,
   *Superseded* or *Deferred*.
