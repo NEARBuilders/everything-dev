@@ -4,7 +4,7 @@ import { walkRemotes } from "../remotes";
 
 /**
  * The registry's identity module — every composition-plane digest derives
- * here so the planes can't drift apart (ADR 0046 ticket 04). Vocabulary: a
+ * here so the planes can't drift apart (ADR 0046). Vocabulary: a
  * digest is any identity hash; the species are distinguished by what they
  * hash and who consumes them, never compared across.
  *
@@ -14,8 +14,7 @@ import { walkRemotes } from "../remotes";
  *   watch's change-detection hash, and what deployment records name. The
  *   derivation never changes silently: stored lockfiles and boot snapshots
  *   recompute and compare it.
- * - `deploymentDigest` — the serving-generation identity (what is served,
- *   atomic-deploys 10): derived from the pointer inputs — the same pin
+ * - `deploymentDigest` — the serving-generation identity: derived from the pointer inputs — the same pin
  *   coordinates `pointerDigest` hashes, stamped onto the resolved slots at
  *   resolution — plus the resolved entry coordinates (entryUrl, entry
  *   integrity, SSR integrity) per slot. Stamped into the runtime config as
@@ -50,7 +49,7 @@ import { walkRemotes } from "../remotes";
  *   integrity / local mtimes. A cache key, NOT an identity — it hashes the
  *   dev filesystem, so it can never be compared across planes.
  *
- * Vocabulary cutover (ticket 04 + follow-up): the word "fingerprint" is
+ * Vocabulary cutover: the word "fingerprint" is
  * retired — the identities it named were `pointerDigest`/`deploymentDigest`
  * all along, every wire field it survived in (lockfile, boot snapshot, deploy
  * records, the version endpoint, the client payload) is renamed in the same
@@ -72,7 +71,7 @@ export function digestOfParts(parts: Array<string>): string {
 }
 
 /**
- * The published pointer's version identity (atomic-deploys 08/12): a hash
+ * The published pointer's version identity: a hash
  * over every remote's pin coordinates — cheap to compute (no version-manifest
  * fetch), and stable exactly when the deployed set is. Shared so the CLI and
  * the host compute the same identity for the same pointer.

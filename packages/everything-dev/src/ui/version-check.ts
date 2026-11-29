@@ -1,5 +1,5 @@
 /**
- * The soft-refresh poller (atomic-deploys 10): a browser-side loop fetching
+ * The soft-refresh poller: a browser-side loop fetching
  * the host's `WELL_KNOWN_VERSION_PATH` endpoint and reporting when the served serving-
  * generation digest differs from the one this document was rendered from. No live
  * container swap — the banner decides whether to reload (old bytes are

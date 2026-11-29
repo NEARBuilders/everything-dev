@@ -1,17 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { getGatewayOrigin } from "./gateway-origin";
 
-const runtimeConfig = { runtime: { gatewayId: "citynode.app" } } as Parameters<
+const runtimeConfig = { runtime: { gatewayId: "everything.dev" } } as Parameters<
   typeof getGatewayOrigin
 >[0];
 
 describe("getGatewayOrigin", () => {
   it("points a member on a tenant domain at the gateway, not the tenant", () => {
-    expect(getGatewayOrigin(runtimeConfig, new URL("https://chicago.citynode.app/onboard"))).toBe(
-      "https://citynode.app",
+    expect(getGatewayOrigin(runtimeConfig, new URL("https://chicago.everything.dev/onboard"))).toBe(
+      "https://everything.dev",
     );
     expect(getGatewayOrigin(runtimeConfig, new URL("https://nearchicago.org/onboard"))).toBe(
-      "https://citynode.app",
+      "https://everything.dev",
     );
   });
 

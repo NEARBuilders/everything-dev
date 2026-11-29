@@ -31,12 +31,12 @@ describe("resolveImageRef", () => {
   });
 
   it("derives ghcr.io/<owner>/<repo> from the repository URL", () => {
-    expect(resolveImageRef({ repository: "https://github.com/NEARBuilders/citynode.app" })).toEqual(
-      {
-        image: "ghcr.io/nearbuilders/citynode.app",
-        source: "repository",
-      },
-    );
+    expect(
+      resolveImageRef({ repository: "https://github.com/NEARBuilders/everything.dev" }),
+    ).toEqual({
+      image: "ghcr.io/nearbuilders/everything.dev",
+      source: "repository",
+    });
   });
 
   it("returns undefined without a usable repository", () => {

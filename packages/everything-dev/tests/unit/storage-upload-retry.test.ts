@@ -8,7 +8,7 @@ const okResponse = (body: unknown) =>
   });
 
 const baseInput = {
-  origin: "https://citynode.app",
+  origin: "https://everything.dev",
   apiKey: "edk",
   account: "a.near",
   gateway: "g.app",

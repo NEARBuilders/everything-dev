@@ -67,8 +67,8 @@ export interface ImagePin {
 }
 
 /** The serving image's pin in a release record (`image: { ref, tags }`) —
- * the registry digest itself is never persisted (it is resolved per deploy,
- * ticket 08). */
+ * the registry digest itself is never persisted (it is resolved per deploy).
+ */
 export function imagePinOfVersionRecord(value: unknown): ImagePin | undefined {
   const record = asRecord(value);
   const image = asRecord(record?.image);

@@ -24,8 +24,8 @@ function sriFor(body: string): string {
 
 function configWithRemotes(remotes: Record<string, Record<string, unknown>>) {
   return BosConfigSchema.parse({
-    account: "v1.citynode.near",
-    domain: "citynode.app",
+    account: "dev.everything.near",
+    domain: "everything.dev",
     app: {
       host: remotes.host ?? { development: "local:host", production: "https://cdn/host/" },
       ui: remotes.ui ?? { development: "local:ui", production: "https://cdn/ui/" },
@@ -92,8 +92,8 @@ describe("verifyRollbackSnapshot", () => {
   it("rejects a partial pin (manifest without integrity) at the schema boundary — the pin is atomic", () => {
     expect(() =>
       BosConfigSchema.parse({
-        account: "v1.citynode.near",
-        domain: "citynode.app",
+        account: "dev.everything.near",
+        domain: "everything.dev",
         app: {
           ui: {
             development: "local:ui",
@@ -107,8 +107,8 @@ describe("verifyRollbackSnapshot", () => {
 
   it("treats a raw partial pin as unpinned — the snapshot is unverifiable so --force is required", async () => {
     const config = {
-      account: "v1.citynode.near",
-      domain: "citynode.app",
+      account: "dev.everything.near",
+      domain: "everything.dev",
       app: {
         ui: {
           development: "local:ui",
@@ -198,8 +198,8 @@ describe("rollback dedup guard", () => {
   it("treats a rolledBackFrom-stamped payload as distinct from the live pointer", async () => {
     clearHttpCache();
     const liveConfig = {
-      account: "v1.citynode.near",
-      domain: "citynode.app",
+      account: "dev.everything.near",
+      domain: "everything.dev",
       app: {
         host: {
           development: "local:host",
@@ -222,13 +222,13 @@ describe("rollback dedup guard", () => {
     const { isConfigAlreadyPublished } = await import("../../src/services/deploy/train");
 
     const unstamped = await isConfigAlreadyPublished({
-      account: "v1.citynode.near",
-      gateway: "citynode.app",
+      account: "dev.everything.near",
+      gateway: "everything.dev",
       publishConfig: BosConfigSchema.parse(liveConfig),
     });
     const stamped = await isConfigAlreadyPublished({
-      account: "v1.citynode.near",
-      gateway: "citynode.app",
+      account: "dev.everything.near",
+      gateway: "everything.dev",
       publishConfig: BosConfigSchema.parse(
         buildRollbackPayload(liveConfig as Record<string, unknown>, "2026-01-01T00:00:00.000Z"),
       ),

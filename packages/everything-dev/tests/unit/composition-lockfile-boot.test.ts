@@ -12,8 +12,8 @@ import { BosConfigSchema } from "../../src/types";
  */
 
 const config = BosConfigSchema.parse({
-  account: "v1.citynode.near",
-  domain: "citynode.app",
+  account: "dev.everything.near",
+  domain: "everything.dev",
   app: {
     host: {
       development: "local:host",
@@ -37,7 +37,7 @@ const config = BosConfigSchema.parse({
   },
 });
 
-const REF = { account: "v1.citynode.near", gateway: "citynode.app" };
+const REF = { account: "dev.everything.near", gateway: "everything.dev" };
 
 describe("applyCompositionLockfile", () => {
   it("agreement is a no-op — the config keeps its identity", () => {
@@ -138,7 +138,7 @@ describe("applyCompositionLockfile", () => {
       {
         path: "*",
         detail:
-          "the lockfile freezes bos://other.near/other.dev, not this runtime (bos://v1.citynode.near/citynode.app) — not applied",
+          "the lockfile freezes bos://other.near/other.dev, not this runtime (bos://dev.everything.near/everything.dev) — not applied",
       },
     ]);
   });

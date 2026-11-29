@@ -10,13 +10,13 @@ import { logger } from "../../src/utils/logger";
 
 const config: RuntimeConfig = {
   env: "production",
-  account: "citynode.near",
-  domain: "citynode.app",
+  account: "dev.everything.near",
+  domain: "everything.dev",
   networkId: "mainnet",
   host: {
     name: "host",
-    url: "https://citynode.app",
-    entry: "https://citynode.app/mf-manifest.json",
+    url: "https://everything.dev",
+    entry: "https://everything.dev/mf-manifest.json",
     source: "remote",
   },
   ui: {
@@ -51,16 +51,16 @@ describe("tenant binding hostnames", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it("resolves aliases under the gateway and custom domains by their full hostname", async () => {
-    const bindings = [binding("chicago"), binding("nyc.gov"), binding("full.citynode.app")];
+    const bindings = [binding("chicago"), binding("nyc.gov"), binding("full.everything.dev")];
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify(bindings))));
     const resolver = createBindingResolver(config);
-    expect(await resolver.resolve("chicago.citynode.app")).toMatchObject({ hostname: "chicago" });
+    expect(await resolver.resolve("chicago.everything.dev")).toMatchObject({ hostname: "chicago" });
     expect(await resolver.resolve("NYC.GOV")).toMatchObject({ hostname: "nyc.gov" });
-    expect(await resolver.resolve("full.citynode.app")).toMatchObject({
-      hostname: "full.citynode.app",
+    expect(await resolver.resolve("full.everything.dev")).toMatchObject({
+      hostname: "full.everything.dev",
     });
-    expect(await resolver.resolve("nyc.gov.citynode.app")).toBeNull();
-    expect(await resolver.resolve("citynode.app")).toBeNull();
+    expect(await resolver.resolve("nyc.gov.everything.dev")).toBeNull();
+    expect(await resolver.resolve("everything.dev")).toBeNull();
   });
 });
 
@@ -113,8 +113,8 @@ describe("binding resolver failure handling", () => {
     vi.stubGlobal("fetch", notFoundFetch);
     const resolver = createBindingResolver(config);
 
-    await expect(resolver.resolve("chicago.citynode.app")).resolves.toBeNull();
-    await expect(resolver.resolve("www.citynode.app")).resolves.toBeNull();
+    await expect(resolver.resolve("chicago.everything.dev")).resolves.toBeNull();
+    await expect(resolver.resolve("www.everything.dev")).resolves.toBeNull();
     expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining("no tenants route"));
     warnSpy.mockRestore();
   });
@@ -126,12 +126,12 @@ describe("binding resolver failure handling", () => {
     vi.stubGlobal("fetch", failingFetch);
     const resolver = createBindingResolver(config);
 
-    await expect(resolver.resolve("chicago.citynode.app")).rejects.toThrow(
+    await expect(resolver.resolve("chicago.everything.dev")).rejects.toThrow(
       /API plugin is not available on this host/,
     );
     expect(failingFetch).toHaveBeenCalledTimes(1);
 
-    await expect(resolver.resolve("chicago.citynode.app")).rejects.toThrow(/cached failure/);
+    await expect(resolver.resolve("chicago.everything.dev")).rejects.toThrow(/cached failure/);
     expect(failingFetch).toHaveBeenCalledTimes(1);
 
     vi.setSystemTime(Date.now() + FAILURE_TTL_MS + 1_000);
@@ -140,7 +140,7 @@ describe("binding resolver failure handling", () => {
       .mockResolvedValue(new Response(JSON.stringify([binding("chicago")])));
     vi.stubGlobal("fetch", recoveringFetch);
 
-    expect(await resolver.resolve("chicago.citynode.app")).toMatchObject({
+    expect(await resolver.resolve("chicago.everything.dev")).toMatchObject({
       hostname: "chicago",
     });
   });
@@ -153,12 +153,12 @@ describe("binding resolver failure handling", () => {
     vi.stubGlobal("fetch", fetchMock);
     const resolver = createBindingResolver(config);
 
-    expect(await resolver.resolve("chicago.citynode.app")).toMatchObject({
+    expect(await resolver.resolve("chicago.everything.dev")).toMatchObject({
       hostname: "chicago",
     });
 
     vi.setSystemTime(Date.now() + 31_000);
-    await expect(resolver.resolve("chicago.citynode.app")).resolves.toMatchObject({
+    await expect(resolver.resolve("chicago.everything.dev")).resolves.toMatchObject({
       hostname: "chicago",
     });
     expect(fetchMock).toHaveBeenCalledTimes(2);

@@ -1,12 +1,11 @@
 import { MOUNT_REGISTRY_VERSION } from "./mount-registry";
 
 /**
- * Shape-of-028 descriptor slice (ADR 0005 / plan 028) — composition-resolver
+ * Shape-of-028 descriptor slice (ADR 0005) — composition-resolver
  * surface only. Pure data: `App({...})` returns a typed object. `extends`
- * resolves child-wins over the base app's plugins (publish-time flattening
- * model of wayfinder ticket 08). Plan 028 will declaration-merge
- * `KnownPlugins` from generated types; until then the interface is empty and
- * `Plugin("bogus")` does not compile.
+ * resolves child-wins over the base app's plugins. `KnownPlugins` stays empty
+ * until a descriptor release declaration-merges it from generated types;
+ * `Plugin("bogus")` does not compile until then.
  */
 
 export interface RemoteSource {
@@ -37,7 +36,7 @@ export interface AppInput {
   plugins: Record<string, PluginRefInput>;
 }
 
-/** Declaration-merged from generated types by plan 028 — must stay an interface (types cannot merge). */
+/** Declaration-merged from generated types — must stay an interface (types cannot merge). */
 // biome-ignore lint/suspicious/noEmptyInterface: declaration-merge surface
 export interface KnownPlugins {}
 

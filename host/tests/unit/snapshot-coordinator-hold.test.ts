@@ -28,8 +28,8 @@ import {
 
 const bootConfig = {
   env: "production",
-  account: "v1.citynode.near",
-  domain: "citynode.app",
+  account: "dev.everything.near",
+  domain: "everything.dev",
   networkId: "mainnet",
   ui: {
     name: "ui",
@@ -100,8 +100,8 @@ const apiPin = (index: number): string =>
 
 const pointerFor = (input: { uiIndex: number; apiIndex?: number }) =>
   ({
-    account: "v1.citynode.near",
-    domain: "citynode.app",
+    account: "dev.everything.near",
+    domain: "everything.dev",
     app: {
       ui: {
         development: "local:ui",
@@ -243,7 +243,7 @@ describe("BOS_HOLD_ON_BACKEND_CHANGE coherence guard", () => {
       { uiIndex: 0, apiIndex: 0 },
       { uiIndex: 1, apiIndex: 1 },
     ]);
-    const target = path.join(dir, "v1.citynode.near", "citynode.app.json");
+    const target = path.join(dir, "dev.everything.near", "everything.dev.json");
 
     await Effect.runPromise(
       Effect.gen(function* () {

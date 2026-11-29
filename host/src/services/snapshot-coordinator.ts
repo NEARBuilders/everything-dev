@@ -31,7 +31,7 @@ export type SnapshotAdoptOutcome =
   | { status: "held"; pendingRestart: string[] };
 
 /**
- * Hosted coherence guard (fly-hosting 14): `BOS_HOLD_ON_BACKEND_CHANGE=1` —
+ * Hosted coherence guard: `BOS_HOLD_ON_BACKEND_CHANGE=1` —
  * set by the hosting adapter's descriptor, default OFF so single-box/
  * self-hosted behavior is unchanged — refuses to swap the serving snapshot
  * while boot-frozen pins (api, auth, plugin backends) moved, because the swap
@@ -148,7 +148,7 @@ const derivePointerRuntimeConfig = (resolvedPointer: BosConfig, baseDir: string)
   });
 
 /**
- * The swap transaction (atomic-deploys 07): derive the published pointer into
+ * The swap transaction: derive the published pointer into
  * a runtime config (version manifests fetched + SRI-verified), pre-warm the
  * NEXT state's own compose cache (validating compose + digest parity), then
  * atomically swap the snapshot — caches included, so the pre-warmed state IS
@@ -164,8 +164,7 @@ const derivePointerRuntimeConfig = (resolvedPointer: BosConfig, baseDir: string)
  *
  * API plugins and auth are boot-frozen (MAP decision 3): the derived config
  * still carries them, but they are not reloaded — the swap adopts UI/SSR/
- * compose surfaces only. Under `BOS_HOLD_ON_BACKEND_CHANGE=1` (fly-hosting
- * 14) an adopt whose pointer moved a boot-frozen pin refuses to swap at all —
+ * compose surfaces only. Under `BOS_HOLD_ON_BACKEND_CHANGE=1` (ADR 0049) an adopt whose pointer moved a boot-frozen pin refuses to swap at all —
  * a new UI must not pair with the old API — and reports the held remotes as
  * `pendingRestart` instead; the reconciler replaces the instance, which boots
  * the whole generation together.
@@ -254,7 +253,7 @@ const adoptPermits = Semaphore.makeUnsafe(1);
 
 /** The adopt transaction is wrapped by `adoptPermits`; the adopted config's
  * `deploymentDigest` is stamped before the swap so the client config —
- * and the soft-refresh signal — carries it (atomic-deploys 10). */
+ * and the soft-refresh signal — carries it. */
 export const adoptPublishedPointer = Effect.fn("SnapshotCoordinator.adopt")(function* (input: {
   snapshot: RuntimeSnapshot["Service"];
   publishedConfig: BosConfig;
@@ -313,7 +312,7 @@ export const verifyPublishedPointer = Effect.fn("SnapshotCoordinator.verify")(fu
  * the snapshot (the watch fiber's tick and admin re-adopts call this).
  * `pendingRestart` is the coherence guard's ledger — the boot-frozen remotes
  * of the last held adoption, read by /health and /.well-known/version so the
- * reconciler knows a restart is owed (fly-hosting 14).
+ * reconciler knows a restart is owed.
  */
 export class SnapshotCoordinator extends Context.Service<
   SnapshotCoordinator,

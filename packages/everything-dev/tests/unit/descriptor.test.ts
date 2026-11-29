@@ -24,13 +24,13 @@ const baseApp = App({
 const tenantApp = App({
   name: "citynode",
   extends: "everything",
-  account: "v1.citynode.near",
-  domain: "citynode.app",
+  account: "dev.everything.near",
+  domain: "everything.dev",
   title: "City Nodes",
   ui: UI({ path: "ui" }),
   api: API({
     path: "api",
-    variables: { platformAccount: "v1.citynode.near" },
+    variables: { platformAccount: "dev.everything.near" },
     secrets: ["API_DATABASE_URL"],
   }),
   plugins: {
@@ -145,7 +145,7 @@ describe("resolveApp", () => {
   it("flattens extends child-wins and drops the consumed extends key", () => {
     const resolved = resolveApp("citynode", REGISTRY);
     expect(resolved.extends).toBeUndefined();
-    expect(resolved.account).toBe("v1.citynode.near");
+    expect(resolved.account).toBe("dev.everything.near");
     expect(resolved.title).toBe("City Nodes");
     expect(resolved.app?.ui).toEqual({ development: "local:ui" });
     // inherited from base
@@ -153,7 +153,7 @@ describe("resolveApp", () => {
     // api entry merged child-wins, secrets unioned
     expect(resolved.app?.api).toEqual({
       development: "local:api",
-      variables: { platformAccount: "v1.citynode.near" },
+      variables: { platformAccount: "dev.everything.near" },
       secrets: ["API_DATABASE_URL"],
     });
     expect(resolved.plugins?.apps).toMatchObject({ development: "local:plugins/apps" });
@@ -212,7 +212,7 @@ describe("resolveApps", () => {
     const resolved = resolveApps(REGISTRY);
     expect(Object.keys(resolved).sort()).toEqual(["citynode", "everything"]);
     expect(resolved.everything.name).toBeUndefined();
-    expect(resolved.citynode.domain).toBe("citynode.app");
+    expect(resolved.citynode.domain).toBe("everything.dev");
   });
 });
 
@@ -328,7 +328,7 @@ describe("applyDevOverlay", () => {
     });
     // the original resolved config is untouched
     expect(resolved.app?.api).toMatchObject({
-      variables: { platformAccount: "v1.citynode.near" },
+      variables: { platformAccount: "dev.everything.near" },
     });
   });
 

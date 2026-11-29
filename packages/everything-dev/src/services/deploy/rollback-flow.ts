@@ -85,7 +85,7 @@ export async function publishRollbackSnapshot(
   opts?: {
     skipVerify?: boolean;
     restorePlatformPointer?: { key: string; value: string };
-    /** Promote framing (ADR 0042 ticket 05): activate a recorded deployment
+    /** Promote framing (ADR 0042): activate a recorded deployment
      * without the rollback branding — the payload republishes verbatim with
      * NO rolledBackFrom stamp (a promotion is not a rollback). */
     promote?: boolean;
@@ -129,7 +129,7 @@ export async function publishRollbackSnapshot(
   // rollback's whole value proposition is byte-faithful republication.
   // Promote skips the rolledBackFrom brand: activating a recorded deployment
   // is not a rollback, and the lockfile leg composes from the payload either
-  // way (ADR 0042 ticket 04).
+  // way (ADR 0042 .
   const payload = opts?.promote
     ? (targetValue as BosConfigInput)
     : buildRollbackPayload(targetValue as BosConfigInput, new Date().toISOString());

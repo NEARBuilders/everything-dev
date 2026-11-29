@@ -188,7 +188,7 @@ export function composePlatformManifestPublishEntry(opts: {
   const everyPluginVersion = readEveryPluginVersion(opts.configDir);
   if (!frameworkVersion || !everyPluginVersion) return null;
 
-  // The compat floor never sits below the cutover release (ticket 10): a
+  // The compat floor never sits below the cutover release: a
   // pre-cutover child cannot parse the wire, so declaring it supported would
   // trade a resolution rejection for a confusing boot skew. Above the floor
   // keeps the rolling previous-release window.

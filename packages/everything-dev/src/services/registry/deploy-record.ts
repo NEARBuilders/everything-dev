@@ -20,7 +20,7 @@ export const PlatformManifestPinSchema = z.object({
 });
 export type PlatformManifestPin = z.infer<typeof PlatformManifestPinSchema>;
 
-/** The composition lockfile's digests at publish time (ADR 0042 ticket 04) —
+/** The composition lockfile's digests at publish time (ADR 0042) —
  * provenance, never a gate. */
 export const DeployRecordLockfileSchema = z.object({
   digest: z.string().min(1),

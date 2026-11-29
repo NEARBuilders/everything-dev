@@ -68,7 +68,7 @@ export function createRuntimeSnapshotState(input: {
 }
 
 /**
- * The swappable base state of the host's UI/SSR surfaces (atomic-deploys 06)
+ * The swappable base state of the host's UI/SSR surfaces
  * — and the single owner of the serving caches (C7). An atomic Ref: requests
  * that already captured a state keep serving it while new requests see the
  * swapped one — session-level blue/green without any draining machinery

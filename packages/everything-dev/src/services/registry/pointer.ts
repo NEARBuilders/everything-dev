@@ -1,8 +1,8 @@
 /**
- * The release-pointer plane's pre-cutover wire (sprint registry-primitive,
- * ticket 05). The key model (keys.ts) speaks the post-cutover wire —
+ * The release-pointer plane's pre-cutover wire (ADR 0040).
+ * The key model (keys.ts) speaks the post-cutover wire —
  * `manifest.json`, `versions/<v>.json`, `deploys/<ts>.json` — but the train
- * still writes and the rollback still reads the old keys. Until ticket 10's
+ * still writes and the rollback still reads the old keys. Until the wire
  * cutover, THIS file is the only place the old wire keys are derived; every
  * consumer derives them through here so the flip is one file.
  *
@@ -18,7 +18,7 @@ export { MANIFEST_TAG_REL_KEY };
 /** The pointer key relative to `apps/<account>/<gateway>/` — the form
  * `fetchRegistryKey` takes (it wraps with the runtime prefix) and the form
  * the history endpoint's `keyPath` parameter takes. The full-key helpers
- * below are derived from these — one derivation per wire key, so ticket 10's
+ * below are derived from these — one derivation per wire key, so the wire
  * cutover flips this file and nothing else. */
 
 export function getVersionRelKey(version: string): string {

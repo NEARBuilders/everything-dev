@@ -57,9 +57,9 @@ describe("buildAuthBaseVariables", () => {
   });
 
   it("uses the bos config domain as baseUrl in production (protocol-normalized)", async () => {
-    const variables = await build({ env: "production", domain: "citynode.app" }, [], {});
+    const variables = await build({ env: "production", domain: "everything.dev" }, [], {});
 
-    expect(variables.baseUrl).toBe("https://citynode.app");
+    expect(variables.baseUrl).toBe("https://everything.dev");
   });
 
   it("keeps trustedOrigins from corsOrigins", async () => {
@@ -76,7 +76,7 @@ describe("buildAuthBaseVariables", () => {
   });
 
   it("BASE_URL env wins over the derived origin", async () => {
-    const variables = await build({ env: "production", domain: "citynode.app" }, [], {
+    const variables = await build({ env: "production", domain: "everything.dev" }, [], {
       BASE_URL: "http://localhost:4100",
     });
 
@@ -87,7 +87,7 @@ describe("buildAuthBaseVariables", () => {
     const variables = await build(
       {
         env: "production",
-        domain: "citynode.app",
+        domain: "everything.dev",
         auth: {
           name: "auth",
           url: "http://localhost:4102",
@@ -107,7 +107,7 @@ describe("buildAuthBaseVariables", () => {
     const variables = await build(
       {
         env: "production",
-        domain: "citynode.app",
+        domain: "everything.dev",
         auth: {
           name: "auth",
           url: "http://localhost:4102",
@@ -124,31 +124,31 @@ describe("buildAuthBaseVariables", () => {
   });
 
   it("ignores a blank BASE_URL env", async () => {
-    const variables = await build({ env: "production", domain: "citynode.app" }, [], {
+    const variables = await build({ env: "production", domain: "everything.dev" }, [], {
       BASE_URL: "   ",
     });
 
-    expect(variables.baseUrl).toBe("https://citynode.app");
+    expect(variables.baseUrl).toBe("https://everything.dev");
   });
 
   it("ignores a non-origin BASE_URL — vitest sets '/' as its Vite base", async () => {
-    const variables = await build({ env: "production", domain: "citynode.app" }, [], {
+    const variables = await build({ env: "production", domain: "everything.dev" }, [], {
       BASE_URL: "/",
     });
 
-    expect(variables.baseUrl).toBe("https://citynode.app");
+    expect(variables.baseUrl).toBe("https://everything.dev");
   });
 
   it("ignores a BASE_URL missing the scheme (operator typo)", async () => {
-    const variables = await build({ env: "production", domain: "citynode.app" }, [], {
-      BASE_URL: "citynode.app",
+    const variables = await build({ env: "production", domain: "everything.dev" }, [], {
+      BASE_URL: "everything.dev",
     });
 
-    expect(variables.baseUrl).toBe("https://citynode.app");
+    expect(variables.baseUrl).toBe("https://everything.dev");
   });
 
   it("normalizes a trailing slash in the env override", async () => {
-    const variables = await build({ env: "production", domain: "citynode.app" }, [], {
+    const variables = await build({ env: "production", domain: "everything.dev" }, [], {
       BASE_URL: "http://localhost:4100/",
     });
 
@@ -184,7 +184,7 @@ describe("hostOriginCovered", () => {
       hostOriginCovered(
         "https://everything.dev",
         ["https://*.everything.dev", "https://other.dev"],
-        "https://citynode.app",
+        "https://legacy.example",
       ),
     ).toBe(false);
   });

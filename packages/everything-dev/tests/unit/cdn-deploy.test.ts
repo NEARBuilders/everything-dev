@@ -149,7 +149,7 @@ describe("resolveCdnDeployInputs", () => {
       bosConfig: configWithCdn("http://localhost:3000"),
       session: null,
       account: "a.near",
-      gateway: "citynode.app",
+      gateway: "everything.dev",
       uploadsPlanned: true,
     });
     expect(resolved.error).toContain("cdn.origin");
@@ -192,7 +192,7 @@ describe("resolveCdnDeployInputs", () => {
       bosConfig: null,
       session: null,
       account: "a.near",
-      gateway: "citynode.app",
+      gateway: "everything.dev",
       uploadsPlanned: true,
     });
     expect(resolved.error).toBeUndefined();
@@ -210,7 +210,7 @@ describe("resolveCdnDeployInputs", () => {
       bosConfig: null,
       session: null,
       account: "a.near",
-      gateway: "citynode.app",
+      gateway: "everything.dev",
       uploadsPlanned: true,
     });
     expect(resolved.error).toBeUndefined();
@@ -227,7 +227,7 @@ describe("resolveCdnDeployInputs", () => {
       bosConfig: null,
       session: null,
       account: "a.near",
-      gateway: "citynode.app",
+      gateway: "everything.dev",
       uploadsPlanned: true,
     });
     expect(resolved.cdnOrigin).toBe("https://cdn.everything.dev");
@@ -241,7 +241,7 @@ describe("resolveCdnDeployInputs", () => {
       bosConfig: null,
       session: null,
       account: "a.near",
-      gateway: "citynode.app",
+      gateway: "everything.dev",
       uploadsPlanned: true,
     });
     expect(resolved.cdnOrigin).toBe("https://cdn.example.test");
@@ -255,7 +255,7 @@ describe("resolveCdnDeployInputs", () => {
       bosConfig: null,
       session: null,
       account: "a.near",
-      gateway: "citynode.app",
+      gateway: "everything.dev",
       uploadsPlanned: true,
     });
     expect(resolved.error).toContain("bos login");
@@ -267,7 +267,7 @@ describe("resolveCdnDeployInputs", () => {
       bosConfig: null,
       session: session("https://everything.dev", "other.near"),
       account: "a.near",
-      gateway: "citynode.app",
+      gateway: "everything.dev",
       uploadsPlanned: true,
     });
     expect(resolved.error).toContain("other.near");
@@ -299,7 +299,7 @@ describe("isLocalOrigin", () => {
   it("accepts public origins, including fc-named public hostnames", () => {
     for (const url of [
       "https://cdn.everything.dev",
-      "https://citynode.app/bundles/a.near/citynode.app/host/",
+      "https://everything.dev/bundles/a.near/everything.dev/host/",
       "https://flickr.com",
       "http://172.32.0.1",
     ]) {
@@ -324,14 +324,14 @@ describe("probeStorageOrigin", () => {
 
   it("passes when the origin serves a JSON MCP descriptor and a guarded upload route", async () => {
     const fetchImpl = originFetch({
-      "https://citynode.app/health": ok({ mcp: { endpoint: "/api/mcp" } }),
-      "https://citynode.app/.well-known/mcp.json": ok({ mcp: { endpoint: "/api/mcp" } }),
-      "POST https://citynode.app/api/storage/bundles": new Response("Unauthorized", {
+      "https://everything.dev/health": ok({ mcp: { endpoint: "/api/mcp" } }),
+      "https://everything.dev/.well-known/mcp.json": ok({ mcp: { endpoint: "/api/mcp" } }),
+      "POST https://everything.dev/api/storage/bundles": new Response("Unauthorized", {
         status: 401,
       }),
     });
     await expect(
-      probeStorageOrigin("https://citynode.app", fetchImpl as typeof fetch),
+      probeStorageOrigin("https://everything.dev", fetchImpl as typeof fetch),
     ).resolves.toBeUndefined();
   });
 

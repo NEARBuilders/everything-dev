@@ -83,38 +83,38 @@ describe("resolvePasskeyRelyingPartyOptions", () => {
   it("accepts every Gateway Origin of the configured network with the rpID unchanged", () => {
     expect(
       resolvePasskeyRelyingPartyOptions({
-        baseUrl: "https://citynode.app",
+        baseUrl: "https://everything.dev",
         network: "mainnet",
         passkey: {
-          rpID: "citynode.app",
+          rpID: "everything.dev",
           gatewayOrigins: {
-            mainnet: ["https://citynode.app", "https://sf.citynode.app/"],
-            testnet: ["https://testnet.citynode.app"],
+            mainnet: ["https://everything.dev", "https://sf.everything.dev/"],
+            testnet: ["https://testnet.everything.dev"],
           },
         },
       }),
     ).toMatchObject({
-      rpID: "citynode.app",
-      origin: ["https://citynode.app", "https://sf.citynode.app"],
+      rpID: "everything.dev",
+      origin: ["https://everything.dev", "https://sf.everything.dev"],
     });
   });
 
   it("accepts only the testnet Gateway Origins on testnet", () => {
     expect(
       resolvePasskeyRelyingPartyOptions({
-        baseUrl: "https://testnet.citynode.app",
+        baseUrl: "https://testnet.everything.dev",
         network: "testnet",
         passkey: {
-          rpID: "citynode.app",
+          rpID: "everything.dev",
           gatewayOrigins: {
-            mainnet: ["https://citynode.app"],
-            testnet: ["testnet.citynode.app", "https://nyc.testnet.citynode.app"],
+            mainnet: ["https://everything.dev"],
+            testnet: ["testnet.everything.dev", "https://nyc.testnet.everything.dev"],
           },
         },
       }),
     ).toMatchObject({
-      rpID: "citynode.app",
-      origin: ["https://testnet.citynode.app", "https://nyc.testnet.citynode.app"],
+      rpID: "everything.dev",
+      origin: ["https://testnet.everything.dev", "https://nyc.testnet.everything.dev"],
     });
   });
 
@@ -310,7 +310,7 @@ describe("createAuthInstance cookie security", () => {
 
   it("derives useSecureCookies from an https baseURL in production", () => {
     const auth = createAuthInstance(
-      { ...baseConfig, baseUrl: "https://citynode.app", isProduction: true },
+      { ...baseConfig, baseUrl: "https://everything.dev", isProduction: true },
       dbStub,
     );
     const advanced = (auth.options as { advanced?: Record<string, unknown> }).advanced ?? {};
@@ -319,7 +319,7 @@ describe("createAuthInstance cookie security", () => {
 
   it("trusts no forwarded header by default — unset config resolves the client IP from the socket", () => {
     const auth = createAuthInstance(
-      { ...baseConfig, baseUrl: "https://citynode.app", isProduction: true },
+      { ...baseConfig, baseUrl: "https://everything.dev", isProduction: true },
       dbStub,
     );
     const advanced = (auth.options as { advanced?: Record<string, unknown> }).advanced ?? {};

@@ -25,7 +25,7 @@ export { isReservedSecretName, isValidSecretName };
  * Per-runtime KEK: the platform root secret (BETTER_AUTH_SECRET) HKDF'd
  * through createSealedBox with a runtime-scoped salt, so two runtimes' values
  * are sealed under different keys while sharing one root. The KEK source is a
- * swappable sub-seam (ticket 13): a custody-TEE swap changes the root's
+ * swappable sub-seam: a custody-TEE swap changes the root's
  * origin without touching this schema, the CLI, or the config's
  * `secrets: []` declarations.
  */

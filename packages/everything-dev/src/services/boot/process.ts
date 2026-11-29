@@ -56,7 +56,7 @@ export function composeSpawnEnv(
  * lose) while keeping every explicitly exported key from `shellEnv` intact.
  * Keys absent from both are untouched.
  *
- * Exception (ADR 0012 / plan 038): the origin keys BASE_URL and CORS_ORIGIN
+ * Exception (ADR 0012): the origin keys BASE_URL and CORS_ORIGIN
  * are always generated-owned — a wrapper that sourced a stale `.env` must not
  * win over the resolved host port, in the child env or on disk.
  */

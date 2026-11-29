@@ -47,8 +47,8 @@ const sriOf = (content: Buffer | string) =>
   `sha384-${createHash("sha384").update(content).digest("base64")}`;
 const sha256Hex = (content: string) => createHash("sha256").update(content).digest("hex");
 
-const ACCOUNT = "v1.citynode.near";
-const GATEWAY = "citynode.app";
+const ACCOUNT = "dev.everything.near";
+const GATEWAY = "everything.dev";
 const CONFIG_KEY = `apps/${ACCOUNT}/${GATEWAY}/bos.config.json`;
 const POINTER_KEY = `apps/${ACCOUNT}/${GATEWAY}/${MANIFEST_TAG_REL_KEY}`;
 const versionKey = (version: string) => `apps/${ACCOUNT}/${GATEWAY}/versions/${version}.json`;

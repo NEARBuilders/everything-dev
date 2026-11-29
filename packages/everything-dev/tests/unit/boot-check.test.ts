@@ -36,12 +36,12 @@ const hostLessParent = {
 };
 
 const hostLessChild = {
-  account: "citynode.near",
-  domain: "citynode.app",
+  account: "app.example.near",
+  domain: "app.example",
   extends: "bos://dev.everything.near/everything.dev",
   app: {
-    ui: { production: "https://cdn.everything.dev/bundles/citynode.near/citynode.app/ui/" },
-    api: { production: "https://cdn.everything.dev/bundles/citynode.near/citynode.app/api/" },
+    ui: { production: "https://cdn.everything.dev/bundles/app.example.near/app.example/ui/" },
+    api: { production: "https://cdn.everything.dev/bundles/app.example.near/app.example/api/" },
   },
 };
 
@@ -51,7 +51,7 @@ const rootPayload = {
   app: { host: {}, ui: {}, api: {} },
 };
 
-const childRuntime = { account: "citynode.near", gateway: "citynode.app" };
+const childRuntime = { account: "app.example.near", gateway: "app.example" };
 const parentRef = "bos://dev.everything.near/everything.dev";
 
 const remoteIo = (remote: Record<string, unknown>): { io: ResolutionIo; calls: string[] } => {
@@ -121,7 +121,7 @@ describe("verifyBootPayload", () => {
 
   it("a child extending its own remote dies as a circular chain at check time", async () => {
     const { io } = remoteIo({});
-    const selfExtending = { ...hostLessChild, extends: "bos://citynode.near/citynode.app" };
+    const selfExtending = { ...hostLessChild, extends: "bos://app.example.near/app.example" };
 
     const report = await verifyBootPayload(selfExtending, childRuntime, { io });
 

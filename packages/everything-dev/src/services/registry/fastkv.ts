@@ -191,7 +191,7 @@ interface FastKvHistoryResponse {
 const FASTKV_HISTORY_MAX_LIMIT = 200;
 
 /**
- * Publish history for the registry config key (atomic-deploys 11): the
+ * Publish history for the registry config key: the
  * exact-key variant of FastData's history endpoint, newest-first. The API
  * caps a page at 200 rows; a config key's write history fits well inside
  * that, so a single request is the whole story (the limit param is clamped).
@@ -235,7 +235,7 @@ export interface DeployManifestEntry {
 }
 
 /**
- * The per-deploy audit trail (atomic-deploys 03/12): every publish writes
+ * The per-deploy audit trail: every publish writes
  * `apps/<account>/<gateway>/deploys/<ts>.json` atomically with the tag swap —
  * this lists that key family newest-first via the history-by-prefix endpoint.
  */

@@ -93,13 +93,13 @@ describe("device login client", () => {
     const login = await startDeviceLogin({
       siteUrl: SITE,
       device: "workstation",
-      account: "v1.citynode.near",
+      account: "dev.everything.near",
       expiresIn: 3600,
     });
 
     expect(login.userCode).toBe("ABCD-EFGH");
     expect(login.verificationUrl).toContain("user_code=ABCD-EFGH");
-    expect(login.verificationUrl).toContain("account=v1.citynode.near");
+    expect(login.verificationUrl).toContain("account=dev.everything.near");
     expect(login.verificationUrl).toContain("/login/device");
 
     const approval = await login.waitForApproval();
@@ -155,8 +155,8 @@ describe("device login client", () => {
         match: "/api/auth/near/list-accounts",
         status: 200,
         body: {
-          accounts: [{ accountId: "citynode.near" }],
-          activeAccount: { accountId: "citynode.near" },
+          accounts: [{ accountId: "dev.everything.near" }],
+          activeAccount: { accountId: "dev.everything.near" },
         },
       },
     ]);
@@ -165,7 +165,7 @@ describe("device login client", () => {
       siteUrl: SITE,
       device: "ci",
       expiresIn: 3600,
-      deployKey: { account: "citynode.near", gateway: "citynode.app" },
+      deployKey: { account: "dev.everything.near", gateway: "everything.dev" },
     });
     const approval = await login.waitForApproval();
 
@@ -180,8 +180,8 @@ describe("device login client", () => {
       json: { account: string; gateway: string; name: string; expiresIn: number };
     };
     expect(mintBody.json).toMatchObject({
-      account: "citynode.near",
-      gateway: "citynode.app",
+      account: "dev.everything.near",
+      gateway: "everything.dev",
       expiresIn: 3600,
     });
     expect(mintBody.json.name).toContain("bos deploy");
@@ -209,8 +209,8 @@ describe("device login client", () => {
             defined: true,
             code: "FORBIDDEN",
             message:
-              "Deploy keys can only be minted for NEAR accounts linked to your login — link citynode.near first",
-            data: { action: "deploy-key citynode.near/citynode.app" },
+              "Deploy keys can only be minted for NEAR accounts linked to your login — link dev.everything.near first",
+            data: { action: "deploy-key dev.everything.near/everything.dev" },
           },
           meta: [],
         },
@@ -229,12 +229,12 @@ describe("device login client", () => {
 
     const login = await startDeviceLogin({
       siteUrl: SITE,
-      deployKey: { account: "citynode.near", gateway: "citynode.app" },
+      deployKey: { account: "dev.everything.near", gateway: "everything.dev" },
     });
     const approval = await login.waitForApproval();
 
     expect(approval.apiKey).toEqual({ key: "api_plain_key", id: "key-plain" });
-    expect(approval.deployKeyWarning).toContain("link citynode.near first");
+    expect(approval.deployKeyWarning).toContain("link dev.everything.near first");
     expect(calls.some((call) => call.url.includes("/api/auth/api-key/create"))).toBe(true);
   });
 
@@ -244,8 +244,8 @@ describe("device login client", () => {
         match: "/api/auth/device/code",
         status: 200,
         body: deviceCodeResponse({
-          verification_uri: "https://citynode.app/login/device",
-          verification_uri_complete: "https://citynode.app/login/device?user_code=ABCD-EFGH",
+          verification_uri: "https://everything.dev/login/device",
+          verification_uri_complete: "https://everything.dev/login/device?user_code=ABCD-EFGH",
         }),
       },
       {
@@ -269,13 +269,13 @@ describe("device login client", () => {
       },
     ]);
 
-    const login = await startDeviceLogin({ siteUrl: "https://citynode.app" });
+    const login = await startDeviceLogin({ siteUrl: "https://everything.dev" });
     await login.waitForApproval();
 
     const keyCreate = calls.find((call) => call.url.includes("/api-key/create"));
     const keyHeaders = new Headers(keyCreate?.init.headers);
     expect(keyHeaders.get("cookie")).toBe("__Secure-better-auth.session_token=signed.value");
-    expect(keyHeaders.get("origin")).toBe("https://citynode.app");
+    expect(keyHeaders.get("origin")).toBe("https://everything.dev");
   });
 
   it("carries delegate params on the verification URL and completes through the claim", async () => {
@@ -302,11 +302,11 @@ describe("device login client", () => {
 
     const login = await startDeviceLogin({
       siteUrl: SITE,
-      delegate: { pubKey: "ed25519:PUBKEY", contract: "v1.citynode.near", network: "mainnet" },
+      delegate: { pubKey: "ed25519:PUBKEY", contract: "dev.everything.near", network: "mainnet" },
     });
 
     expect(login.verificationUrl).toContain("pubKey=ed25519%3APUBKEY");
-    expect(login.verificationUrl).toContain("contract=v1.citynode.near");
+    expect(login.verificationUrl).toContain("contract=dev.everything.near");
     await login.waitForApproval();
     expect(calls.some((call) => call.url.includes("/api-key/create"))).toBe(true);
   });

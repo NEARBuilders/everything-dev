@@ -22,7 +22,7 @@ import {
 } from "../verify/engine";
 import { manifestDocumentUrl, reasonOf } from "./manifest-verify";
 
-/** Read a workspace dist's build-report.json (ticket 01's entry-name report). */
+/** Read a workspace dist's build-report.json (the entry-name report). */
 export function readBuildReport(distRoot: string): BuildEntryReport | null {
   const reportPath = join(distRoot, BUILD_REPORT_FILENAME);
   if (!existsSync(reportPath)) return null;
@@ -94,7 +94,7 @@ export function composeWorkspaceVersionManifest(input: {
 }
 
 /**
- * Version-manifest resolution (atomic-deploys 04): a config remote's
+ * Version-manifest resolution: a config remote's
  * `pin` ({ manifest, integrity }) resolves to the derived entry-level fields
  * every consumer needs. Verification and the process-lifetime
  * last-known-good cache live in the verify engine; a fetch or SRI failure

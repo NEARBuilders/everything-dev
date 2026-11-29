@@ -12,8 +12,8 @@ import {
 
 const bootConfig = {
   env: "production",
-  account: "v1.citynode.near",
-  domain: "citynode.app",
+  account: "dev.everything.near",
+  domain: "everything.dev",
   networkId: "mainnet",
   ui: {
     name: "ui",
@@ -25,8 +25,8 @@ const bootConfig = {
 } as unknown as RuntimeConfig;
 
 const publishedPointer = {
-  account: "v1.citynode.near",
-  domain: "citynode.app",
+  account: "dev.everything.near",
+  domain: "everything.dev",
   app: {
     ui: {
       development: "local:ui",

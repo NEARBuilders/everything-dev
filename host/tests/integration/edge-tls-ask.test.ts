@@ -10,13 +10,13 @@ import type { RuntimeConfig } from "../../src/services/config";
 
 const config: RuntimeConfig = {
   env: "production",
-  account: "citynode.near",
-  domain: "citynode.app",
+  account: "dev.everything.near",
+  domain: "everything.dev",
   networkId: "mainnet",
   host: {
     name: "host",
-    url: "https://citynode.app",
-    entry: "https://citynode.app/mf-manifest.json",
+    url: "https://everything.dev",
+    entry: "https://everything.dev/mf-manifest.json",
     source: "remote",
   },
   ui: {
@@ -95,8 +95,13 @@ describe("GET /edge/tls-ask status-code contract", () => {
 
   it("answers 2xx for an active binding, case-insensitively, with an empty body", async () => {
     const app = appWithResolvedBindings([binding("nyc.gov"), binding("chicago")]);
-    for (const domain of ["nyc.gov", "NYC.GOV", "chicago.citynode.app", "CHICAGO.CITYNODE.APP"]) {
-      const response = await app.request(`http://citynode.app${TLS_ASK_PATH}?domain=${domain}`);
+    for (const domain of [
+      "nyc.gov",
+      "NYC.GOV",
+      "chicago.everything.dev",
+      "CHICAGO.EVERYTHING.DEV",
+    ]) {
+      const response = await app.request(`http://everything.dev${TLS_ASK_PATH}?domain=${domain}`);
       expect(response.status).toBe(200);
       expect(await response.text()).toBe("");
     }
@@ -104,20 +109,20 @@ describe("GET /edge/tls-ask status-code contract", () => {
 
   it("answers 404 for an unknown hostname", async () => {
     const app = appWithResolvedBindings([binding("nyc.gov")]);
-    const response = await app.request(`http://citynode.app${TLS_ASK_PATH}?domain=stranger.test`);
+    const response = await app.request(`http://everything.dev${TLS_ASK_PATH}?domain=stranger.test`);
     expect(response.status).toBe(404);
     expect(await response.text()).toBe("");
   });
 
   it("answers 404 for a binding that is not active", async () => {
     const app = appWithResolvedBindings([binding("pending.gov", "pending")]);
-    const response = await app.request(`http://citynode.app${TLS_ASK_PATH}?domain=pending.gov`);
+    const response = await app.request(`http://everything.dev${TLS_ASK_PATH}?domain=pending.gov`);
     expect(response.status).toBe(404);
   });
 
   it("answers 400 when the domain query param is missing", async () => {
     const app = appWithResolvedBindings([binding("nyc.gov")]);
-    const response = await app.request(`http://citynode.app${TLS_ASK_PATH}`);
+    const response = await app.request(`http://everything.dev${TLS_ASK_PATH}`);
     expect(response.status).toBe(400);
     expect(await response.text()).toBe("");
   });

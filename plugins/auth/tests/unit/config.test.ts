@@ -476,7 +476,7 @@ describe("normalizeAuthConfig", () => {
 
   it("serves mainnet for a mainnet runtime account", () => {
     const { authConfig } = normalizeAuthConfig(
-      { ...baseVariables, account: "v1.citynode.near" },
+      { ...baseVariables, account: "dev.everything.near" },
       baseSecrets,
     );
     expect(authConfig.network).toBe("mainnet");
@@ -486,9 +486,9 @@ describe("normalizeAuthConfig", () => {
     const { authConfig } = normalizeAuthConfig(
       {
         ...baseVariables,
-        account: "v1.citynode.testnet",
+        account: "dev.everything.testnet",
         siwn: {
-          recipients: { mainnet: "v1.citynode.near", testnet: "v1.citynode.testnet" },
+          recipients: { mainnet: "dev.everything.near", testnet: "dev.everything.testnet" },
           permissions: TEST_PERMISSIONS,
         },
       },

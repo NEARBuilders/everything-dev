@@ -58,7 +58,7 @@ export default createPlugin.withPlugins<PluginsClient>()({
           })
           .optional()
           .describe(
-            "Reconciler (plan 055 ticket 08): converges hosted instances to each namespace's latest published pointer digest via the hosting adapter. Requires the alchemy optional peer for the docker adapter.",
+            "Reconciler: converges hosted instances to each namespace's latest published pointer digest via the hosting adapter. Requires the alchemy optional peer for the docker adapter.",
           ),
         rollback: z
           .object({
@@ -67,7 +67,7 @@ export default createPlugin.withPlugins<PluginsClient>()({
           })
           .optional()
           .describe(
-            "Server-side rollback (fly-hosting ticket 06): the namespace whose snapshots this runtime's console may republish. Absent — the rollback route refuses.",
+            "Server-side rollback (ADR 0035): the namespace whose snapshots this runtime's console may republish. Absent — the rollback route refuses.",
           ),
       })
       .optional(),

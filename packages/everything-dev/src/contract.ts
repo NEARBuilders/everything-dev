@@ -1242,7 +1242,7 @@ export const VerifyRemoteResultSchema = z.object({
   manifest: z.string(),
   manifestOk: z.boolean(),
   manifestReason: z.string().optional(),
-  /** attribution leg (ADR 0046 ticket 05) — present only when the walked
+  /** attribution leg (ADR 0056) — present only when the walked
    * config demands attribution (`publish.verification`) */
   signature: z
     .object({

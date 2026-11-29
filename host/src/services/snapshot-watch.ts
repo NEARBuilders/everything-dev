@@ -119,10 +119,10 @@ export interface WatchTickDeps {
 }
 
 /**
- * One watch tick (atomic-deploys 08): fetch the published pointer; a
+ * One watch tick: fetch the published pointer; a
  * digest change → the adopt transaction (derive → pre-warm → verify →
  * swap — the adopt's own SRI pass covers the entries it adopts). A held
- * adopt (coherence guard, fly-hosting 14) counts as seen — `lastSeen`
+ * adopt counts as seen — `lastSeen`
  * records the digest so the tick does not re-derive a generation the host
  * refuses to serve until restart. An adopt
  * failure logs and leaves `lastSeen` unchanged so the next tick retries.
@@ -352,7 +352,7 @@ function getPinForExtends(
 }
 
 /**
- * The supervised watch fiber (atomic-deploys 08) — replaces the old
+ * The supervised watch fiber — replaces the old
  * setInterval integrity monitor: a scope-owned loop polling the published
  * pointer + verifying the current entries. Production-only (dev has no
  * published pointer; the boot config is the truth there).

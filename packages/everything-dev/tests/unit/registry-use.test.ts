@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import { applyRegistrySections, listComposableSections } from "../../src/services/registry/use";
 
 const remoteConfig = {
-  account: "v1.citynode.near",
-  domain: "citynode.app",
+  account: "dev.everything.near",
+  domain: "everything.dev",
   app: {
     host: { development: "local:host", production: "https://host.example" },
     ui: { development: "local:ui", production: "https://ui.example", integrity: "sha384-abc" },
@@ -17,8 +17,8 @@ const remoteConfig = {
 };
 
 const localConfig = {
-  account: "chicago.v1.citynode.near",
-  domain: "chicago.citynode.app",
+  account: "chicago.dev.everything.near",
+  domain: "chicago.everything.dev",
   app: {
     host: { development: "local:host", production: "https://old-host.example" },
     ui: { development: "local:ui", production: "https://old-ui.example" },

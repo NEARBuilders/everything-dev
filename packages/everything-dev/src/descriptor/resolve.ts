@@ -185,8 +185,7 @@ function applyDeployMap(config: Record<string, unknown>, entry: AppDeployEntry |
 
 /**
  * Flatten one app against the registry: `extends` inherits the base App's
- * composition, the child's entries win (depth-1 — chains are deferred,
- * wayfinder ticket 08). The consumed `extends` key is dropped from the
+ * composition, the child's entries win. The consumed `extends` key is dropped from the
  * output; the deploy map injects pipeline state.
  *
  * `extends` accepts a registry name or an imported App descriptor value —
@@ -237,7 +236,7 @@ function flattenParent(parentRaw: unknown): BosConfigInput {
         ? parentDescriptor.extends
         : (parentDescriptor.extends as { name?: string }).name;
     throw new Error(
-      `extends chains deeper than one level are not supported yet ("${parentDescriptor.name}" extends "${parentName ?? "?"}") — wayfinder ticket 08`,
+      `extends chains deeper than one level are not supported yet ("${parentDescriptor.name}" extends "${parentName ?? "?"}"`,
     );
   }
   return toConfigInput(parentDescriptor);

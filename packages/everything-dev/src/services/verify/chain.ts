@@ -64,7 +64,7 @@ export interface VerifyRemoteResult {
   manifest: string;
   manifestOk: boolean;
   manifestReason?: string;
-  /** attribution leg (ADR 0046 ticket 05) — present only when the walked
+  /** attribution leg (ADR 0056) — present only when the walked
    * config demands attribution (`publish.verification`); a false `ok` is a
    * hard failure for the chain (adopt/smoke/`bos verify`), independent of
    * the integrity legs. */
@@ -170,7 +170,7 @@ async function walkRemotePin(
     remote.legacy = false;
   }
 
-  // Attribution before any integrity check is reported (ADR 0046 ticket 05):
+  // Attribution before any integrity check is reported (ADR 0056):
   // the signature leg is distinct from the SRI legs, and a failure here is a
   // hard chain failure — but the integrity legs still run and report, so a
   // rotated key record shows exactly what stayed sound.

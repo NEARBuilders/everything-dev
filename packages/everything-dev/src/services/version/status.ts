@@ -1,5 +1,5 @@
 /**
- * Deployed-vs-served version delta (atomic-deploys 12): the split-brain
+ * Deployed-vs-served version delta: the split-brain
  * detector — the published pointer's digest vs the pointer digest the host
  * actually serves. A mismatch means the host has not adopted the latest
  * publish (or is pinned to stale bytes), which is exactly what the

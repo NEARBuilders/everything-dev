@@ -565,7 +565,7 @@ describe("prepareRegistryConfigWrite", () => {
 
     const result = service.prepareRegistryConfigWrite({
       accountId: "testing123.sputnik-dao.near",
-      gatewayId: "citynode.app",
+      gatewayId: "everything.dev",
       config: { account: "testing123.sputnik-dao.near" },
     });
 

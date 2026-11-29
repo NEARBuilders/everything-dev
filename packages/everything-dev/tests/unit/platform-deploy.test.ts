@@ -6,14 +6,14 @@ import {
 } from "../../src/services/deploy/platform";
 
 describe("platformUrlDeployEntries (image-native)", () => {
-  const ORIGIN = "https://citynode.app";
-  const BASE = `${ORIGIN}/bundles/v1.citynode.near/citynode.app`;
+  const ORIGIN = "https://everything.dev";
+  const BASE = `${ORIGIN}/bundles/dev.everything.near/everything.dev`;
 
   it("writes production + integrity fields with no integrity value", () => {
     const entries = platformUrlDeployEntries({
       origin: ORIGIN,
-      account: "v1.citynode.near",
-      gateway: "citynode.app",
+      account: "dev.everything.near",
+      gateway: "everything.dev",
       key: "ui",
       kind: "app",
     });
@@ -31,8 +31,8 @@ describe("platformUrlDeployEntries (image-native)", () => {
   it("derives the SSR container URL for the ui remote", () => {
     const entries = platformUrlDeployEntries({
       origin: ORIGIN,
-      account: "v1.citynode.near",
-      gateway: "citynode.app",
+      account: "dev.everything.near",
+      gateway: "everything.dev",
       key: "ui",
       kind: "app",
     });
@@ -46,8 +46,8 @@ describe("platformUrlDeployEntries (image-native)", () => {
   it("maps plugins to the plugins remote without ssr", () => {
     const entries = platformUrlDeployEntries({
       origin: ORIGIN,
-      account: "v1.citynode.near",
-      gateway: "citynode.app",
+      account: "dev.everything.near",
+      gateway: "everything.dev",
       key: "votes",
       kind: "plugin",
     });
@@ -66,8 +66,8 @@ describe("platformUrlDeployEntries (image-native)", () => {
 
   it("stamps the digest: the manifest pointer lands, the direct entry SRI is scrubbed", () => {
     const config = {
-      account: "v1.citynode.near",
-      domain: "citynode.app",
+      account: "dev.everything.near",
+      domain: "everything.dev",
       app: {
         ui: { development: "local:ui", integrity: "sha384-stale-entry-sri" },
       },
@@ -77,8 +77,8 @@ describe("platformUrlDeployEntries (image-native)", () => {
       config,
       platformUrlDeployEntries({
         origin: ORIGIN,
-        account: "v1.citynode.near",
-        gateway: "citynode.app",
+        account: "dev.everything.near",
+        gateway: "everything.dev",
         key: "ui",
         kind: "app",
         digest: { file: "versions/8f3ac1d2feedbeef.json", integrity: "sha384-manifest-sri" },
@@ -102,14 +102,14 @@ describe("platformUrlDeployEntries (image-native)", () => {
 });
 
 describe("pluginUiUrlDeployEntries (folder-form plugin ui)", () => {
-  const ORIGIN = "https://citynode.app";
-  const BASE = `${ORIGIN}/bundles/v1.citynode.near/citynode.app`;
+  const ORIGIN = "https://everything.dev";
+  const BASE = `${ORIGIN}/bundles/dev.everything.near/everything.dev`;
 
   it("writes app.<key>.ui.* fields for an app-remote plugin", () => {
     const entries = pluginUiUrlDeployEntries({
       origin: ORIGIN,
-      account: "v1.citynode.near",
-      gateway: "citynode.app",
+      account: "dev.everything.near",
+      gateway: "everything.dev",
       key: "auth",
       kind: "app",
       integrity: "sha384-web",
@@ -139,8 +139,8 @@ describe("pluginUiUrlDeployEntries (folder-form plugin ui)", () => {
   it("pins plugins.<id>.ui.* fields for a plugins-remote entry", () => {
     const entries = pluginUiUrlDeployEntries({
       origin: ORIGIN,
-      account: "v1.citynode.near",
-      gateway: "citynode.app",
+      account: "dev.everything.near",
+      gateway: "everything.dev",
       key: "votes",
       kind: "plugin",
     });
@@ -153,8 +153,8 @@ describe("pluginUiUrlDeployEntries (folder-form plugin ui)", () => {
 
   it("merges into an existing ui entry without clobbering name/development", () => {
     const config = {
-      account: "v1.citynode.near",
-      domain: "citynode.app",
+      account: "dev.everything.near",
+      domain: "everything.dev",
       app: {
         auth: {
           development: "local:plugins/auth",
@@ -167,8 +167,8 @@ describe("pluginUiUrlDeployEntries (folder-form plugin ui)", () => {
       config,
       pluginUiUrlDeployEntries({
         origin: ORIGIN,
-        account: "v1.citynode.near",
-        gateway: "citynode.app",
+        account: "dev.everything.near",
+        gateway: "everything.dev",
         key: "auth",
         kind: "app",
         integrity: "sha384-web",
@@ -190,8 +190,8 @@ describe("pluginUiUrlDeployEntries (folder-form plugin ui)", () => {
 
   it("stamps the built container name over the authored fallback", () => {
     const config = {
-      account: "v1.citynode.near",
-      domain: "citynode.app",
+      account: "dev.everything.near",
+      domain: "everything.dev",
       app: {
         auth: {
           development: "local:plugins/auth",
@@ -204,8 +204,8 @@ describe("pluginUiUrlDeployEntries (folder-form plugin ui)", () => {
       config,
       pluginUiUrlDeployEntries({
         origin: ORIGIN,
-        account: "v1.citynode.near",
-        gateway: "citynode.app",
+        account: "dev.everything.near",
+        gateway: "everything.dev",
         key: "auth",
         kind: "app",
         name: "_everything_dev_auth_plugin",
@@ -222,11 +222,11 @@ describe("pluginUiUrlDeployEntries (folder-form plugin ui)", () => {
 
   it("carries the version-manifest digest on the ui remote", () => {
     const merged = applyDeployResults(
-      { account: "v1.citynode.near", app: { auth: { ui: { name: "auth-ui" } } } },
+      { account: "dev.everything.near", app: { auth: { ui: { name: "auth-ui" } } } },
       pluginUiUrlDeployEntries({
         origin: ORIGIN,
-        account: "v1.citynode.near",
-        gateway: "citynode.app",
+        account: "dev.everything.near",
+        gateway: "everything.dev",
         key: "auth",
         kind: "app",
         digest: { file: "versions/eee.json", integrity: "sha384-ui-manifest-sri" },

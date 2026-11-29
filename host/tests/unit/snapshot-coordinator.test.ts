@@ -15,8 +15,8 @@ import { adoptPublishedPointer, SnapshotAdoptError } from "../../src/services/sn
 
 const bootConfig = {
   env: "production",
-  account: "v1.citynode.near",
-  domain: "citynode.app",
+  account: "dev.everything.near",
+  domain: "everything.dev",
   networkId: "mainnet",
   ui: {
     name: "ui",
@@ -74,8 +74,8 @@ const fakeCdnFetch = async (input: string | URL | Request): Promise<Response> =>
     : new Response(body, { status: 200 });
 };
 const publishedPointer = {
-  account: "v1.citynode.near",
-  domain: "citynode.app",
+  account: "dev.everything.near",
+  domain: "everything.dev",
   app: {
     ui: {
       development: "local:ui",
@@ -341,7 +341,7 @@ describe("adoptPublishedPointer", () => {
 
     expect(outcome.status).toBe("swapped");
     expect(resolveMergedConfigInputMock).toHaveBeenCalledWith(
-      "bos://v1.citynode.near/citynode.app",
+      "bos://dev.everything.near/everything.dev",
       { env: "production", seedConfig: publishedPointer },
     );
     const builtFrom = buildRuntimeConfigMock.mock.calls[0]![0] as BosConfig;
@@ -410,9 +410,9 @@ describe("adoptPublishedPointer", () => {
       }).pipe(Effect.provide(snapshotLayer)),
     );
     const stored = parseBootSnapshot(
-      await readFile(path.join(dir, "v1.citynode.near", "citynode.app.json"), "utf8"),
+      await readFile(path.join(dir, "dev.everything.near", "everything.dev.json"), "utf8"),
     );
-    expect(stored.runtimeRef).toBe("bos://v1.citynode.near/citynode.app");
+    expect(stored.runtimeRef).toBe("bos://dev.everything.near/everything.dev");
     expect(stored.pointerDigest).toBe(pointerDigest(stored.config));
     expect(snapshotDigestMatches(stored)).toBe(true);
     expect(stored.config.app.ui).toMatchObject({
@@ -430,7 +430,7 @@ describe("adoptPublishedPointer", () => {
     vi.stubEnv("BOS_SNAPSHOT_DIR", dir);
     buildRuntimeConfigMock.mockReturnValue(Effect.succeed(derivedConfig));
     composeUiMock.mockReturnValue(Effect.succeed({ digest: "digest-prewarm" }));
-    const target = path.join(dir, "v1.citynode.near", "citynode.app.json");
+    const target = path.join(dir, "dev.everything.near", "everything.dev.json");
     const outcomes = await Effect.runPromise(
       Effect.gen(function* () {
         const snapshot = yield* RuntimeSnapshot;

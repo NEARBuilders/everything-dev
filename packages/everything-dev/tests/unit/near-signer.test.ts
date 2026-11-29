@@ -129,7 +129,7 @@ describe("resolveSigningKey", () => {
   it("prefers an explicitly provided private key", async () => {
     const resolved = await resolveSigningKey({
       privateKey: VALID_KEY,
-      account: "v1.citynode.near",
+      account: "dev.everything.near",
       network: "mainnet",
     });
 
@@ -137,12 +137,12 @@ describe("resolveSigningKey", () => {
   });
 
   it("falls back to the near-cli credentials file for the account", async () => {
-    const home = withCredentialsHome("mainnet", "v1.citynode.near", VALID_KEY);
+    const home = withCredentialsHome("mainnet", "dev.everything.near", VALID_KEY);
     tempHomes.push(home);
     process.env.HOME = home;
 
     const resolved = await resolveSigningKey({
-      account: "v1.citynode.near",
+      account: "dev.everything.near",
       network: "mainnet",
     });
 
@@ -150,13 +150,13 @@ describe("resolveSigningKey", () => {
   });
 
   it("prefers NEAR_PRIVATE_KEY over the credentials file", async () => {
-    const home = withCredentialsHome("mainnet", "v1.citynode.near", VALID_KEY);
+    const home = withCredentialsHome("mainnet", "dev.everything.near", VALID_KEY);
     tempHomes.push(home);
     process.env.HOME = home;
     process.env.NEAR_PRIVATE_KEY = VALID_KEY;
 
     const resolved = await resolveSigningKey({
-      account: "v1.citynode.near",
+      account: "dev.everything.near",
       network: "mainnet",
     });
 
@@ -169,7 +169,7 @@ describe("resolveSigningKey", () => {
     process.env.HOME = home;
 
     await expect(
-      resolveSigningKey({ account: "v1.citynode.near", network: "mainnet" }),
+      resolveSigningKey({ account: "dev.everything.near", network: "mainnet" }),
     ).rejects.toThrow(/No signing key available/);
   });
 });
@@ -213,7 +213,7 @@ describe("resolveSigningStrategy", () => {
     process.env.NEAR_PRIVATE_KEY = VALID_KEY;
 
     const strategy = await resolveSigningStrategy({
-      account: "v1.citynode.near",
+      account: "dev.everything.near",
       network: "mainnet",
     });
 
@@ -227,7 +227,7 @@ describe("resolveSigningStrategy", () => {
     process.env.HOME = home;
 
     const strategy = await resolveSigningStrategy({
-      account: "v1.citynode.near",
+      account: "dev.everything.near",
       network: "mainnet",
     });
 
@@ -243,7 +243,7 @@ describe("resolveSigningStrategy", () => {
     nearCliInstalled.mockResolvedValue(false);
 
     const promise = resolveSigningStrategy({
-      account: "v1.citynode.near",
+      account: "dev.everything.near",
       network: "mainnet",
     });
 
@@ -292,11 +292,12 @@ describe("submitRegistryWrite", () => {
   });
 
   const txArgs = {
-    account: "v1.citynode.near",
+    account: "dev.everything.near",
     contract: "dev.everything.near",
     method: "__fastdata_kv",
     args: {
-      "apps/v1.citynode.near/citynode.app/bos.config.json": '{"account":"v1.citynode.near"}',
+      "apps/dev.everything.near/everything.dev/bos.config.json":
+        '{"account":"dev.everything.near"}',
     },
     network: "mainnet" as const,
     privateKey: VALID_KEY,
@@ -310,10 +311,10 @@ describe("submitRegistryWrite", () => {
     expect(result).toEqual({ success: true, txHash: "ABCDEF123", signedWith: "env" });
     expect(nearCalls[0]).toEqual({
       network: "mainnet",
-      defaultSignerId: "v1.citynode.near",
+      defaultSignerId: "dev.everything.near",
       privateKey: VALID_KEY,
     });
-    expect(builder.transaction).toHaveBeenCalledWith("v1.citynode.near");
+    expect(builder.transaction).toHaveBeenCalledWith("dev.everything.near");
     expect(builder.functionCall).toHaveBeenCalledWith(
       "dev.everything.near",
       "__fastdata_kv",
@@ -362,7 +363,7 @@ describe("submitRegistryWrite", () => {
     expect(result).toEqual({ success: true, txHash: "KC123", signedWith: "near-cli-keychain" });
     expect(keychainSubmit).toHaveBeenCalledWith(
       expect.objectContaining({
-        account: "v1.citynode.near",
+        account: "dev.everything.near",
         contract: "dev.everything.near",
         method: "__fastdata_kv",
         args: withoutKey.args,
@@ -662,11 +663,12 @@ function notEnoughBalanceError(): Error {
 
 describe("submitRegistryWrite — loud admission rejections", () => {
   const txArgs = {
-    account: "v1.citynode.near",
+    account: "dev.everything.near",
     contract: "dev.everything.near",
     method: "__fastdata_kv",
     args: {
-      "apps/v1.citynode.near/citynode.app/bos.config.json": '{"account":"v1.citynode.near"}',
+      "apps/dev.everything.near/everything.dev/bos.config.json":
+        '{"account":"dev.everything.near"}',
     },
     network: "mainnet" as const,
     privateKey: VALID_KEY,

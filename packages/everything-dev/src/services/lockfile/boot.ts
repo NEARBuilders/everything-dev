@@ -1,5 +1,5 @@
 /**
- * The boot-side lockfile application (ADR 0042 ticket 03): when a runtime
+ * The boot-side lockfile application (ADR 0042): when a runtime
  * boots with a `bos.lock.json` present, the frozen composition is the
  * authority for remote coordinates — frozen descriptors stamp over the
  * resolved config (filling missing pins, overriding drifted ones), and every

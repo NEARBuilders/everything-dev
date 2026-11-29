@@ -144,8 +144,8 @@ async function diffUploadWorkspace(
  * Returns undefined when the dist predates hashed entry names. The manifest's
  * `shared` record rides back for the publish train's truth gate (#546). When
  * `sign` is present (the runtime demands attribution — `publish.verification`),
- * the train's publish identity signs the canonical payload (ADR 0046
- * ticket 05) and the signature rides in the document. */
+ * the train's publish identity signs the canonical payload (ADR 0056),
+ * and the signature rides in the document. */
 async function pinWorkspaceVersionManifest(
   deps: StorageLegDeps,
   input: {
@@ -290,7 +290,7 @@ export interface UploadWorkspaceBundleInput {
   source?: { repoRoot: string; workspaceDir: string };
   gitSha?: string;
   /** the train's publish-identity signer — present when the config demands
-   * manifest attribution (publish.verification, ADR 0046 ticket 05) */
+   * manifest attribution (publish.verification, ADR 0056) */
   sign?: (payload: string) => Promise<ManifestSignature>;
   deps?: StorageLegDeps;
 }
@@ -320,7 +320,7 @@ export type WorkspaceBundleUpload =
       };
     }
   | { kind: "memory" }
-  /** the dist predates hashed entry names — the train aborts (atomic-deploys hard break) */
+  /** the dist predates hashed entry names — the train aborts */
   | { kind: typeof MISSING_MANIFEST }
   | { kind: "error"; message: string };
 

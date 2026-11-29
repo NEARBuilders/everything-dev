@@ -185,7 +185,7 @@ function defaultSecretValue(
     return `http://localhost:${DEFAULT_HOST_PORT}`;
   }
 
-  // Zero-config dev (plan 055 ticket 11): substrate URLs are opt-in — the
+  // Zero-config dev: substrate URLs are opt-in — the
   // example renders them empty so the consumers' persistent pglite boot
   // defaults apply; the operator sets a postgres:// URL for production or
   // shared access.

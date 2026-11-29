@@ -12,8 +12,8 @@ import {
 
 const NAMESPACE: BundleNamespace = {
   bundleDir: join(tmpdir(), "resolver-test"),
-  account: "v1.citynode.near",
-  gateway: "citynode.app",
+  account: "dev.everything.near",
+  gateway: "everything.dev",
 };
 
 const manifestBody = JSON.stringify({ schemaVersion: 1, kind: "every-plugin/manifest" });
@@ -31,7 +31,7 @@ describe("bundleUrlToLocalPath", () => {
 
   it("resolves an own-namespace URL into the staged directory", () => {
     const resolved = bundleUrlToLocalPath(
-      "https://citynode.app/bundles/v1.citynode.near/citynode.app/apps/plugin.manifest.json",
+      "https://everything.dev/bundles/dev.everything.near/everything.dev/apps/plugin.manifest.json",
       NAMESPACE,
     );
     expect(resolved).toBe(
@@ -59,7 +59,7 @@ describe("bundleUrlToLocalPath", () => {
       "file:///etc/passwd",
       "data:text/plain,hi",
       "not a url",
-      "https://citynode.app/bundles/v1.citynode.near/citynode.app/",
+      "https://everything.dev/bundles/dev.everything.near/everything.dev/",
     ]) {
       expect(bundleUrlToLocalPath(url, NAMESPACE)).toBeNull();
     }
@@ -67,8 +67,8 @@ describe("bundleUrlToLocalPath", () => {
 
   it("contains traversal inside the own namespace and rejects escapes", () => {
     for (const url of [
-      "https://citynode.app/bundles/v1.citynode.near/citynode.app/apps/../apps/plugin.manifest.json",
-      "https://citynode.app/bundles/v1.citynode.near/citynode.app/apps/%2e%2e/apps/plugin.manifest.json",
+      "https://everything.dev/bundles/dev.everything.near/everything.dev/apps/../apps/plugin.manifest.json",
+      "https://everything.dev/bundles/dev.everything.near/everything.dev/apps/%2e%2e/apps/plugin.manifest.json",
     ]) {
       const resolved = bundleUrlToLocalPath(url, NAMESPACE);
       expect(
@@ -76,9 +76,9 @@ describe("bundleUrlToLocalPath", () => {
       ).toBe(true);
     }
     for (const url of [
-      "https://citynode.app/bundles/v1.citynode.near/citynode.app/%2e%2e/%2e%2e/%2e%2e/etc/passwd",
-      "https://citynode.app/bundles/v1.citynode.near/citynode.app/..%2f..%2fetc%2fpasswd",
-      "https://citynode.app/bundles/v1.citynode.near/citynode.app/../other.namespace/apps/plugin.manifest.json",
+      "https://everything.dev/bundles/dev.everything.near/everything.dev/%2e%2e/%2e%2e/%2e%2e/etc/passwd",
+      "https://everything.dev/bundles/dev.everything.near/everything.dev/..%2f..%2fetc%2fpasswd",
+      "https://everything.dev/bundles/dev.everything.near/everything.dev/../other.namespace/apps/plugin.manifest.json",
     ]) {
       expect(bundleUrlToLocalPath(url, NAMESPACE)).toBeNull();
     }
@@ -87,7 +87,7 @@ describe("bundleUrlToLocalPath", () => {
   it("rejects a prefix collision with a longer account name", () => {
     expect(
       bundleUrlToLocalPath(
-        "https://citynode.app/bundles/v1.citynode.near.evil/citynode.app/apps/plugin.manifest.json",
+        "https://everything.dev/bundles/dev.everything.near.evil/everything.dev/apps/plugin.manifest.json",
         NAMESPACE,
       ),
     ).toBeNull();
@@ -104,7 +104,7 @@ describe("BundleResolver global fetch adapter", () => {
     const handle = installGlobalBundleFetch({ namespace: NAMESPACE });
     try {
       const res = await fetch(
-        "https://citynode.app/bundles/v1.citynode.near/citynode.app/apps/plugin.manifest.json",
+        "https://everything.dev/bundles/dev.everything.near/everything.dev/apps/plugin.manifest.json",
       );
       expect(res.status).toBe(200);
       expect(res.headers.get("content-type")).toBe("application/json");
@@ -121,7 +121,7 @@ describe("BundleResolver global fetch adapter", () => {
     const handle = installGlobalBundleFetch({ namespace: NAMESPACE });
     try {
       const res = await fetch(
-        "https://citynode.app/bundles/v1.citynode.near/citynode.app/apps/missing.js",
+        "https://everything.dev/bundles/dev.everything.near/everything.dev/apps/missing.js",
       );
       expect(res).toBe(fallthrough);
     } finally {
@@ -136,7 +136,8 @@ describe("BundleResolver global fetch adapter", () => {
     globalThis.fetch = async () => fallthrough;
     const handle = installGlobalBundleFetch({ namespace: NAMESPACE, cacheDir });
     try {
-      const missing = "https://citynode.app/bundles/v1.citynode.near/citynode.app/apps/missing.js";
+      const missing =
+        "https://everything.dev/bundles/dev.everything.near/everything.dev/apps/missing.js";
       expect(await fetch(missing)).toBe(fallthrough);
       expect(await fetch(missing)).toBe(fallthrough);
       expect(existsSync(join(cacheDir, NAMESPACE.account, NAMESPACE.gateway, "apps"))).toBe(false);
@@ -390,7 +391,7 @@ describe("installBundleFetchFromEnv", () => {
       const handle = installBundleFetchFromEnv({ configPath: null });
       try {
         const res = await fetch(
-          "https://citynode.app/bundles/v1.citynode.near/citynode.app/apps/plugin.manifest.json",
+          "https://everything.dev/bundles/dev.everything.near/everything.dev/apps/plugin.manifest.json",
         );
         expect(res.status).toBe(200);
       } finally {
@@ -512,7 +513,7 @@ describe("installBundleFetchFromEnv", () => {
       const handle = installBundleFetchFromEnv({ configPath: null });
       try {
         const res = await fetch(
-          "https://citynode.app/bundles/v1.citynode.near/citynode.app/apps/plugin.manifest.json",
+          "https://everything.dev/bundles/dev.everything.near/everything.dev/apps/plugin.manifest.json",
         );
         expect(res.status).toBe(200);
         expect(await res.json()).toEqual(JSON.parse(manifestBody));
