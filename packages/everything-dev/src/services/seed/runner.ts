@@ -19,9 +19,9 @@ import { type PidEntry, pruneDead, readRegistry } from "../processes/registry";
  *
  * Ordering is forced by the database topology. In dev every workspace DB is a
  * PGlite data dir held open by its service process for the process's lifetime
- * (ADR 0044) — cross-process opens block on the file lock — so nothing here
- * may run while services are up. The phase therefore runs pre-spawn, which
- * also means it must ensure the schema itself: a fresh checkout has no tables
+ * (ADR 0044); PGlite takes no cross-process lock, so a concurrent open would
+ * corrupt the dir — nothing here may run while services are up. The phase
+ * therefore runs pre-spawn, which must also ensure the schema itself: a fresh
  * until the services' in-process migrate-on-boot fires, and this phase runs
  * before it. `loadMigrations` + `runMigrations` replay each local workspace's
  * migrations against the same per-workspace journal the services use (ADR
@@ -508,7 +508,7 @@ async function runSeedStep(
 
 /**
  * A dev stack holds its PGlite data dirs open for its services' lifetime — a
- * cross-process seed run would queue on the file lock indefinitely (ADR 0044).
+ * cross-process seed run would corrupt them (no cross-process lock; ADR 0044).
  * Fail fast when the shared pid registry shows a live session for this
  * project. Postgres workspaces are unaffected; an unreadable registry degrades
  * to best-effort (proceed).
@@ -526,8 +526,8 @@ export function guardAgainstLiveStack(configDir: string, workspaces: SeedWorkspa
   if (held) {
     throw new SeedPhaseError(
       "a dev stack for this project appears to be running (`bos ps`) — its services hold this " +
-        "project's PGlite data dirs open and a seed run would block on the file lock. Stop it " +
-        "first (`bos kill`), then re-run.",
+        "project's PGlite data dirs open and a seed run would corrupt them (PGlite has " +
+        "no cross-process lock). Stop it first (`bos kill`), then re-run.",
       "guard",
     );
   }
