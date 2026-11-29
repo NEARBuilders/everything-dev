@@ -77,11 +77,28 @@ const removeContainers = (names) => {
   }
 };
 
+const dumpContainerDiagnostics = (name) => {
+  spawnSync("docker", ["logs", "--tail", "500", name], { stdio: "inherit" });
+  spawnSync("docker", ["cp", `${name}:/app/.bos/logs`, path.join(root, ".bos", "logs")], {
+    stdio: "ignore",
+  });
+};
+
 const probeHealth = async (deadlineMs) => {
   const deadline = Date.now() + deadlineMs;
   while (Date.now() < deadline) {
     const res = await fetch(`${regressionEnv.baseUrl}/health`).catch(() => null);
     if (res?.ok) return true;
+    await new Promise((resolve) => setTimeout(resolve, 750));
+  }
+  return false;
+};
+
+const probeAuthSurface = async (deadlineMs) => {
+  const deadline = Date.now() + deadlineMs;
+  while (Date.now() < deadline) {
+    const res = await fetch(`${regressionEnv.baseUrl}/api/auth/get-session`).catch(() => null);
+    if (res && res.status < 500 && res.status !== 404) return true;
     await new Promise((resolve) => setTimeout(resolve, 750));
   }
   return false;
@@ -232,9 +249,17 @@ const ensure = async () => {
     console.error(
       `[regression-stack:${variant}] stack never became healthy at ${regressionEnv.baseUrl}/health — pulling container logs`,
     );
-    spawnSync("docker", ["cp", `${name}:/app/.bos/logs`, path.join(root, ".bos", "logs")], {
-      stdio: "inherit",
-    });
+    dumpContainerDiagnostics(name);
+    removeContainers([name]);
+    process.exit(1);
+  }
+
+  const authReady = await probeAuthSurface(60_000);
+  if (!authReady) {
+    console.error(
+      `[regression-stack:${variant}] the auth surface never answered at ${regressionEnv.baseUrl}/api/auth/get-session — seeding would 500 against a half-initialized plugin`,
+    );
+    dumpContainerDiagnostics(name);
     removeContainers([name]);
     process.exit(1);
   }
@@ -273,7 +298,7 @@ const watch = async () => {
     });
   };
   const teardownOnSignal = () => {
-    dumpContainerDiagnostics();
+    dumpContainerDiagnostics(name);
     spawnSync("docker", ["rm", "-f", name], { stdio: "ignore" });
     tail.kill("SIGKILL");
     process.exit(0);
@@ -281,7 +306,7 @@ const watch = async () => {
   process.on("SIGTERM", teardownOnSignal);
   process.on("SIGINT", teardownOnSignal);
   tail.on("exit", () => {
-    dumpContainerDiagnostics();
+    dumpContainerDiagnostics(name);
     process.exit(1);
   });
 };
