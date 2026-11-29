@@ -3,7 +3,7 @@
 Date: 2026-09-21
 Status: Accepted
 
-Depends on: ADR 0007 (runtime composition SSR model). Builds on: [beta-v2 prototype](../plans/prototypes/beta-v2/) (grafting — superseded by this ADR), [beta-v2-override prototype](../plans/prototypes/beta-v2-override/) (config-swap composition — retained), plan 023 (typed mount contract — demoted to build-time validation), [plan 033](../plans/done/033-manifest-compose-prototype.md) (prototype gate), [plan 034](../plans/done/034-manifest-composition-rework.md) (the rework).
+Depends on: ADR 0007 (runtime composition SSR model). Builds on: the beta-v2 prototype (grafting — superseded by this ADR), the beta-v2-override prototype (config-swap composition — retained), plan 023 (typed mount contract — demoted to build-time validation), the manifest-compose prototype (prototype gate) and the rework plan. The prototypes and plan files were retired on 2026-11-28; this record and its appendix hold what they established.
 
 ## Context
 
@@ -56,3 +56,31 @@ Investigation (2026-09) found the framework itself converging on the same substr
 ## Amendment (2026-11): mount guards are beforeLoads, not gate kinds
 
 The registry no longer declares gate kinds (`none`/`session`/`admin`/`organization`/`team`) — each mount carries shape metadata only (`guarded`, `implemented`). Guard implementations are ordinary `beforeLoad`s supplied by the composing framework via `ConstructInput.guards`, keyed by mount id; the engine composes guard-then-declared and fails construction loudly when a `guarded` mount has no guard. The engine becomes fully auth-agnostic (no `/login`, no user/role knowledge); session semantics — tri-state query-cache reads (#527/#689), banned handling, login redirects — live in the framework glue and ride the same guards apps author in their own route files. `HostContext`/`GateUser` are deleted; the engine↔glue contract is TanStack's own `beforeLoad` shape. `MOUNT_REGISTRY_VERSION` bumps to 6; compose digests invalidate once (as the bump exists to do).
+
+## Appendix (2026-11-28): node-SSR integration notes
+
+Carried from the rework plan that shipped this record, so its diagnostics survive
+the plan's retirement. Recorded in 2026-09 — check a row against the current host
+build before relying on it.
+
+| Signature | Cause | Fix |
+|---|---|---|
+| `Unexpected keyword 'export'` loading a node entry | the container emitted ESM — the node recipe was not activated | `pluginModuleFederation(opts, { target: "node", environment: "node" })`, `filename: "remoteEntry.server.js"` |
+| `Invalid hook call` / `ReactSharedInternals…useContext of null` | two Reacts — the remote bundled a private copy | SSR remote shared must not be `eager`; the host provides react, react-dom and the TanStack packages as singleton shares |
+| `factory is not a function … instance of Module` | the share scope provides in module-direct format | the webpack protocol wants the factory thunk: `get: async () => () => import("react")` |
+| `RUNTIME-012 … shared.import: false without the host providing` | the host share scope is empty at container init | use the global `loadRemote`/`registerRemotes`; the host's shared config must not be split into async lib chunks |
+| `loadShareSync failed … eager:true` | the host entry imports shared deps synchronously | the entry file is `import("./app")` only |
+| `router.stores` null / context mismatch | the container used its own bundled router fallback | remote shared entries carry `import: false` |
+| `__webpack_modules__[moduleId] is not a function` | a remote's MF `name` collides with its base's | every remote gets its own unique MF name |
+| `module is not defined in ES module scope` | ESM-flavored server output | plain `tools.rspack` with `target: "async-node"` and `library: { type: "commonjs-module" }`; no rsbuild environments block |
+
+Always: `initializeSharing("default")` returns an array of promises (`Promise.all`);
+initialize before each load; `loadRemote(expose, { from: "build" })`; unwrap
+`.default`. The old "one instance per process" invariant is superseded by ADR 0049.
+
+Generator findings from the prototype, now part of the construction contract: a
+mount is constructed only when a plugin declares it (a childless pathless mount
+otherwise competes with the index route); a `_mount/` directory without its layout
+file is an error; pathed routes cannot take a custom id — namespacing applies to
+pathless layouts only. Remote containers resolve chunks from the remote's origin
+(`publicPath: "auto"`), or the composing page's origin answers 404 (`ChunkLoadError`).

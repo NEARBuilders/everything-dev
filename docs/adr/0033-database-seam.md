@@ -5,7 +5,7 @@ Status: Accepted
 
 Depends on: ADR 0019 (migration serialization advisory lock), ADR 0031 (package shape), ADR 0032 (framework-owned files inventory).
 
-Implements the remaining work of [docs/plans/v1-current/every-plugin-db-auth-absorption.md](../plans/v1-current/every-plugin-db-auth-absorption.md) (D1 pluginId-as-value, D3 `databaseLayer` factory, D4 sync-ownership exit).
+Implements the remaining work of the DB/auth absorption design (a plan retired on 2026-11-28; D1 pluginId-as-value, D3 `databaseLayer` factory, D4 sync-ownership exit).
 
 ## Context
 
@@ -56,3 +56,15 @@ The service shape everywhere is the raw drizzle `PgDatabase` — every service l
 - The migrate-on-boot ordering bug class (the 25P02 savepoint issue the per-workspace copies carried) can no longer be re-authored per workspace — the ordering lives once in the factory.
 - The characterization suite over the deleted workspace copies runs against the shared runner directly; new `databaseLayer` tests pin namespace topologies, migration-on-build idempotence, the error channel, and finalizer teardown (pglite-backed).
 - The service shape stays the raw drizzle `PgDatabase` — deliberate: zero churn in every service layer; the deeper query-interface redesign is beta-v2 territory when `@effect/sql` v4 exists.
+
+## Appendix (2026-11-28): why the drivers are never bundled
+
+`pg` and `@electric-sql/pglite` stay dynamic `import()`s inside the shared driver and
+sit in `everything-dev`'s `neverBundle` list (`packages/everything-dev/tsdown.config.ts`).
+tsdown's unbundle mode rewrites dynamic imports of vendored dependencies into relative
+paths under `dist/node_modules/…`, which breaks two consumers: rspack's
+`externals: ["pg", "@electric-sql/pglite"]` matches bare requests only, so pglite's
+`pglite.wasm`, `pglite.data` and `initdb.wasm` binaries were dragged into MF dev
+bundles; and node's ESM resolution from `dist/db/*.mjs` prefers the vendored
+`drizzle-orm` copy, whose layout breaks ESM in the host process. Recorded in the
+migration-consolidation plan and carried here when that plan was retired.

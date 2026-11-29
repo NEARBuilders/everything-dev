@@ -7,13 +7,15 @@
 
 ## Status
 
+> Re-base note (2026-11-28): `packages/everything-dev/src/services/dev/orchestrator.ts` (named in the drift check, the Scope list and Step 3) is gone — spawn, terminate and readiness live in `services/boot/` (ADR 0048) — re-verify the premise before executing.
+
 - **Priority**: P1
 - **Effort**: L
 - **Risk**: HIGH (Effect layer teardown of scoped DB resources; MF runtime cache manipulation)
 - **Depends on**: 059 (timing instrumentation proves the win and measures it)
 - **Category**: dx / perf
 - **Planned at**: commit `1e435601`, 2026-10-28
-- **Re-based** (2026-11-28, verified at `01454f9f`): mostly overtaken. The redesign's premise — evict memoized entries so the next load re-executes — was replaced by generation-scoped composition (ADR 0049, #938): a rebuilt container is a new entry, `CompositionRuntime.ensureRemotes` retires the generation, and dev adopts rebuilt plugin generations without a restart (#968). `purgeRemoteEntryCache`, `services/dev-reload.ts` and `federation.server.ts` no longer exist. The open remainder is the host-mediated surface — `AGENTS.md:439`: "the api child replaces on rebuild; host-mediated `/api/*` serving still needs a restart (ADR 0051)". Re-scope the plan to that.
+- **Re-based** (2026-11-28, verified at `01454f9f`): mostly overtaken. The redesign's premise — evict memoized entries so the next load re-executes — was replaced by generation-scoped composition (ADR 0049, #938): a rebuilt container is a new entry, `CompositionRuntime.ensureRemotes` retires the generation, and dev adopts rebuilt plugin generations without a restart (#968). `services/dev-reload.ts` and `federation.server.ts` no longer exist; `purgeRemoteEntryCache` still does (`packages/every-plugin/src/remote-entry.ts:33`) with two callers — the retry loop's failure path (`remote-entry.ts:132`) and `unregisterRemote`, the dev reload's purge step (`runtime/services/module-federation.service.ts:221`). The open remainder is the host-mediated surface — `AGENTS.md:439`: "the api child replaces on rebuild; host-mediated `/api/*` serving still needs a restart (ADR 0051)". Re-scope the plan to that.
 - **Issue**: https://github.com/NEARBuilders/everything-dev/issues/641
 
 ## Why this matters
@@ -65,7 +67,7 @@ if (config.env !== "production") {
 | Framework tests | `pnpm run test:framework` | all pass |
 | Host tests | `pnpm --filter host test` | all pass |
 | Dev boot (baseline) | `pnpm run dev` | stack up; timings printed (per plan 059) |
-| Regression | `pnpm run test:regression:dev:ssr` (after `pnpm run test:db:up`) | green |
+| Regression | `pnpm run test:regression:dev:ssr` (suites load `.env.test` — in-memory PGlite, no test DBs to start) | green |
 
 ## Scope
 
@@ -165,4 +167,4 @@ Stop and report back (do not improvise) if:
 - `purgeRemoteEntryCache` gains its first non-failure caller — update its doc comment ("only call from failure paths") to "failure paths and the dev reload watch".
 - If plan 062 (single-runtime dev) lands, this watch's slot discovery must follow whatever serves the dists then; keep the watch keyed on slot entry URLs, not process topology.
 - Reviewer scrutiny: (1) the scope-release path (pool leaks); (2) that production gating is structural (watch never constructed), not a runtime check inside the tick; (3) the `as any` count in the new file — the audit flagged MF-internals `as any` clusters as silent-degradation risks (federation/service.ts has 14); keep the new file's casts centralized with a loud warning when the expected globals/hooks are absent.
-- Deferred: reloading the dev serve's own router (redundant with the host watch); SSR module-cache dev bypass (PERF-07 from the 2026-10 audit — related but separate: `host/src/services/federation.server.ts:28` 5-minute expose TTL; file as follow-up if dev SSR staleness bites).
+- Deferred: reloading the dev serve's own router (redundant with the host watch); SSR module-cache dev bypass (PERF-07 from the 2026-10 audit — related but separate: `host/src/services/federation/loader.ts:18` 5-minute expose TTL; file as follow-up if dev SSR staleness bites).

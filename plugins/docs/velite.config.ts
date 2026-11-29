@@ -79,12 +79,7 @@ export default defineConfig({
   collections: {
     docs: defineCollection({
       name: "Doc",
-      pattern: [
-        "docs/**/*.md",
-        "GLOSSARY.md",
-        "plugins/*/docs/**/*.md",
-        "!docs/plans/prototypes/**",
-      ],
+      pattern: ["docs/**/*.md", "GLOSSARY.md", "plugins/*/docs/**/*.md", "!docs/plans/**"],
       schema: s.object({
         file: s.custom<string>().transform(repoPath),
         source: s.custom<string>().transform(() => {

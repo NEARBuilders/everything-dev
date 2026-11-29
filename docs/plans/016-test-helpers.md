@@ -11,10 +11,12 @@
 
 ## Status
 
+> Re-base note (2026-11-28): `packages/every-plugin/src/testing/` and its `./testing` subpath export — the surface this plan extends — are gone (no `testing` directory under `packages/every-plugin/src/`, no `./testing` key in that package's `exports`; `buildScoped`/`buildScopedContext` live in `packages/every-plugin/src/effect-helpers.ts`) — re-verify the premise before executing.
+
 - **Priority**: P2
 - **Effort**: S-M
 - **Risk**: LOW
-- **Depends on**: done/001-buildscoped-helper.md (the `buildScoped` helper the new `runWithLayer` builds on)
+- **Depends on**: the landed buildScoped helper (`packages/every-plugin/src/effect-helpers.ts`, see `docs/agents/effect-patterns.md`; the former done/001) — the `buildScopedContext` the new `runWithLayer` builds on
 - **Category**: tests / dx
 - **Planned at**: commit `c9ca44e1`, 2026-09-15
 
@@ -49,12 +51,12 @@ const leftError = Cause.squash(result.cause) as InstanceType<typeof FederationEr
 
 | Purpose | Command | Expected on success |
 |---|---|---|
-| Typecheck (all) | `bun typecheck` | exit 0 |
-| Lint | `bun lint` | exit 0 |
-| every-plugin unit / dist | `cd packages/every-plugin && bun run test:unit` / `bun run build` | 67+ / success |
-| api tests | `cd api && bun run test tests/unit/` | 66 pass |
-| _template tests | `cd plugins/_template && bun run test` | 22 pass |
-| Host tests | `bun run --cwd host test` | 150 pass + 2 known deploy-gated |
+| Typecheck (all) | `pnpm run typecheck` | exit 0 |
+| Lint | `pnpm run lint` | exit 0 |
+| every-plugin unit / dist | `cd packages/every-plugin && pnpm run test:unit` / `pnpm run build` | 67+ / success |
+| api tests | `cd api && pnpm run test tests/unit/` | 66 pass |
+| _template tests | `cd plugins/_template && pnpm run test` | 22 pass |
+| Host tests | `pnpm --filter host test` | 150 pass + 2 known deploy-gated |
 
 ## Scope
 
@@ -94,31 +96,31 @@ export async function runWithLayer<A, E, R>(layer: Layer.Layer<R, E>, fn: (servi
 }
 ```
 
-`runWithLayer` builds on plan 001's `buildScopedContext` (or, if 001 hasn't landed, on `Layer.buildWithScope` directly — accept either, note which). Keep `expectEffectFailure`'s return as the squashed value; callers cast to their expected error class (as today).
+`runWithLayer` builds on the landed `buildScopedContext` (`packages/every-plugin/src/effect-helpers.ts`, from the former plan 001). Keep `expectEffectFailure`'s return as the squashed value; callers cast to their expected error class (as today).
 
-**Verify**: `cd packages/every-plugin && bunx tsc --noEmit -p tsconfig.json` → exit 0; unit tests still pass.
+**Verify**: `cd packages/every-plugin && pnpm run typecheck` → exit 0; unit tests still pass.
 
 ### Step 2: Unit-test the helpers themselves
 
 Two small cases in `packages/every-plugin/tests/unit/` (model after existing unit test style): `expectEffectFailure` on a failing effect returns the squashed error and THROWS on a succeeding one; `runWithLayer` runs fn with the built service and releases the layer afterward (acquire/release spy).
 
-**Verify**: `cd packages/every-plugin && bun run test:unit` → new cases pass.
+**Verify**: `cd packages/every-plugin && pnpm run test:unit` → new cases pass.
 
 ### Step 3: Fix the template port + adopt the shared server helper
 
 In `plugins/_template/tests/setup.ts:36`, replace the random 3000-range port with port `0` (copy the binding pattern from `api/tests/setup.ts:62-75`). If the two setup files differ only trivially beyond the port, extract the shared `startPluginTestServer()` into `every-plugin/testing` and adopt it in BOTH setups; if they differ more (context stubs, plugin bootstrap), fix ONLY the port and leave the harnesses separate — report which you did.
 
-**Verify**: `cd plugins/_template && bun run test` → 22 pass; `grep -n "3000 + " plugins/_template/tests/setup.ts` → no match.
+**Verify**: `cd plugins/_template && pnpm run test` → 22 pass; `grep -n "3000 + " plugins/_template/tests/setup.ts` → no match.
 
 ### Step 4: Collapse the copied run/squash blocks
 
 Replace the four copy-pasted `runService`/`squashServiceError` blocks with imports from `every-plugin/testing` (local one-line wrappers naming the workspace's service type are fine if the copies had workspace-specific typing). In the two host SSR test files, replace the six+ exit/squash sequences with `expectEffectFailure(effect) as ...` (keep the `InstanceType<typeof FederationError>` casts at the call sites).
 
-**Verify**: `cd api && bun run test tests/unit/` → 66 pass; `cd plugins/_template && bun run test` → 22 pass; `bun run --cwd host test` → 150 pass + 2 known.
+**Verify**: `cd api && pnpm run test tests/unit/` → 66 pass; `cd plugins/_template && pnpm run test` → 22 pass; `pnpm --filter host test` → 150 pass + 2 known.
 
 ### Step 5: Full gates + dist
 
-`cd packages/every-plugin && bun run build` (the `./testing` subpath is consumed from dist in plugin contexts), then `bun typecheck && bun lint`.
+`cd packages/every-plugin && pnpm run build` (the `./testing` subpath is consumed from dist in plugin contexts), then `pnpm run typecheck && pnpm run lint`.
 
 **Verify**: all green per the commands table.
 
@@ -132,7 +134,7 @@ Replace the four copy-pasted `runService`/`squashServiceError` blocks with impor
 - [ ] `grep -rn "runService\b" api/tests plugins/_template/tests | wc -l` → 0 (or only thin one-line wrappers)
 - [ ] `grep -n "Effect.runPromiseExit" host/tests/integration/ssr-federation-error.test.ts host/tests/integration/ssr-fallback.test.ts | wc -l` → 0 (all via `expectEffectFailure`)
 - [ ] `grep -n "3000 + " plugins/_template/tests/setup.ts` → no match
-- [ ] `bun typecheck`, `bun lint`, every-plugin (67+), api (66), _template (22), host (150+2 known) all pass
+- [ ] `pnpm run typecheck`, `pnpm run lint`, every-plugin (67+), api (66), _template (22), host (150+2 known) all pass
 - [ ] Changeset added (every-plugin minor — new testing exports)
 - [ ] `docs/plans/README.md` status row updated
 

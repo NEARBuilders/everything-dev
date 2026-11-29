@@ -7,6 +7,8 @@
 
 ## Status
 
+> Re-base note (2026-11-28): `packages/everything-dev/src/services/dev/orchestrator.ts` and `PLUGIN_READY_PATTERNS` (named in the drift check, "Current state", Step 3 and the Migration bullet) are gone — the Supervisor in `services/boot/` (ADR 0048) owns readiness, and `services/dev/service-descriptor.ts` keeps `readinessPath` descriptors only — re-verify the premise before executing.
+
 - **Priority**: P2
 - **Effort**: M (design) — the follow-up implementation plan it produces is L
 - **Risk**: LOW (design only)
@@ -25,7 +27,7 @@ Today `bos dev` boots ~28 node processes: 1 orchestrator, 1 host, 8 dev serves (
 - **The dev serve's HTTP surface** — `packages/every-plugin/src/dev/serve.ts` + `dev/host.ts` (~650 LOC total): CORS/health/RPC(`/api/rpc`)/OpenAPI/static file serving + plugin-UI static serving (rsbuild dev server for ui remotes). Sibling plugin loading for `pluginsClient` composition in the serve (`serve.ts:239-262`).
 - **What the host actually consumes from dev serves** — the host MF-loads each plugin's `remoteEntry.js` over HTTP from the dev serve (`host/src/services/plugins.ts:456`; dev slots resolve to `<dev-serve-base>/remoteEntry.js` per `packages/everything-dev/src/ui/slot.ts`), and proxies `/api/rpc/...` to itself (in-process composed routers), not to the serves.
 - **Spawn chain** — descriptors spawn `pnpm run dev` per service (`services/dev/service-descriptor.ts:88-128,240-261`); `packages/every-plugin/bin/every-plugin.mjs:16-27` re-executes itself via `spawnSync(node --import tsx ...)` leaving an idle wrapper parent; readiness via HTTP probe + stdout patterns (`orchestrator.ts:95-111`), `PLUGIN_READY_PATTERNS` includes `/listening/i` (`service-descriptor.ts:79`).
-- **Existing plans this builds on** — 059 (timings), 060 (host watch + `evictPlugin`/`purgeRemoteEntryCache` seam), and the audit's D5/D6 findings (double init; process count). Plan 017's `everything-dev/db` runtime is shared by both copies today — irrelevant once one copy remains.
+- **Existing plans this builds on** — 059 (timings), 060 (host watch + `evictPlugin`/`purgeRemoteEntryCache` seam), and the audit's D5/D6 findings (double init; process count). The `everything-dev/db` runtime (ADR 0033's landed seam, the former plan 017) is shared by both copies today — irrelevant once one copy remains.
 - **ADR context** — ADR 0012 (ports as scoped resources; per-plugin ports exist and are pinned per explicit flags), ADR 0004 (dev serve entry resolution). The design must state which port contract survives.
 
 ## Commands you will need
@@ -39,12 +41,12 @@ Today `bos dev` boots ~28 node processes: 1 orchestrator, 1 host, 8 dev serves (
 ## Scope
 
 **In scope** (the only files you should create/modify):
-- `docs/plans/v1-current/single-runtime-dev-design.md` (create — the design doc deliverable)
+- `docs/plans/single-runtime-dev-design.md` (create — the design doc deliverable)
 - `docs/plans/README.md` (status row)
 
 **Out of scope**:
 - Any production code change (implementation follows in a successor plan after the design is ratified).
-- `docs/plans/prototypes/` — if the design needs a runnable probe, scope it in the doc; prototypes are TS5-pinned and exempt from repo TS rules (per AGENTS.md).
+- `docs/plans/prototypes/` — if the design needs a runnable probe, scope it in the doc; prototype trees are TypeScript-5-pinned, outside the root workspace, and exempt from the repo's TS rules (see the README).
 
 ## Git workflow
 
@@ -74,7 +76,7 @@ Grep for consumers of each (e.g. `bos ps` display, regression harness `tests/reg
 
 ### Step 3: design the target shape and write the decision doc
 
-Write `docs/plans/v1-current/single-runtime-dev-design.md` with these sections (match the tone of existing v1-current docs):
+Write `docs/plans/single-runtime-dev-design.md` with these sections:
 
 - **Target**: dev serves become thin static+health shells (serve dists + readiness only; no plugin runtime, no DB, no initialize) OR disappear entirely with the host serving dists itself — pick one, with the tradeoff stated (shells preserve the port contract and ADR 0012 pinning; host-serving removes ~8 more processes but couples dist serving to host lifecycle).
 - **Process budget**: enumerate the after-fleet (orchestrator + host + N shells + 7 watchers + 3 rsbuild dev) and the target count.
@@ -90,7 +92,7 @@ Write `docs/plans/v1-current/single-runtime-dev-design.md` with these sections (
 
 ### Step 4: ratify and index
 
-Present the design to the operator (the dispatching reviewer). With ratification: add the successor implementation plan skeleton (`docs/plans/067-single-runtime-dev-implementation.md` — title, scope, phases, acceptance bar; full steps come after ratification) and update this plan's status row.
+Present the design to the operator (the dispatching reviewer). With ratification: add the successor implementation plan skeleton under the next free plan number in `docs/plans/README.md` (title, scope, phases, acceptance bar; full steps come after ratification) and update this plan's status row.
 
 **Verify**: `docs/plans/README.md` has the 062 row updated and (if ratified) the successor row added.
 
@@ -102,7 +104,7 @@ Present the design to the operator (the dispatching reviewer). With ratification
 
 - [ ] Baseline numbers recorded (boot, phases, per-service ready, process count, RSS)
 - [ ] Consumer/fate table complete — no "deleted" row without a named replacement
-- [ ] `docs/plans/v1-current/single-runtime-dev-design.md` written with all sections
+- [ ] `docs/plans/single-runtime-dev-design.md` written with all sections
 - [ ] Operator ratification recorded in the doc (decision + date), or open questions escalated
 - [ ] `docs/plans/README.md` status row updated
 

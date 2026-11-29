@@ -22,8 +22,8 @@ The platform's version-skew machinery (ADR 0037 share-scope negotiation, `Shared
 
 ## Current state (inputs the prototype uses)
 
-- Prototypes live in `docs/plans/prototypes/` — see `docs/plans/prototypes/manifest-compose/` (the live reference prototype for ADR 0007/0008) for the directory/README conventions. New prototype: `docs/plans/prototypes/import-map-plane/`.
-- Pinned versions to use (from `pnpm-workspace.yaml`): `react: 19.2.9`, `react-dom: 19.2.9`. For the prototype, load React from `esm.sh` (e.g. `https://esm.sh/react@19.2.9`, `https://esm.sh/react-dom@19.2.9/client`) OR from locally-built ESM — pick whichever makes singleton identity provable; esm.sh is fine for a spike.
+- Prototypes live in `docs/plans/prototypes/` — conventions: one workspace per bundle under the prototype dir, each with its own `package.json`/`tsconfig.json`, TypeScript 5 pinned locally, not part of the root workspace. New prototype: `docs/plans/prototypes/import-map-plane/`.
+- Pinned versions to use (from `pnpm-workspace.yaml`): `react: 19.3.1`, `react-dom: 19.3.1`. For the prototype, load React from `esm.sh` (e.g. `https://esm.sh/react@19.3.1`, `https://esm.sh/react-dom@19.3.1/client`) OR from locally-built ESM — pick whichever makes singleton identity provable; esm.sh is fine for a spike.
 - The runtime map (`ui/src/lib/runtime-map.gen.ts` / `.bos/generated/runtime-map.json`) describes ui sources per slot — the production analog of "which remotes compose". The prototype should mirror its *shape* (two remotes + core), not consume the generator.
 - MF stays untouched: do not modify `packages/every-plugin`, `host/`, or the ui workspace.
 
@@ -98,7 +98,7 @@ Sections: what was proven (singleton by construction, one React fetch, map-as-da
 Stop and report back (do not improvise) if:
 
 - Bare-specifier ESM remotes can't be produced with the prototype-local tooling (bundler insists on inlining React) — report the tooling used and the blocker.
-- The singleton assertion can't be made (React 19.2.9 doesn't expose a stable self-identity check) — use an alternative proof (double-fetch observation via Network tab + module-namespace identity through a broker module) and document it.
+- The singleton assertion can't be made (React 19.3.1 doesn't expose a stable self-identity check) — use an alternative proof (double-fetch observation via Network tab + module-namespace identity through a broker module) and document it.
 - Repo lint/typecheck trips on the prototype despite the documented exemption — report; do not edit repo lint config.
 
 ## Maintenance notes

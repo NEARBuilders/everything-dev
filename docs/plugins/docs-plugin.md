@@ -10,9 +10,9 @@ order: 20
 # Docs plugin
 
 The docs plugin treats this repository's markdown as the product. There is no content
-database and no publishing pipeline: the markdown in `docs/` (plus `GLOSSARY.md`, plus
-each plugin's own `docs/` folder) is the single source of truth, compiled at build time
-and served read-only.
+database and no publishing pipeline: the repository's documents — everything under
+`docs/` except `docs/plans/`, plus `GLOSSARY.md` and each plugin's own `docs/`
+folder — are the single source of truth, compiled at build time and served read-only.
 
 The content **compilation** itself is framework-owned (ADR 0054): this workspace
 declares its collections in `velite.config.ts`, and `every-plugin`'s build composition
@@ -24,8 +24,8 @@ bundle, which is how a composing runtime points the reader at its own content.
 
 ## How content flows
 
-1. Edit markdown in the repository — the app's `docs/**` tree, `GLOSSARY.md`, or any
-   plugin's `plugins/<name>/docs/**` tree — by hand or by an agent.
+1. Edit markdown in the repository — the app's `docs/**` tree (outside `docs/plans/`),
+   `GLOSSARY.md`, or any plugin's `plugins/<name>/docs/**` tree — by hand or by an agent.
 2. Merge to `main`. CI deploys; the deploy train rebuilds the plugin.
 3. During the plugin's rspack build, the framework-owned content compiler
    (`every-plugin`'s `ContentCompilerPlugin`, auto-wired because this
@@ -113,7 +113,8 @@ OpenAPI at `/api/spec.json`), and the MCP surface.
 
 ## Adding a doc
 
-Create a markdown file anywhere under `docs/` (or under a plugin's `docs/` folder).
+Create a markdown file anywhere under `docs/` outside `docs/plans/` (or under a
+plugin's `docs/` folder).
 Frontmatter is optional — a file with just a heading is a valid doc:
 
 ```md
@@ -135,8 +136,9 @@ dev stack and open `/docs`.
 
 Two conventions keep the published corpus a manual rather than a dump (ADR 0055):
 
-- **Documents only.** Runnable prototype trees are repository examples — they stay in
-  git and are left out of the compiled set (`velite.config.ts` excludes them).
+- **Manual, not queue.** `docs/plans/` — executor plans, audits and prototypes —
+  stays in git for the people executing them and is left out of the compiled set
+  (`velite.config.ts` excludes it).
 - **Sections are ordered by frontmatter.** A directory sorts by its lowest page
   `order`, so one `order` on a section's `README.md` lifts the whole section.
 

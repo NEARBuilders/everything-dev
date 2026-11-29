@@ -14,10 +14,10 @@ home of the framework that runs it. It holds three published packages
 and the platform's own app. It is the **parent** of every app built on the platform,
 not a generated child project.
 
-Everything written about it lives in this repository and is published by the docs
-plugin: the markdown under `docs/` is compiled when the plugin builds and served
-read-only at `/docs`. There is no second copy to keep in sync — edit the file, merge,
-and the site follows.
+Everything written for a reader lives in this repository and is published by the docs
+plugin: the documentation under `docs/` (everything except `docs/plans/`) is compiled
+when the plugin builds and served read-only at `/docs`. There is no second copy to
+keep in sync — edit the file, merge, and the site follows.
 
 ## The repository
 
@@ -47,7 +47,7 @@ and the site follows.
 | [The book](book/) | The manual — the model, authoring, running, publishing, and trusting a runtime, in reading order | You want to understand the platform |
 | [The ADR ledger](adr/) | Architecture Decision Records — context, decision, consequences; one record per decision | You want to know *why* it is like this |
 | [Agent docs](agents/) | Operating rules: testing, coding standards, Effect patterns, the deploy flow, the runtime map | You are changing the platform |
-| [Plans](plans/) | Implementation plans, audits, prototypes, and decision maps — in flight and done | You are executing or archaeologizing work |
+| [Plans](plans/) | The queue of executor plans and the target-state direction — in-repo only, not published | You are executing planned work |
 | [Plugin docs](plugins/) | An overview of each plugin that ships one | You are using or extending a plugin |
 | [Self-deploy](self-deploy.md), [seed phase](seed-phase.md) | Task-shaped guides | You are shipping an app or seeding data |
 | [Glossary](../GLOSSARY.md) | The vocabulary | A term is unfamiliar |
@@ -75,7 +75,7 @@ rewritten into prose. When the two disagree, the ADR wins and the chapter has a 
 | A decision that is hard to reverse | An ADR — take the next free number |
 | A rule for how agents work | `docs/agents/` |
 | A task walkthrough | A skill, under `packages/*/skills/` |
-| A plan, audit, or prototype | `docs/plans/` |
+| A plan, audit, or prototype | `docs/plans/` (in-repo only — not published) |
 | A term the project relies on | `GLOSSARY.md` |
 
 ## Writing rules

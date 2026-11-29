@@ -69,6 +69,6 @@ When a document and the runtime disagree, believe the runtime. `.bos/` is its le
 ## Indexes
 
 - [The ADR ledger](../adr/README.md) — every decision by number, with its status.
-- [Plans](../plans/README.md) — the audit queue, architecture docs, and decision maps.
+- [Plans](../plans/README.md) — the queue of executor plans and the target state (in the repository; not published).
 - [Glossary](../../GLOSSARY.md) — the vocabulary.
 - [The documentation map](../README.md) — where everything lives.

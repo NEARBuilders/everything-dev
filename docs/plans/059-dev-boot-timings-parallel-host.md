@@ -90,7 +90,7 @@ const startupPhase = Effect.gen(function* () {
 | Framework tests | `pnpm run test:framework` | all pass |
 | Unit suite for the orchestrator package | `pnpm --filter everything-dev test` | all pass |
 | Dev boot smoke | `pnpm run dev` (then Ctrl-C after host prints ready) | all services up; timings printed |
-| Regression (after both fixes) | `pnpm run test:db:up && pnpm run test:regression:dev:ssr` | suite green |
+| Regression (after both fixes) | `pnpm run test:regression:dev:ssr` (suites load `.env.test` — in-memory PGlite, no test DBs to start) | suite green |
 
 ## Scope
 
@@ -133,7 +133,7 @@ In `orchestrator.ts`'s `composeSpawnEnv`, set `NODE_ENV: "development"` — but 
 
 Confirm every caller of `composeSpawnEnv` on the dev path is a dev session (grep callers; if any shared caller also serves `bos start`, gate on a session-kind parameter instead — check how `FORCE_COLOR` distinguishes contexts today). The deploy train (`build-train.ts`) and `bos start` are untouched because they do not flow through this dev-session `composeSpawnEnv` — verify that claim by grep before relying on it.
 
-**Verify**: `pnpm run dev` → after boot, one plugin's `dist` shows an unminified bundle (e.g. `grep -c "eval\|development" dist/<plugin>/remoteEntry.js` behaves like a dev build, and bundle size drops vs Step 1's baseline); all services still come up; `pnpm run test:regression:dev:ssr` is green (test DBs up via `pnpm run test:db:up`).
+**Verify**: `pnpm run dev` → after boot, one plugin's `dist` shows an unminified bundle (e.g. `grep -c "eval\|development" dist/<plugin>/remoteEntry.js` behaves like a dev build, and bundle size drops vs Step 1's baseline); all services still come up; `pnpm run test:regression:dev:ssr` is green.
 
 ### Step 3: empirical guard — confirm nothing depended on production-mode dev output
 
@@ -148,7 +148,7 @@ Before/while Step 2 settles, check the three consumers the audit flagged as poss
 
 In `session.ts`'s `startupPhase`, start both groups concurrently and keep the readiness bookkeeping: run `startGroup(nonHostPackages)` and `startGroup(hostPackages)` together (e.g. `Effect.all([...], { concurrency: "unbounded", discard: false })` or zip the two fibers), then `awaitReady` over the union. The host's cold-remote tolerance is already handled by its own 120 s per-plugin budget (`remote-entry.ts`), and `awaitReady` timeouts were already non-fatal — nothing *hard* depends on host-last. Renderer: if the dev renderer displays a service as ready when the orchestrator's `/health`-any-200 probe fires, keep that behavior but ensure the renderer can show the host's `degraded` health state (the probe payload includes `status`) rather than a bare ready checkmark — minimal change in `cli/render/dev-render.ts` following its existing status rendering.
 
-**Verify**: `pnpm run typecheck && pnpm run --filter everything-dev test` → green (orchestrator/session unit tests exist — extend them for the new spawn ordering if a test pins two-phase ordering; update rather than delete). `pnpm run dev` → host appears in the process list before all non-host services are ready; final boot total (Step 1's timings block) is lower than Step 1's baseline. Then `pnpm run test:regression:dev:ssr` → green.
+**Verify**: `pnpm run typecheck && pnpm --filter everything-dev test` → green (orchestrator/session unit tests exist — extend them for the new spawn ordering if a test pins two-phase ordering; update rather than delete). `pnpm run dev` → host appears in the process list before all non-host services are ready; final boot total (Step 1's timings block) is lower than Step 1's baseline. Then `pnpm run test:regression:dev:ssr` → green.
 
 ### Step 5: gates
 
@@ -189,4 +189,4 @@ Stop and report back (do not improvise) if:
 - The Step 1 timing surface is the measurement baseline for plans 060 (reload watch) and 062 (single-runtime dev design) — future boot-cost regressions should be judged against printed timings, so keep the printer wired (a regression that silently drops it is a DX regression).
 - If a future service kind needs production-mode dev bundles (e.g. an MF-manifest-sensitive fixture), add an explicit per-service opt-OUT in its descriptor rather than weakening the session default.
 - Reviewer scrutiny: the `shellEnv.NODE_ENV` precedence line — CI/regression harnesses that export NODE_ENV must win (that is the documented three-tier contract at `orchestrator.ts:404-410`).
-- v1-current plan 001 (README, 2026-10-01 session) covered "dev serves pin their build children to development" — this plan delivers that leg; its entry-filename leg remains open there.
+- An earlier, since-retired plan (2026-10-01 session) covered "dev serves pin their build children to development" — this plan delivers that leg; its entry-filename leg remains open there.

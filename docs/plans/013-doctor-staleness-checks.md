@@ -11,6 +11,8 @@
 
 ## Status
 
+> Re-base note (2026-11-28): the bun-specific layout the `require.resolve` STOP condition assumes is gone — the repo runs pnpm 12.16.1 with `nodeLinker: hoisted` (`pnpm-workspace.yaml`), no symlinked workspace layout — and the preflight call site named in Step 3 and the STOP conditions (`plugin.ts:781-792`) has moved; re-verify the premise before executing.
+
 - **Priority**: P1
 - **Effort**: M
 - **Risk**: LOW
@@ -22,7 +24,7 @@
 ## Why this matters
 
 Two stale-state classes caused repeated multi-hour mystery crashes during the recent Effect 4 migration, and the dev tooling cannot see either:
-1. **Stale `dist/`** — `packages/everything-dev` and `packages/every-plugin` are consumed via their built `dist/` (the `bos` bin itself is `./dist/cli.mjs` per `package.json:191-194`), so a stale dist runs old code — including the very staleness guard that's supposed to rebuild it. Symptom class: `Context.Tag is not a function`-style runtime crashes until a manual `bun run build`.
+1. **Stale `dist/`** — `packages/everything-dev` and `packages/every-plugin` are consumed via their built `dist/` (the `bos` bin itself is `./dist/cli.mjs` per `package.json:191-194`), so a stale dist runs old code — including the very staleness guard that's supposed to rebuild it. Symptom class: `Context.Tag is not a function`-style runtime crashes until a manual `pnpm run build`.
 2. **Nested `node_modules` shadowing** — a workspace-local `node_modules/<singleton>` copy (e.g. `ui/node_modules/@orpc/client` v1.14.3 shadowing the hoisted v2) resolves before the root version, invisibly, until a runtime import error. This bit three separate times in one migration.
 
 A doctor module with two read-only probes, wired into dev preflight (fail-fast) and `bos status` (report), turns both classes into a one-line diagnostic.
@@ -42,10 +44,10 @@ A doctor module with two read-only probes, wired into dev preflight (fail-fast) 
 
 | Purpose | Command | Expected on success |
 |---|---|---|
-| Typecheck (all) | `bun typecheck` | exit 0 |
-| Lint | `bun lint` | exit 0 |
-| everything-dev tests | `cd packages/everything-dev && bun run test` | 420+ pass (2 skipped) |
-| everything-dev dist | `cd packages/everything-dev && bun run build` | success |
+| Typecheck (all) | `pnpm run typecheck` | exit 0 |
+| Lint | `pnpm run lint` | exit 0 |
+| everything-dev tests | `cd packages/everything-dev && pnpm run test` | 420+ pass (2 skipped) |
+| everything-dev dist | `cd packages/everything-dev && pnpm run build` | success |
 | CLI smoke | `node packages/everything-dev/dist/cli.mjs status` | runs, includes staleness section |
 
 ## Scope
@@ -59,7 +61,7 @@ A doctor module with two read-only probes, wired into dev preflight (fail-fast) 
 
 **Out of scope**:
 - Auto-repair (rebuilding dists / pruning node_modules automatically) — detection + remediation TEXT only; the existing `buildEverythingDevQuietly` behavior stays as is.
-- `bun install`-time hooks (postinstall scripts are deliberately absent — `--ignore-scripts` is a repo security stance per AGENTS.md "CI Hardening").
+- `pnpm install`-time hooks (postinstall scripts are deliberately absent — `--ignore-scripts` is a repo security stance per AGENTS.md "Dependency Security").
 - Registry/lockfile policy changes.
 
 ## Git workflow
@@ -81,17 +83,17 @@ type StalenessFinding =
   | { kind: "stale-cli-binary"; note: string; remediation: string };
 ```
 
-Probe 1 — nested singletons: for each workspace directory under `workspaces` (read the globs from root `package.json`), for each singleton package name (union of the catalog keys for `effect`, `@orpc/*`, `@module-federation/*`, `@tanstack/*`, `react`/`react-dom`), resolve `require.resolve("<pkg>/package.json", { paths: [workspaceDir] })` and compare the resolved path against the root resolution (`require.resolve("<pkg>/package.json", { paths: [root] })`): if the path differs, record the nested version vs the root version. Remediation text: `rm -rf <workspace>/node_modules/<pkg> && bun install`.
+Probe 1 — nested singletons: for each workspace directory under `workspaces` (read the globs from root `package.json`), for each singleton package name (union of the catalog keys for `effect`, `@orpc/*`, `@module-federation/*`, `@tanstack/*`, `react`/`react-dom`), resolve `require.resolve("<pkg>/package.json", { paths: [workspaceDir] })` and compare the resolved path against the root resolution (`require.resolve("<pkg>/package.json", { paths: [root] })`): if the path differs, record the nested version vs the root version. Remediation text: `rm -rf <workspace>/node_modules/<pkg> && pnpm install`.
 Probe 2 — dist staleness: reuse the mtime comparison from `build.ts:597-609` (extract or call it) for both framework packages.
-Probe 3 — stale CLI binary: if the running `dist/cli.mjs` mtime is older than the newest `src/**` file of everything-dev itself, report "the running bos binary predates the newest source; run `cd packages/everything-dev && bun run build`".
+Probe 3 — stale CLI binary: if the running `dist/cli.mjs` mtime is older than the newest `src/**` file of everything-dev itself, report "the running bos binary predates the newest source; run `cd packages/everything-dev && pnpm run build`".
 
-**Verify**: `cd packages/everything-dev && bunx tsc --noEmit` → exit 0.
+**Verify**: `cd packages/everything-dev && pnpm run typecheck` → exit 0.
 
 ### Step 2: Unit tests with a fixture workspace
 
 Create `tests/unit/staleness.test.ts` building a temp directory (use the repo's existing temp-dir test patterns — check a neighboring test for the convention) with: a fake root `node_modules/<pkg>` v2 + a fake workspace `node_modules/<pkg>` v1 → probe 1 reports it; a fake stale dist (older mtime than fake src) → probe 2 reports it. Also a clean case asserting zero findings.
 
-**Verify**: `cd packages/everything-dev && bun run test` → new staleness tests pass.
+**Verify**: `cd packages/everything-dev && pnpm run test` → new staleness tests pass.
 
 ### Step 3: Wire into dev preflight (fail-fast)
 
@@ -103,11 +105,11 @@ At `plugin.ts:781-792` (the existing preflight call), run `checkEnvironmentStale
 
 In `cli/status.ts` (~line 51, where framework packages are already resolved), add a "Staleness" section printing the findings (or "no staleness detected"). Non-blocking — status exits 0 regardless.
 
-**Verify**: `node packages/everything-dev/dist/cli.mjs status` → shows the staleness section; `bun run test` still green.
+**Verify**: `node packages/everything-dev/dist/cli.mjs status` → shows the staleness section; `pnpm --filter everything-dev test` still green.
 
 ### Step 5: Full gates
 
-`bun typecheck && bun lint`; rebuild dist (`bun run build` in the package) and re-smoke status.
+`pnpm run typecheck && pnpm run lint`; rebuild dist (`pnpm run build` in the package) and re-smoke status.
 
 **Verify**: all green per the commands table.
 
@@ -121,7 +123,7 @@ In `cli/status.ts` (~line 51, where framework packages are already resolved), ad
 - [ ] `checkEnvironmentStaleness` exists with the three probes; unit tests cover detect/clean cases
 - [ ] Dev preflight fails fast on nested-singleton/stale-dist with remediation text; `stale-cli-binary` warns only
 - [ ] `bos status` reports the section non-blockingly (smoke-verified via dist CLI)
-- [ ] `bun typecheck`, `bun lint`, everything-dev suite pass
+- [ ] `pnpm run typecheck`, `pnpm run lint`, everything-dev suite pass
 - [ ] Changeset added (everything-dev minor)
 - [ ] `docs/plans/README.md` status row updated
 
@@ -134,5 +136,5 @@ In `cli/status.ts` (~line 51, where framework packages are already resolved), ad
 ## Maintenance notes
 
 - New singleton categories (a future `@effect/platform` adoption) just join the catalog — the probe reads it dynamically.
-- Reviewer: confirm the preflight failure path prints remediation for BOTH framework packages and points at `bun install` for nested copies (the deletion is safe — the hoisted root copy serves the workspace).
+- Reviewer: confirm the preflight failure path prints remediation for BOTH framework packages and points at `pnpm install` for nested copies (the deletion is safe — the hoisted root copy serves the workspace).
 - When `bos doctor` becomes a standalone command someday (it's a natural follow-up), the module is already command-shaped.

@@ -23,8 +23,8 @@ TanStack Start is v1 and `@module-federation/tanstack` (released 2026-10-08) mak
 
 - `@module-federation/tanstack` v0.x (early release; setup = one plugin added **before** `tanstackStart()` in the Vite or Rsbuild config; six example apps in its repo cover host/remote combinations; `lazyRemote` retries failed remote loads; `getRemoteStylesheets` puts remote CSS into the server response).
 - Known friction (from public issue threads, October 2026): `@module-federation/vite` + Start SSR can crash via `loadShare()` returning undefined in the SSR environment (`virtual:mf:...loadShare__react` aliasing) — workarounds exist (client-environment-only MF hooks, SSR alias bypass); `hostInitInjectLocation: "entry"` for non-`index.html` hosts; server functions need base-URL + `runWithStartContext` workarounds (not needed here).
-- The capability under test in production terms: `host/src/services/tenant-runtime.ts` + `federation.server.ts` resolve a tenant's `ui` slot per request while the host stays fixed (ADR 0007); config-swap composition is retained by ADR 0008 (see `docs/plans/README.md` prototypes table: `beta-v2-override` validated config-swap composition).
-- Prototype conventions: `docs/plans/prototypes/manifest-compose/` is the live reference; new prototype at `docs/plans/prototypes/start-host/` with its own TS 5-pinned `package.json`/`tsconfig.json`.
+- The capability under test in production terms: `host/src/services/tenant-runtime.ts` + `federation.server.ts` resolve a tenant's `ui` slot per request while the host stays fixed (ADR 0007); config-swap composition is retained by ADR 0008 (the `beta-v2-override` prototype validated it; that prototype has since been removed).
+- Prototype conventions: one workspace per bundle under `docs/plans/prototypes/`, each with its own `package.json`/`tsconfig.json`, TypeScript 5 pinned locally, not part of the root workspace; new prototype at `docs/plans/prototypes/start-host/`.
 
 ## Commands you will need
 
@@ -105,5 +105,5 @@ Stop and report back (do not improvise) if:
 
 ## Maintenance notes
 
-- The evidence pack is the input to a future "TanStack Start adoption" ADR (adopt / children-only / stay). If the verdict is adopt, the migration surface is `ui-compose`/`ssr-render`/`federation.server.ts` — plan 060's reload seam and 061's SRI registration must survive any such migration (note the dependency in the evidence pack).
+- The evidence pack is the input to a future "TanStack Start adoption" ADR (adopt / children-only / stay). If the verdict is adopt, the migration surface is `ui-compose`/`ssr-render`/`federation.server.ts` — plan 060's reload seam and the landed SRI registration of the former plan 061 (PR #838, [ADR 0046](../adr/0046-verification-spine.md)) must survive any such migration (note the dependency in the evidence pack).
 - Reviewer scrutiny: honesty about what "adopt" would cost — the host's tenant resolver and pin planes are not part of Start's model and stay custom either way.
