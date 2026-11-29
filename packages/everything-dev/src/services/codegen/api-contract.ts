@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { dirname, join, relative } from "node:path";
 import { Context, Effect, Layer, ManagedRuntime, Schema } from "effect";
 import type { JsonObject, RuntimeConfig, RuntimePluginConfig } from "../../types";
@@ -67,6 +68,15 @@ export class ContractTypesChecksumError extends Schema.TaggedError<ContractTypes
   { url: Schema.String, message: Schema.String },
 ) {}
 
+export class ContractTypesImportError extends Schema.TaggedError<ContractTypesImportError>()(
+  "ContractTypesImportError",
+  {
+    pluginName: Schema.String,
+    specifiers: Schema.Array(Schema.String),
+    message: Schema.String,
+  },
+) {}
+
 export class AuthExportFetchError extends Schema.TaggedError<AuthExportFetchError>()(
   "AuthExportFetchError",
   { url: Schema.String, message: Schema.String },
@@ -77,7 +87,8 @@ export type ApiContractError =
   | ApiManifestFormatError
   | MissingContractTypesError
   | ContractTypesFetchError
-  | ContractTypesChecksumError;
+  | ContractTypesChecksumError
+  | ContractTypesImportError;
 
 export class ApiContractResolver extends Context.Service<
   ApiContractResolver,
@@ -135,7 +146,10 @@ export class ApiContractResolver extends Context.Service<
           runtimeDir: string;
           generatedSubdir: string;
           name: string;
-        }): Effect.fn.Return<ContractSource, ContractTypesFetchError | ContractTypesChecksumError> {
+        }): Effect.fn.Return<
+          ContractSource,
+          ContractTypesFetchError | ContractTypesChecksumError | ContractTypesImportError
+        > {
           const contractResponse = yield* Effect.tryPromise({
             try: () => fetchResponse(opts.contractUrl),
             catch: () =>
@@ -166,6 +180,15 @@ export class ApiContractResolver extends Context.Service<
             return yield* new ContractTypesChecksumError({
               url: opts.contractUrl,
               message: "Fetched contract types failed checksum verification",
+            });
+          }
+
+          const droppedImports = droppedEveryPluginImports(contractTypes);
+          if (droppedImports.length > 0) {
+            return yield* new ContractTypesImportError({
+              pluginName: opts.name,
+              specifiers: droppedImports,
+              message: `contract types for remote plugin "${opts.name}" import every-plugin subpaths the installed every-plugin package does not export (${droppedImports.join(", ")}). The remote was built against an older every-plugin; redeploy the plugin with a current every-plugin build`,
             });
           }
 
@@ -289,6 +312,56 @@ interface ContractSource {
 
 function sha256(input: string): string {
   return createHash("sha256").update(input).digest("hex");
+}
+
+const FRAMEWORK_PACKAGE = "every-plugin";
+const MODULE_SPECIFIER_PATTERN =
+  /\b(?:import|export)\b[^;]*?\bfrom\s*["']([^"']+)["']|\bimport\s*["']([^"']+)["']/g;
+
+function extractModuleSpecifiers(source: string): string[] {
+  const specifiers: string[] = [];
+  for (const match of source.matchAll(MODULE_SPECIFIER_PATTERN)) {
+    const specifier = match[1] ?? match[2];
+    if (specifier) specifiers.push(specifier);
+  }
+  return specifiers;
+}
+
+function isFrameworkSpecifier(specifier: string): boolean {
+  return specifier === FRAMEWORK_PACKAGE || specifier.startsWith(`${FRAMEWORK_PACKAGE}/`);
+}
+
+function isExportedFrameworkSpecifier(
+  exportsMap: Record<string, unknown>,
+  specifier: string,
+): boolean {
+  if (specifier === FRAMEWORK_PACKAGE) return "." in exportsMap;
+  return `./${specifier.slice(FRAMEWORK_PACKAGE.length + 1)}` in exportsMap;
+}
+
+function installedFrameworkExports(): Record<string, unknown> | null {
+  try {
+    const require = createRequire(import.meta.url);
+    const pkgPath = require.resolve(`${FRAMEWORK_PACKAGE}/package.json`);
+    const pkg = JSON.parse(readFileSync(pkgPath, "utf8")) as {
+      exports?: Record<string, unknown>;
+    };
+    return pkg.exports ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function droppedEveryPluginImports(source: string): string[] {
+  const exportsMap = installedFrameworkExports();
+  if (!exportsMap) return [];
+  const dropped = new Set<string>();
+  for (const specifier of extractModuleSpecifiers(source)) {
+    if (!isFrameworkSpecifier(specifier)) continue;
+    if (isExportedFrameworkSpecifier(exportsMap, specifier)) continue;
+    dropped.add(specifier);
+  }
+  return [...dropped];
 }
 
 function trimTrailingSlash(input: string): string {
