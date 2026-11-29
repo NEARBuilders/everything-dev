@@ -1,11 +1,13 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { MISSING_CONFIG_MESSAGE, readAuthoredConfigInput } from "../config";
-import type { StatusResult } from "../contract";
+import type { StalenessFinding, StatusResult } from "../contract";
+import { checkEnvironmentStaleness } from "../infra/staleness";
 import { fetchJsonOrNull } from "../utils/http-client";
 import { readInstalledFrameworkVersion, resolveFrameworkPackage } from "./framework-version";
 import { fetchBosConfigFromFastKv } from "./registry/fastkv";
 import { readSnapshot } from "./scaffold/snapshot";
+import { findWorkspaceRoot } from "./workspace/workspace";
 
 const FRAMEWORK_PACKAGES = ["everything-dev", "every-plugin"];
 
@@ -139,12 +141,21 @@ export async function getStatus(projectDir: string): Promise<StatusResult> {
   const extendsRef = config.extends as string | undefined;
   const parent = await checkParentReachable(extendsRef);
 
+  let staleness: StalenessFinding[] | undefined;
+  try {
+    const stalenessRoot = findWorkspaceRoot(projectDir)?.dir ?? projectDir;
+    staleness = (await checkEnvironmentStaleness(stalenessRoot)).findings;
+  } catch {
+    staleness = undefined;
+  }
+
   return {
     status: "ok",
     extends: extendsRef,
     account: config.account as string | undefined,
     domain: config.domain as string | undefined,
     packages,
+    staleness,
     lastSync: snapshot?.timestamp,
     envFile: checkEnvFile(projectDir),
     parentReachable: parent?.reachable,

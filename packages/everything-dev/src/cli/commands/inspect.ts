@@ -10,13 +10,19 @@ import type {
   PsResult,
   TypecheckWorkspaceResult,
 } from "../../contract";
+import {
+  checkSiblingSessions,
+  formatStalenessFinding,
+  isBlockingStaleness,
+} from "../../infra/staleness";
+import { findWorkspaceRoot } from "../../services/workspace/workspace";
 import { colors, frames, gradients, icons } from "../../utils/theme";
 import { exitCodeFor } from "../exit-codes";
 import { printConfigView } from "../render/config";
 import { formatTimeAgo } from "../render/logs";
 import { renderPs } from "../render/processes";
 import { compareSemver } from "../status";
-import type { ResultRenderer } from "./context";
+import type { CommandContext, ResultRenderer } from "./context";
 
 export const inspectRenderers: Record<string, ResultRenderer> = {
   config: async (result, _ctx) => {
@@ -67,6 +73,17 @@ export const inspectRenderers: Record<string, ResultRenderer> = {
           ? colors.yellow("missing (only .env.example found)")
           : colors.error("missing");
     console.log(`  ${colors.dim(".env:")}         ${envLabel}`);
+    if (result.staleness) {
+      if (result.staleness.length === 0) {
+        console.log(`  ${colors.dim("Staleness:")}    ${colors.green("none detected")}`);
+      } else {
+        console.log(`  ${colors.dim("Staleness:")}`);
+        for (const finding of result.staleness) {
+          const tone = isBlockingStaleness(finding) ? colors.error : colors.yellow;
+          console.log(`    ${tone(formatStalenessFinding(finding))}`);
+        }
+      }
+    }
     if (result.parentReachable !== undefined) {
       const parentLabel = result.parentReachable
         ? colors.green("reachable")
@@ -459,4 +476,18 @@ export const inspectRenderers: Record<string, ResultRenderer> = {
     console.log();
     return;
   },
+};
+
+export const typecheckPreCall = async (ctx: CommandContext): Promise<void> => {
+  if (!ctx.projectDir) return;
+  let warnings: string[];
+  try {
+    const root = findWorkspaceRoot(ctx.projectDir)?.dir ?? ctx.projectDir;
+    warnings = (await checkSiblingSessions(root)).map(formatStalenessFinding);
+  } catch {
+    return;
+  }
+  for (const warning of warnings) {
+    process.stderr.write(`${warning}\n`);
+  }
 };

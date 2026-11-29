@@ -11,6 +11,12 @@ import {
 import { materializeViaLayer } from "../../infra/materializer";
 import { planInfra } from "../../infra/planner";
 import { preflightLocalInfra } from "../../infra/preflight";
+import {
+  checkEnvironmentStaleness,
+  formatStalenessFinding,
+  isBlockingStaleness,
+  type StalenessReport,
+} from "../../infra/staleness";
 import type { InfraPlan } from "../../infra/types";
 import type { BosConfig, SourceMode } from "../../types";
 import { run } from "../../utils/run";
@@ -262,8 +268,20 @@ export const devBootstrap = (deps: BootstrapDeps, input: DevOptions, timings: Ph
       }
     });
     const preflightFailures = yield* preflightLocalInfra(plan.envGenerated, mergedEnv);
-    if (preflightFailures.length > 0) {
-      return yield* new DevPreflightFailed({ messages: preflightFailures.map((f) => f.error) });
+    const stalenessReport: StalenessReport = yield* Effect.tryPromise(() =>
+      checkEnvironmentStaleness(session.root),
+    ).pipe(Effect.orElseSucceed(() => ({ findings: [] })));
+    for (const finding of stalenessReport.findings) {
+      if (!isBlockingStaleness(finding)) {
+        yield* Effect.logWarning(formatStalenessFinding(finding));
+      }
+    }
+    const preflightMessages = [
+      ...preflightFailures.map((f) => f.error),
+      ...stalenessReport.findings.filter(isBlockingStaleness).map(formatStalenessFinding),
+    ];
+    if (preflightMessages.length > 0) {
+      return yield* new DevPreflightFailed({ messages: preflightMessages });
     }
 
     // Seed phase (#865): when the authored config declares a `seed` block,

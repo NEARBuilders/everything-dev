@@ -14,7 +14,7 @@ import type { CommandContext } from "./commands/context";
 import { dbRenderers } from "./commands/db";
 import { runDev, runStart } from "./commands/dev";
 import { runInit } from "./commands/init";
-import { inspectRenderers } from "./commands/inspect";
+import { inspectRenderers, typecheckPreCall } from "./commands/inspect";
 import { lifecycleRenderers } from "./commands/lifecycle";
 import { lockRenderers } from "./commands/lock";
 import { publishRenderers, rollbackPreCall } from "./commands/publish";
@@ -36,6 +36,7 @@ const customRunners: Record<string, (ctx: CommandContext) => Promise<void>> = {
 const preCalls: Record<string, (ctx: CommandContext) => Promise<void>> = {
   rollback: rollbackPreCall,
   seed: seedPreCall,
+  typecheck: typecheckPreCall,
 };
 
 const renderers = {
