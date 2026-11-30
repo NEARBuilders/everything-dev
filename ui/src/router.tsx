@@ -28,7 +28,7 @@ export type {
   RouterModule,
 } from "./app";
 
-const SCROLL_TO_TOP_SELECTORS = ["[data-scroll-restoration-id='app-shell-main']"];
+const SCROLL_TO_TOP_SELECTORS = ["window", "[data-scroll-restoration-id='app-shell-main']"];
 
 export function createRouter(opts: CreateRouterOptions) {
   return createCoreRouter<ApiClient, SessionData, typeof routeTree>({
