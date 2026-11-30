@@ -106,6 +106,25 @@ describe("getContext handler", () => {
     expect(result.apiKey!.name).toBe("Test Key");
   });
 
+  it("carries the owner's identity but never the owner's role on a user API key", async () => {
+    const admin = await createTestUser(services.services);
+    await services.services.db
+      .update(schema.user)
+      .set({ role: "admin" })
+      .where(eq(schema.user.id, admin.userId));
+    const apiKey = await createTestApiKey(services.services, { userId: admin.userId });
+    const handlers = createTestHandlers(services.services);
+
+    const result = await handlers.session.getContext({
+      context: { reqHeaders: { "x-api-key": apiKey.key } },
+    });
+
+    expect(result.authMethod).toBe("apiKey");
+    expect(result.userId).toBe(admin.userId);
+    expect(result.user?.role).toBeNull();
+    expect(result.principal!.type === "user" && result.principal!.user.role).toBeNull();
+  });
+
   it("returns apiKey context for Bearer token with api_ prefix", async () => {
     const user = await createTestUser(services.services);
     const apiKey = await createTestApiKey(services.services, { userId: user.userId });

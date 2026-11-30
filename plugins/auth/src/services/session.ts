@@ -193,11 +193,11 @@ export const buildSessionService = ({
             );
 
             if (dbUser) {
-              user = dbUser;
+              user = { ...dbUser, role: null };
               principal = {
                 type: "user",
                 userId: key.referenceId,
-                user: dbUser,
+                user: { ...dbUser, role: null },
               };
             }
           } else if (key.configId === "org-keys") {
