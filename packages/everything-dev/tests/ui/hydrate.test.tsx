@@ -19,6 +19,9 @@ vi.mock("../../src/ui/api", () => ({
 }));
 vi.mock("../../src/ui/auth", () => ({
   createAuthClient: vi.fn(),
+  authClientFromContext: vi.fn(
+    (context: { authClient?: unknown }) => context.authClient ?? "constructed-auth-client",
+  ),
 }));
 vi.mock("../../src/ui/runtime", () => ({
   getCspNonce: () => "test-nonce",

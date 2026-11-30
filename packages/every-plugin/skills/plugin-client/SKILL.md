@@ -162,13 +162,13 @@ const { data } = orpc.apps.listRegistryApps.useQuery({ limit: 24 });
 
 ## Auth Client (Session-Based)
 
-The auth client uses Better-Auth with SIWN (NEAR wallet sign-in). Create it with `createAuthClient` from `@/app`:
+The auth client uses Better-Auth with SIWN (NEAR wallet sign-in). The framework owns the construction (`everything-dev/ui/auth`); every plane derives it through `authClientFromContext`, and components read `useAuthClient()` from `@/app`:
 
 ```ts
-import { createAuthClient, sessionQueryOptions, useAuthClient } from "@/app";
+import { authClientFromContext, sessionQueryOptions, useAuthClient } from "@/app";
 
-// In hydration:
-const authClient = createAuthClient({ runtimeConfig, cspNonce });
+// In a router mint (client bootstrap, SSR, hydration):
+const authClient = authClientFromContext(context);
 
 // In route components:
 const authClient = useAuthClient();
@@ -229,10 +229,10 @@ Session query key is `["session"]` with 1-min stale time and 10-min GC time.
 
 ### SSR Cookie Forwarding
 
-On the server, cookies can't be read from `window`. Pass request headers:
+On the server, cookies can't be read from `window`. The SSR router mint forwards request headers when it derives the client:
 
 ```ts
-const authClient = createAuthClient({
+const authClient = authClientFromContext({
   runtimeConfig,
   headers: request.headers,    // forwards session cookies
   cspNonce,
