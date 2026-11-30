@@ -71,6 +71,15 @@ const CORE_MANIFEST = {
   ],
 };
 
+/** The client payload carries the active core provider alongside the plugin
+ * remotes — plugin bundles resolve their own MF runtime instance, so the
+ * provider must be registerable from the payload (`ui/remote` consumption). */
+const CORE_REMOTE = {
+  key: "ui",
+  name: "ui",
+  entry: "https://cdn.example.com/base-ui/remoteEntry.aaa.js",
+};
+
 /** Manifest fetch mock response exposing both accessors — the compose reads
  * the body as text (pin SRI verification) before parsing the JSON. */
 const manifestResponse = (manifest: unknown) => ({
@@ -363,6 +372,7 @@ describe("composeUi", () => {
         entry: "https://cdn.example.com/auth-ui/remoteEntry.aaa.js",
         manifestUrl: "https://cdn.example.com/auth-ui/mf-manifest.json",
       },
+      CORE_REMOTE,
     ]);
     expect(variant.clientPayload.manifests).toEqual([AUTH_MANIFEST, CORE_MANIFEST]);
   });
@@ -397,6 +407,7 @@ describe("composeUi", () => {
         name: "auth-ui",
         entry: "http://localhost:4111/remoteEntry.js",
       },
+      CORE_REMOTE,
     ]);
   });
 
@@ -415,7 +426,7 @@ describe("composeUi", () => {
     // the broken source drops itself; the core composes and the payload
     // carries only healthy sources — the digest (over the healthy set) still
     // verifies, and the variant recovers when the source comes back
-    expect(variant.clientPayload.remotes).toEqual([]);
+    expect(variant.clientPayload.remotes).toEqual([CORE_REMOTE]);
     expect(variant.clientPayload.manifests).toEqual([CORE_MANIFEST]);
     expect(variant.routeTree).toEqual({ id: "composed-tree" });
     expect(construct).toHaveBeenCalledTimes(1);
@@ -439,7 +450,7 @@ describe("composeUi", () => {
 
     const variant = await compose(config);
 
-    expect(variant.clientPayload.remotes).toEqual([]);
+    expect(variant.clientPayload.remotes).toEqual([CORE_REMOTE]);
     expect(variant.clientPayload.manifests).toEqual([CORE_MANIFEST]);
   });
 
@@ -553,6 +564,7 @@ describe("composeUi", () => {
         name: "auth-ui",
         entry: "https://cdn.example.com/auth-ui/remoteEntry.aaa.js",
       },
+      CORE_REMOTE,
     ]);
 
     await rm(localRoot, { recursive: true, force: true });
@@ -611,6 +623,7 @@ describe("composeClientPayload", () => {
         entry: "https://cdn.example.com/auth-ui/remoteEntry.aaa.js",
         manifestUrl: "https://cdn.example.com/auth-ui/mf-manifest.json",
       },
+      CORE_REMOTE,
     ]);
     expect(client?.clientPayload.manifests).toEqual([AUTH_MANIFEST, CORE_MANIFEST]);
   });

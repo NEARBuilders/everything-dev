@@ -92,7 +92,8 @@ production plan; this spike measures consumption cost only.
    per-instance registration becomes unnecessary; until then, `ui/remote`'s
    payload-driven registration is the supported path.
 4. Test coverage for the host payload change (compose payload now carries the core
-   remote) lands with the productizing PR.
+   remote) — covered in this spike's `host/tests/integration/ui-compose.test.ts`
+   updates (`CORE_REMOTE` fixture).
 5. Generated typed facades (`@/ui`): feasible on top of `remoteComponentLoader`
    without a hand-maintained props mirror only if facades re-export prop types from
    the provider's published types; unresolved, and the spike does not claim it.
