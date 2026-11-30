@@ -104,6 +104,56 @@ describe("portRouteGuards", () => {
     expect(after).not.toContain("const session = context.session;");
   });
 
+  it("patches the root even when the guard formatting deviates from the literal byte shape", async () => {
+    await writeFile(
+      join(projectDir, "ui/src/routes/__root.tsx"),
+      [
+        "export const Route = createRootRouteWithContext<RouterContext>()({",
+        "  beforeLoad: async ({ context }) => {",
+        "    const session=context.session;",
+        "    return { runtimeConfig: context.runtimeConfig, cspNonce: context.cspNonce, session };",
+        "  },",
+        "  loader: async ({ context }) => {",
+        "    const { queryClient } = context;",
+        "    const session = context.session;",
+        "    if(session && queryClient) {",
+        "      queryClient.setQueryData(sessionQueryKey, session);",
+        "    }",
+        "    return { runtimeConfig: context.runtimeConfig, cspNonce: context.cspNonce, session };",
+        "  },",
+        "});",
+        "",
+      ].join("\n"),
+    );
+
+    const result = await run(false);
+    expect(result.writes).toContain("ui/src/routes/__root.tsx");
+    const after = await readRoute("__root.tsx");
+    expect(after).toContain(
+      "const session = resolveSessionFromCache(context.queryClient, context.session);",
+    );
+    expect(after).toContain(
+      "const session = resolveSessionFromCache(queryClient, context.session);",
+    );
+    expect(after).toContain("if (session !== undefined && queryClient) {");
+    expect(after).toContain('import { resolveSessionFromCache } from "@/lib/auth";');
+    expect(after).not.toContain("const session=context.session;");
+    expect(after).not.toContain("const session = context.session;");
+    expect(result.notes.join("\n")).toContain(
+      "root loader: raw pass-through → resolveSessionFromCache with explicit signed-out seeding",
+    );
+  });
+
+  it("does not treat commented-out session wiring as the raw pass-through", async () => {
+    const source = "// const session = context.session;\n";
+    await writeFile(join(projectDir, "ui/src/routes/__root.tsx"), source);
+
+    const result = await run(false);
+    expect(result.writes).not.toContain("ui/src/routes/__root.tsx");
+    expect(result.notes.join("\n")).toMatch(/root session wiring unrecognized/);
+    expect(await readRoute("__root.tsx")).toBe(source);
+  });
+
   it("leaves the app-owned root chrome alone", async () => {
     await writeFile(
       join(projectDir, "ui/src/routes/__root.tsx"),

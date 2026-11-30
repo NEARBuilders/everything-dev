@@ -410,6 +410,7 @@
     "test:full": "CI=true vitest run tests/integration/init.full.test.ts --testTimeout=120000"
   },
   "dependencies": {
+    "@ast-grep/napi": "0.51.3",
     "@clack/prompts": "^0.10.1",
     "@effect/platform-node": "4.1.4",
     "@effect/platform-node-shared": "4.1.4",
