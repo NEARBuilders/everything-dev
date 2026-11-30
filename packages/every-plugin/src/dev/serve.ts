@@ -156,7 +156,7 @@ export async function startPluginDevServer(
     await runOnce("rspack", generatedConfig ? ["build", "--config", generatedConfig] : ["build"]);
   } else if (options.watch !== false) {
     const generatedConfig = ensureGeneratedRspackConfig(cwd);
-    // Watch builds run development mode (#1077): the rspack CLI presets
+    // KEEP: Watch builds run development mode (#1077): the rspack CLI presets
     // production before the config's env default can fire. The no-watch
     // path (regression/CI) keeps production-shape output.
     watcher = spawn(
