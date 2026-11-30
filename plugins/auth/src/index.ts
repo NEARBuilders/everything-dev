@@ -20,6 +20,7 @@ import { createOnboardingHandlers } from "./handlers/onboarding";
 import { createOrganizationHandlers } from "./handlers/organizations";
 import { createPasskeyHandlers } from "./handlers/passkeys";
 import { createPermissionHandlers } from "./handlers/permissions";
+import { createProfileHandlers } from "./handlers/profiles";
 import { createSessionHandlers } from "./handlers/session";
 import { createTeamHandlers } from "./handlers/teams";
 import type { PluginsClient } from "./lib/plugins-client.gen";
@@ -112,6 +113,7 @@ export default createPlugin.withPlugins<PluginsClient>()({
       ...createAdminUsersHandlers(builder, requireAuth),
       ...createNearHandlers(builder, requireAuth),
       ...createOnboardingHandlers(builder, requireAuth),
+      ...createProfileHandlers(builder),
     };
   },
 });

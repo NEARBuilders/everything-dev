@@ -23,6 +23,7 @@ import type { OnboardingService } from "./services/onboarding";
 import type { OrganizationsService } from "./services/organizations";
 import type { PasskeysService } from "./services/passkeys";
 import type { PermissionsService } from "./services/permissions";
+import type { ProfileService } from "./services/profiles";
 import type { SessionService } from "./services/session";
 import type { TeamsService } from "./services/teams";
 import { createHeaders, getActiveOrganizationId } from "./utils";
@@ -47,6 +48,7 @@ export type AuthEffectServices =
   | PermissionsService
   | RateLimiterTag
   | NearService
+  | ProfileService
   | SessionService;
 
 export type AuthHandlerContext = AuthContextShape &
