@@ -174,16 +174,16 @@ test.describe("Docs", () => {
     await waitForApp(page);
 
     const count = page.getByTestId("docs.count");
-    await expect(count).toHaveText(/\d+ \/ \d+ docs/, { timeout: 15000 });
-    const total = await count.innerText();
+    await expect(count).toHaveText(/\d+ docs/, { timeout: 15000 });
 
     const results = page.getByTestId("docs.list").getByTestId("docs.item");
     await page.getByTestId("docs.search").fill("0017-session-gas-keys");
     await expect(results).toHaveCount(1, { timeout: 15000 });
-    await expect(count).not.toHaveText(total);
+    await expect(count).toHaveText(/^1 \/ \d+ docs$/);
 
     await page.getByTestId("docs.search").fill("ADR 0001");
     await expect(results.nth(1)).toBeVisible({ timeout: 15000 });
+    await expect(count).not.toHaveText(/^1 \//);
     const bodyMatches = await results.count();
     expect(
       bodyMatches,
