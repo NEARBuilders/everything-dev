@@ -237,6 +237,22 @@ export {
 
 export type AuthClient = ReturnType<typeof createAuthClient>;
 
+export interface AuthClientContextInput {
+  authClient?: unknown;
+  runtimeConfig?: Partial<ClientRuntimeConfig>;
+  headers?: HeadersInit;
+  cspNonce?: string;
+}
+
+export function authClientFromContext(context: AuthClientContextInput): AuthClient {
+  if (context.authClient) return context.authClient as AuthClient;
+  return createAuthClient({
+    runtimeConfig: context.runtimeConfig,
+    headers: context.headers,
+    cspNonce: context.cspNonce,
+  });
+}
+
 export type SessionData = AuthClient["$Infer"]["Session"];
 
 /**

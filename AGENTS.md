@@ -821,6 +821,10 @@ export const Route = createFileRoute("/_authenticated")({
 Admin routes live under `_admin/`. A plugin cannot ship a route that escapes its mount's
 gate — the host owns the route graph (ADR 0008).
 
+The auth client is never constructed ad hoc: `everything-dev/ui/auth` owns the factory,
+each plane's router mints it through `authClientFromContext`, and every consumer (core UI
+and plugin UIs) reads the same instance with `useAuthClient()` from `@/app`.
+
 ### Server-side auth in a handler
 
 ```typescript

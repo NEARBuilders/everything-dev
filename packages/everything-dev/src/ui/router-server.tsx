@@ -18,7 +18,7 @@ import {
   renderRouterToStream,
 } from "@tanstack/react-router/ssr/server";
 import { createApiClient } from "./api";
-import { createAuthClient } from "./auth";
+import { authClientFromContext } from "./auth";
 import { type LocaleOptions, readAcceptLanguage, resolveLocale } from "./locale";
 import { collectHeadData } from "./router";
 import {
@@ -99,13 +99,7 @@ export function createServerRouterModule<TRouteTree extends AnyRoute = AnyRoute>
         queryClient,
         runtimeConfig: context?.runtimeConfig,
         apiClient: context?.apiClient,
-        authClient:
-          context?.authClient ??
-          createAuthClient({
-            runtimeConfig: context?.runtimeConfig,
-            headers: context?.headers,
-            cspNonce: context?.cspNonce,
-          }),
+        authClient: authClientFromContext(context ?? {}),
         session: context?.session,
         cspNonce,
         locale: context?.locale,
@@ -168,13 +162,12 @@ export function createServerRouterModule<TRouteTree extends AnyRoute = AnyRoute>
         apiClient:
           context?.apiClient ??
           createApiClient({ hostUrl: runtimeConfig.hostUrl, rpcBase: runtimeConfig.rpcBase }),
-        authClient:
-          context?.authClient ??
-          createAuthClient({
-            runtimeConfig,
-            headers: context?.headers,
-            cspNonce: context?.cspNonce,
-          }),
+        authClient: authClientFromContext({
+          authClient: context?.authClient,
+          runtimeConfig,
+          headers: context?.headers,
+          cspNonce: context?.cspNonce,
+        }),
         session: context?.session,
         locale: context?.locale,
       },
@@ -205,7 +198,8 @@ export function createServerRouterModule<TRouteTree extends AnyRoute = AnyRoute>
             runtimeConfig: renderOptions.runtimeConfig,
             headers: request.headers,
             apiClient: renderOptions.apiClient,
-            authClient: createAuthClient({
+            authClient: authClientFromContext({
+              authClient: renderOptions.authClient,
               runtimeConfig: renderOptions.runtimeConfig,
               headers: pickAuthForwardHeaders(request.headers),
               cspNonce: renderOptions.cspNonce,
