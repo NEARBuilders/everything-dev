@@ -118,7 +118,7 @@
     "packages/every-plugin/src/build/ui/stubs.ts": 19,
     "packages/every-plugin/src/cli.ts": 7,
     "packages/every-plugin/src/client.ts": 10,
-    "packages/every-plugin/src/dev/serve.ts": 17,
+    "packages/every-plugin/src/dev/serve.ts": 20,
     "packages/every-plugin/src/effect-helpers.ts": 13,
     "packages/every-plugin/src/errors.ts": 27,
     "packages/every-plugin/src/identity.ts": 20,
