@@ -487,11 +487,6 @@ export function createAuthInstance(
             minExpiresIn: 1,
             maxExpiresIn: 3650,
           },
-          rateLimit: {
-            enabled: true,
-            timeWindow: 60 * 1000,
-            maxRequests: 1000,
-          },
         },
         {
           configId: "org-keys",
@@ -499,11 +494,6 @@ export function createAuthInstance(
           references: "organization",
           enableMetadata: true,
           maximumNameLength: 64,
-          rateLimit: {
-            enabled: true,
-            timeWindow: 60 * 1000,
-            maxRequests: 1000,
-          },
         },
       ]),
     ],

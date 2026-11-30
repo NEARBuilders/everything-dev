@@ -106,7 +106,6 @@ export function ensureBootstrapAdmin({ db, secret }: { db: Database; secret: str
           prefix: BOOTSTRAP_KEY_PREFIX,
           key: hashed,
           enabled: true,
-          rateLimitEnabled: false,
           createdAt: now,
           updatedAt: now,
         })

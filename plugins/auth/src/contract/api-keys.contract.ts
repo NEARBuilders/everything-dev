@@ -2,7 +2,7 @@ import "@orpc/openapi/extensions/route";
 import { oc } from "@orpc/contract";
 import { z } from "zod";
 import { Errors } from "./errors";
-import { apiKeyRateLimitSchema, apiKeySchema } from "./schemas";
+import { apiKeySchema } from "./schemas";
 
 export const apiKeyRoutes = {
   listApiKeys: oc
@@ -27,7 +27,6 @@ export const apiKeyRoutes = {
         name: z.string().optional(),
         prefix: z.string().optional(),
         expiresIn: z.number().int().positive().optional(),
-        rateLimit: apiKeyRateLimitSchema.optional(),
         organizationId: z.string().optional(),
         configId: z.string().optional(),
       }),
@@ -56,7 +55,6 @@ export const apiKeyRoutes = {
         name: z.string().optional(),
         enabled: z.boolean().optional(),
         expiresIn: z.number().int().positive().nullable().optional(),
-        rateLimit: apiKeyRateLimitSchema.optional(),
         organizationId: z.string().optional(),
         configId: z.string().optional(),
       }),

@@ -24,12 +24,6 @@ function deriveDeployKeyName(account: string, gateway: string): string {
   return `deploy key — ${account.slice(0, Math.max(budget, 1))}…/${gateway}`;
 }
 
-export interface ApiKeyRateLimitInput {
-  enabled?: boolean;
-  max?: number;
-  timeWindow?: number;
-}
-
 export class ApiKeysService extends Context.Service<
   ApiKeysService,
   {
@@ -54,7 +48,6 @@ export class ApiKeysService extends Context.Service<
         expiresIn?: number;
         organizationId?: string;
         configId?: string;
-        rateLimit?: ApiKeyRateLimitInput;
       },
     ) => Effect.Effect<InferOutput<"createApiKey">, AuthFailure>;
     createDeployKey: (
@@ -75,7 +68,6 @@ export class ApiKeysService extends Context.Service<
         expiresIn?: number | null;
         organizationId?: string;
         configId?: string;
-        rateLimit?: ApiKeyRateLimitInput;
       },
     ) => Effect.Effect<InferOutput<"updateApiKey">, AuthFailure>;
     deleteApiKey: (
@@ -127,9 +119,6 @@ export const buildApiKeysService = ({ auth, db }: { auth: Auth; db: Db }) =>
             prefix: input.prefix,
             expiresIn: input.expiresIn,
             organizationId: input.organizationId,
-            rateLimitEnabled: input.rateLimit?.enabled,
-            rateLimitMax: input.rateLimit?.max,
-            rateLimitTimeWindow: input.rateLimit?.timeWindow,
           },
         }),
       ),
@@ -189,9 +178,6 @@ export const buildApiKeysService = ({ auth, db }: { auth: Auth; db: Db }) =>
             name: input.name,
             enabled: input.enabled,
             expiresIn: input.expiresIn,
-            rateLimitEnabled: input.rateLimit?.enabled,
-            rateLimitMax: input.rateLimit?.max,
-            rateLimitTimeWindow: input.rateLimit?.timeWindow,
           },
         }),
       ),
