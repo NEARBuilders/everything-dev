@@ -94,6 +94,11 @@ describe("detectWorkflowRefState", () => {
     expect(detectWorkflowRefState(refsOf({ "ci.yml": wrapper("ci", "main") }), PIN)).toBe("drift");
   });
 
+  it("classifies a framework-stamped sha pin as pinned-ok, not drift", () => {
+    const sha = "a".repeat(40);
+    expect(detectWorkflowRefState(refsOf({ "ci.yml": wrapper("ci", sha) }), PIN)).toBe("pinned-ok");
+  });
+
   it("classifies an older tag as drift", () => {
     expect(detectWorkflowRefState(refsOf({ "ci.yml": wrapper("ci", "v2.0.0-rc.45") }), PIN)).toBe(
       "drift",

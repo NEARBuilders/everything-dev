@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 import { releaseRefCandidates } from "../../../resolution/init-source";
 import { readAuthoredOrLegacyJsonConfig } from "../../json-config-migration";
+import { WORKFLOW_USES_PREFIX_SOURCE } from "../../sync";
 import { AuditFileError, Finding } from "../domain";
 import { fileExists, listFiles, readText } from "../fs";
 
@@ -11,8 +12,14 @@ export interface WorkflowWrapperRefs {
   readonly refs: readonly string[];
 }
 
-export const FRAMEWORK_WORKFLOW_REF_RE =
-  /(uses:\s*\S*everything-dev\/\.github\/workflows\/[^\s@]+)@(\S+)/g;
+// KEEP: composed from sync.ts's shared pattern source — the stamp rewriter and
+// this detector must never drift apart on the workflow path shape.
+export const FRAMEWORK_WORKFLOW_REF_RE = new RegExp(WORKFLOW_USES_PREFIX_SOURCE + "(\\S+)", "g");
+
+// KEEP: resolveWorkflowReleasePin's fallback stamps the resolved commit sha
+// when no tag resolved (local/branch sources) — a framework-stamped sha pin is
+// not drift; only the expected `v<release>` tag counts as the canonical shape.
+const isFrameworkShaPin = (ref: string): boolean => /^[0-9a-f]{40}$/i.test(ref);
 
 export const extractWorkflowRefs = (content: string): string[] =>
   [...content.matchAll(FRAMEWORK_WORKFLOW_REF_RE)].map((match) => match[2]);
@@ -24,7 +31,7 @@ export const detectWorkflowRefState = (
   if (expectedPin === undefined) return "absent";
   const refs = wrappers.flatMap((wrapper) => wrapper.refs);
   if (refs.length === 0) return "absent";
-  return refs.every((ref) => ref === expectedPin) ? "pinned-ok" : "drift";
+  return refs.every((ref) => ref === expectedPin || isFrameworkShaPin(ref)) ? "pinned-ok" : "drift";
 };
 
 export const workflowPinFromAuthoredConfig = (

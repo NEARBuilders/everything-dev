@@ -248,11 +248,14 @@ matching its own release pin — never `@main`, never a floating latest.**
 now asserts the wrappers against the pin without the tarball pull rejected above:
 the child's committed wrapper bytes already carry the stamped ref, and the
 expected pin resolves from the child's own authored `release` as the canonical
-`v<release>` tag — the only shape a stamp produces, since a resolved pin always
-has its tag (point 2). Classifications: `pinned-ok` (every framework-workflow
-ref matches), `drift` (refs exist but disagree — `@main`, an older tag, a hand
-edit), `absent` (no wrappers, no framework refs, or no authored release — the
-`--source` posture of point 4, not drift). Drift surfaces in the dry-run
-report's notes and `workflowRefDrift` field and exits `--check` nonzero; the fix
-stays what point 3 recorded — the migration phase re-stamps on the release move,
-with conflict-resolution taking the template. The check is read-only.
+`v<release>` tag — the shape a release-manifest stamp produces (point 2); a
+wrapper stamped with `resolveWorkflowReleasePin`'s resolved-sha fallback (no tag
+resolved at stamp time — a local/branch source, point 4's posture before the
+first alignment) classifies `pinned-ok` too. Classifications: `pinned-ok` (every
+framework-workflow ref matches the expected pin or is a framework sha stamp),
+`drift` (refs exist but disagree — `@main`, an older tag, a hand edit), `absent`
+(no wrappers, no framework refs, or no authored release — the `--source`
+posture of point 4, not drift). Drift surfaces in the dry-run report's notes and
+`workflowRefDrift` field and exits `--check` nonzero; the fix stays what point 3
+recorded — the migration phase re-stamps on the release move, with
+conflict-resolution taking the template. The check is read-only.
