@@ -270,11 +270,12 @@ exactly the error `pnpm run setup` exists to prevent.
   contend for a port. No `.env` is needed: `BETTER_AUTH_SECRET` is generated per run in dev.
 - **One directory, one instance.** Two live PGlite instances never share a dir — they
   do not coordinate and silently corrupt committed data (issue #787). The driver refuses
-  double-opens, `bos dev` preflight fails any same-dir composition, and the seed runner
-  checks the shared PID registry. The enforcement is ours and in-process only — PGlite
-  takes no cross-process file lock on Node (upstream electric-sql/pglite#1106), so a
-  second process opening a live dir (e.g. a tool while `bos dev` runs) corrupts it
-  instead of queueing. Stop the stack before pointing tools at its data dirs.
+  double-opens in-process and holds a cross-process lockfile on each data dir: a second
+  process opening a held dir (e.g. a tool while `bos dev` runs) fails loud with the
+  holder pid instead of corrupting it, and a lock left by a dead process is stolen on
+  take — PGlite itself takes no file lock on Node (upstream electric-sql/pglite#1106).
+  `bos dev` preflight fails any same-dir composition, and the seed runner checks the
+  shared PID registry. Stop the stack before pointing tools at its data dirs.
 - **Production or a shared server:** write a real `postgres://` URL into `*_DATABASE_URL`
   in `.env`. A plugin's `*_DATABASE_URL` secret falls back to `API_DATABASE_URL` with
   `plugin_<slug>` schema isolation; auth keeps its own database.
@@ -498,8 +499,8 @@ own host instance, all while inheriting the base platform via `extends`. Local d
 
 - **Host Changes**: Edit `host/src/` when changing runtime resolution, auth wiring, SSR, proxying, or plugin mounting
 - **UI Changes**: Edit `ui/src/` files → hot reload automatically
-- **Plugin Changes**: Edit `plugins/<id>/src/` files → the dev adopt picks the rebuilt generation up without a restart (ADR 0051): the host reloads the in-process plugin and swaps the serving router, and the dev session replaces the plugin child. The `api` and `auth` app slots keep their boot-frozen serving on the host — restart `bos dev` for those
-- **API Changes**: Edit `api/src/` files → the api child replaces on rebuild; host-mediated `/api/*` serving still needs a restart (ADR 0051)
+- **Plugin Changes**: Edit `plugins/<id>/src/` files → the dev adopt picks the rebuilt generation up without a restart (ADR 0051): the host reloads the in-process plugin and swaps the serving router, and the dev session replaces the plugin child
+- **API / Auth Changes**: Edit `api/src/` or the auth plugin's backend → adopted live like plugins (ADR 0051 amendment, #1032): the host's dev adopt reloads the app slot and swaps the api cell, the session middleware, and `/api/rpc/auth` + `/api/auth/*`. The MCP tool LIST stays boot-frozen until a restart (tool calls follow the serving generation)
 - **Documentation Changes**: Edit `docs/book/` for concepts and `docs/adr/` for decisions; link by repository path (the docs reader resolves it); run `pnpm run docs:check`
 - **CLI/Scaffolding Changes**: Edit `packages/everything-dev/` when changing init/dev/publish flows or child-project scaffolding
 - **New Components**: Create in `ui/src/components/ui/`, export from `ui/src/components/index.ts`
@@ -820,6 +821,10 @@ export const Route = createFileRoute("/_authenticated")({
 
 Admin routes live under `_admin/`. A plugin cannot ship a route that escapes its mount's
 gate — the host owns the route graph (ADR 0008).
+
+The auth client is never constructed ad hoc: `everything-dev/ui/auth` owns the factory,
+each plane's router mints it through `authClientFromContext`, and every consumer (core UI
+and plugin UIs) reads the same instance with `useAuthClient()` from `@/app`.
 
 ### Server-side auth in a handler
 

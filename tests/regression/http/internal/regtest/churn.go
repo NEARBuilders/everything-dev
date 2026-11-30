@@ -2,7 +2,10 @@ package regtest
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
+	"io"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -256,6 +259,92 @@ func DevShapeRebuildPlugin(t *testing.T, pluginDir string) {
 			"(newest mtime %s predates build start)\n%s", newest, tailString(out.String(), 4000))
 	}
 	t.Logf("dev-shape %s rebuild took %s", pluginDir, time.Since(rebuildStartedAt).Round(time.Millisecond))
+}
+
+// EditApiSourceWithMarker churns the api shell's ping route (#1032): the
+// contract's output literal widens to `z.string()` and the handler returns
+// `status: "ok-<N>"` — the served status gains the offset only after the
+// rebuilt generation reaches the api slot cell. Both files restore on
+// cleanup. Returns the marker.
+func EditApiSourceWithMarker(t *testing.T, baseURL string) int64 {
+	t.Helper()
+	contractPath := filepath.Join(RepoRoot(), "api", "src", "contract.ts")
+	indexPath := filepath.Join(RepoRoot(), "api", "src", "index.ts")
+	contractOriginal, err := os.ReadFile(contractPath)
+	if err != nil {
+		t.Fatalf("reading api/src/contract.ts: %v", err)
+	}
+	indexOriginal, err := os.ReadFile(indexPath)
+	if err != nil {
+		t.Fatalf("reading api/src/index.ts: %v", err)
+	}
+	t.Cleanup(func() {
+		for _, candidate := range []struct {
+			path     string
+			original []byte
+		}{
+			{contractPath, contractOriginal},
+			{indexPath, indexOriginal},
+		} {
+			if err := os.WriteFile(candidate.path, candidate.original, 0o644); err != nil {
+				t.Logf("WARN: failed to restore %s: %v", candidate.path, err)
+			}
+		}
+		// The dist still carries the churned generation — rebuild, then wait
+		// for the adopt to settle so later tests (TestPluginPassthrough
+		// asserts the ping literal) see the restored source served, not the
+		// stale marker.
+		DevShapeRebuildPlugin(t, "api")
+		restoreDeadline := time.Now().Add(30 * time.Second)
+		for time.Now().Before(restoreDeadline) {
+			resp, err := http.Get(baseURL + "/api/ping")
+			if err == nil && resp.StatusCode == 200 {
+				var payload struct {
+					Status string `json:"status"`
+				}
+				body, _ := io.ReadAll(resp.Body)
+				resp.Body.Close()
+				if json.Unmarshal(body, &payload) == nil && payload.Status == "ok" {
+					return
+				}
+			} else if resp != nil {
+				resp.Body.Close()
+			}
+			time.Sleep(500 * time.Millisecond)
+		}
+		t.Logf("WARN: the restored api generation did not settle within 30s — later tests may see the churned marker")
+	})
+
+	marker := time.Now().UnixMilli() % 100_000_000
+	contractNeedle := `ping: oc.route({ method: "GET", path: "/ping" }).output(
+    z.object({
+      status: z.literal("ok"),`
+	contractReplacement := fmt.Sprintf(
+		`ping: oc.route({ method: "GET", path: "/ping" }).output(
+    z.object({
+      status: z.string(), // churned %d`, marker,
+	)
+	content := strings.Replace(string(contractOriginal), contractNeedle, contractReplacement, 1)
+	if content == string(contractOriginal) {
+		t.Fatalf("churn needle %q not found in api/src/contract.ts — fixture drift", contractNeedle)
+	}
+	indexNeedle := `ping: builder.ping.handler(async () => ({
+        status: "ok",`
+	indexReplacement := fmt.Sprintf(
+		`ping: builder.ping.handler(async () => ({
+        status: "ok-%d",`, marker,
+	)
+	indexContent := strings.Replace(string(indexOriginal), indexNeedle, indexReplacement, 1)
+	if indexContent == string(indexOriginal) {
+		t.Fatalf("churn needle %q not found in api/src/index.ts — fixture drift", indexNeedle)
+	}
+	if err := os.WriteFile(contractPath, []byte(content), 0o644); err != nil {
+		t.Fatalf("editing api/src/contract.ts: %v", err)
+	}
+	if err := os.WriteFile(indexPath, []byte(indexContent), 0o644); err != nil {
+		t.Fatalf("editing api/src/index.ts: %v", err)
+	}
+	return marker
 }
 
 // EditVotesSourceWithMarker appends a unique numeric churn offset to the

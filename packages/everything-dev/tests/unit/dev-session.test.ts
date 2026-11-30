@@ -212,14 +212,14 @@ describe("runDevSession quit correctness", () => {
     const { program, getHandle } = runSession();
     const exitPromise = Effect.runPromiseExit(program);
 
-    // Concurrent spawn (plan 059) — wait for both so shutdown lands mid-startup.
-    await waitForSpawns(2);
+    await waitForSpawns(1);
     getHandle().shutdown("graceful");
 
     const exit = await exitPromise;
     expect(Exit.isSuccess(exit)).toBe(true);
     expect(mocks.kills).toContain("api");
-    expect(mocks.kills).toContain("host");
+    // The host is phase 2 — not yet spawned mid-api startup, so nothing to kill.
+    expect(mocks.kills).not.toContain("host");
     expect(mocks.view.unmount).toHaveBeenCalled();
   });
 
@@ -440,20 +440,20 @@ describe("runDevSession quit correctness", () => {
     expect((result as BootFailure).failed).toContain("api");
   });
 
-  it("the host spawns concurrently with the non-host group — a slow sibling's readiness never gates it", async () => {
-    // No HTTP and a long deadline: under the old host-last barrier the host
-    // waited out api's full deadline, so two spawns inside the window is the proof.
-    const { program, getHandle } = runSession({ readinessDeadlineMs: 5000 });
+  it("the host spawns only after the non-host group settles (the phase barrier)", async () => {
+    // No HTTP anywhere: api's readiness deadline lapses before the host
+    // spawn — two spawns cannot exist inside the api deadline window.
+    const { program, getHandle } = runSession({ readinessDeadlineMs: 1500 });
     const exitPromise = Effect.runPromiseExit(program);
     try {
-      await vi.waitFor(() => expect(mocks.fakeUnits.length).toBe(2), { timeout: 1500 });
+      await vi.waitFor(() => expect(mocks.fakeUnits.length).toBe(1), { timeout: 1200 });
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      expect(mocks.fakeUnits.length).toBe(1);
     } finally {
       getHandle().shutdown("graceful");
     }
     const exit = await exitPromise;
     expect(Exit.isSuccess(exit)).toBe(true);
-    expect(mocks.kills).toContain("api");
-    expect(mocks.kills).toContain("host");
   });
 
   it("captures per-service spawn→ready timings and pushes them to the renderer", async () => {

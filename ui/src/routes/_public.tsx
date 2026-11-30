@@ -1,6 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Outlet, useRouterState } from "@tanstack/react-router";
-import { sessionQueryOptions, useAuthClient } from "@/app";
+import { useSession } from "@/app";
 import { AppShell } from "@/components/layout/app-shell";
 import { PublicShell, PublicShellFooter } from "@/components/layout/public-shell";
 
@@ -18,9 +17,8 @@ export function isFocusedPublicPath(pathname: string) {
 
 function PublicLayout() {
   const { runtimeConfig, session: contextSession, pluginNav } = Route.useRouteContext();
-  const auth = useAuthClient();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const { data: session = contextSession } = useQuery(sessionQueryOptions(auth));
+  const { data: session = contextSession } = useSession();
   const focused = isFocusedPublicPath(pathname);
 
   if (session?.user && !focused) {
