@@ -2,6 +2,7 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import type { Compiler, RspackPluginInstance } from "@rspack/core";
+import { DevGenerationPlugin } from "./dev-generation-plugin";
 import { FixMfDataUriPlugin } from "./fix-mf-data-uri-plugin";
 import { EmitPluginManifest, EveryPluginBuild } from "./plugin";
 
@@ -76,6 +77,10 @@ export function createPluginBaseConfig(options: PluginBaseConfigOptions = {}): P
   const shouldDeploy = process.env.DEPLOY === "true";
   const workspace = options.cwd ?? process.cwd();
   const plugins: unknown[] = [new EveryPluginComposedBuild(false)];
+
+  if (process.env.BOS_DEV_SERVER === "1") {
+    plugins.push(new DevGenerationPlugin());
+  }
 
   if (options.content !== false && fs.existsSync(path.join(workspace, "velite.config.ts"))) {
     const ContentCompilerPlugin = loadContentCompiler();

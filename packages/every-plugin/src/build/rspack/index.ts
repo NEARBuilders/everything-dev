@@ -10,6 +10,7 @@ export {
   type PluginBaseConfig,
   type PluginBaseConfigOptions,
 } from "./compose";
+export { DevGenerationPlugin } from "./dev-generation-plugin";
 export { FixMfDataUriPlugin } from "./fix-mf-data-uri-plugin";
 export {
   EmitPluginManifest,
