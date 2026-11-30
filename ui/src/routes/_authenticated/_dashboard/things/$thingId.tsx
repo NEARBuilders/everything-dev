@@ -3,7 +3,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { useApiClient } from "@/app";
-import { Button, EmptyState, PageContainer } from "@/components";
+import { Button, EmptyState } from "@/components";
+import { PageContainer } from "@/components/chrome";
 import { Skeleton } from "@/components/ui/skeleton";
 import { pageTitle } from "@/lib/page-title";
 import {

@@ -11,7 +11,8 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useApiClient } from "@/app";
-import { Badge, Button, EmptyState, LocalDate, PageContainer, PageHeader } from "@/components";
+import { Badge, Button, EmptyState, LocalDate } from "@/components";
+import { PageContainer, PageHeader } from "@/components/chrome";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import {
   Item,
