@@ -22,12 +22,7 @@ export function resolveClientConfig(runtimeConfig?: { hostUrl?: string; rpcBase?
 
 export type DocsClientContext = {
   apiClient?: unknown;
-  runtimeConfig?: {
-    hostUrl?: string;
-    rpcBase?: string;
-    repository?: string;
-    ui?: { name?: string };
-  };
+  runtimeConfig?: { hostUrl?: string; rpcBase?: string; repository?: string };
 };
 
 export const repositoryOf = (context: DocsClientContext): string | undefined =>

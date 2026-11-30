@@ -10,10 +10,9 @@ import {
   FieldError,
   FieldLabel,
   Input,
-  PageContainer,
-  PageHeader,
   Textarea,
 } from "@/components";
+import { PageContainer, PageHeader } from "@/components/chrome";
 import { FieldGroup } from "@/components/ui/field";
 import { pageTitle } from "@/lib/page-title";
 import { invalidateThingAfterProposal } from "@/lib/queries/things";

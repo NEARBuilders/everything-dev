@@ -2,7 +2,8 @@ import NumberFlow from "@number-flow/react";
 import { ArrowLeftIcon, ArrowUpIcon, ClockIcon } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import type { useApiClient } from "@/app";
-import { Badge, Button, EmptyState, PageContainer, PageHeader } from "@/components";
+import { Badge, Button, EmptyState } from "@/components";
+import { PageContainer, PageHeader } from "@/components/chrome";
 import { ThingContent } from "./-thing-content";
 import { type ThingProposal, ThingProposalStatus } from "./-thing-proposal-status";
 

@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { PageContainer, PageHeader, SectionHeader } from "@/components";
+import { PageContainer, PageHeader, SectionHeader } from "@/components/chrome";
 import { VersionCard } from "@/components/version-card";
 import { pageTitle } from "@/lib/page-title";
 

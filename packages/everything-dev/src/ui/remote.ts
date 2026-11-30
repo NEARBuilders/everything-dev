@@ -10,6 +10,18 @@ type ComposeRemote = { name: string; entry: string; manifestUrl?: string };
 const isAbsoluteHttpUrl = (value: string): boolean =>
   value.startsWith("http://") || value.startsWith("https://");
 
+// KEEP: the manifest URL is derived from a fixed-name dev entry — a hashed
+// entry (remoteEntry.<hash>.js) must fail loud here instead of silently
+// registering the raw entry as its own manifest.
+const deriveManifestUrl = (entry: string): string => {
+  if (!/\/remoteEntry\.js$/.test(entry)) {
+    throw new Error(
+      `remote entry "${entry}" is not a fixed-name remoteEntry.js — cannot derive the manifest URL; the compose payload must carry manifestUrl for hashed entries`,
+    );
+  }
+  return entry.replace(/\/?remoteEntry\.js$/, `/${MF_MANIFEST_FILENAME}`);
+};
+
 const registeredProviders = new Set<string>();
 
 const composeRemoteOf = (providerName: string): ComposeRemote => {
@@ -36,7 +48,7 @@ async function ensureProviderRegistered(providerName: string): Promise<void> {
       entry:
         remote.manifestUrl && isAbsoluteHttpUrl(remote.manifestUrl)
           ? remote.manifestUrl
-          : remote.entry.replace(/\/?remoteEntry\.js$/, `/${MF_MANIFEST_FILENAME}`),
+          : deriveManifestUrl(remote.entry),
     },
   ]);
   registeredProviders.add(providerName);
@@ -47,10 +59,17 @@ export async function remoteModule<T>(providerName: string, expose: string): Pro
   const moduleId = `${providerName}/${normalizeExpose(expose)}`;
   try {
     await ensureProviderRegistered(providerName);
-    return (await loadRemote<T>(moduleId, { from: "build" })) as T;
+    const loaded = await loadRemote<T>(moduleId, { from: "build" });
+    if (loaded === undefined || loaded === null) {
+      throw new Error(`remote module "${moduleId}" loaded empty — expose "${expose}" has no value`);
+    }
+    return loaded as T;
   } catch (error) {
+    // KEEP: forward the cause — the wrapped message alone hides the loader's
+    // own diagnostic chain.
     throw new Error(
       `remote module "${moduleId}" failed to load: ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error },
     );
   }
 }
