@@ -80,8 +80,8 @@ the phase before any service spawns:
 
 The phase must run pre-spawn by construction: in dev every workspace DB is a
 PGlite data dir held open by its service process for the process's lifetime
-(ADR 0044), and PGlite ships no cross-process lock — a concurrent open would
-corrupt the dir rather than queue. Sequential
+(ADR 0044) — the driver's cross-process lockfile makes a concurrent open fail
+loud instead of corrupt, but a held dir still cannot be opened. Sequential
 open→use→close before the services spawn is the only legal ordering, which is
 also why the phase applies migrations itself. For the same reason, `bos seed`
 refuses to run while a dev stack is live for the project (the shared pid

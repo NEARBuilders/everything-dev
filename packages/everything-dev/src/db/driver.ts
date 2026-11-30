@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { pgliteDefaultUrlForSlug } from "./binding";
 import { pluginMigrationSlug } from "./core";
+import { type DataDirLockHandle, releaseDataDirLock, takeDataDirLock } from "./lockfile";
 
 export interface DatabaseDriver<TSchema extends Record<string, unknown>> {
   readonly db: PgDatabase<PgQueryResultHKT, TSchema>;
@@ -300,17 +301,26 @@ export async function createDatabaseDriver<TSchema extends Record<string, unknow
       openPgliteDirs.add(guardKey);
     }
 
-    let pglite: InstanceType<typeof PGlite>;
-    try {
-      if (guardKey) {
+    let lock: DataDirLockHandle | undefined;
+    if (guardKey) {
+      try {
         // PGlite mkdirs only the leaf component — the whole prefix must exist.
         mkdirSync(guardKey, { recursive: true });
+        lock = await takeDataDirLock(guardKey);
+      } catch (error) {
+        openPgliteDirs.delete(guardKey);
+        throw error;
       }
+    }
+
+    let pglite: InstanceType<typeof PGlite>;
+    try {
       pglite = new PGlite(dataDir);
       // KEEP: the constructor returns before init finishes — without this the
       // first query (or migration) surfaces the wasm failure instead.
       await pglite.waitReady;
     } catch (error) {
+      if (lock) await releaseDataDirLock(lock);
       if (guardKey) openPgliteDirs.delete(guardKey);
       const writtenBy = guardKey ? pgliteDataDirPostgresMajor(guardKey) : undefined;
       const running = writtenBy ? await thisBuildsPostgresMajor(PGlite) : undefined;
@@ -325,6 +335,7 @@ export async function createDatabaseDriver<TSchema extends Record<string, unknow
       }
     } catch (error) {
       await pglite.close().catch(() => {});
+      if (lock) await releaseDataDirLock(lock);
       if (guardKey) openPgliteDirs.delete(guardKey);
       throw error;
     }
@@ -335,6 +346,7 @@ export async function createDatabaseDriver<TSchema extends Record<string, unknow
       close: async () => {
         await pglite.close();
         if (guardKey) openPgliteDirs.delete(guardKey);
+        if (lock) await releaseDataDirLock(lock);
       },
     };
   }

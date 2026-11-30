@@ -270,11 +270,12 @@ exactly the error `pnpm run setup` exists to prevent.
   contend for a port. No `.env` is needed: `BETTER_AUTH_SECRET` is generated per run in dev.
 - **One directory, one instance.** Two live PGlite instances never share a dir — they
   do not coordinate and silently corrupt committed data (issue #787). The driver refuses
-  double-opens, `bos dev` preflight fails any same-dir composition, and the seed runner
-  checks the shared PID registry. The enforcement is ours and in-process only — PGlite
-  takes no cross-process file lock on Node (upstream electric-sql/pglite#1106), so a
-  second process opening a live dir (e.g. a tool while `bos dev` runs) corrupts it
-  instead of queueing. Stop the stack before pointing tools at its data dirs.
+  double-opens in-process and holds a cross-process lockfile on each data dir: a second
+  process opening a held dir (e.g. a tool while `bos dev` runs) fails loud with the
+  holder pid instead of corrupting it, and a lock left by a dead process is stolen on
+  take — PGlite itself takes no file lock on Node (upstream electric-sql/pglite#1106).
+  `bos dev` preflight fails any same-dir composition, and the seed runner checks the
+  shared PID registry. Stop the stack before pointing tools at its data dirs.
 - **Production or a shared server:** write a real `postgres://` URL into `*_DATABASE_URL`
   in `.env`. A plugin's `*_DATABASE_URL` secret falls back to `API_DATABASE_URL` with
   `plugin_<slug>` schema isolation; auth keeps its own database.
