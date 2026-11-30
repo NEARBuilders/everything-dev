@@ -280,6 +280,15 @@ export function useAuthClient(): AuthClient {
   return useRouter().options.context.authClient as AuthClient;
 }
 
+export function useSession() {
+  const authClient = useAuthClient();
+  return useQuery(sessionQueryOptions(authClient));
+}
+
+export function useSessionPending(): boolean {
+  return useSession().isPending;
+}
+
 export const sessionQueryKey = ["session"] as const;
 
 export function sessionQueryOptions(authClient: AuthClient) {

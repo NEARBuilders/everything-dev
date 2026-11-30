@@ -28,5 +28,7 @@ export {
   sessionQueryOptions,
   useAuthClient,
   useRelayHistory,
+  useSession,
+  useSessionPending,
 } from "everything-dev/ui/auth";
 export type * from "./auth-types.gen";

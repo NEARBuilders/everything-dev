@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { type SessionData, sessionQueryOptions, useApiClient, useAuthClient } from "@/app";
+import { useApiClient, useSession } from "@/app";
 import { AddEmailDialog, PageContainer, PageHeader, SectionHeader, Skeleton } from "@/components";
 import { consumeAddEmailPromptPending } from "@/lib/add-email-prompt";
 import { type FeatureArea, isFeatureArea } from "@/lib/feature-areas";
@@ -34,10 +34,9 @@ export const Route = createFileRoute("/_authenticated/_dashboard/dashboard/")({
 });
 
 function Home() {
-  const auth = useAuthClient();
   const apiClient = useApiClient();
   const { restricted } = Route.useSearch();
-  const { data: session } = useQuery<SessionData | null>(sessionQueryOptions(auth));
+  const { data: session } = useSession();
   const nearAccountId = useNearAccount();
   const activeOrgId = session?.session?.activeOrganizationId ?? "";
 

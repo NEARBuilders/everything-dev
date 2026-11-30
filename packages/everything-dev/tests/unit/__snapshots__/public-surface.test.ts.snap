@@ -1634,6 +1634,14 @@ exports[`public-surface guard > symbol list per entry matches the snapshot (upda
     "name": "useRelayHistory",
   },
   {
+    "kind": "function",
+    "name": "useSession",
+  },
+  {
+    "kind": "function",
+    "name": "useSessionPending",
+  },
+  {
     "kind": "reexport",
     "name": "WorkspaceRefreshError",
   },
