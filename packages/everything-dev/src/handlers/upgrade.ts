@@ -26,7 +26,11 @@ import {
   maintainV1Tree,
   toPlainFinding,
 } from "../services/scaffold/upgrade-audit";
-import { UpgradePrepareError, UpgradeV1Error } from "../services/scaffold/upgrade-phases";
+import {
+  renderCause,
+  UpgradePrepareError,
+  UpgradeV1Error,
+} from "../services/scaffold/upgrade-phases";
 import { selectWorkspaceTargets } from "../services/workspace/build-train";
 import { readWorkspaceCatalog } from "../services/workspace/catalog";
 import { findWorkspaceRoot } from "../services/workspace/workspace";
@@ -41,8 +45,6 @@ const stageLog = (message: string): void => {
   console.log(message);
 };
 
-const renderCause = (cause: unknown): string =>
-  cause instanceof Error ? cause.message : "Unknown error";
 const toErrorResult = (message: string): UpgradeResult => ({
   status: "error",
   packages: [],
@@ -54,73 +56,72 @@ const gateBlockResult = (gate: GateBlocked): UpgradeResult => ({
   blockers: gate.findings.map(toPlainFinding),
 });
 
-const v1Train = (
+const v1Train = Effect.fn("upgrade.v1Train")(function* (
   projectDir: string,
   input: UpgradeOptions,
-): Effect.Effect<UpgradeResult, GateBlocked | UpgradeV1Error> =>
-  Effect.gen(function* () {
-    const v1Leg = <A>(body: () => Promise<A>) =>
-      Effect.tryPromise({
-        try: body,
-        catch: (cause) =>
-          cause instanceof GateBlocked ? cause : new UpgradeV1Error({ phase: "v1", cause }),
-      });
-    if (input.maintain && input.maintain.length > 0) {
-      const migrated: string[] = [];
-      const notes: string[] = [];
-      for (const step of input.maintain) {
-        const result = yield* v1Leg(() => maintainV1Tree(projectDir, step, input.dryRun));
-        for (const path of result.writes) migrated.push(`${step}: wrote ${path}`);
-        for (const path of result.deletes) migrated.push(`${step}: deleted ${path}`);
-        for (const note of result.notes) notes.push(`${step}: ${note}`);
-      }
-      return {
-        status: input.dryRun ? "dry-run" : "upgraded",
-        packages: [],
-        migrated,
-        notes,
-      } satisfies UpgradeResult;
-    }
-    if (isV2Tree(projectDir)) {
-      return {
-        status: "already-upgraded",
-        packages: [],
-        notes: [
-          "bos.app.ts present — this tree is already on the v2 train; nothing to audit or apply",
-        ],
-      } satisfies UpgradeResult;
-    }
-    if (input.audit) {
-      const outcome = yield* v1Leg(() => auditV1Tree(projectDir));
-      const auditResult = {
-        tier: outcome.tier,
-        findings: outcome.findings,
-        manifest: outcome.manifest,
-      };
-      return outcome.gateBlocked
-        ? ({
-            status: "gate-blocked",
-            packages: [],
-            audit: auditResult,
-            blockers: outcome.findings.filter((f) => f.severity === "blocker"),
-          } satisfies UpgradeResult)
-        : ({ status: "audit", packages: [], audit: auditResult } satisfies UpgradeResult);
-    }
-    const outcome = yield* v1Leg(() => applyV1Tree(projectDir, input.dryRun));
-    if (!outcome.ok) {
-      return {
-        status: "gate-blocked",
-        packages: [],
-        blockers: outcome.blockers,
-      } satisfies UpgradeResult;
+): Effect.fn.Return<UpgradeResult, GateBlocked | UpgradeV1Error> {
+  const v1Leg = <A>(body: () => Promise<A>) =>
+    Effect.tryPromise({
+      try: body,
+      catch: (cause) =>
+        cause instanceof GateBlocked ? cause : new UpgradeV1Error({ phase: "v1", cause }),
+    });
+  if (input.maintain && input.maintain.length > 0) {
+    const migrated: string[] = [];
+    const notes: string[] = [];
+    for (const step of input.maintain) {
+      const result = yield* v1Leg(() => maintainV1Tree(projectDir, step, input.dryRun));
+      for (const path of result.writes) migrated.push(`${step}: wrote ${path}`);
+      for (const path of result.deletes) migrated.push(`${step}: deleted ${path}`);
+      for (const note of result.notes) notes.push(`${step}: ${note}`);
     }
     return {
       status: input.dryRun ? "dry-run" : "upgraded",
       packages: [],
-      migrated: outcome.outcome.migrated,
-      notes: outcome.outcome.notes,
+      migrated,
+      notes,
     } satisfies UpgradeResult;
-  });
+  }
+  if (isV2Tree(projectDir)) {
+    return {
+      status: "already-upgraded",
+      packages: [],
+      notes: [
+        "bos.app.ts present — this tree is already on the v2 train; nothing to audit or apply",
+      ],
+    } satisfies UpgradeResult;
+  }
+  if (input.audit) {
+    const outcome = yield* v1Leg(() => auditV1Tree(projectDir));
+    const auditResult = {
+      tier: outcome.tier,
+      findings: outcome.findings,
+      manifest: outcome.manifest,
+    };
+    return outcome.gateBlocked
+      ? ({
+          status: "gate-blocked",
+          packages: [],
+          audit: auditResult,
+          blockers: outcome.findings.filter((f) => f.severity === "blocker"),
+        } satisfies UpgradeResult)
+      : ({ status: "audit", packages: [], audit: auditResult } satisfies UpgradeResult);
+  }
+  const outcome = yield* v1Leg(() => applyV1Tree(projectDir, input.dryRun));
+  if (!outcome.ok) {
+    return {
+      status: "gate-blocked",
+      packages: [],
+      blockers: outcome.blockers,
+    } satisfies UpgradeResult;
+  }
+  return {
+    status: input.dryRun ? "dry-run" : "upgraded",
+    packages: [],
+    migrated: outcome.outcome.migrated,
+    notes: outcome.outcome.notes,
+  } satisfies UpgradeResult;
+});
 
 export function registerUpgrade(builder: BosBuilder) {
   return {

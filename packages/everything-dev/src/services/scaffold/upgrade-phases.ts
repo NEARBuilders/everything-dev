@@ -10,13 +10,14 @@ export type UpgradePhase =
   | "preflight"
   | "apply"
   | "install"
+  | "approve"
   | "migrate"
   | "sync"
   | "realign"
   | "v1"
   | "prepare";
 
-const renderCause = (cause: unknown): string =>
+export const renderCause = (cause: unknown): string =>
   cause instanceof Error ? cause.message : formatUnknownError(cause);
 
 export class UpgradeResolveError extends Data.TaggedError("UpgradeResolveError")<{
@@ -81,6 +82,18 @@ export class UpgradeApplyError extends Data.TaggedError("UpgradeApplyError")<{
 
 export class UpgradeInstallError extends Data.TaggedError("UpgradeInstallError")<{
   readonly phase: "install";
+  readonly cause: unknown;
+}> {
+  get message(): string {
+    return renderCause(this.cause);
+  }
+  override toString(): string {
+    return this.message;
+  }
+}
+
+export class UpgradeApproveError extends Data.TaggedError("UpgradeApproveError")<{
+  readonly phase: "approve";
   readonly cause: unknown;
 }> {
   get message(): string {
@@ -173,6 +186,7 @@ export type UpgradePhaseError =
   | UpgradePreflightError
   | UpgradeApplyError
   | UpgradeInstallError
+  | UpgradeApproveError
   | UpgradeMigrateError
   | UpgradeSyncError
   | UpgradeRealignError
@@ -187,6 +201,7 @@ const PHASE_TAGS = new Set<string>([
   "UpgradePreflightError",
   "UpgradeApplyError",
   "UpgradeInstallError",
+  "UpgradeApproveError",
   "UpgradeMigrateError",
   "UpgradeSyncError",
   "UpgradeRealignError",
@@ -216,6 +231,8 @@ export const upgradePhaseFailure = (phase: UpgradePhase, cause: unknown): Upgrad
       return new UpgradeApplyError({ phase, cause });
     case "install":
       return new UpgradeInstallError({ phase, cause });
+    case "approve":
+      return new UpgradeApproveError({ phase, cause });
     case "migrate":
       return new UpgradeMigrateError({ phase, cause });
     case "sync":
