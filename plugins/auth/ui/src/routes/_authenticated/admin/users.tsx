@@ -283,7 +283,7 @@ function AdminUsers() {
                   joined <LocalDate value={user.createdAt} format="relative" />
                 </ItemDescription>
               </ItemContent>
-              <ItemActions className="hidden flex-wrap justify-end sm:flex">
+              <ItemActions className="max-sm:hidden flex-wrap justify-end sm:flex">
                 {user.role === "admin" && <Badge>Admin</Badge>}
                 {user.banned ? <Badge variant="destructive">Banned</Badge> : null}
                 {user.isAnonymous ? <Badge variant="outline">Anonymous</Badge> : null}

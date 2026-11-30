@@ -10,7 +10,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { getAccount, getActiveRuntime, getAppName, getRepository } from "@/app";
 import { Button, EmptyState } from "@/components";
-import { PageContainer, PageHeader } from "@/components/chrome";
+import { PageContainer, PageHeader } from "@/components/app-components";
 import { Markdown } from "@/components/markdown";
 import { pageTitle } from "@/lib/page-title";
 
@@ -119,7 +119,7 @@ function About() {
         }
       />
 
-      <div className="grid gap-12 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-12 lg:grid-cols-3">
         <div className="min-w-0 lg:col-span-2">
           {readme ? (
             <Markdown content={readme} />
