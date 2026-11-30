@@ -36,26 +36,18 @@ export const encodeRuntimeConfig = (runtimeConfig: unknown) =>
  * program into the `ShellEnv` service before any `.env` loading) outrank the
  * generated infra env, which outranks `.env`-file values inherited through
  * `processEnv`. The service's resolved port is always authoritative.
- * `nodeEnvDefault` is the session-kind NODE_ENV default (dev sessions build
- * in development mode, plan 059); an explicit shell export wins.
  */
 export function composeSpawnEnv(
   processEnv: Record<string, string>,
   generatedEnv: Record<string, string>,
   port: number,
   shellEnv: Record<string, string> = {},
-  nodeEnvDefault?: string,
 ): Record<string, string> {
   return {
     ...processEnv,
     ...mergeGeneratedOverFileEnv(generatedEnv, processEnv, shellEnv),
     FORCE_COLOR: "1",
     ...(port > 0 ? { PORT: String(port) } : {}),
-    ...(shellEnv.NODE_ENV
-      ? { NODE_ENV: shellEnv.NODE_ENV }
-      : nodeEnvDefault
-        ? { NODE_ENV: nodeEnvDefault }
-        : {}),
   };
 }
 
@@ -96,8 +88,6 @@ export const spawnDevProcess = (input: {
   readonly generatedEnv: Record<string, string>;
   readonly shellTier: Record<string, string>;
   readonly runtimeConfigEnv: string;
-  /** Session-kind `NODE_ENV` default (dev sessions: "development") — shell-exported values win. */
-  readonly nodeEnvDefault?: string;
 }) =>
   Effect.gen(function* () {
     const fullCwd = input.cwd;
@@ -115,7 +105,6 @@ export const spawnDevProcess = (input: {
       { ...input.generatedEnv, ...input.env },
       port,
       input.shellTier,
-      input.nodeEnvDefault,
     );
 
     envVars.BOS_RUNTIME_CONFIG = input.runtimeConfigEnv;
