@@ -37,18 +37,45 @@ RUN corepack enable && pnpm --version
 
 # NOTE (ADR 0026): pnpm settings live in pnpm-workspace.yaml (ignoreScripts,
 # nodeLinker=hoisted, linkWorkspacePackages) — no .npmrc is required.
-# Do NOT split this into a manifests-first COPY + install: pnpm's frozen
-# install on a manifests-only context is unverified, and the workspace bin
-# links (the check below) depend on the workspace sources being present.
-# Full source + a store cache mount keeps re-downloads free when the layer
-# busts.
+#
+# Install in two passes so the expensive one survives source-only edits:
+# pass one runs against manifests only (every lockfile importer's
+# package.json, the workspace yaml, the lockfile — pnpm 12 needs all of
+# them on disk for a frozen check), so a source change leaves its layer
+# cached. nodeLinker=hoisted links workspace packages as symlinks into
+# node_modules, so pass one leaves the .bin entries dangling until
+# `COPY . .` brings the sources into the workspace dirs; pass two then
+# re-links them incrementally (store and node_modules already warm — it is
+# a fast no-op verify, not a re-resolution). The bin check still guards
+# the end state: every workspace bin must resolve with sources present.
+# Keep the COPY list in sync with the pnpm-workspace.yaml importers.
+COPY pnpm-workspace.yaml pnpm-lock.yaml ./
+COPY api/package.json api/package.json
+COPY ui/package.json ui/package.json
+COPY host/package.json host/package.json
+COPY plugins/_template/package.json plugins/_template/package.json
+COPY plugins/agent-connect/package.json plugins/agent-connect/package.json
+COPY plugins/ai/package.json plugins/ai/package.json
+COPY plugins/auth/package.json plugins/auth/package.json
+COPY plugins/docs/package.json plugins/docs/package.json
+COPY plugins/proposals/package.json plugins/proposals/package.json
+COPY plugins/registry/package.json plugins/registry/package.json
+COPY plugins/votes/package.json plugins/votes/package.json
+COPY packages/better-near-auth/package.json packages/better-near-auth/package.json
+COPY packages/every-plugin/package.json packages/every-plugin/package.json
+COPY packages/everything-dev/package.json packages/everything-dev/package.json
+COPY apps/upload/package.json apps/upload/package.json
+
+RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
+    pnpm install --frozen-lockfile --ignore-scripts
+
 COPY . .
 
 RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile --ignore-scripts
 
 RUN test -e node_modules/.bin/every-plugin \
-    || { echo "workspace bin not linked — workspace sources must be present at install time"; exit 1; }
+    || { echo "workspace bin not linked — workspace sources must be present before this check"; exit 1; }
 RUN pnpm --filter every-plugin build
 RUN pnpm --filter better-near-auth build
 RUN pnpm --filter everything-dev build
