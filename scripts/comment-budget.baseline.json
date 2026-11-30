@@ -650,6 +650,8 @@
     "ui/src/routes/__root.tsx": 4,
     "ui/vitest.global-setup.ts": 7,
     "packages/every-plugin/src/dev/generation.ts": 4,
-    "packages/everything-dev/src/services/scaffold/upgrade-audit/checks/workflow-refs.ts": 5
+    "packages/everything-dev/src/services/scaffold/upgrade-audit/checks/workflow-refs.ts": 5,
+    "packages/everything-dev/src/ui/remote.ts": 5,
+    "ui/src/components/chrome.ts": 5
   }
 }

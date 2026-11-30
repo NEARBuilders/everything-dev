@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { getAccount, getActiveRuntime, getAppName, getRepository } from "@/app";
-import { Badge, InfoRow, PageContainer, PageHeader, SectionHeader } from "@/components";
+import { Badge, InfoRow } from "@/components";
+import { PageContainer, PageHeader, SectionHeader } from "@/components/chrome";
 import { pageTitle } from "@/lib/page-title";
 
 export const Route = createFileRoute("/_admin/_dashboard/admin/system")({

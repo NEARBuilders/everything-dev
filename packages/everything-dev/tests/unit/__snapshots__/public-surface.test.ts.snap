@@ -2008,6 +2008,23 @@ exports[`public-surface guard > symbol list per entry matches the snapshot (upda
 ]
 `;
 
+exports[`public-surface guard > symbol list per entry matches the snapshot (update it in the same PR as the export change) > ./ui/remote 1`] = `
+[
+  {
+    "kind": "function",
+    "name": "remoteComponent",
+  },
+  {
+    "kind": "function",
+    "name": "remoteComponentLoader",
+  },
+  {
+    "kind": "function",
+    "name": "remoteModule",
+  },
+]
+`;
+
 exports[`public-surface guard > symbol list per entry matches the snapshot (update it in the same PR as the export change) > ./ui/router-client 1`] = `
 [
   {
