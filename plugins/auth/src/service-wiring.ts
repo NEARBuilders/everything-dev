@@ -22,6 +22,7 @@ import { buildOnboardingService, OnboardingService } from "./services/onboarding
 import { buildOrganizationsService, OrganizationsService } from "./services/organizations";
 import { buildPasskeysService, PasskeysService } from "./services/passkeys";
 import { buildPermissionsService, PermissionsService } from "./services/permissions";
+import { buildProfileService, ProfileService } from "./services/profiles";
 import { buildSessionService, SessionService } from "./services/session";
 import { buildTeamsService, TeamsService } from "./services/teams";
 
@@ -67,6 +68,7 @@ export function buildAuthServicesLayer(services: PluginServices) {
       }),
     ),
     Layer.succeed(NearService, buildNearService({ auth: services.auth })),
+    Layer.succeed(ProfileService, buildProfileService({ auth: services.auth, db: services.db })),
     Layer.succeed(
       SessionService,
       buildSessionService({
