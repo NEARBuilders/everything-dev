@@ -8,7 +8,10 @@ import {
   detectRouterSeam,
   readRouterSeam,
 } from "../../../src/services/scaffold/upgrade-audit/checks/ui-seam";
-import { migrateUiSeam } from "../../../src/services/scaffold/upgrade-audit/steps/migrate-ui-seam";
+import {
+  extractCreateQueryClient,
+  migrateUiSeam,
+} from "../../../src/services/scaffold/upgrade-audit/steps/migrate-ui-seam";
 import { warnMessages } from "./test-helpers";
 
 const conformant = join(
@@ -85,6 +88,47 @@ describe("checkUiSeam", () => {
     await rm(join(projectDir, "ui/src/router.tsx"));
     const findings = await run(checkUiSeam(projectDir));
     expect(warnMessages(findings).join("\n")).toMatch(/router\.tsx not found/);
+  });
+});
+
+describe("extractCreateQueryClient", () => {
+  it("slices the declaration node past multibyte content byte-identically (oxc offsets are JS-string offsets)", () => {
+    const source = [
+      "// 中文 comment 🎉 before the factory",
+      'import { QueryClient } from "@tanstack/react-query";',
+      "",
+      "export function createQueryClient(): QueryClient {",
+      "  return new QueryClient({ staleTime: 5 * 60 * 1000 });",
+      "}",
+      "",
+      "export function createRouter() {",
+      "  return {};",
+      "}",
+    ].join("\n");
+    expect(extractCreateQueryClient(source)).toBe(
+      "export function createQueryClient(): QueryClient {\n  return new QueryClient({ staleTime: 5 * 60 * 1000 });\n}",
+    );
+  });
+
+  it("lifts function declarations whole, tolerates trailing whitespace, and extracts arrow declarators", () => {
+    const declaration = "export function createQueryClient(): QueryClient {\n  return q;\n}";
+    expect(extractCreateQueryClient(`${declaration}   \n\nconst after = 1;\n`)).toBe(declaration);
+    expect(
+      extractCreateQueryClient(
+        "export const createQueryClient = (): QueryClient => ({\n  staleTime: 5,\n})",
+      ),
+    ).toBe("export const createQueryClient = (): QueryClient => ({\n  staleTime: 5,\n})");
+    expect(extractCreateQueryClient("export const createQueryClient = 1;\n")).toBeNull();
+  });
+
+  it("returns null without an exported createQueryClient declaration", () => {
+    expect(extractCreateQueryClient("export function createRouter() { return 1; }\n")).toBeNull();
+    expect(
+      extractCreateQueryClient("function createQueryClient(): QueryClient { return q; }\n"),
+    ).toBeNull();
+    expect(
+      extractCreateQueryClient("export default function createQueryClient() { return q; }\n"),
+    ).toBeNull();
   });
 });
 
