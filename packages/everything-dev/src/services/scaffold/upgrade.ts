@@ -4,8 +4,10 @@ import { join } from "node:path";
 import process from "node:process";
 import { Effect } from "effect";
 import type { PhaseTiming, UpgradeOptions, UpgradeResult } from "../../contract";
+import { formatUnknownError } from "../../utils/errors";
 import { readJsonFile } from "../../utils/json-file";
 import { executeClean } from "../clean";
+import { releaseRefCandidates } from "../resolution/init-source";
 import { readWorkspaceCatalog } from "../workspace/catalog";
 import {
   reconcilePackageManagerPin,
@@ -16,6 +18,8 @@ import { describeCleanoutItem, planCleanout } from "./cleanout";
 import { runPnpmApproveAll, runPnpmInstallForUpgrade } from "./init";
 import { installWithReleaseAgeRemediation } from "./install-remediation";
 import { syncTemplate } from "./sync";
+import { checkWorkflowRefs } from "./upgrade-audit/checks/workflow-refs";
+import type { Finding } from "./upgrade-audit/domain";
 import {
   describeMigrationFailure,
   runMigrationPhase,
@@ -208,6 +212,33 @@ export const upgradeTemplateEffect = Effect.fn("upgrade.templateEffect")(functio
     );
     const cleanoutNotes = cleanoutPlan.map((item) => describeCleanoutItem(item, "plan"));
 
+    const expectedWorkflowPin = parentSource.authoredRelease
+      ? releaseRefCandidates(parentSource.authoredRelease)
+      : undefined;
+    const workflowRefCheck = yield* runTimedPhase(
+      "report",
+      timings,
+      "check workflow refs",
+      async () => {
+        try {
+          const findings = await Effect.runPromise(
+            checkWorkflowRefs(projectDir, expectedWorkflowPin),
+          );
+          return { findings, failed: undefined as string | undefined };
+        } catch (cause) {
+          return {
+            findings: [] as Finding[],
+            failed: `workflow-refs: the drift check failed (${formatUnknownError(cause)}) — inspect the wrapper refs manually`,
+          };
+        }
+      },
+    );
+    const workflowRefNotes = workflowRefCheck.findings.map(
+      (finding) => `${finding.check}: ${finding.path} — ${finding.message}`,
+    );
+    if (workflowRefCheck.failed) workflowRefNotes.push(workflowRefCheck.failed);
+    const notes = [...cleanoutNotes, ...workflowRefNotes];
+
     return {
       status: "dry-run",
       packages: [
@@ -222,7 +253,14 @@ export const upgradeTemplateEffect = Effect.fn("upgrade.templateEffect")(functio
         provenance: parentSource.platform.provenance,
       },
       updatesAvailable: hasUpdates,
-      ...(cleanoutNotes.length > 0 ? { notes: cleanoutNotes } : {}),
+      workflowRefDrift:
+        workflowRefCheck.findings.length > 0
+          ? workflowRefCheck.findings.map((finding) => ({
+              path: finding.path,
+              message: finding.message,
+            }))
+          : undefined,
+      ...(notes.length > 0 ? { notes } : {}),
       timings,
       changelogUrl,
     } satisfies UpgradeResult;

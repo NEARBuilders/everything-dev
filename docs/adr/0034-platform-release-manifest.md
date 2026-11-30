@@ -244,7 +244,15 @@ matching its own release pin — never `@main`, never a floating latest.**
    files; `bos upgrade` pins them at the first release alignment. `init` never
    invents a ref it has not proven resolvable.
 
-The wrapper-ref drift alarm inside `bos upgrade --check` remains a recorded
-follow-up on #1069 (a check-time assertion would pull the release tarball —
-scope deliberately not grown here); a drifted child still self-corrects at its
-next version-delta upgrade, where the ref rewrite rides the pin move.
+**The drift alarm landed, local-only (follow-up closed).** `bos upgrade --check`
+now asserts the wrappers against the pin without the tarball pull rejected above:
+the child's committed wrapper bytes already carry the stamped ref, and the
+expected pin resolves from the child's own authored `release` as the canonical
+`v<release>` tag — the only shape a stamp produces, since a resolved pin always
+has its tag (point 2). Classifications: `pinned-ok` (every framework-workflow
+ref matches), `drift` (refs exist but disagree — `@main`, an older tag, a hand
+edit), `absent` (no wrappers, no framework refs, or no authored release — the
+`--source` posture of point 4, not drift). Drift surfaces in the dry-run
+report's notes and `workflowRefDrift` field and exits `--check` nonzero; the fix
+stays what point 3 recorded — the migration phase re-stamps on the release move,
+with conflict-resolution taking the template. The check is read-only.
