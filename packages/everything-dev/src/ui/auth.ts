@@ -237,6 +237,18 @@ export {
 
 export type AuthClient = ReturnType<typeof createAuthClient>;
 
+let browserAuthClient: AuthClient | undefined;
+
+export function authClient(): AuthClient {
+  if (typeof window === "undefined") {
+    throw new Error(
+      "authClient() is browser-only — on the server the request-scoped auth client comes from the router context (useAuthClient() in components, context.authClient in loaders)",
+    );
+  }
+  browserAuthClient ??= createAuthClient();
+  return browserAuthClient;
+}
+
 export interface AuthClientContextInput {
   authClient?: unknown;
   runtimeConfig?: Partial<ClientRuntimeConfig>;
@@ -246,6 +258,7 @@ export interface AuthClientContextInput {
 
 export function authClientFromContext(context: AuthClientContextInput): AuthClient {
   if (context.authClient) return context.authClient as AuthClient;
+  if (typeof window !== "undefined") return authClient();
   return createAuthClient({
     runtimeConfig: context.runtimeConfig,
     headers: context.headers,

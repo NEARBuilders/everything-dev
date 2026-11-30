@@ -208,7 +208,7 @@ Use the host's session middleware for in-process auth checks. The canonical midd
 
 ## Auth on the Client
 
-Never construct a client ad hoc — derive it from the router context. `everything-dev/ui/auth` owns the construction (`createAuthClient`, with the SIWN, passkey, organization, admin, API key, anonymous, and phone plugins); each plane's router mints it once through `authClientFromContext`, and every consumer reads that same instance. In route code:
+Never construct a client ad hoc. `everything-dev/ui/auth` owns the construction (`createAuthClient`, with the SIWN, passkey, organization, admin, API key, anonymous, and phone plugins). On the browser there is one canonical instance — `authClient()` from `@/app` — and the router context carries the same instance (request-scoped on the server); every consumer reads it. In route code:
 
 ```ts
 import { useAuthClient, sessionQueryOptions } from "@/app";

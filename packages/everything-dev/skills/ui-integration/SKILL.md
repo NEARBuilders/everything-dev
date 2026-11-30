@@ -103,7 +103,7 @@ import { getRuntimeConfig, getAccount, getAppName, getActiveRuntime, getReposito
 import { createApiClient, useApiClient, useOrpc, type ApiClient } from "@/app";
 
 // Auth client
-import { authClientFromContext, createAuthClient, useAuthClient, sessionQueryOptions, useRelayHistory, type AuthClient, type SessionData } from "@/app";
+import { authClient, authClientFromContext, createAuthClient, useAuthClient, sessionQueryOptions, useRelayHistory, type AuthClient, type SessionData } from "@/app";
 
 // Types
 import type { ClientRuntimeConfig, RouterContext, CreateRouterOptions, RenderOptions } from "@/app";
@@ -230,7 +230,7 @@ their queries. `useOrpc()` remains the ergonomic for quick one-off cached reads.
 
 ### Creation
 
-The auth client is constructed in exactly one place — the framework's router mint (`everything-dev/ui/auth`). Each plane (client bootstrap, SSR, hydration) derives it through `authClientFromContext`, which reuses the client already on the context and constructs from the runtime config only when the context carries none. Apps never call `createAuthClient` directly; they read the derived client:
+The auth client has exactly one canonical instance — `authClient()` from `@/app` (`everything-dev/ui/auth`, a page singleton). The framework's router mint puts that instance on the router context (request-scoped on the server), and apps read the derived client — never `createAuthClient` directly:
 
 ```ts
 const authClient = useAuthClient();

@@ -14,6 +14,7 @@ export type {
 } from "everything-dev/ui/auth";
 
 export {
+  authClient,
   authClientFromContext,
   clearAuthenticatedQueries,
   createAuthClient,
