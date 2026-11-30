@@ -53,10 +53,11 @@ retired entirely (dev and test).**
   cross-process lock on the Node filesystem — the multi-worker file locking
   once claimed here does not exist (verified against the pglite source;
   upstream electric-sql/pglite#1106, fix PR still unmerged). The coordination
-  that works is ours: the driver refuses double-opens inside a process, the
-  dev preflight fails same-dir compositions, and the seed runner checks the
-  PID registry. A second *process* opening a live dir still corrupts it —
-  tools must not run against a dir a dev stack holds. *(Correction, ADR 0044:
+  is ours: the driver refuses double-opens inside a process and takes a
+  cross-process lockfile on each data dir — a second *process* opening a held
+  dir fails loud instead of corrupting it, and a lock left by a dead process
+  is stolen on take. The dev preflight fails same-dir compositions, and the
+  seed runner checks the PID registry. *(Correction, ADR 0044:
   multiple instances **inside one process** on one data dir do not coordinate
   at all — they silently corrupt. The shared-dir topology was wrong; every
   workspace now opens its own `.bos/db/<slug>` and the driver refuses
