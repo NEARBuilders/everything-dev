@@ -36,6 +36,74 @@ describe("organization handlers", () => {
     });
   });
 
+  describe("getPublicOrganization", () => {
+    it("returns public identity fields by id without a session", async () => {
+      const user = await createTestUser(services.services);
+      const org = await createTestOrg(services.services, user.userId, {
+        name: "Public Org",
+        slug: "public-org",
+      });
+
+      const handlers = createTestHandlers(services.services);
+      const result = await handlers.organizations.getPublicOrganization({
+        input: { organizationId: org.id },
+      });
+
+      expect(result).toEqual({
+        id: org.id,
+        name: "Public Org",
+        slug: "public-org",
+        logo: null,
+      });
+      expect(Object.keys(result!).sort()).toEqual(["id", "logo", "name", "slug"]);
+    });
+
+    it("resolves by slug without a session", async () => {
+      const user = await createTestUser(services.services);
+      const org = await createTestOrg(services.services, user.userId, { slug: "by-slug-org" });
+
+      const handlers = createTestHandlers(services.services);
+      const result = await handlers.organizations.getPublicOrganization({
+        input: { organizationSlug: "by-slug-org" },
+      });
+
+      expect(result?.id).toBe(org.id);
+      expect(result?.slug).toBe("by-slug-org");
+    });
+
+    it("returns null for unknown ids, slugs, and empty input", async () => {
+      const handlers = createTestHandlers(services.services);
+
+      expect(
+        await handlers.organizations.getPublicOrganization({
+          input: { organizationId: "nonexistent" },
+        }),
+      ).toBeNull();
+      expect(
+        await handlers.organizations.getPublicOrganization({
+          input: { organizationSlug: "no-such-slug" },
+        }),
+      ).toBeNull();
+      expect(await handlers.organizations.getPublicOrganization({ input: {} })).toBeNull();
+    });
+
+    it("hides non-active organizations", async () => {
+      const user = await createTestUser(services.services);
+      const org = await createTestOrg(services.services, user.userId, { slug: "pending-org" });
+      await services.services.db
+        .update(schema.organization)
+        .set({ status: "pending" })
+        .where(eq(schema.organization.id, org.id));
+
+      const handlers = createTestHandlers(services.services);
+      const result = await handlers.organizations.getPublicOrganization({
+        input: { organizationId: org.id },
+      });
+
+      expect(result).toBeNull();
+    });
+  });
+
   describe("getFullOrganization", () => {
     it("returns org with members, invitations, teams for member", async () => {
       const user = await createTestUser(services.services);
