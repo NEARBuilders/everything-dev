@@ -1,7 +1,5 @@
 import { join } from "node:path";
 
-/** The committed v1→v2 migration catalog baseline the mirror must stay in
- * lockstep with the parent catalog. */
 export const catalogMirrorPath = (rootDir: string): string =>
   join(rootDir, "packages/everything-dev/src/services/scaffold/upgrade-audit/steps/v2-catalog.ts");
 
@@ -14,7 +12,6 @@ export const V2_CATALOG: Readonly<Record<string, string>> = `;
 const quote = (value: string): string =>
   /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(value) ? value : JSON.stringify(value);
 
-/** Byte-exact content the committed mirror must carry for `catalog`. */
 export function renderCatalogMirror(catalog: Record<string, string>): string {
   const rows = Object.entries(catalog)
     .sort(([a], [b]) => a.localeCompare(b))
