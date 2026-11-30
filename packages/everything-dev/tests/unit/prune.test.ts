@@ -1,4 +1,13 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -123,5 +132,130 @@ describe("pruneUnusedUiFiles", () => {
     pruneUnusedUiFiles(dir, { log: () => {} });
 
     expect(existsSync(join(dir, "ui/src/components/used-card.test.tsx"))).toBe(true);
+  });
+
+  const snapshotTree = (dir: string): Record<string, string> => {
+    const snapshot: Record<string, string> = {};
+    const walk = (current: string, prefix: string): void => {
+      for (const entry of readdirSync(current, { withFileTypes: true })) {
+        const full = join(current, entry.name);
+        const rel = `${prefix}${entry.name}`;
+        if (entry.isDirectory()) walk(full, `${rel}/`);
+        else snapshot[rel] = readFileSync(full, "utf-8");
+      }
+    };
+    walk(dir, "");
+    return snapshot;
+  };
+
+  it("is idempotent — the second run prunes nothing and rewrites no file", () => {
+    const dir = scaffold();
+
+    pruneUnusedUiFiles(dir, { log: () => {} });
+    const afterFirstRun = snapshotTree(dir);
+
+    const second = pruneUnusedUiFiles(dir, { log: () => {} });
+
+    expect(second.pruned).toEqual([]);
+    expect(snapshotTree(dir)).toEqual(afterFirstRun);
+  });
+
+  it("slices barrel statement spans correctly past multibyte content", () => {
+    const dir = scaffold();
+    writeFileSync(
+      join(dir, "ui/src/components/index.ts"),
+      [
+        "// 中文 comment 🎉 before the exports",
+        "",
+        `export { Badge } from "./ui/badge";`,
+        `export { UsedCard } from "./used-card";`,
+        `export { DeadCard } from "./dead-card";`,
+        "",
+      ].join("\n"),
+    );
+
+    pruneUnusedUiFiles(dir, { log: () => {} });
+
+    const barrel = readFileSync(join(dir, "ui/src/components/index.ts"), "utf-8");
+    expect(barrel).toContain("中文 comment 🎉");
+    expect(barrel).toContain('export { Badge } from "./ui/badge";');
+    expect(barrel).toContain('export { UsedCard } from "./used-card";');
+    expect(barrel).not.toContain("DeadCard");
+    expect(barrel.trimEnd().endsWith('export { UsedCard } from "./used-card";')).toBe(true);
+  });
+
+  it("keeps type-only re-export lines in the barrel even when their target was pruned (old regex parity)", () => {
+    const dir = scaffold();
+    writeFileSync(
+      join(dir, "ui/src/components/index.ts"),
+      [
+        `export { Badge } from "./ui/badge";`,
+        `export { DeadCard } from "./dead-card";`,
+        `export type { TOnly } from "./typed-export";`,
+        "",
+      ].join("\n"),
+    );
+
+    pruneUnusedUiFiles(dir, { log: () => {} });
+
+    const barrel = readFileSync(join(dir, "ui/src/components/index.ts"), "utf-8");
+    expect(barrel).not.toContain("DeadCard");
+    expect(barrel).toContain('export type { TOnly } from "./typed-export";');
+  });
+
+  it("keeps targets of export * from, pre-as re-export names, and side-effect imports alive", () => {
+    const dir = scaffold();
+    writeFileSync(
+      join(dir, "ui/src/routes/index.tsx"),
+      [
+        `export * from "@/lib/starred";`,
+        `export { usedHelper as Alias } from "@/lib/used";`,
+        `import "@/lib/side";`,
+        `import { UsedCard } from "@/components";`,
+        `export const Route = UsedCard;`,
+      ].join("\n"),
+    );
+    writeFileSync(join(dir, "ui/src/lib/starred.ts"), "export const starred = 1;\n");
+    writeFileSync(join(dir, "ui/src/lib/side.ts"), "export const side = 1;\n");
+
+    pruneUnusedUiFiles(dir, { log: () => {} });
+
+    expect(existsSync(join(dir, "ui/src/lib/starred.ts"))).toBe(true);
+    expect(existsSync(join(dir, "ui/src/lib/used.ts"))).toBe(true);
+    expect(existsSync(join(dir, "ui/src/lib/side.ts"))).toBe(true);
+  });
+
+  it("treats export * from and default re-exports inside the barrel as invisible (old regex parity)", () => {
+    const dir = scaffold();
+    writeFileSync(
+      join(dir, "ui/src/components/index.ts"),
+      [
+        `export * from "./wild";`,
+        `export { default as D } from "./def-only";`,
+        `export { UsedCard } from "./used-card";`,
+        "",
+      ].join("\n"),
+    );
+    writeFileSync(join(dir, "ui/src/components/wild.tsx"), "export const Wild = 1;\n");
+    writeFileSync(join(dir, "ui/src/components/def-only.tsx"), "export default 1;\n");
+
+    pruneUnusedUiFiles(dir, { log: () => {} });
+
+    expect(existsSync(join(dir, "ui/src/components/wild.tsx"))).toBe(false);
+    expect(existsSync(join(dir, "ui/src/components/def-only.tsx"))).toBe(false);
+    expect(existsSync(join(dir, "ui/src/components/used-card.tsx"))).toBe(true);
+  });
+
+  it("saturates the barrel on import type (old regex tokenization parity)", () => {
+    const dir = scaffold();
+    writeFileSync(
+      join(dir, "ui/src/routes/index.tsx"),
+      `import type { UsedCard } from "@/components";\nexport const Route = 1;\n`,
+    );
+
+    pruneUnusedUiFiles(dir, { log: () => {} });
+
+    expect(existsSync(join(dir, "ui/src/components/dead-card.tsx"))).toBe(true);
+    expect(existsSync(join(dir, "ui/src/components/ui/badge.tsx"))).toBe(true);
   });
 });

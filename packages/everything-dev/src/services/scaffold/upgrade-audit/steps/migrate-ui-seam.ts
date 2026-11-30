@@ -1,4 +1,5 @@
 import { Effect } from "effect";
+import { parseSync } from "oxc-parser";
 import { detectRouterSeam } from "../checks/ui-seam";
 import { fileExists, readText, writeText } from "../fs";
 import type { StepResult } from "./author-config";
@@ -7,8 +8,7 @@ const ROUTER_PATH = "ui/src/router.tsx";
 const ROUTER_CLIENT_PATH = "ui/src/router-client.ts";
 const TSCONFIG_PATH = "ui/tsconfig.json";
 
-const CREATE_QUERY_CLIENT_RE =
-  /export\s+function\s+createQueryClient\s*\(\s*\)\s*:\s*QueryClient\s*\{/;
+const CREATE_QUERY_CLIENT = "createQueryClient";
 
 const DEFAULT_COMPONENT_MARKERS: ReadonlyArray<readonly [string, string]> = [
   ["defaultErrorComponent", "Oops!"],
@@ -16,27 +16,29 @@ const DEFAULT_COMPONENT_MARKERS: ReadonlyArray<readonly [string, string]> = [
   ["defaultPendingComponent", "Loading..."],
 ];
 
-const extractBlock = (source: string, openIdx: number): string | null => {
-  let depth = 0;
-  for (let i = openIdx; i < source.length; i++) {
-    const ch = source[i];
-    if (ch === "{") depth++;
-    else if (ch === "}") {
-      depth--;
-      if (depth === 0) return source.slice(openIdx, i + 1);
+export const extractCreateQueryClient = (source: string): string | null => {
+  const program = parseSync(ROUTER_PATH, source).program;
+  for (const stmt of program.body) {
+    if (stmt.type !== "ExportNamedDeclaration" || !stmt.declaration) continue;
+    const declaration = stmt.declaration;
+    if (
+      declaration.type === "FunctionDeclaration" &&
+      declaration.id?.name === CREATE_QUERY_CLIENT
+    ) {
+      return source.slice(stmt.start, declaration.end).trimEnd();
+    }
+    if (declaration.type === "VariableDeclaration") {
+      for (const declarator of declaration.declarations) {
+        if (declarator.id.type !== "Identifier" || declarator.id.name !== CREATE_QUERY_CLIENT) {
+          continue;
+        }
+        const init = declarator.init;
+        if (!init || init.type !== "ArrowFunctionExpression") continue;
+        return source.slice(stmt.start, init.end).trimEnd();
+      }
     }
   }
   return null;
-};
-
-export const extractCreateQueryClient = (source: string): string | null => {
-  const match = source.match(CREATE_QUERY_CLIENT_RE);
-  if (!match || match.index === undefined) return null;
-  const openIdx = source.indexOf("{", match.index + match[0].length - 1);
-  if (openIdx === -1) return null;
-  const block = extractBlock(source, openIdx);
-  if (!block) return null;
-  return source.slice(match.index, openIdx + block.length).trimEnd();
 };
 
 const customComponentNotes = (source: string): string[] => {

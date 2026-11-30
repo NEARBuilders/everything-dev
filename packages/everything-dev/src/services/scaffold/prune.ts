@@ -1,5 +1,7 @@
 import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import type { ExportNamedDeclaration, ImportDeclaration, ModuleExportName } from "oxc-parser";
+import { parseSync } from "oxc-parser";
 import { isFrameworkOwnedSyncFile } from "./ownership";
 
 const EXTENSIONS = [
@@ -27,47 +29,69 @@ interface ImportRef {
   source: string;
 }
 
-function splitNamedImports(clause: string): { names: string[]; wholeModule: boolean } {
+const JS_FILE_RE = /\.(?:[cm]?[jt]sx?)$/;
+
+const exportNameOf = (name: ModuleExportName): string | null =>
+  name.type === "Literal" ? (name.raw ?? name.value) : name.name;
+
+// Side-effect and `import type` declarations keep the whole module — the old
+// regex tokenized the bare `type` keyword as a default-style import.
+const importNamesOf = (stmt: ImportDeclaration): string[] | null => {
+  if (stmt.specifiers.length === 0) return null;
+  if (stmt.importKind === "type") return null;
   let wholeModule = false;
   const names: string[] = [];
-  const withoutNamed = clause.replace(/\{[^}]*\}/g, " ").replace(/^\s*(?:import|export)\b/, "");
-  for (const piece of withoutNamed.split(",")) {
-    const token = piece.trim();
-    if (!token) continue;
-    if (token.includes("*")) {
-      wholeModule = true;
-      continue;
-    }
-    if (/^[A-Za-z_$][\w$]*$/.test(token)) wholeModule = true;
-  }
-  const namedRe = /\{([^}]*)\}/g;
-  for (const named of clause.matchAll(namedRe)) {
-    for (const piece of named[1].split(",")) {
-      const name = piece
-        .trim()
-        .replace(/^type\s+/, "")
-        .split(/\s+as\s+/)[0]
-        ?.trim();
+  for (const specifier of stmt.specifiers) {
+    if (specifier.type === "ImportSpecifier") {
+      const name = exportNameOf(specifier.imported);
       if (name && name !== "default") names.push(name);
+    } else {
+      wholeModule = true;
     }
   }
-  return { names, wholeModule };
-}
+  return wholeModule ? null : names;
+};
 
-function collectImportRefs(content: string): ImportRef[] {
-  const refs: ImportRef[] = [];
-  const fromRe = /(?:import|export)\s+[\s\S]*?from\s*["']([^"']+)["']/g;
-  for (const match of content.matchAll(fromRe)) {
-    const clause = match[0].slice(0, match[0].lastIndexOf("from"));
-    const { names, wholeModule } = splitNamedImports(clause);
-    refs.push({ names: wholeModule ? null : names, source: match[1] });
+const exportNamesOf = (stmt: ExportNamedDeclaration): string[] | null => {
+  if (stmt.exportKind === "type") return null;
+  const names: string[] = [];
+  for (const specifier of stmt.specifiers) {
+    const name = exportNameOf(specifier.local);
+    if (name && name !== "default") names.push(name);
   }
+  return names;
+};
+
+// css @import kept its target alive through the old side-effect regex (it
+// matched the `import` inside `@import`); non-JS files keep that conservative
+// rule without going through the JS parser.
+const collectNonJsImportRefs = (content: string): ImportRef[] => {
+  const refs: ImportRef[] = [];
   for (const match of content.matchAll(/import\s*["']([^"']+)["']/g)) {
     refs.push({ names: null, source: match[1] });
   }
-  // Dynamic imports keep the target alive (conservative)
-  for (const match of content.matchAll(/import\(\s*["']([^"']+)["']\s*\)/g)) {
-    refs.push({ names: null, source: match[1] });
+  return refs;
+};
+
+function collectImportRefs(content: string, file: string): ImportRef[] {
+  if (!JS_FILE_RE.test(file)) return collectNonJsImportRefs(content);
+  const parsed = parseSync(file, content);
+  const refs: ImportRef[] = [];
+  for (const stmt of parsed.program.body) {
+    if (stmt.type === "ImportDeclaration") {
+      refs.push({ names: importNamesOf(stmt), source: stmt.source.value });
+    } else if (stmt.type === "ExportNamedDeclaration" && stmt.source) {
+      refs.push({ names: exportNamesOf(stmt), source: stmt.source.value });
+    } else if (stmt.type === "ExportAllDeclaration") {
+      refs.push({ names: null, source: stmt.source.value });
+    }
+  }
+  // Dynamic imports keep the target alive (conservative) — quoted literals
+  // only, matching the old quoted-string scan.
+  for (const dynamic of parsed.module.dynamicImports) {
+    const raw = content.slice(dynamic.moduleRequest.start, dynamic.moduleRequest.end);
+    if (!raw.startsWith('"') && !raw.startsWith("'")) continue;
+    refs.push({ names: null, source: raw.slice(1, -1) });
   }
   return refs;
 }
@@ -101,16 +125,15 @@ interface BarrelExport {
 
 function parseBarrelExports(content: string, barrelPath: string, srcDir: string): BarrelExport[] {
   const exports: BarrelExport[] = [];
-  const re = /export\s+\{([^}]*)\}\s*from\s*["']([^"']+)["']/g;
-  for (const match of content.matchAll(re)) {
-    for (const piece of match[1].split(",")) {
-      const name = piece
-        .trim()
-        .replace(/^type\s+/, "")
-        .split(/\s+as\s+/)[0]
-        ?.trim();
+  const parsed = parseSync(barrelPath, content);
+  for (const stmt of parsed.program.body) {
+    if (stmt.type !== "ExportNamedDeclaration" || !stmt.source) continue;
+    if (stmt.exportKind === "type") continue;
+    const source = resolveSpecifier(stmt.source.value, barrelPath, srcDir);
+    for (const specifier of stmt.specifiers) {
+      const name = exportNameOf(specifier.local);
       if (!name || name === "default") continue;
-      exports.push({ name, source: resolveSpecifier(match[2], barrelPath, srcDir) });
+      exports.push({ name, source });
     }
   }
   return exports;
@@ -229,7 +252,7 @@ export function pruneUnusedUiFiles(
     // wanted-names path in visit() — never as whole-file imports.
     if (file === barrelPath) continue;
     const content = readFileSync(file, "utf-8");
-    for (const ref of collectImportRefs(content)) {
+    for (const ref of collectImportRefs(content, file)) {
       const resolved = resolveSpecifier(ref.source, file, srcDir);
       if (!resolved) continue;
       visit(resolved, ref.names);
@@ -252,12 +275,16 @@ export function pruneUnusedUiFiles(
   if (existsSync(barrelPath) && removed.length > 0) {
     const content = readFileSync(barrelPath, "utf-8");
     const spans: Array<[number, number]> = [];
-    for (const match of content.matchAll(/export\s*\{[^}]*\}\s*from\s*["'][^"']+["'];?/g)) {
-      const fromMatch = match[0].match(/from\s*["']([^"']+)["']/);
-      if (!fromMatch) continue;
-      const target = resolveSpecifier(fromMatch[1], barrelPath, srcDir);
+    const parsed = parseSync(barrelPath, content);
+    for (const stmt of parsed.program.body) {
+      if (stmt.type !== "ExportNamedDeclaration" || !stmt.source) continue;
+      // Parity with the old regex (`export\s*\{` never matched `export type
+      // {`): type-only re-export lines are never excised, even when their
+      // target was pruned — the line stays (possibly dangling), as before.
+      if (stmt.exportKind === "type") continue;
+      const target = resolveSpecifier(stmt.source.value, barrelPath, srcDir);
       if (!target || !existsSync(target)) {
-        spans.push([match.index, match.index + match[0].length]);
+        spans.push([stmt.start, stmt.end]);
       }
     }
     if (spans.length > 0) {
