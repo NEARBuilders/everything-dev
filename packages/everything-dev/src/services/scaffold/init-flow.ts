@@ -36,6 +36,7 @@ import {
   writeInitSnapshot,
 } from "./init";
 import { pruneUnusedUiFiles } from "./prune";
+import { resolveWorkflowReleasePin, stampWorkflowRefs } from "./sync";
 
 /**
  * The production root the scaffold extends when the operator names none —
@@ -216,6 +217,8 @@ export class InitFlowService extends Context.Service<
               sourceDir,
               parentConfig: resolvedParentConfig,
               cleanup,
+              resolvedRef,
+              resolvedSha,
             } = await timePhase(timings, "template source", () =>
               resolveSourceDir({
                 extendsAccount,
@@ -226,6 +229,10 @@ export class InitFlowService extends Context.Service<
             );
 
             parentConfig = resolvedParentConfig;
+
+            const workflowPin = releaseRef
+              ? resolveWorkflowReleasePin(releaseRef, resolvedRef, resolvedSha)
+              : undefined;
 
             const isMinimalScaffold = sourceDir === "";
 
@@ -295,6 +302,15 @@ export class InitFlowService extends Context.Service<
                     ignore: copyIgnore,
                   }),
                 );
+
+                const unpinnedWrappers = stampWorkflowRefs(targetDir, workflowPin);
+                if (unpinnedWrappers.length > 0) {
+                  flowWarn(
+                    `[init] ${unpinnedWrappers.join(", ")} still reference @main — no release ` +
+                      "pin resolved to stamp them with (--source scaffolds resolve none); " +
+                      "`bos upgrade` pins them once the child aligns to a release",
+                  );
+                }
 
                 // The child's authored config is always generated, never copied:
                 // a TS-form parent's bos.app.ts imports everything-dev and cannot

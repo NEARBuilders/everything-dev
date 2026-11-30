@@ -329,7 +329,7 @@
     "packages/everything-dev/src/services/scaffold/ownership.ts": 54,
     "packages/everything-dev/src/services/scaffold/prune.ts": 22,
     "packages/everything-dev/src/services/scaffold/snapshot.ts": 33,
-    "packages/everything-dev/src/services/scaffold/sync.ts": 104,
+    "packages/everything-dev/src/services/scaffold/sync.ts": 106,
     "packages/everything-dev/src/services/scaffold/upgrade-audit/apply.ts": 3,
     "packages/everything-dev/src/services/scaffold/upgrade-audit/checks/compose-seam.ts": 22,
     "packages/everything-dev/src/services/scaffold/upgrade-audit/checks/db-topology.ts": 2,
