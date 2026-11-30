@@ -34,8 +34,7 @@ const JS_FILE_RE = /\.(?:[cm]?[jt]sx?)$/;
 const exportNameOf = (name: ModuleExportName): string | null =>
   name.type === "Literal" ? (name.raw ?? name.value) : name.name;
 
-// Side-effect and `import type` declarations keep the whole module — the old
-// regex tokenized the bare `type` keyword as a default-style import.
+// Side-effect and `import type` declarations keep the whole module.
 const importNamesOf = (stmt: ImportDeclaration): string[] | null => {
   if (stmt.specifiers.length === 0) return null;
   if (stmt.importKind === "type") return null;
@@ -62,9 +61,8 @@ const exportNamesOf = (stmt: ExportNamedDeclaration): string[] | null => {
   return names;
 };
 
-// css @import kept its target alive through the old side-effect regex (it
-// matched the `import` inside `@import`); non-JS files keep that conservative
-// rule without going through the JS parser.
+// Non-JS files keep the old conservative rule: an `@import`-bearing css file
+// keeps its target, matched the way the old side-effect regex saw it.
 const collectNonJsImportRefs = (content: string): ImportRef[] => {
   const refs: ImportRef[] = [];
   for (const match of content.matchAll(/import\s*["']([^"']+)["']/g)) {
@@ -86,8 +84,7 @@ function collectImportRefs(content: string, file: string): ImportRef[] {
       refs.push({ names: null, source: stmt.source.value });
     }
   }
-  // Dynamic imports keep the target alive (conservative) — quoted literals
-  // only, matching the old quoted-string scan.
+  // Dynamic imports keep the target alive — quoted literals only.
   for (const dynamic of parsed.module.dynamicImports) {
     const raw = content.slice(dynamic.moduleRequest.start, dynamic.moduleRequest.end);
     if (!raw.startsWith('"') && !raw.startsWith("'")) continue;
@@ -156,8 +153,7 @@ function listFilesRecursive(dir: string, out: string[] = []): string[] {
 function isProtected(relPath: string, srcDir: string): boolean {
   const withinSrc = relative(srcDir, relPath);
   if (withinSrc.startsWith("..") || isAbsolute(withinSrc)) return true;
-  // Root-level src files (entry, app, compose, styles, globals) are the
-  // framework's entry surface — never pruned.
+  // Root-level src files are the framework's entry surface — never pruned.
   if (!withinSrc.includes("/")) return true;
   if (withinSrc.startsWith("routes/")) return true;
   if (/\.gen\.(ts|tsx|json)$/.test(withinSrc)) return true;
@@ -176,12 +172,10 @@ function subjectOfTestFile(file: string): string | null {
 }
 
 /**
- * Prune copied ui source files that no copied route or framework-owned file
+ * Prunes copied ui source files that no copied route or framework-owned file
  * can reach via static imports. Named imports through the components barrel
- * keep only the named exports' files alive; a namespace/default import of the
- * barrel keeps everything it exports. Framework-owned files, generated types,
- * and route files are never pruned; a test file lives or dies with the file
- * it tests.
+ * keep only the named exports' files alive; framework-owned files, generated
+ * types, and route files are never pruned; a test file lives with its subject.
  */
 export function pruneUnusedUiFiles(
   targetDir: string,
@@ -201,10 +195,8 @@ export function pruneUnusedUiFiles(
   const reachable = new Set<string>();
   const queue: string[] = [];
 
-  // The barrel's wanted names accumulate across every importer — routes are
-  // scanned in directory order, so the first importer's names must not bound
-  // what later routes keep (the advanced tree's later routes were losing
-  // Badge/InfoRow/SectionHeader to exactly this).
+  // Barrel wanted-names accumulate across importers — scan order must not
+  // bound what later routes keep (it dropped Badge/InfoRow/SectionHeader once).
   const barrelWanted = new Set<string>();
   const barrelVisitedExports = new Set<string>();
 
@@ -248,8 +240,7 @@ export function pruneUnusedUiFiles(
   while (queue.length > 0) {
     const file = queue.shift()!;
     if (!existsSync(file)) continue;
-    // The barrel's own export statements are traversed only through the
-    // wanted-names path in visit() — never as whole-file imports.
+    // The barrel's own exports flow only through visit()'s wanted-names path.
     if (file === barrelPath) continue;
     const content = readFileSync(file, "utf-8");
     for (const ref of collectImportRefs(content, file)) {
@@ -270,17 +261,15 @@ export function pruneUnusedUiFiles(
     removed.push(relative(targetDir, file));
   }
 
-  // Drop barrel export statements pointing at pruned files (statement spans,
-  // so multi-line `export { ... } from "..."` blocks are removed whole).
+  // Excise barrel exports pointing at pruned files, by statement span.
   if (existsSync(barrelPath) && removed.length > 0) {
     const content = readFileSync(barrelPath, "utf-8");
     const spans: Array<[number, number]> = [];
     const parsed = parseSync(barrelPath, content);
     for (const stmt of parsed.program.body) {
       if (stmt.type !== "ExportNamedDeclaration" || !stmt.source) continue;
-      // Parity with the old regex (`export\s*\{` never matched `export type
-      // {`): type-only re-export lines are never excised, even when their
-      // target was pruned — the line stays (possibly dangling), as before.
+      // Parity with the old `export\s*\{` regex: type-only re-export lines
+      // are never excised, even when their target was pruned.
       if (stmt.exportKind === "type") continue;
       const target = resolveSpecifier(stmt.source.value, barrelPath, srcDir);
       if (!target || !existsSync(target)) {
@@ -295,14 +284,12 @@ export function pruneUnusedUiFiles(
         cursor = end;
       }
       next += content.slice(cursor);
-      // Collapse blank-line runs left behind by removed statements
       next = next.replace(/\n{3,}/g, "\n\n");
       writeFileSync(barrelPath, next);
     }
   }
 
-  // Remove directories left empty by the prune (git ignores empty dirs, but
-  // the scaffold on disk should not carry hollow folders).
+  // Remove directories the prune emptied.
   for (const candidate of ["components", "lib", "hooks", "providers", "integrations"]) {
     const dir = join(srcDir, candidate);
     removeIfEmpty(dir);
