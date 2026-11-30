@@ -1,5 +1,9 @@
 export const DEV_GENERATION_FILENAME = "dev-generation.json";
 
+// KEEP: the fingerprint is informational today — consumers gate on `status`
+// alone and nothing compares fingerprints after a load. Mid-rebuild fetches
+// are narrowed by the status flip, not eliminated; verifying the served
+// fingerprint post-load is deliberate future work, not a shipped guarantee.
 export type DevGenerationStatus = "ready" | "building";
 
 export interface DevGeneration {

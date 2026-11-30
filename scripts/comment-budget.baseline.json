@@ -647,6 +647,7 @@
     "ui/src/lib/slug.ts": 5,
     "ui/src/router.tsx": 21,
     "ui/src/routes/__root.tsx": 4,
-    "ui/vitest.global-setup.ts": 7
+    "ui/vitest.global-setup.ts": 7,
+    "packages/every-plugin/src/dev/generation.ts": 4
   }
 }

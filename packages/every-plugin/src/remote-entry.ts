@@ -43,7 +43,7 @@ export const purgeRemoteEntryCache = (remoteUrl: string): void => {
   }
 };
 
-/** Null for non-dev targets — hashed production entries never get a marker probe. */
+/** KEEP: Null for non-dev targets — hashed production entries never get a marker probe. */
 const devGenerationUrlOf = (entryUrl: string): string | null => {
   const clean = entryUrl.split(/[?#]/)[0] ?? entryUrl;
   const slash = clean.lastIndexOf("/");
