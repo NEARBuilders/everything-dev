@@ -2,10 +2,11 @@ name: CI
 
 # Thin wrapper — the shared implementation lives in the base runtime repo
 # (NEARBuilders/everything-dev): lint/typecheck/test all run inside the
-# pinned reusable call. The @main ref here is the
-# reusable-wrapper pointer only — `bos sync` re-points it to the release tag
-# (ADR 0034) — and the child's framework surface is pinned via `platform`,
-# moving exclusively through `bos upgrade`. Extra, repo-specific jobs belong
+# pinned reusable call. The @main ref below is the template placeholder:
+# `bos init` stamps it with the release tag and `bos upgrade` re-points it
+# on every release move (ADR 0034) — never edit the ref by hand. The
+# child's framework surface is pinned via `release`, moving exclusively
+# through `bos upgrade`. Extra, repo-specific jobs belong
 # in ci-child.yml, which this wrapper calls and bos sync never rewrites
 # (#538); keep those jobs there instead of editing this file.
 on:

@@ -26,15 +26,22 @@ Execute in this order unless a plan's dependencies say otherwise.
 |---|---|---|---|---|
 | [067](./067-init-starter-quality-and-scaffold-regression.md) | `bos init` starter quality — the born-healthy matrix driving the real init flow | P1 | 016 | IN PROGRESS (phases 3–5 open) |
 | [068](./068-spawn-app-loop.md) | The spawn loop — reusable `bos init` spawn skill + prompt, exercised by the ejlbraem.com portfolio consumer (067 Phase 5) | P2 | 067 (Phase 5) | IN PROGRESS (PR #1018; composition policy → ADR 0057/0058; tickets #1019–#1026) |
+| [073](./073-host-surface-and-runtime-product-map.md) | HostSurface, federated capabilities, and runtime product map (design-first) | P1 | — | IN PROGRESS (ADR 0059 accepted via #1057; spike 071 verdict recorded; spike 072 pending) |
+| [069](./069-promote-adr-0059-host-surface-and-capabilities.md) | Promote ADR 0059 and publish the HostSurface/capability contracts | P1 | 073 | DONE (#1057) |
+| [070](./070-composed-route-hook-regression.md) | Regression-test composed route hooks and settle #684 | P1 | — | DONE (verdict [074](./074-composed-route-id-verdict.md); reproduced) |
+| [075](./075-align-composed-route-ids.md) | Align composed route IDs with authored file route IDs (#684) | P1 | 070 | DONE (#1072) |
+| [071](./071-host-surface-document-flow-runtime-control-spike.md) | HostSurface, normal document flow, and RuntimeControl spike | P1 | 069, 070, 075 | DONE — spike verdict [076](./076-host-surface-spike-verdict.md); production merge awaits local layouts + device checks |
+| [072](./072-root-capability-component-export-spike.md) | Root capability/component export and generated facade spike | P1 | 069 | DONE — spike verdict [077](./077-root-capability-component-spike-verdict.md); productize helper + payload change, discard preview route |
 | [boot-seam](./boot-seam.md) | The boot seam — stage 5, the remaining deletions | P1 | — | IN PROGRESS (ADR 0048 accepted; stages 1–4 landed) |
 | [004](./004-orpc-boundary-typing.md) | oRPC boundary typing — the `as any` chain at the contract edge | P1 | — | TODO |
 | [009](./009-error-taxonomy-unification.md) | Error taxonomy and `createRpcHandlerOptions` | P2 | 004 | TODO |
 | [013](./013-doctor-staleness-checks.md) | Doctor staleness checks (dist + nested `node_modules`) | P1 | — | DONE — `packages/everything-dev/src/infra/staleness.ts` ships 5 probes (nested-singleton + stale-dist fail dev preflight; stale-cli-binary, tsgo-patch-drift, sibling-session warn); stale-dist reuses the mtime oracle (`mtimeStalenessOracle`/`isWorkspaceDistStale`); `bos status` gains a non-blocking staleness section; `bos typecheck` warns on sibling sessions; +350 amendment probes |
 | [014](./014-init-chain-caching.md) | Init extends-chain caching | P3 | — | TODO |
 | [016](./016-test-helpers.md) | Shared Effect test helpers + port 0 | P2 | — | TODO |
-| [059](./059-dev-boot-timings-parallel-host.md) | Dev boot timings, development-mode plugin builds, parallel host spawn | P1 | — | DONE (3 of 4 legs) — `bos dev` prints the bootstrap phase timings; the session captures per-service spawn→ready (renderer + log pipeline); the host spawns concurrently with the non-host group; `NODE_ENV=development` spawn plumbing landed but does NOT change bundle output — rspack's CLI presets mode before the config's env-following default fires, so plugin bundles stay production-mode in dev (follow-up ticket filed); dev-session tests are hermetic on an ephemeral probe port |
+| [059](./059-dev-boot-timings-parallel-host.md) | Dev boot timings, development-mode plugin builds, parallel host spawn | P1 | — | DONE (2 of 4 legs + tests) — `bos dev` prints the bootstrap phase timings; the session captures per-service spawn→ready (renderer + log pipeline); dev-session tests are hermetic on an ephemeral probe port. REVERTED legs, each ticketed: the concurrent host spawn (the phase-2 barrier is load-bearing for the dev:ssr boot compose — the compose races the siblings' in-memory builds and /health never reaches ready) and the `NODE_ENV=development` spawn default (changes the children's SSR container path; also a proven no-op for bundle mode — see #1077) |
 | [060](./060-host-side-dev-reload-watch.md) | Host-side dev reload — the host-mediated `/api/*` remainder | P1 | 059 | CLOSED — done-elsewhere (#942/#968, ADR 0051, issue #641); the boot-frozen `api`/`auth` remainder lives in issue #1032 |
-| [062](./062-single-runtime-dev-design.md) | Single-runtime dev (design-first) | P2 | 059, #1032 | TODO |
+| [062](./062-single-runtime-dev-design.md) | Single-runtime dev (design-first) | P2 | 059, #1032 | DONE — design ratified (staged: shells → host paths), doc at [single-runtime-dev-design.md](./single-runtime-dev-design.md); successor = [069](./069-single-runtime-dev-implementation.md) |
+| [069](./069-single-runtime-dev-implementation.md) | Single-runtime dev implementation — shells (phase 1) → host paths (phase 2) | P1 | #1086 merged, #1087 | DONE — phase 1 merged (#1101: `BOS_DEV_SHELL` shells, serve-side initialize 0); phase 2 merged (#1110: `BOS_DEV_HOST_PATHS` host paths, builder units, dev topology = production topology). #1087 carries the concurrent-spawn re-attempt design |
 | [066](./066-effect-sql-db-layer-migration.md) | Migrate the DB connection layer to `effect/unstable/sql` — go/no-go spike owed | P3 | — | TODO |
 | [065](./065-prototype-redact.md) | TanStack Redact on the CSR default path (spike) | P3 | — | TODO |
 | [032](./032-sandbox-orchestrator-spike.md) | Sandbox orchestrator + gateway (spike) | P2 | — | DEFERRED (#922 — re-enters when a tenant needs its own instances) |
@@ -50,6 +57,10 @@ Dependency notes:
 - **004 before 009** — both reshape the same contract-edge code.
 - **032 needs a provisioner that does not exist** — its own prerequisite STOP fires
   (see the plan's re-base note).
+- **069/070/075 before 071/072** — the spikes implement ADR 0059's contract on top of
+  the accepted ADR and the aligned composed route IDs.
+- **071 and 072 may run in parallel** — they prove independent halves of ADR 0059;
+  neither lands implementation code without its recorded verdict.
 
 ## Direction
 

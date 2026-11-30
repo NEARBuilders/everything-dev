@@ -449,6 +449,35 @@ export const runDevSession = (
         pkg === "host" && orchestrator.port
           ? orchestrator.port
           : (descriptor.port ?? descriptor.defaultPort);
+      // Host-paths slots (plan 069 phase 2): no slot process serves HTTP —
+      // the unit is just the workspace's watcher, and readiness is
+      // spawn-alive (the host loads the dist through its own paths).
+      const isHostPathSlot =
+        descriptor.source === "local" && descriptor.url.includes("/__dev/slots/");
+      if (descriptor.source === "local" && isHostPathSlot) {
+        return {
+          name: pkg,
+          phase,
+          payload: {
+            _tag: "process",
+            command: "pnpm",
+            args: [
+              "exec",
+              "rspack",
+              "build",
+              "--watch",
+              "--mode",
+              "development",
+              "--config",
+              ".every-plugin/rspack.config.generated.mjs",
+            ],
+            cwd: descriptor.localPath!,
+            port: 0,
+            env: descriptor.env,
+          },
+          readiness: { urls: [], deadlineMs: 0 },
+        };
+      }
       if (pkg === "host" && descriptor.source === "remote") {
         return {
           name: pkg,
@@ -552,6 +581,16 @@ export const runDevSession = (
 
     const awaitUnitReady = (spec: UnitSpec, startedAtMs: number) =>
       Effect.gen(function* () {
+        // Builder units (plan 069 phase 2) probe nothing — readiness is
+        // spawn-alive; their output is served by the host's own paths.
+        if (spec.readiness.urls.length === 0) {
+          if (!serviceTimings.some((timing) => timing.name === `ready ${spec.name}`)) {
+            serviceTimings.push({ name: `ready ${spec.name}`, durationMs: 0 });
+          }
+          readyUnits.add(spec.name);
+          callbacks.onStatus(spec.name, "ready");
+          return;
+        }
         const schedule =
           spec.payload._tag === "process" ? localReadinessSchedule : remoteReadinessSchedule;
         // deadline as a race, not a timeout: the poll is display-adjacent and
@@ -631,17 +670,8 @@ export const runDevSession = (
       });
 
     const startupPhase = Effect.gen(function* () {
-      // Host spawns concurrently with the non-host group (plan 059): it is
-      // the slowest boot and already tolerates cold remotes with its own
-      // per-plugin retry budget — gating on sibling readiness only added
-      // the slowest child's window to every boot.
-      yield* Effect.all(
-        [
-          startGroup(orderedPackages.filter((pkg) => pkg !== "host")),
-          startGroup(orderedPackages.filter((pkg) => pkg === "host")),
-        ],
-        { concurrency: "unbounded", discard: true },
-      );
+      yield* startGroup(orderedPackages.filter((pkg) => pkg !== "host"));
+      yield* startGroup(orderedPackages.filter((pkg) => pkg === "host"));
     });
 
     const startup = yield* Effect.raceFirst(

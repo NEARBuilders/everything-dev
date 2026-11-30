@@ -254,6 +254,9 @@ catalogs:
     '@simplewebauthn/browser':
       specifier: ^13.3.0
       version: 13.3.0
+    '@standard-schema/spec':
+      specifier: ^1.1.0
+      version: 1.1.0
     '@tanstack/ai':
       specifier: 0.61.0
       version: 0.61.0
@@ -901,6 +904,9 @@ importers:
       '@simplewebauthn/browser':
         specifier: 'catalog:'
         version: 13.3.0
+      '@standard-schema/spec':
+        specifier: 'catalog:'
+        version: 1.1.0
       better-near-auth:
         specifier: workspace:^
         version: link:../better-near-auth

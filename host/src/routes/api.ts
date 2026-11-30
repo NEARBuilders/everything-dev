@@ -48,6 +48,13 @@ export interface PluginRpcCell {
   effectContext: unknown;
 }
 
+/** The composed `/api/rpc` + `/api/*` handlers and merged context, read per request (#1032). */
+export interface ApiSlotCell {
+  rpcHandler: RPCHandler<any>;
+  apiHandler: OpenAPIHandler<any>;
+  effectContext: unknown;
+}
+
 const buildRpcHandler = (router: unknown) =>
   new RPCHandler(router as any, {
     errorStatusMap: PLUGIN_ERROR_STATUS_MAP,
@@ -71,6 +78,9 @@ const buildRpcHandler = (router: unknown) =>
 export class PluginRpcServing {
   readonly cells = new Map<string, PluginRpcCell>();
 
+  /** The base api slot's cell; the dev adopt swaps it via `swapApi`. */
+  api: ApiSlotCell | null = null;
+
   constructor(
     /** Injectable for the serving-cell tests; production builds real oRPC
      * handlers. */
@@ -84,6 +94,68 @@ export class PluginRpcServing {
     cell.effectContext = effectContext;
     return true;
   }
+
+  /** Rebuild around a fresh router — one rule for boot and adopt. */
+  swapApi(apiRouter: unknown, config: RuntimeConfig, effectContext: unknown): boolean {
+    if (!this.api) return false;
+    const cell = this.buildApiCell(apiRouter, config, effectContext);
+    this.api.rpcHandler = cell.rpcHandler;
+    this.api.apiHandler = cell.apiHandler;
+    this.api.effectContext = cell.effectContext;
+    return true;
+  }
+
+  buildApiCell(apiRouter: unknown, config: RuntimeConfig, effectContext: unknown): ApiSlotCell {
+    const rpcHandler = this.buildHandler(apiRouter);
+    const openApiGenerator = new OpenAPIGenerator({
+      converters: [new ZodToJsonSchemaConverter()],
+    });
+    const apiHandler = new OpenAPIHandler(apiRouter as any, {
+      errorStatusMap: PLUGIN_ERROR_STATUS_MAP,
+      plugins: [
+        new ResponseHeadersHandlerPlugin(),
+        new OpenAPIReferenceHandlerPlugin({
+          spec: () =>
+            openApiGenerator.generate(apiRouter as any, {
+              version: "3.1.1",
+              base: {
+                info: {
+                  title: `${config.title ?? config.account} API`,
+                  version: "1.0.0",
+                },
+                servers: [{ url: "/api" }, { url: `${config.host?.url ?? ""}/api` }],
+              },
+            }),
+        }),
+      ],
+      interceptors: [
+        onError((error: unknown) => {
+          const formatted = formatORPCError(error);
+          if (formatted) console.error(formatted);
+          throw error;
+        }),
+      ],
+    });
+    return { rpcHandler, apiHandler, effectContext };
+  }
+}
+
+/**
+ * The merged effect context across every loaded entry — the composed
+ * `/api/rpc` surface resolves services from any entry's context.
+ */
+export function mergedEffectContextOf(plugins: PluginResult): unknown {
+  const allEntries = [plugins.auth, plugins.api, ...Object.values(plugins.plugins)].filter(
+    (entry): entry is NonNullable<typeof entry> => Boolean(entry),
+  );
+  let merged: unknown = EffectContext.empty();
+  for (const entry of allEntries) {
+    const entryEffectContext = entry.initialized?.effectContext;
+    if (entryEffectContext) {
+      merged = EffectContext.merge(merged as never, entryEffectContext as never);
+    }
+  }
+  return merged;
 }
 
 function registerPublicRpcRouter(
@@ -144,6 +216,14 @@ function getRpcRoute(rpcRoutes: Map<string, RpcRouteServe>, pathname: string) {
   return null;
 }
 
+/** Guards the api-cell closures (the cell is absent only on the
+ * boot-unavailable path, which mounts its own 503s). */
+const cellUnavailableResponse = (): Response =>
+  new Response(JSON.stringify({ error: "Service Unavailable" }), {
+    status: 503,
+    headers: { "content-type": "application/json" },
+  });
+
 async function handleOrpc(
   c: Context<HonoEnv>,
   handler: RPCHandler<any> | OpenAPIHandler<any>,
@@ -195,19 +275,7 @@ export async function setupApiRoutes(
 
   const rpcRoutes = new Map<string, RpcRouteServe>();
 
-  const allEntries = [plugins.auth, plugins.api, ...Object.values(plugins.plugins)].filter(
-    (entry): entry is NonNullable<typeof entry> => Boolean(entry),
-  );
-  let mergedEffectContext: unknown = EffectContext.empty();
-  for (const entry of allEntries) {
-    const entryEffectContext = entry.initialized?.effectContext;
-    if (entryEffectContext) {
-      mergedEffectContext = EffectContext.merge(
-        mergedEffectContext as never,
-        entryEffectContext as never,
-      );
-    }
-  }
+  const mergedEffectContext = mergedEffectContextOf(plugins);
 
   if (plugins.auth?.router) {
     registerPublicRpcRouter(
@@ -313,68 +381,46 @@ export async function setupApiRoutes(
     return serving;
   }
 
-  const rpcHandler = new RPCHandler(apiRouter as any, {
-    errorStatusMap: PLUGIN_ERROR_STATUS_MAP,
-    plugins: [new BatchHandlerPlugin()],
-    interceptors: [
-      onError((error: unknown) => {
-        const formatted = formatORPCError(error);
-        if (formatted) console.error(formatted);
-        throw error;
-      }),
-    ],
-  });
-
-  const openApiGenerator = new OpenAPIGenerator({ converters: [new ZodToJsonSchemaConverter()] });
-
-  const apiHandler = new OpenAPIHandler(apiRouter as any, {
-    errorStatusMap: PLUGIN_ERROR_STATUS_MAP,
-    plugins: [
-      new ResponseHeadersHandlerPlugin(),
-      new OpenAPIReferenceHandlerPlugin({
-        spec: () =>
-          openApiGenerator.generate(apiRouter as any, {
-            version: "3.1.1",
-            base: {
-              info: {
-                title: `${config.title ?? config.account} API`,
-                version: "1.0.0",
-              },
-              servers: [{ url: "/api" }, { url: `${config.host?.url ?? ""}/api` }],
-            },
-          }),
-      }),
-    ],
-    interceptors: [
-      onError((error: unknown) => {
-        const formatted = formatORPCError(error);
-        if (formatted) console.error(formatted);
-        throw error;
-      }),
-    ],
-  });
+  serving.api = serving.buildApiCell(apiRouter, config, mergedEffectContext);
 
   try {
-    await mountMcpRoute(app, { apiRouter, apiHandler, config, effectContext: mergedEffectContext });
+    await mountMcpRoute(app, {
+      apiRouter,
+      config,
+      // Tool calls follow the live cell; the tool list stays boot-frozen
+      // (re-registering McpServer tools on adopt is not worth it in dev).
+      getApiHandler: () => serving.api!.apiHandler,
+      getEffectContext: () => serving.api!.effectContext,
+    });
   } catch (error) {
     logger.warn(
       `[MCP] Failed to mount /api/mcp: ${error instanceof Error ? error.message : String(error)}`,
     );
   }
 
-  app.all("/api/rpc", (c: Context<HonoEnv>) =>
-    handleOrpc(c, rpcHandler, "/api/rpc", mergedEffectContext),
-  );
+  app.all("/api/rpc", (c: Context<HonoEnv>) => {
+    const cell = serving.api;
+    if (!cell) return cellUnavailableResponse();
+    return handleOrpc(c, cell.rpcHandler, "/api/rpc", cell.effectContext);
+  });
   app.all("/api/rpc/*", (c: Context<HonoEnv>) => {
     const route = getRpcRoute(rpcRoutes, c.req.path);
     if (route) return route(c);
 
-    return handleOrpc(c, rpcHandler, "/api/rpc", mergedEffectContext);
+    const cell = serving.api;
+    if (!cell) return cellUnavailableResponse();
+    return handleOrpc(c, cell.rpcHandler, "/api/rpc", cell.effectContext);
   });
-  app.all("/api", (c: Context<HonoEnv>) => handleOrpc(c, apiHandler, "/api", mergedEffectContext));
-  app.all("/api/*", (c: Context<HonoEnv>) =>
-    handleOrpc(c, apiHandler, "/api", mergedEffectContext),
-  );
+  app.all("/api", (c: Context<HonoEnv>) => {
+    const cell = serving.api;
+    if (!cell) return cellUnavailableResponse();
+    return handleOrpc(c, cell.apiHandler, "/api", cell.effectContext);
+  });
+  app.all("/api/*", (c: Context<HonoEnv>) => {
+    const cell = serving.api;
+    if (!cell) return cellUnavailableResponse();
+    return handleOrpc(c, cell.apiHandler, "/api", cell.effectContext);
+  });
 
   return serving;
 }

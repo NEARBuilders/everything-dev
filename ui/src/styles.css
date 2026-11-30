@@ -1,3 +1,4 @@
+@layer properties, theme, base, components, plugins, utilities;
 @import "tailwindcss";
 @source "../../plugins/auth/ui/src";
 @import "tw-animate-css";
@@ -252,18 +253,23 @@ code {
   ::selection {
     @apply bg-brand-muted text-foreground;
   }
+
+  html {
+    scroll-padding-top: calc(var(--spacing) * 20);
+  }
 }
 
 @utility sticky-offset-header {
   --sticky-offset: calc(var(--spacing) * 14 + 1px);
 }
 
-@utility sticky-offset-public {
-  --sticky-offset: calc(var(--spacing) * 16 + 1px);
-}
-
 @utility top-sticky-offset {
   top: var(--sticky-offset, 0px);
+}
+
+@utility host-control-position {
+  top: max(0.75rem, env(safe-area-inset-top, 0px));
+  right: max(0.75rem, env(safe-area-inset-right, 0px));
 }
 
 @utility safe-area-inset {

@@ -207,6 +207,15 @@
       "import": "./dist/ui/types.mjs",
       "require": "./dist/ui/types.cjs"
     },
+    "./ui/remote": {
+      "development": {
+        "types": "./src/ui/remote.ts",
+        "import": "./src/ui/remote.ts"
+      },
+      "types": "./dist/ui/remote.d.mts",
+      "import": "./dist/ui/remote.mjs",
+      "require": "./dist/ui/remote.cjs"
+    },
     "./ui/runtime": {
       "development": {
         "types": "./src/ui/runtime.ts",
@@ -418,6 +427,7 @@
     "@module-federation/node": "catalog:",
     "@module-federation/runtime-core": "catalog:",
     "@outlayer/sdk": "catalog:",
+    "@standard-schema/spec": "catalog:",
     "@simplewebauthn/browser": "catalog:",
     "better-near-auth": "workspace:^",
     "chalk": "^5.6.2",

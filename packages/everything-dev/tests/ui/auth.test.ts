@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createAuthClient } from "../../src/ui/auth";
+import { type AuthClient, authClientFromContext, createAuthClient } from "../../src/ui/auth";
 
 const runtimeConfig = {
   hostUrl: "https://host.test",
@@ -53,5 +53,25 @@ describe("createAuthClient", () => {
       } as never,
     });
     expect(typeof client.getSession).toBe("function");
+  });
+});
+
+describe("authClientFromContext", () => {
+  it("reuses the client already on the context", () => {
+    const composed = { getSession: () => {} } as unknown as AuthClient;
+    expect(authClientFromContext({ authClient: composed })).toBe(composed);
+  });
+
+  it("prefers the context client even when runtime config is absent", () => {
+    const composed = { getSession: () => {} } as unknown as AuthClient;
+    expect(authClientFromContext({ authClient: composed, runtimeConfig: {} as never })).toBe(
+      composed,
+    );
+  });
+
+  it("constructs from runtime config when the context carries none", () => {
+    const client = authClientFromContext({ runtimeConfig });
+    expect(typeof client.getSession).toBe("function");
+    expect(typeof client.near.relayHistory).toBe("function");
   });
 });

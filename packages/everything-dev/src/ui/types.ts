@@ -31,6 +31,7 @@ export interface CreateRouterOptions<TApiClient = unknown, TSession = unknown> {
   basepath?: string;
   /** composed route tree — manifest construction passes it here; the bundled tree stays the core-only fallback. */
   routeTree?: unknown;
+  scrollToTopSelectors?: Array<string | (() => Element | null | undefined)>;
 }
 
 /**

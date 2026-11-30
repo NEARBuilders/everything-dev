@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { join as joinPath } from "node:path";
 import { serve } from "@hono/node-server";
 import {
   Cause,
@@ -142,6 +144,76 @@ export const createStartServer = (onReady?: () => void, platform?: PlatformBuild
     app.use("/*", security.rateLimit);
     app.use("/*", security.rateLimitMutation);
     app.use("*", security.csp);
+
+    // Host paths (plan 069 phase 2, dev only): when BOS_DEV_HOST_PATHS=1,
+    // local backend slots don't run processes — the host serves each slot's
+    // dist at /__dev/slots/{key}/* and the MF remote URLs point here. Dev
+    // sessions only; production never mounts it.
+    if (isDev && process.env.BOS_DEV_HOST_PATHS === "1") {
+      const slotHandlers = new Map<string, (relPath: string) => Promise<Response>>();
+      const contentTypeFor = (filePath: string): string => {
+        const dot = filePath.lastIndexOf(".");
+        const ext = dot === -1 ? "" : filePath.slice(dot);
+        return (
+          {
+            ".js": "text/javascript",
+            ".mjs": "text/javascript",
+            ".map": "application/json",
+            ".json": "application/json",
+            ".css": "text/css",
+            ".html": "text/html",
+            ".wasm": "application/wasm",
+          }[ext] ?? "application/octet-stream"
+        );
+      };
+      const localSlots: Array<[string, string]> = [];
+      const apiSlot = config.api;
+      if (apiSlot?.source === "local" && apiSlot.localPath) {
+        localSlots.push(["api", apiSlot.localPath]);
+      }
+      const authSlot = config.auth;
+      if (authSlot?.source === "local" && authSlot.localPath) {
+        localSlots.push(["auth", authSlot.localPath]);
+      }
+      for (const [key, plugin] of Object.entries(config.plugins ?? {})) {
+        if (plugin.source === "local" && plugin.localPath) localSlots.push([key, plugin.localPath]);
+      }
+      for (const [key, localPath] of localSlots) {
+        const distDir = joinPath(localPath, "dist");
+        slotHandlers.set(key, async (relPath: string) => {
+          const filePath = joinPath(distDir, relPath);
+          if (filePath !== distDir && !filePath.startsWith(distDir + "/")) {
+            return new Response("Not Found", { status: 404 });
+          }
+          try {
+            const body = await readFile(filePath);
+            return new Response(body, {
+              status: 200,
+              headers: {
+                "content-type": contentTypeFor(filePath),
+                "access-control-allow-origin": "*",
+              },
+            });
+          } catch {
+            return new Response("Not Found", { status: 404 });
+          }
+        });
+      }
+      if (slotHandlers.size > 0) {
+        app.all("/__dev/slots/:key/*", async (c: Context<HonoEnv>) => {
+          const key = c.req.param("key");
+          if (!key) return c.text("Not Found", 404);
+          const handler = slotHandlers.get(key);
+          if (!handler) return c.text("Not Found", 404);
+          const prefix = `/__dev/slots/${key}`;
+          const relPath = c.req.path.slice(prefix.length) || "/";
+          return handler(relPath);
+        });
+        logger.info(
+          `[Dev] serving ${slotHandlers.size} backend slot dist(s) at /__dev/slots/{key} (host paths)`,
+        );
+      }
+    }
 
     if (ssrEnabled) {
       const bootState = yield* snapshot.get;

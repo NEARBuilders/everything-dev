@@ -67,4 +67,27 @@ describe("createSessionMiddleware tri-state", () => {
     expect(c.get("session")).toBe(session);
     expect(c.get("user")).toBe(user);
   });
+
+  it("reads authClient per request — the adopted generation's factory serves (#1032)", async () => {
+    const { c } = fakeContext();
+    const plugins = pluginWithAuthClient(
+      () =>
+        ({
+          getContext: async () => ({ session: { id: "boot" }, user: { id: "boot" } }),
+        }) as unknown,
+    );
+    const middleware = createSessionMiddleware(plugins);
+
+    await middleware(c, runNext);
+    expect(c.get("session")).toEqual({ id: "boot" });
+
+    // The same middleware instance resolves the adopted factory.
+    plugins.authClient = (() =>
+      ({
+        getContext: async () => ({ session: { id: "adopted" }, user: { id: "adopted" } }),
+      }) as unknown) as never;
+
+    await middleware(c, runNext);
+    expect(c.get("session")).toEqual({ id: "adopted" });
+  });
 });

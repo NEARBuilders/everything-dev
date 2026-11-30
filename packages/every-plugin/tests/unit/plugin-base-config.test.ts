@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { createPluginBaseConfig } from "../../src/build/rspack/compose";
 
 class StubPlugin {
@@ -38,5 +38,31 @@ describe("createPluginBaseConfig", () => {
     const withOtherOptions = createPluginBaseConfig({ externals: ["pg"] });
     expect(pluginNames(withOtherOptions)).toEqual(pluginNames(bare));
     expect(withOtherOptions.externals).toEqual(["pg"]);
+  });
+
+  describe("dev generation marker", () => {
+    const setDevServer = (value: string | undefined) => {
+      if (value === undefined) delete process.env.BOS_DEV_SERVER;
+      else process.env.BOS_DEV_SERVER = value;
+    };
+
+    afterEach(() => setDevServer(undefined));
+
+    it("joins the composition only for dev-server builds", () => {
+      setDevServer("1");
+      expect(pluginNames(createPluginBaseConfig())).toContain("DevGenerationPlugin");
+
+      setDevServer("0");
+      expect(pluginNames(createPluginBaseConfig())).not.toContain("DevGenerationPlugin");
+    });
+
+    it("keeps production deploy builds free of the marker plugin", () => {
+      process.env.DEPLOY = "true";
+      try {
+        expect(pluginNames(createPluginBaseConfig())).not.toContain("DevGenerationPlugin");
+      } finally {
+        delete process.env.DEPLOY;
+      }
+    });
   });
 });

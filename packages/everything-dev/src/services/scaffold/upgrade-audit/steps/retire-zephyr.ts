@@ -30,7 +30,15 @@ const ZEPHYR_DEPS = ["zephyr-rsbuild-plugin", "zephyr-rspack-plugin"] as const;
 
 const langOf = (path: string): Lang => (path.endsWith(".ts") ? Lang.TypeScript : Lang.JavaScript);
 
-/** Whole `if (...) { … withZephyr(…) … }` statements — nested hits ride out with their parent. */
+/**
+ * Whole `if (...) { … withZephyr(…) … }` statements — nested hits ride out with
+ * their parent.
+ *
+ * KEEP (PR 1106 review): the condition must reference `shouldDeploy` and the
+ * call must live in the consequence, with no else branch — an `if (!deploy) {
+ * live } else { withZephyr }` shape carries code the old anchor preserved, and
+ * excising it whole would delete live code from the child's config.
+ */
 const findZephyrIfBlocks = (source: string, lang: Lang): SgNode[] =>
   parse(lang, source)
     .root()
@@ -43,6 +51,20 @@ const findZephyrIfBlocks = (source: string, lang: Lang): SgNode[] =>
           has: { field: "function", regex: "^withZephyr$" },
         },
       },
+    })
+    .filter((node) => {
+      const condition = node.field("condition")?.text() ?? "";
+      if (!condition.includes("shouldDeploy")) return false;
+      if (node.field("alternative")) return false;
+      const consequence = node.field("consequence");
+      return (
+        (consequence?.findAll({
+          rule: {
+            kind: "call_expression",
+            has: { stopBy: "end", field: "function", regex: "^withZephyr$" },
+          },
+        }).length ?? 0) > 0
+      );
     });
 
 /** Excises matched if-blocks by exact node span; one trailing newline goes along. */

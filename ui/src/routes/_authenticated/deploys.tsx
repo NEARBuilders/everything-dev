@@ -11,11 +11,9 @@ import {
   Input,
   Label,
   LocalDate,
-  PageContainer,
-  PageHeader,
-  SectionHeader,
   Skeleton,
 } from "@/components";
+import { PageContainer, PageHeader, SectionHeader } from "@/components/chrome";
 import { pageTitle } from "@/lib/page-title";
 import { deployQueryKeys, deploysQueryOptions } from "@/lib/queries/deploys";
 

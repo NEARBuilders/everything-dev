@@ -13,10 +13,10 @@ test.describe("logout", () => {
     await injectLogoutCookies(page);
     const { logoutName } = loadAdminSeedData();
 
-    await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
+    await page.goto("/", { waitUntil: "domcontentloaded" });
     await page.waitForLoadState("networkidle");
     await waitForApp(page);
-    await expect(page).toHaveURL(/\/dashboard/, { timeout: 15000, waitUntil: "commit" });
+    await expect(page).toHaveURL(/\/$/, { timeout: 15000, waitUntil: "commit" });
 
     const accountButton = page.getByRole("button", { name: new RegExp(logoutName) }).first();
     await expect(accountButton).toBeVisible({ timeout: 10000 });

@@ -11,7 +11,7 @@ import {
   createBrowserHistory,
   createRouter as createTanStackRouter,
 } from "@tanstack/react-router";
-import { createAuthClient } from "./auth";
+import { authClientFromContext } from "./auth";
 import { defaultNotFoundComponent, defaultPendingComponent } from "./router-defaults";
 import { RouterError } from "./router-error";
 import type { CreateRouterOptions, RouterContextWithApi } from "./types";
@@ -51,12 +51,7 @@ export function createRouter<
       runtimeConfig: opts.context.runtimeConfig,
       cspNonce: opts.context.cspNonce,
       apiClient: opts.context.apiClient,
-      authClient:
-        opts.context.authClient ??
-        createAuthClient({
-          runtimeConfig: opts.context.runtimeConfig,
-          cspNonce: opts.context.cspNonce,
-        }),
+      authClient: authClientFromContext(opts.context),
       session: opts.context.session,
       locale: opts.context.locale,
       pluginNav: opts.context.pluginNav,
@@ -64,6 +59,7 @@ export function createRouter<
     ...(cspNonce ? { ssr: { nonce: cspNonce } } : {}),
     defaultPreload: "intent",
     scrollRestoration: true,
+    ...(opts.scrollToTopSelectors ? { scrollToTopSelectors: opts.scrollToTopSelectors } : {}),
     defaultStructuralSharing: true,
     defaultPreloadStaleTime: 0,
     // Pending boundary at 333ms: brief navigations keep the previous page
