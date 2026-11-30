@@ -57,7 +57,7 @@ export const authClient = createAuthClient({
 
 ### SSR app (router context)
 
-Inside an everything-dev app, the client comes from the framework: `everything-dev/ui/auth` constructs it once per plane (`authClientFromContext`) and components read `useAuthClient()` from `@/app` — never construct your own. The pattern below is for standalone apps.
+Inside an everything-dev app, the client comes from the framework: `everything-dev/ui/auth` owns one canonical client — `authClient()` from `@/app` (a page singleton), read in components via `useAuthClient()` — never construct your own. The pattern below is for standalone apps.
 
 For TanStack Router with server rendering, create the auth client once in your router setup and access via context:
 

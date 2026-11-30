@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { type AuthClient, authClientFromContext, createAuthClient } from "../../src/ui/auth";
+import {
+  type AuthClient,
+  authClient,
+  authClientFromContext,
+  createAuthClient,
+} from "../../src/ui/auth";
 
 const runtimeConfig = {
   hostUrl: "https://host.test",
@@ -73,5 +78,12 @@ describe("authClientFromContext", () => {
     const client = authClientFromContext({ runtimeConfig });
     expect(typeof client.getSession).toBe("function");
     expect(typeof client.near.relayHistory).toBe("function");
+  });
+});
+
+describe("authClient", () => {
+  it("refuses the browser-only singleton on the server with the context pointer", () => {
+    expect(() => authClient()).toThrow("authClient() is browser-only");
+    expect(() => authClient()).toThrow("router context");
   });
 });

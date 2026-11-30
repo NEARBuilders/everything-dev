@@ -1506,6 +1506,10 @@ exports[`public-surface guard > symbol list per entry matches the snapshot (upda
 exports[`public-surface guard > symbol list per entry matches the snapshot (update it in the same PR as the export change) > ./ui/auth 1`] = `
 [
   {
+    "kind": "function",
+    "name": "authClient",
+  },
+  {
     "kind": "type",
     "name": "AuthClient",
   },
