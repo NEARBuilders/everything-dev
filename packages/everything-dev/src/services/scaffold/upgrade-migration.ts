@@ -1,9 +1,9 @@
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { Effect } from "effect";
 import { MISSING_CONFIG_MESSAGE, readAuthoredConfigInput } from "../../config";
 import type { PhaseTiming, UpgradeOptions, UpgradeResult } from "../../contract";
 import { formatUnknownError } from "../../utils/errors";
-import { timePhase } from "../../utils/timing";
 import { readNodeModulesVersion } from "../framework-version";
 import { openResolution } from "../resolution/session";
 import { syncResolvedSharedDeps } from "../workspace/shared-deps";
@@ -18,11 +18,20 @@ import {
   migrateChildRootPackageJson,
 } from "./upgrade-packages";
 import {
+  DEFAULT_UPGRADE_PHASE_DEADLINES,
+  runTimedDeadlinePhase,
+  runTimedPhase,
+  runUpgradeSyncPhase,
+  type UpgradePhaseError,
+} from "./upgrade-phases";
+import {
   detectOwnedDivergentKeys,
   type OwnedRealignment,
   realignOwnedRemotes,
 } from "./upgrade-realign";
 import { buildChangelogUrl, type ExtendedRootSource } from "./upgrade-source";
+
+const DEFAULT_REALIGN_DEADLINE = DEFAULT_UPGRADE_PHASE_DEADLINES.realign;
 
 /** Migration-phase scope (ADR 0032): template reconciliation rides the
  * framework version delta — with no delta nothing touches the tree. */
@@ -121,139 +130,163 @@ export function describeMigrationFailure(
   return raw.length > 0 ? raw : "Unknown error";
 }
 
-export async function runMigrationPhase(
+export const runMigrationPhaseEffect = (
   projectDir: string,
   options: UpgradeOptions,
   parentSource: ExtendedRootSource,
   scope: MigrationScope,
-): Promise<UpgradeResult> {
-  const timings: PhaseTiming[] = [];
+): Effect.Effect<UpgradeResult, UpgradePhaseError> =>
+  Effect.gen(function* () {
+    const timings: PhaseTiming[] = [];
 
-  // The pre-rename manifest cache location is not read by this code — a
-  // stale file beside the live one only invites confusion.
-  const legacyCache = join(projectDir, ".bos", "platform-manifest.json");
-  if (existsSync(legacyCache)) rmSync(legacyCache, { force: true });
+    // The pre-rename manifest cache location is not read by this code — a
+    // stale file beside the live one only invites confusion.
+    const legacyCache = join(projectDir, ".bos", "platform-manifest.json");
+    if (existsSync(legacyCache)) rmSync(legacyCache, { force: true });
 
-  // Runs on every migration phase — same-version upgrades included: the
-  // rename is idempotent, and legacy names must not survive any upgrade.
-  await timePhase(timings, "rename legacy dev overlays", () =>
-    renameLegacyPluginDevOverlays(projectDir),
-  );
-
-  // Must run before stamp release / shared-deps sync (both read the authored
-  // config): a JSON-form tree converts here so every later phase sees the
-  // descriptor. Fields the descriptor cannot express abort loudly — the tree
-  // is never half-converted, and the manual path is the message.
-  await timePhase(timings, "convert legacy json config", () => convertLegacyJsonConfig(projectDir));
-
-  // Cleanout (#921, ADR 0047): delete the legacy state "delete at will"
-  // never deleted — absorb .bos/sync-snapshot.json into bos.lock.json's
-  // template.sync (lock-verified; without a lock the file stays: it is
-  // still the only baseline), and delete children's unowned .changeset/.
-  // Runs after the JSON conversion so the child-guard reads the descriptor
-  // the legacy trees now have. Same-version upgrades included (ADR 0032
-  // gates framework-owned files, not the ghosts).
-  const cleanoutLog = (message: string): void => console.error(`  [cleanout] ${message}`);
-  const cleanout = await timePhase(timings, "cleanout legacy state", () =>
-    runCleanout(projectDir, cleanoutLog),
-  );
-
-  // The catalog-preferring resolution would read the specifier back as the
-  // installed version — exactly the blind spot this gate exists for. Read the
-  // real node_modules install.
-  const drift = installDriftError(
-    Object.fromEntries(
-      FRAMEWORK_PACKAGES.map((name) => [name, readNodeModulesVersion(projectDir, name)]),
-    ),
-    Object.fromEntries(FRAMEWORK_PACKAGES.map((name) => [name, parentSource.catalog[name]])),
-  );
-  if (drift) throw new Error(drift);
-
-  const releaseStamped = await timePhase(timings, "stamp release", () =>
-    applyRelease(projectDir, parentSource),
-  );
-
-  const migratedRootPackageJson = await timePhase(timings, "migrate root package", () =>
-    migrateChildRootPackageJson(projectDir, cleanoutLog),
-  );
-
-  let syncResult: UpgradeResult["sync"];
-  // Same-version upgrades never touch framework-owned files (ADR 0032).
-  // `--no-sync` opts out of a version-change sync.
-  if (scope.versionDelta && !options.noSync) {
-    syncResult = await timePhase(timings, "sync template", () =>
-      syncTemplate(projectDir, {
-        dryRun: false,
-        noInstall: true,
-        force: options.force,
-        ...(options.overwrite ? { overwrite: options.overwrite } : {}),
-        // the upgrade already resolved the release — one resolution for the
-        // whole train; sync never re-derives (and never reads the authored
-        // release it exists to move)
-        resolvedRelease: parentSource.platform,
-      }),
+    // Runs on every migration phase — same-version upgrades included: the
+    // rename is idempotent, and legacy names must not survive any upgrade.
+    yield* runTimedPhase("migrate", timings, "rename legacy dev overlays", () =>
+      renameLegacyPluginDevOverlays(projectDir),
     );
-    if (syncResult?.status === "conflicted") {
-      throw new Error(syncResult.error ?? "Template sync hit unresolvable local conflicts");
-    }
-  }
 
-  await timePhase(timings, "sync shared deps", async () => {
-    const configSession = await openResolution({ cwd: projectDir });
-    if (!configSession?.config) {
-      throw new Error(`${MISSING_CONFIG_MESSAGE} in current directory`);
-    }
+    // KEEP: must run before stamp release / shared-deps sync (both read the
+    // authored config): a JSON-form tree converts here so every later phase
+    // sees the descriptor. Fields the descriptor cannot express abort loudly —
+    // the tree is never half-converted, and the manual path is the message.
+    yield* runTimedPhase("migrate", timings, "convert legacy json config", () =>
+      convertLegacyJsonConfig(projectDir),
+    );
 
-    return syncResolvedSharedDeps({
-      configDir: projectDir,
-      hostMode: "local",
-      bosConfig: configSession.config,
+    // KEEP: cleanout (#921, ADR 0047) deletes the legacy state "delete at
+    // will" never deleted — absorb .bos/sync-snapshot.json into bos.lock.json's
+    // template.sync (lock-verified; without a lock the file stays: it is
+    // still the only baseline), and delete children's unowned .changeset/.
+    // Runs after the JSON conversion so the child-guard reads the descriptor
+    // the legacy trees now have. Same-version upgrades included (ADR 0032
+    // gates framework-owned files, not the ghosts).
+    const cleanoutLog = (message: string): void => console.error(`  [cleanout] ${message}`);
+    const cleanout = yield* runTimedPhase("migrate", timings, "cleanout legacy state", () =>
+      runCleanout(projectDir, cleanoutLog),
+    );
+
+    // KEEP: the catalog-preferring resolution would read the specifier back as
+    // the installed version — exactly the blind spot this gate exists for.
+    // Read the real node_modules install.
+    yield* runUpgradeSyncPhase("migrate", () => {
+      const drift = installDriftError(
+        Object.fromEntries(
+          FRAMEWORK_PACKAGES.map((name) => [name, readNodeModulesVersion(projectDir, name)]),
+        ),
+        Object.fromEntries(FRAMEWORK_PACKAGES.map((name) => [name, parentSource.catalog[name]])),
+      );
+      if (drift) throw new Error(drift);
+      return undefined;
     });
+
+    const releaseStamped = yield* runTimedPhase("migrate", timings, "stamp release", () =>
+      applyRelease(projectDir, parentSource),
+    );
+
+    const migratedRootPackageJson = yield* runTimedPhase(
+      "migrate",
+      timings,
+      "migrate root package",
+      () => migrateChildRootPackageJson(projectDir, cleanoutLog),
+    );
+
+    let syncResult: UpgradeResult["sync"];
+    // Same-version upgrades never touch framework-owned files (ADR 0032).
+    if (scope.versionDelta && !options.noSync) {
+      syncResult = yield* runTimedPhase("sync", timings, "sync template", async () => {
+        const result = await syncTemplate(projectDir, {
+          dryRun: false,
+          noInstall: true,
+          force: options.force,
+          ...(options.overwrite ? { overwrite: options.overwrite } : {}),
+          // the upgrade already resolved the release — one resolution for the
+          // whole train; sync never re-derives (and never reads the authored
+          // release it exists to move)
+          resolvedRelease: parentSource.platform,
+        });
+        if (result?.status === "conflicted") {
+          throw new Error(result.error ?? "Template sync hit unresolvable local conflicts");
+        }
+        return result;
+      });
+    }
+
+    yield* runTimedPhase("sync", timings, "sync shared deps", async () => {
+      const configSession = await openResolution({ cwd: projectDir });
+      if (!configSession?.config) {
+        throw new Error(`${MISSING_CONFIG_MESSAGE} in current directory`);
+      }
+
+      return syncResolvedSharedDeps({
+        configDir: projectDir,
+        hostMode: "local",
+        bosConfig: configSession.config,
+      });
+    });
+
+    if (!options.noInstall) {
+      yield* runTimedPhase("migrate", timings, "generate types", () => runTypesGen(projectDir));
+    }
+
+    // KEEP: owned-slot realignment — with a framework version delta, owned
+    // slots built against the old chain keep stale shared-singleton pins —
+    // republish them from the new package so the tree the upgrade leaves
+    // behind composes coherently (the plane audit on the next dev boot
+    // confirms it).
+    let realignment: OwnedRealignment | undefined;
+    if (scope.versionDelta && !options.noRealign) {
+      realignment = yield* runTimedDeadlinePhase(
+        "realign",
+        timings,
+        "realign owned slots",
+        DEFAULT_REALIGN_DEADLINE,
+        async () => {
+          const session = await openResolution({ cwd: projectDir });
+          if (!session?.config) return undefined;
+          const { keys, lines } = await detectOwnedDivergentKeys(session);
+          if (keys.length === 0) return { keys: [], realigned: [], failures: [] };
+          for (const line of lines) {
+            if (line.kind === "owned") console.error(`  [realign] ${line.message}`);
+          }
+          return await realignOwnedRemotes(projectDir, keys, console.error);
+        },
+      );
+    }
+
+    const migratedFiles = [
+      ...(releaseStamped ? [releaseStamped] : []),
+      ...(migratedRootPackageJson ? ["package.json"] : []),
+      ...(cleanout.lockAbsorbed ? ["bos.lock.json"] : []),
+    ];
+
+    const cleanoutNotes = cleanout.items.map((item) => describeCleanoutItem(item, "done"));
+
+    const mainPkg = parentSource.catalog["everything-dev"];
+    const changelogUrl = mainPkg
+      ? buildChangelogUrl(undefined, mainPkg, parentSource.repository)
+      : undefined;
+
+    return {
+      status: "upgraded",
+      packages: [],
+      sync: syncResult,
+      migrated: migratedFiles.length > 0 ? migratedFiles : undefined,
+      ...(cleanoutNotes.length > 0 ? { notes: cleanoutNotes } : {}),
+      ...(realignment ? { realignment } : {}),
+      timings,
+      changelogUrl,
+    } satisfies UpgradeResult;
   });
 
-  if (!options.noInstall) {
-    await timePhase(timings, "generate types", () => runTypesGen(projectDir));
-  }
-
-  // Owned-slot realignment: with a framework version delta, owned slots built
-  // against the old chain keep stale shared-singleton pins — republish them
-  // from the new package so the tree the upgrade leaves behind composes
-  // coherently (the plane audit on the next dev boot confirms it).
-  let realignment: OwnedRealignment | undefined;
-  if (scope.versionDelta && !options.noRealign) {
-    realignment = await timePhase(timings, "realign owned slots", async () => {
-      const session = await openResolution({ cwd: projectDir });
-      if (!session?.config) return undefined;
-      const { keys, lines } = await detectOwnedDivergentKeys(session);
-      if (keys.length === 0) return { keys: [], realigned: [], failures: [] };
-      for (const line of lines) {
-        if (line.kind === "owned") console.error(`  [realign] ${line.message}`);
-      }
-      return await realignOwnedRemotes(projectDir, keys, console.error);
-    });
-  }
-
-  const migratedFiles = [
-    ...(releaseStamped ? [releaseStamped] : []),
-    ...(migratedRootPackageJson ? ["package.json"] : []),
-    ...(cleanout.lockAbsorbed ? ["bos.lock.json"] : []),
-  ];
-
-  const cleanoutNotes = cleanout.items.map((item) => describeCleanoutItem(item, "done"));
-
-  const mainPkg = parentSource.catalog["everything-dev"];
-  const changelogUrl = mainPkg
-    ? buildChangelogUrl(undefined, mainPkg, parentSource.repository)
-    : undefined;
-
-  return {
-    status: "upgraded",
-    packages: [],
-    sync: syncResult,
-    migrated: migratedFiles.length > 0 ? migratedFiles : undefined,
-    ...(cleanoutNotes.length > 0 ? { notes: cleanoutNotes } : {}),
-    ...(realignment ? { realignment } : {}),
-    timings,
-    changelogUrl,
-  };
-}
+export const runMigrationPhase = (
+  projectDir: string,
+  options: UpgradeOptions,
+  parentSource: ExtendedRootSource,
+  scope: MigrationScope,
+): Promise<UpgradeResult> =>
+  Effect.runPromise(runMigrationPhaseEffect(projectDir, options, parentSource, scope));
