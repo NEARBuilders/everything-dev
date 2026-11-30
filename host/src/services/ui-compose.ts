@@ -433,7 +433,7 @@ const digestOfSources = Effect.fn("digestOfSources")(function* (composable: Comp
 const clientPayloadOf = (composable: ComposableSource[], digest: string): ComposePayload => ({
   digest,
   remotes: composable.flatMap(({ source, manifest }) => {
-    if (source.key === CORE_UI_KEY || !source.uiEntry) return [];
+    if (!source.uiEntry) return [];
     return [
       {
         // The client matches remotes to manifests by `key === manifest.name`;
