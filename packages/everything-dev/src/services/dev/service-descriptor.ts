@@ -120,7 +120,7 @@ const SERVICE_CONFIGS = {
 >;
 
 /**
- * Shell slots (plan 069 phase 1): `BOS_DEV_SHELL` opts local backend slots
+ * KEEP: Shell slots (plan 069 phase 1): `BOS_DEV_SHELL` opts local backend slots
  * into shell-mode delivery (static dist + health, no plugin runtime).
  * Values: unset = off; "1"/"*" = every local backend slot; else a key list.
  */
@@ -162,7 +162,7 @@ const applyDevShellSlot = (descriptor: ServiceDescriptor): void => {
   descriptor.env = {
     ...descriptor.env,
     BOS_DEV_SHELL: "1",
-    // Skip the serve bin's tsx re-exec — a shell pays a waiting parent otherwise.
+    // KEEP: Skip the serve bin's tsx re-exec — a shell pays a waiting parent otherwise.
     EVERY_PLUGIN_TSX: "1",
     PATH: `${path.join(descriptor.localPath, "node_modules", ".bin")}:${process.env.PATH ?? ""}`,
   };
@@ -322,7 +322,10 @@ export function buildServiceDescriptorMap(
         if (authDescriptor) {
           map.set("auth", {
             ...authDescriptor,
-            env: { BOS_UI_PORT: String(folderUiPort) },
+            // KEEP: merge, not replace — applyDevShellSlot already seeded this
+            // env; a wholesale set would drop BOS_DEV_SHELL and respawn a full
+            // runtime, recreating the double-init shells exist to kill.
+            env: { ...authDescriptor.env, BOS_UI_PORT: String(folderUiPort) },
             uiPort: folderUiPort,
           });
         }
@@ -351,6 +354,23 @@ export function buildServiceDescriptorMap(
     }
   }
 
+  // KEEP: fail loud on shell-gate typos — `BOS_DEV_SHELL=vots` matching
+  // nothing otherwise silently leaves every slot on the full runtime.
+  const shellFilter = devShellSlotFilter();
+  if (shellFilter && !shellFilter.all) {
+    const served = new Set<string>();
+    for (const key of map.keys()) {
+      served.add(key);
+      served.add(key.startsWith("plugin:") ? key.slice("plugin:".length) : key);
+    }
+    for (const wanted of shellFilter.keys) {
+      if (!served.has(wanted)) {
+        console.warn(
+          `[dev] BOS_DEV_SHELL key "${wanted}" matched no local backend slot — check the spelling`,
+        );
+      }
+    }
+  }
   return map;
 }
 

@@ -97,7 +97,7 @@ export interface PluginDevServeOptions {
   port?: number;
   watch?: boolean;
   /**
-   * Shell mode (plan 069 phase 1): static dist + health only — no plugin
+   * KEEP: Shell mode (plan 069 phase 1): static dist + health only — no plugin
    * runtime (the host executes the backend in-process).
    */
   shell?: boolean;
@@ -122,7 +122,7 @@ export async function startPluginDevServer(
   options: PluginDevServeOptions = {},
 ): Promise<PluginDevServerHandle> {
   process.env.BOS_DEV_SERVER = "1";
-  // Shell mode: option or the session's BOS_DEV_SHELL env.
+  // KEEP: Shell mode: option or the session's BOS_DEV_SHELL env.
   const shellMode = options.shell === true || process.env.BOS_DEV_SHELL === "1";
   const cwd = options.cwd ?? process.cwd();
   const pluginInfo = getPluginInfo(cwd);

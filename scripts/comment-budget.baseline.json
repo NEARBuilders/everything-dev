@@ -277,7 +277,7 @@
     "packages/everything-dev/src/services/dev/boot.ts": 12,
     "packages/everything-dev/src/services/dev/logs.ts": 17,
     "packages/everything-dev/src/services/dev/render.ts": 7,
-    "packages/everything-dev/src/services/dev/service-descriptor.ts": 42,
+    "packages/everything-dev/src/services/dev/service-descriptor.ts": 47,
     "packages/everything-dev/src/services/dev/session.ts": 53,
     "packages/everything-dev/src/services/federation/service.ts": 35,
     "packages/everything-dev/src/services/federation/train.ts": 13,
