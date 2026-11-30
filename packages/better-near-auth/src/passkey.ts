@@ -3,6 +3,7 @@ import { p256 } from "@noble/curves/nist.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { keccak_256 } from "@noble/hashes/sha3.js";
 import { base58, base64, base64url } from "@scure/base";
+import { decodeCborItem } from "./cbor.js";
 
 const NEP616_ACCOUNT = /^0s[0-9a-f]{40}$/;
 const NEP413_TAG = 2 ** 31 + 413;
@@ -29,13 +30,15 @@ export type PasskeyCurve = "p256" | "ed25519";
 export type PasskeyWalletNetwork = "mainnet" | "testnet";
 type PasskeyPublicKey = { curve: PasskeyCurve; bytes: Uint8Array };
 
-const PASSKEY_WALLET_FACTORIES: Partial<
-  Record<PasskeyWalletNetwork, Record<PasskeyCurve, string>>
-> = {
+type PasskeyWalletFactories = Record<PasskeyWalletNetwork, Partial<Record<PasskeyCurve, string>>>;
+
+/** Factory addresses per network/curve; a missing entry means unsupported (null). */
+const PASSKEY_WALLET_FACTORIES: PasskeyWalletFactories = {
   mainnet: {
     p256: "p256-passkey-wallet-contract.trezu.near",
     ed25519: "ed25519-passkey-wallet-contract.trezu.near",
   },
+  testnet: {},
 };
 const DEFAULT_TIMEOUT_SECS = 3600;
 
@@ -47,7 +50,7 @@ export function getPasskeyWalletFactory(
 }
 
 export function isPasskeyWalletAvailable(network: PasskeyWalletNetwork): boolean {
-  return PASSKEY_WALLET_FACTORIES[network] !== undefined;
+  return Object.keys(PASSKEY_WALLET_FACTORIES[network] ?? {}).length > 0;
 }
 
 export function isDeterministicAccountId(accountId: string): boolean {
@@ -112,12 +115,15 @@ function publicKeyFromString(value: string): PasskeyPublicKey | null {
   return null;
 }
 
-function serializeDefaultWalletState(publicKey: PasskeyPublicKey): Uint8Array {
+function serializeDefaultWalletState(
+  publicKey: PasskeyPublicKey,
+  timeoutSecs: number = DEFAULT_TIMEOUT_SECS,
+): Uint8Array {
   const w = new BorshWriter();
   w.writeU8(1);
   w.writeU32(0);
   w.writeFixedBytes(publicKey.bytes);
-  w.writeU32(DEFAULT_TIMEOUT_SECS);
+  w.writeU32(timeoutSecs);
   w.writeU64(0n);
   w.writeU32(0);
   w.writeU32(0);
@@ -125,12 +131,16 @@ function serializeDefaultWalletState(publicKey: PasskeyPublicKey): Uint8Array {
   return w.toBytes();
 }
 
-function serializeDefaultStateInit(publicKey: PasskeyPublicKey, factoryId: string): Uint8Array {
+function serializeDefaultStateInit(
+  publicKey: PasskeyPublicKey,
+  factoryId: string,
+  timeoutSecs: number = DEFAULT_TIMEOUT_SECS,
+): Uint8Array {
   const w = new BorshWriter();
   w.writeU8(0);
   w.writeU8(1);
   w.writeString(factoryId);
-  const state = serializeDefaultWalletState(publicKey);
+  const state = serializeDefaultWalletState(publicKey, timeoutSecs);
   w.writeU32(1);
   w.writeU32(0);
   w.writeU32(state.length);
@@ -141,10 +151,11 @@ function serializeDefaultStateInit(publicKey: PasskeyPublicKey, factoryId: strin
 function deriveAccountId(
   publicKey: PasskeyPublicKey,
   network: PasskeyWalletNetwork = "mainnet",
+  timeoutSecs: number = DEFAULT_TIMEOUT_SECS,
 ): string | null {
   const factoryId = getPasskeyWalletFactory(network, publicKey.curve);
   if (!factoryId) return null;
-  const hash = keccak_256(serializeDefaultStateInit(publicKey, factoryId));
+  const hash = keccak_256(serializeDefaultStateInit(publicKey, factoryId, timeoutSecs));
   return `0s${Array.from(hash.slice(12, 32))
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("")}`;
@@ -172,69 +183,19 @@ export function computeNep413Challenge(message: string, recipient: string, nonce
 export function derivePasskeyAccountId(
   publicKey: string,
   network: PasskeyWalletNetwork = "mainnet",
+  timeoutSecs: number = DEFAULT_TIMEOUT_SECS,
 ): string | null {
   const key = publicKeyFromString(publicKey);
-  return key ? deriveAccountId(key, network) : null;
+  return key ? deriveAccountId(key, network, timeoutSecs) : null;
 }
 
 export function passkeyPublicKeyToString(key: PasskeyPublicKey): string {
   return `${key.curve}:${base58.encode(key.bytes)}`;
 }
 
-type CborValue = number | Uint8Array | Map<number, CborValue>;
-
-function readCborItem(bytes: Uint8Array, offset: number): [CborValue, number] {
-  const initial = bytes[offset]!;
-  const major = initial >> 5;
-  const info = initial & 0x1f;
-  offset += 1;
-  const readLength = (): [number, number] => {
-    if (info < 24) return [info, offset];
-    if (info === 24) return [bytes[offset]!, offset + 1];
-    if (info === 25) return [(bytes[offset]! << 8) | bytes[offset + 1]!, offset + 2];
-    if (info === 26) {
-      return [
-        bytes[offset]! * 0x1000000 +
-          ((bytes[offset + 1]! << 16) | (bytes[offset + 2]! << 8) | bytes[offset + 3]!),
-        offset + 4,
-      ];
-    }
-    throw new Error("CBOR: unsupported length");
-  };
-
-  if (major === 0) {
-    const [value, next] = readLength();
-    return [value, next];
-  }
-  if (major === 1) {
-    const [value, next] = readLength();
-    return [-1 - value, next];
-  }
-  if (major === 2) {
-    const [length, next] = readLength();
-    return [bytes.slice(next, next + length), next + length];
-  }
-  if (major === 5) {
-    const [count, next] = readLength();
-    const map: Map<number, CborValue> = new Map();
-    let cursor = next;
-    for (let i = 0; i < count; i++) {
-      const [key, afterKey] = readCborItem(bytes, cursor);
-      const [value, afterValue] = readCborItem(bytes, afterKey);
-      if (typeof key !== "number") throw new Error("CBOR: non-integer map key");
-      map.set(key, value);
-      cursor = afterValue;
-    }
-    return [map, cursor];
-  }
-  if (major === 7 && info < 20) return [info, offset];
-  throw new Error(`CBOR: unsupported major type ${major}`);
-}
-
-/** COSE_Key (RFC 8152) → passkey public key. Supports EC2/P-256 and OKP/Ed25519. */
 export function parseCosePublicKey(cose: Uint8Array): PasskeyPublicKey | null {
   try {
-    const [value] = readCborItem(cose, 0);
+    const [value] = decodeCborItem(cose, 0);
     if (!(value instanceof Map)) return null;
     const kty = value.get(1);
     const alg = value.get(3);
