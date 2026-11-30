@@ -91,3 +91,25 @@ roles as explicit grant maps, and everything undeclared denied.
 - Team-scoped roles are restriction-only by decision (2026-10): they grant within
   a team via `requirePermission`'s team scope; they do not bypass Better Auth's
   org-role checks on team management routes, and no route may bypass Better Auth.
+
+## Amendment (2026-11-30): the API-key principal carries only the key's permission map
+
+A leaked admin's `api_` key passed `requireAdmin`/`requireRole` even though the
+key's own permission map was deny-by-default: for `user-keys` keys, `getContext`
+substituted the key owner's DB user — platform `role` included — as the request
+principal, and the role-gate middleware reads `context.user.role` (#1122).
+
+**Decision:** an API-key principal is the key itself, not a session stand-in. The
+owner's DB user is substituted for *identity and attribution only* — `userId`,
+name, email, image — and the platform `role` is stripped (always `null`) in the
+key's context. Role-gated surfaces (`requireRole`/`requireAdmin`) therefore stay
+session-only: an API key can no more inherit the owner's platform role than it
+inherits the owner's session. Authorization over key-authenticated surfaces is
+the key's own permission map, evaluated by `requirePermission` and the org
+`hasPermission` checks — the `context.user.role === "admin"` bypass in
+`hasOrgPermission` cannot fire for a key principal.
+
+Session-equivalence is deliberately *not* kept anywhere: no surface intentionally
+inherits the owner's role through a key. If a future surface needs admin power
+over an API key, that must be a declared permission grant on the key's map, not
+role inheritance.
