@@ -71,9 +71,6 @@ const CORE_MANIFEST = {
   ],
 };
 
-/** The client payload carries the active core provider alongside the plugin
- * remotes — plugin bundles resolve their own MF runtime instance, so the
- * provider must be registerable from the payload (`ui/remote` consumption). */
 const CORE_REMOTE = {
   key: "ui",
   name: "ui",
