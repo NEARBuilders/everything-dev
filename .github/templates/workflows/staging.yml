@@ -2,9 +2,11 @@ name: Staging
 
 # Thin wrapper — the shared implementation lives in the base runtime repo
 # (NEARBuilders/everything-dev). This repo owns triggers, secret policy, and
-# working directory. The @main ref is the reusable-wrapper pointer only: the
-# child's framework surface is pinned via `platform` (ADR 0034) and moves
-# exclusively through `bos upgrade`.
+# working directory. The @main ref below is the template placeholder:
+# `bos init` stamps it with the release tag and `bos upgrade` re-points it
+# on every release move (ADR 0034) — never edit the ref by hand. The
+# child's framework surface is pinned via `release`, moving exclusively
+# through `bos upgrade`.
 on:
   push:
     branches:
