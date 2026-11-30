@@ -387,9 +387,6 @@ export async function setupApiRoutes(
     await mountMcpRoute(app, {
       apiRouter,
       config,
-      // Tool calls follow the live cell; the tool list stays boot-frozen
-      // (re-registering McpServer tools on adopt is not worth it in dev).
-      getApiHandler: () => serving.api!.apiHandler,
       getEffectContext: () => serving.api!.effectContext,
     });
   } catch (error) {

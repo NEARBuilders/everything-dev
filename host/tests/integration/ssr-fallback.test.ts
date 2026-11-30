@@ -438,12 +438,12 @@ describe("SSR fallback paths", () => {
       expect(renderToStream).not.toHaveBeenCalled();
     });
 
-    it("keeps /.well-known/ and real routes renderable", async () => {
+    it("renders / and gates the MCP descriptor on a mounted API", async () => {
       mockCompositionSucceeds();
       clearComposeFixtureCache();
 
       const mcp = await fetch(`${baseUrl}/.well-known/mcp.json`);
-      expect(mcp.status).toBe(200);
+      expect(mcp.status).toBe(404);
 
       const root = await fetch(`${baseUrl}/`);
       expect(root.status).toBe(200);
