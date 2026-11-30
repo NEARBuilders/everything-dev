@@ -1065,14 +1065,10 @@ key via Better Auth `getContext()`, populating `context.apiKey` with
 
 ### MCP tool generation
 
-The MCP server (`host/src/services/mcp.ts`) registers every API procedure as an MCP
-tool via `McpRegistrar` (`@orpc/mcp`): tool inputs derive from each procedure's Zod
-schema, `ORPCError`s surface as model-readable tool errors, and the host serves the
-endpoint through the MCP SDK's `createMcpHandler` (a fresh server per request).
+The MCP server (`host/src/services/mcp.ts`) generates tools from the API's OpenAPI spec.
 The base API router composes all plugin routes via `pluginsClient`, so every API
 operation — including auth, NEAR SIWN, relay, and API key management — becomes an MCP
-tool. The `/api/mcp` gate resolves the auth context per request and hands it to the
-registrar as the procedure context.
+tool. Auth context flows through `AsyncLocalStorage` into every tool invocation.
 
 ### Agent entry points (URL-served)
 

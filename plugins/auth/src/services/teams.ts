@@ -31,6 +31,7 @@ export class TeamsService extends Context.Service<
     ) => Effect.Effect<InferOutput<"listUserTeams">, AuthFailure>;
     createTeam: (
       headers: Headers,
+      userId: string,
       input: {
         name: string;
         organizationId?: string;
@@ -96,8 +97,12 @@ export const buildTeamsService = ({
         .map(toTeam);
     }),
 
-    createTeam: (headers, input) =>
-      attemptAuth(() =>
+    createTeam: Effect.fn("TeamsService.createTeam")(function* (
+      headers: Headers,
+      userId: string,
+      input: { name: string; organizationId?: string; areas?: string[] },
+    ) {
+      const team = yield* attemptAuth(() =>
         auth.api.createTeam({
           headers,
           body: {
@@ -106,7 +111,19 @@ export const buildTeamsService = ({
             ...(input.areas ? { metadata: serializeTeamAreas(input.areas) } : {}),
           },
         }),
-      ).pipe(Effect.map(toTeam)),
+      ).pipe(Effect.map(toTeam));
+      yield* attemptAuth(() =>
+        auth.api.addTeamMember({
+          headers,
+          body: {
+            teamId: team.id,
+            userId,
+            organizationId: team.organizationId,
+          },
+        }),
+      );
+      return team;
+    }),
 
     updateTeam: (headers, input) =>
       attemptAuth(() =>

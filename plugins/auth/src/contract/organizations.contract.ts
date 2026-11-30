@@ -13,7 +13,15 @@ import {
 export const organizationRoutes = {
   listOrganizations: oc
     .route({ method: "GET", path: "/v1/auth/organizations" })
-    .output(z.array(organizationInfoSchema.extend({ createdAt: z.date() })))
+    .output(
+      z.array(
+        organizationInfoSchema.extend({
+          createdAt: z.date(),
+          role: z.string().nullable().optional(),
+          memberId: z.string().nullable().optional(),
+        }),
+      ),
+    )
     .errors(Errors),
 
   getPublicOrganization: oc

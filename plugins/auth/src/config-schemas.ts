@@ -98,6 +98,7 @@ export const authVariablesSchema = z.object({
   organizationMembershipLimit: z
     .union([z.number().int().positive(), z.null(), z.literal(false)])
     .optional(),
+  requireEmailVerificationOnInvitation: z.boolean().optional(),
   abuseControl: z
     .object({
       rateLimits: z

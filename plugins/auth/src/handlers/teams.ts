@@ -30,7 +30,9 @@ export function createTeamHandlers(
 
     createTeam: builder.createTeam.use(requireAuth).effect(function* ({ input, context }) {
       const teams = yield* TeamsService;
-      return yield* mapDomainError(teams.createTeam(createHeaders(context.reqHeaders), input));
+      return yield* mapDomainError(
+        teams.createTeam(createHeaders(context.reqHeaders), context.userId, input),
+      );
     }),
 
     updateTeam: builder.updateTeam.use(requireAuth).effect(function* ({ input, context }) {

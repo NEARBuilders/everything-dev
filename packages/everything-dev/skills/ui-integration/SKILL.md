@@ -25,7 +25,7 @@ ui/src/routes/
 ├── _authenticated.tsx             # Mount + session gate (redirects to /login)
 ├── _authenticated/
 │   ├── deploys.tsx                # /deploys
-│   ├── _dashboard.tsx             # Nested local layout (extra gate, local shell components only)
+│   ├── _dashboard.tsx             # Nested local layout (extra gate, local chrome only)
 │   └── _dashboard/
 │       └── dashboard/
 │           └── index.tsx          # /dashboard
@@ -39,7 +39,7 @@ ui/src/routes/
   is a pathless layout that carries a gate and nothing else (ADR 0008). Nesting a
   file under the matching directory inherits that gate.
 - Nested layouts such as `_dashboard.tsx` may add a local layout for a group of
-  pages; they do not introduce a global shell.
+  pages; they do not introduce global chrome.
 - Regular files become path segments (e.g., `ui/src/routes/_public/about.tsx` →
   `/about`); directories create nested paths.
 - Composed plugins contribute routes into the same mounts — the auth plugin's UI
