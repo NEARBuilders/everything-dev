@@ -22,6 +22,7 @@ import { createOnboardingHandlers } from "../src/handlers/onboarding";
 import { createOrganizationHandlers } from "../src/handlers/organizations";
 import { createPasskeyHandlers } from "../src/handlers/passkeys";
 import { createPermissionHandlers } from "../src/handlers/permissions";
+import { createProfileHandlers } from "../src/handlers/profiles";
 import { createSessionHandlers } from "../src/handlers/session";
 import { createTeamHandlers } from "../src/handlers/teams";
 import { type AuthHandlerContext, createRequireAuth } from "../src/middleware";
@@ -315,5 +316,6 @@ export function createTestHandlers(services: PluginServices) {
     permissions: wrap(createPermissionHandlers(builder, requireAuth)),
     near: wrap(createNearHandlers(builder, requireAuth)),
     onboarding: wrap(createOnboardingHandlers(builder, requireAuth)),
+    profiles: wrap(createProfileHandlers(builder)),
   };
 }

@@ -98,6 +98,7 @@ export {
   PASSKEY_WALLET_UNAVAILABLE,
   type PasskeyWalletLink,
 } from "./passkey-wallet-link.js";
+export { getImageUrl } from "./profile.js";
 export * from "./types.js";
 
 import {

@@ -362,6 +362,9 @@ Register auth under `app.auth` in `bos.config.json` with `variables.siwn.recipie
 **"My plugin needs the signed-in user's NEAR account."**
 Capture `plugins.auth.client` in `initialize`, then derive per request with `const auth = plugins.auth.client({ reqHeaders: context.reqHeaders, ...authContext })` and `await auth.getContext()`; or in a route use the `requireAuth` middleware from `createAuthMiddleware(builder)` and read `context.userId` / `context.near.primaryAccountId` from the narrowed context.
 
+**"Show a public profile for an account."**
+The auth plugin owns `/profile/$accountId` — a no-session page rendering the NEAR social identity (name, image, description) for any linked account, backed by `GET /v1/auth/profile/{accountId}` (public; null for never-linked accounts). To add your own sections below the identity block, export a component from your core ui's component barrel and declare it in `plugins.auth.variables.profile.sections` (`{ id, title?, remote: "ui", expose: "./components", namedExport }`); the page loads it through the Module Federation runtime client-side, one error boundary per section, and passes `{ accountId }` as props. If your sections need a different layout than the identity block, claim `/profile/$accountId` in your own core ui (core-over-plugin precedence) and read the same public endpoint.
+
 **"`authClient.near.client` no longer compiles."**
 Removed in 1.8.1 — switch to `authClient.near.getNearClient()` (throws on the server, so call it only in client-side handlers).
 

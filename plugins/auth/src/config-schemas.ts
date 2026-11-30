@@ -99,6 +99,21 @@ export const authVariablesSchema = z.object({
     .union([z.number().int().positive(), z.null(), z.literal(false)])
     .optional(),
   requireEmailVerificationOnInvitation: z.boolean().optional(),
+  profile: z
+    .object({
+      sections: z
+        .array(
+          z.object({
+            id: z.string().min(1),
+            title: z.string().optional(),
+            remote: z.string().min(1),
+            expose: z.string().min(1),
+            namedExport: z.string().min(1),
+          }),
+        )
+        .optional(),
+    })
+    .optional(),
   abuseControl: z
     .object({
       rateLimits: z
