@@ -25,8 +25,9 @@ describe("V2_CATALOG", () => {
       .join("\n");
     const hint = [
       "V2_CATALOG drifted from the parent pnpm-workspace.yaml catalog.",
-      "Update the mirror in src/services/scaffold/upgrade-audit/steps/migrate-pnpm.ts:",
-      missingOrStale && `set to parent rows:\n${missingOrStale}`,
+      "Regenerate the mirror (src/services/scaffold/upgrade-audit/steps/v2-catalog.ts):",
+      "  pnpm run sync-catalog",
+      missingOrStale && `expected parent rows:\n${missingOrStale}`,
       extra && `removed from parent, delete:\n${extra}`,
     ]
       .filter(Boolean)

@@ -97,6 +97,8 @@ function topologicalBuildOrder(graph: Map<string, string[]>): string[] {
 
 const buildOrder = topologicalBuildOrder(dependencyGraph);
 
+run("node", ["--import", "tsx", "scripts/check-catalog-mirror.ts"]);
+
 for (const name of buildOrder) {
   run("pnpm", ["--filter", name, "run", "build"]);
 }
