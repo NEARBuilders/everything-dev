@@ -157,7 +157,7 @@ func TestApiChurnAdopt(t *testing.T) {
 	}
 	time.Sleep(3 * time.Second)
 
-	marker := regtest.EditApiSourceWithMarker(t)
+	marker := regtest.EditApiSourceWithMarker(t, baseURL)
 	regtest.DevShapeRebuildPlugin(t, "api")
 
 	deadline := time.Now().Add(90 * time.Second)

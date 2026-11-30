@@ -2,7 +2,10 @@ package regtest
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
+	"io"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -263,7 +266,7 @@ func DevShapeRebuildPlugin(t *testing.T, pluginDir string) {
 // `status: "ok-<N>"` — the served status gains the offset only after the
 // rebuilt generation reaches the api slot cell. Both files restore on
 // cleanup. Returns the marker.
-func EditApiSourceWithMarker(t *testing.T) int64 {
+func EditApiSourceWithMarker(t *testing.T, baseURL string) int64 {
 	t.Helper()
 	contractPath := filepath.Join(RepoRoot(), "api", "src", "contract.ts")
 	indexPath := filepath.Join(RepoRoot(), "api", "src", "index.ts")
@@ -277,7 +280,7 @@ func EditApiSourceWithMarker(t *testing.T) int64 {
 	}
 	t.Cleanup(func() {
 		for _, candidate := range []struct {
-			path    string
+			path     string
 			original []byte
 		}{
 			{contractPath, contractOriginal},
@@ -287,6 +290,29 @@ func EditApiSourceWithMarker(t *testing.T) int64 {
 				t.Logf("WARN: failed to restore %s: %v", candidate.path, err)
 			}
 		}
+		// The dist still carries the churned generation — rebuild, then wait
+		// for the adopt to settle so later tests (TestPluginPassthrough
+		// asserts the ping literal) see the restored source served, not the
+		// stale marker.
+		DevShapeRebuildPlugin(t, "api")
+		restoreDeadline := time.Now().Add(30 * time.Second)
+		for time.Now().Before(restoreDeadline) {
+			resp, err := http.Get(baseURL + "/api/ping")
+			if err == nil && resp.StatusCode == 200 {
+				var payload struct {
+					Status string `json:"status"`
+				}
+				body, _ := io.ReadAll(resp.Body)
+				resp.Body.Close()
+				if json.Unmarshal(body, &payload) == nil && payload.Status == "ok" {
+					return
+				}
+			} else if resp != nil {
+				resp.Body.Close()
+			}
+			time.Sleep(500 * time.Millisecond)
+		}
+		t.Logf("WARN: the restored api generation did not settle within 30s — later tests may see the churned marker")
 	})
 
 	marker := time.Now().UnixMilli() % 100_000_000
