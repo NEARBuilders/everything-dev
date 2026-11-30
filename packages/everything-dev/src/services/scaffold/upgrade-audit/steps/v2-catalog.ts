@@ -42,6 +42,7 @@ export const V2_CATALOG: Readonly<Record<string, string>> = {
   "@rspack/core": "2.2.8",
   "@scure/base": "^2.2.0",
   "@simplewebauthn/browser": "^13.3.0",
+  "@standard-schema/spec": "^1.1.0",
   "@tanstack/ai": "0.61.0",
   "@tanstack/ai-openai": "0.24.1",
   "@tanstack/ai-react": "0.29.1",
