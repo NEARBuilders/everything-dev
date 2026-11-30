@@ -12,7 +12,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useApiClient } from "@/app";
 import { Badge, Button, EmptyState, LocalDate } from "@/components";
-import { PageContainer, PageHeader } from "@/components/chrome";
+import { PageContainer, PageHeader } from "@/components/app-components";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import {
   Item,
@@ -171,7 +171,7 @@ function ThingsIndexPage() {
                     </ItemDescription>
                   </ItemContent>
                   <ItemActions>
-                    <Badge variant="outline" className="hidden font-mono sm:inline-flex">
+                    <Badge variant="outline" className="max-sm:hidden font-mono sm:inline-flex">
                       {thing.type}
                     </Badge>
                     <span className="inline-flex min-w-10 items-center justify-end gap-1 text-sm text-muted-foreground">

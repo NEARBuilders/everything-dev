@@ -35,7 +35,7 @@ function DocsLayout() {
   return (
     <div className="mx-auto flex w-full max-w-7xl gap-8 px-4 py-8 sm:px-6 lg:gap-12">
       <aside
-        className="sticky top-6 hidden max-h-[calc(100dvh-3rem)] w-64 shrink-0 self-start overflow-y-auto lg:block"
+        className="sticky top-6 max-h-[calc(100dvh-3rem)] w-64 shrink-0 self-start overflow-y-auto max-lg:hidden lg:block"
         data-testid="docs.sidebar"
       >
         {nav && <NavTree nodes={nav} currentSlug={currentSlug} />}

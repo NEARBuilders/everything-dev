@@ -6,7 +6,7 @@ not a production-readiness claim.
 
 ## What was built
 
-- `ui/src/components/layout/host-surface.tsx` — the single document-level chrome
+- `ui/src/components/layout/host-surface.tsx` — the single document-level shell
   owner: `min-h-svh` flex column, `safe-area-inset`, no `overflow-hidden`, no nested
   document scroller, renders children + one `RuntimeControl`.
 - `ui/src/components/layout/runtime-control.tsx` — persistent 44px (`size-11`)
@@ -52,7 +52,7 @@ test-only fix).
 
 - `/`, `/about`, `/docs` each render exactly one `[data-host-surface]`, one
   `runtime-control`, one `public-header`, and zero `[data-slot="sidebar"]` elements.
-- Signed-in `/docs`: one `docs.sidebar`, zero global sidebar chrome, zero
+- Signed-in `/docs`: one `docs.sidebar`, zero global sidebar, zero
   `app-shell-main`, still exactly one runtime control — the docs plugin keeps its own
   contextual sidebar/TOC and does not gain an app sidebar.
 - No horizontal overflow at 390/768/1024/1280px (`scrollWidth - clientWidth ≤ 1`).

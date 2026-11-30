@@ -4,7 +4,7 @@ import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
 import { getSocialImageMeta } from "everything-dev/ui/metadata";
 import { useAuthClient } from "@/app";
 import { Avatar, AvatarFallback, AvatarImage, Button } from "@/components";
-import { PageContainer } from "@/components/chrome";
+import { PageContainer } from "@/components/app-components";
 import { getNearInitials, resolveNearImageUrl } from "@/lib/near-profile";
 import { pageTitle } from "@/lib/page-title";
 import { nearProfileQueryOptions } from "@/lib/queries/near-profile";

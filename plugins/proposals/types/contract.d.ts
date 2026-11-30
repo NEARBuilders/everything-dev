@@ -1,4 +1,5 @@
 import "@orpc/openapi/extensions/route";
+import { Schema } from "effect";
 import { z } from "zod";
 export declare const ProposalSchema: z.ZodObject<{
     id: z.ZodString;
@@ -130,6 +131,22 @@ export declare const ProposalEventSchema: z.ZodObject<{
     submissionCount: z.ZodNumber;
     timestamp: z.ZodISODateTime;
 }, z.core.$strip>;
+export declare const getProposalCountInput: import("effect/StandardSchema").StandardJSONSchemaV1<{
+    readonly pluginId: string;
+    readonly entityId: string;
+}, {
+    readonly pluginId: string;
+    readonly entityId: string;
+}> & import("effect/StandardSchema").StandardSchemaV1<{
+    readonly pluginId: string;
+    readonly entityId: string;
+}, {
+    readonly pluginId: string;
+    readonly entityId: string;
+}> & Schema.Struct<{
+    readonly pluginId: Schema.String;
+    readonly entityId: Schema.String;
+}>;
 export declare const contract: {
     propose: import("@orpc/contract").ProcedureContract<z.ZodObject<{
         pluginId: z.ZodString;
@@ -899,15 +916,27 @@ export declare const contract: {
             hasMore: z.ZodBoolean;
             nextCursor: z.ZodNullable<z.ZodString>;
         }, z.core.$strip>;
-    }, z.core.$strip>, object>;
-    getProposalCount: import("@orpc/contract").ProcedureContract<z.ZodObject<{
-        pluginId: z.ZodString;
-        entityId: z.ZodString;
-    }, z.core.$strip>, z.ZodObject<{
+    }, z.core.$strip>, Record<never, never>>;
+    getProposalCount: import("@orpc/contract").ProcedureContract<import("effect/StandardSchema").StandardJSONSchemaV1<{
+        readonly pluginId: string;
+        readonly entityId: string;
+    }, {
+        readonly pluginId: string;
+        readonly entityId: string;
+    }> & import("effect/StandardSchema").StandardSchemaV1<{
+        readonly pluginId: string;
+        readonly entityId: string;
+    }, {
+        readonly pluginId: string;
+        readonly entityId: string;
+    }> & Schema.Struct<{
+        readonly pluginId: Schema.String;
+        readonly entityId: Schema.String;
+    }>, z.ZodObject<{
         pluginId: z.ZodString;
         entityId: z.ZodString;
         totalCount: z.ZodNumber;
-    }, z.core.$strip>, object>;
+    }, z.core.$strip>, Record<never, never>>;
     getAuditLog: import("@orpc/contract").ProcedureContract<z.ZodObject<{
         pluginId: z.ZodString;
         entityId: z.ZodString;
@@ -929,7 +958,7 @@ export declare const contract: {
             hasMore: z.ZodBoolean;
             nextCursor: z.ZodNullable<z.ZodString>;
         }, z.core.$strip>;
-    }, z.core.$strip>, object>;
+    }, z.core.$strip>, Record<never, never>>;
     getSubmissions: import("@orpc/contract").ProcedureContract<z.ZodObject<{
         pluginId: z.ZodString;
         entityId: z.ZodString;
@@ -1092,6 +1121,6 @@ export declare const contract: {
         removeStatus: "failed" | "not_started" | "removed" | "removing";
         submissionCount: number;
         timestamp: string;
-    }, unknown, void>>, object>;
+    }, unknown, void>>, Record<never, never>>;
 };
 export type ContractType = typeof contract;

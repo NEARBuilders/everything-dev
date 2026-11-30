@@ -1,7 +1,7 @@
 /**
- * KEEP: app chrome is a separate, non-generic surface (ADR 0059) — the
+ * App-specific surface, separate from the generic barrel (ADR 0059) — the
  * `./components` capability expose must stay generic-only, so everything
- * shell/navigation/app-domain lives here instead of the barrel.
+ * shell/navigation/app-domain lives here instead.
  */
 
 export { AddEmailDialog } from "./add-email-dialog";

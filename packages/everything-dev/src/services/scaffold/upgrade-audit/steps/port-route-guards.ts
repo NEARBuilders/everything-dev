@@ -22,7 +22,7 @@ import type { StepResult } from "./author-config";
  * Scope decisions, deliberate divergences from upstream main/HEAD:
  * - `_authenticated`/`_admin` are rewritten whole (tiny, pure delegation).
  * - `__root.tsx` is patched surgically (beforeLoad/loader session wiring
- *   only) — child roots commonly carry app-owned chrome that upstream
+ *   only) — child roots commonly carry app-owned shell components that
  *   lacks, and bos sync does not overwrite hand-placed route bodies.
  * - `_public.tsx` is reference-only (upstream's focused-login /
  *   signed-in-shell form needs a PublicShell API this repo may not have) —
