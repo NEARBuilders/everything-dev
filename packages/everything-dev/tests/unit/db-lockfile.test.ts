@@ -1,10 +1,16 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { createDatabaseDriver } from "../../src/db/driver";
-import { LOCK_FILE_NAME, releaseDataDirLock, takeDataDirLock } from "../../src/db/lockfile";
+import {
+  currentBootId,
+  LOCK_FILE_NAME,
+  releaseDataDirLock,
+  takeDataDirLock,
+} from "../../src/db/lockfile";
 
 const cleanups: Array<() => void> = [];
 
@@ -31,10 +37,15 @@ async function waitExit(child: ChildProcess): Promise<void> {
   await new Promise<void>((resolve) => child.once("exit", () => resolve()));
 }
 
-function writeHolder(dir: string, pid: number, token = "foreign-token"): void {
+function writeHolder(
+  dir: string,
+  pid: number,
+  token = "foreign-token",
+  bootId: string | undefined = undefined,
+): void {
   writeFileSync(
     join(dir, LOCK_FILE_NAME),
-    `${JSON.stringify({ pid, token, host: "other-host", acquiredAt: "2026-01-01T00:00:00.000Z" })}\n`,
+    `${JSON.stringify({ pid, token, host: "other-host", acquiredAt: "2026-01-01T00:00:00.000Z", bootId })}\n`,
   );
 }
 
@@ -54,6 +65,7 @@ describe("takeDataDirLock", () => {
     expect(holder.token).toBe(handle.token);
     expect(holder.host).not.toBe("");
     expect(Number.isNaN(Date.parse(holder.acquiredAt))).toBe(false);
+    expect(holder.bootId).toBeDefined();
   });
 
   it("takes over a lock held by this process (the registry owns same-process policy)", async () => {
@@ -115,6 +127,77 @@ describe("takeDataDirLock", () => {
     await expect(takeDataDirLock(dir)).rejects.toThrow(/could not be read/);
     expect(readFileSync(join(dir, LOCK_FILE_NAME), "utf-8")).toBe("{not json");
   });
+});
+
+describe("boot identity (issue #1112)", () => {
+  it("steals a lock whose holder names a different boot, even with a live-looking pid", async () => {
+    const mine = currentBootId();
+    if (mine === undefined) return;
+    const dir = tempDir("everything-dev-pglite-lock-prevboot-");
+    const child = spawnIdleNode();
+    writeHolder(dir, child.pid!, "foreign-token", "00000000-0000-0000-0000-000000000000");
+
+    const handle = await takeDataDirLock(dir);
+    const holder = JSON.parse(readFileSync(handle.lockPath, "utf-8")) as { token: string };
+    expect(holder.token).toBe(handle.token);
+    await releaseDataDirLock(handle);
+    child.kill();
+    await waitExit(child);
+  });
+
+  it("refuses a live foreign holder whose bootId matches this boot", async () => {
+    const mine = currentBootId();
+    if (mine === undefined) return;
+    const dir = tempDir("everything-dev-pglite-lock-sameboot-");
+    const child = spawnIdleNode();
+    writeHolder(dir, child.pid!, "foreign-token", mine);
+
+    await expect(takeDataDirLock(dir)).rejects.toThrow(/locked by another process/);
+    child.kill();
+    await waitExit(child);
+  });
+});
+
+describe("two-process repro (issue #1071/#1112)", () => {
+  it("a child process attempting a real open against a parent-held dir is refused", async () => {
+    const dir = tempDir("everything-dev-pglite-lock-repro-");
+    const parentLock = await takeDataDirLock(dir);
+
+    const pkgRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+    const script = [
+      `const { createDatabaseDriver } = await import(${JSON.stringify(join(pkgRoot, "src", "db", "driver.ts"))});`,
+      `try {`,
+      `  const driver = await createDatabaseDriver(${JSON.stringify(`pglite:${dir}`)}, {}, undefined);`,
+      `  await driver.close();`,
+      `  console.log("OPENED");`,
+      `  process.exit(0);`,
+      `} catch (error) {`,
+      `  console.log("REFUSED: " + (error instanceof Error ? error.message : String(error)));`,
+      `  process.exit(1);`,
+      `}`,
+    ].join("\n");
+    const child = spawn(
+      process.execPath,
+      ["--import", "tsx", "--input-type=module", "-e", script],
+      { cwd: pkgRoot, stdio: ["ignore", "pipe", "pipe"] },
+    );
+    let out = "";
+    child.stdout?.on("data", (chunk: Buffer) => (out += chunk.toString()));
+    child.stderr?.on("data", (chunk: Buffer) => (out += chunk.toString()));
+    cleanups.push(() => child.kill());
+
+    const exit = await new Promise<number | null>((resolve) =>
+      child.once("exit", (code) => resolve(code)),
+    );
+
+    expect(exit).toBe(1);
+    expect(out).toContain("REFUSED:");
+    expect(out).toContain("locked by another process");
+    const holder = JSON.parse(readFileSync(join(dir, LOCK_FILE_NAME), "utf-8")) as {
+      token: string;
+    };
+    expect(holder.token).toBe(parentLock.token);
+  }, 30_000);
 });
 
 describe("releaseDataDirLock", () => {

@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   chmodSync,
@@ -20,6 +20,7 @@ import { DatabaseBindings, makeDatabaseBindings } from "../../src/db/bindings";
 import type { DrizzleKitService } from "../../src/db/drizzle-kit";
 import { DrizzleKit, makeDrizzleKitLive } from "../../src/db/drizzle-kit";
 import { workspaceIdentityFromWorkspaceDir } from "../../src/db/identity";
+import { LOCK_FILE_NAME } from "../../src/db/lockfile";
 import type { MigrationDatabase } from "../../src/db/run-migrations";
 import { diagnosePlugin, type SqlExecutor } from "../../src/services/db/doctor";
 import { repairPlugin } from "../../src/services/db/repair";
@@ -268,6 +269,57 @@ describe("DrizzleKit error paths", () => {
 
     const service = buildDrizzleKit("/virtual/project");
     const error = await expectFailure(service.migrate(binding));
+    expect(String(error)).toContain("No drizzle.config.ts found");
+  });
+});
+
+describe("DrizzleKit pglite data-dir lock (#1112)", () => {
+  function pgliteBinding(url: string): DatabaseBinding {
+    const workspaceDir = tempWorkspace("@everything-dev/widgets-plugin");
+    return {
+      key: "widgets",
+      source: "local",
+      section: "plugins",
+      identity: workspaceIdentityFromWorkspaceDir(workspaceDir),
+      url,
+    };
+  }
+
+  it("fails loud with the holder's identity when a live dev stack holds the dir", async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), "everything-dev-studio-lock-"));
+    cleanups.push(() => rmSync(dataDir, { recursive: true, force: true }));
+    const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], {
+      stdio: "ignore",
+    });
+    cleanups.push(() => child.kill());
+    writeFileSync(
+      join(dataDir, LOCK_FILE_NAME),
+      `${JSON.stringify({ pid: child.pid, token: "foreign-token", host: "other-host", acquiredAt: "2026-01-01T00:00:00.000Z" })}\n`,
+    );
+
+    const service = buildDrizzleKit("/virtual/project");
+    const error = await expectFailure(service.studio(pgliteBinding(`pglite:${dataDir}`)));
+    expect(String(error)).toContain("locked by another process");
+    child.kill();
+    await new Promise<void>((resolve) => child.once("exit", () => resolve()));
+  });
+
+  it("takes the lock for the child's lifetime and releases it after a failed run", async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), "everything-dev-studio-unlock-"));
+    cleanups.push(() => rmSync(dataDir, { recursive: true, force: true }));
+    const binding = pgliteBinding(`pglite:${dataDir}`);
+
+    const service = buildDrizzleKit("/virtual/project");
+    const error = await expectFailure(service.studio(binding));
+    expect(String(error)).toContain("No drizzle.config.ts found");
+    expect(existsSync(join(dataDir, LOCK_FILE_NAME))).toBe(false);
+  });
+
+  it("needs no data-dir lock for a postgres URL", async () => {
+    const binding = pgliteBinding("postgres://u:p@localhost:5432/widgets_db");
+
+    const service = buildDrizzleKit("/virtual/project");
+    const error = await expectFailure(service.studio(binding));
     expect(String(error)).toContain("No drizzle.config.ts found");
   });
 });
