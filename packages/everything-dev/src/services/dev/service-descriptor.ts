@@ -120,6 +120,55 @@ const SERVICE_CONFIGS = {
 >;
 
 /**
+ * Shell slots (plan 069 phase 1): `BOS_DEV_SHELL` opts local backend slots
+ * into shell-mode delivery (static dist + health, no plugin runtime).
+ * Values: unset = off; "1"/"*" = every local backend slot; else a key list.
+ */
+const devShellSlotFilter = (): { all: boolean; keys: Set<string> } | null => {
+  const raw = process.env.BOS_DEV_SHELL?.trim();
+  if (!raw) return null;
+  const keys = raw
+    .split(",")
+    .map((key) => key.trim())
+    .filter(Boolean);
+  if (keys.length === 0) return null;
+  const all = keys.includes("*") || keys.includes("1") || keys.includes("true");
+  return { all, keys: new Set(keys) };
+};
+
+const shellServeBinFor = (localPath: string): string => {
+  const candidate = path.join(
+    localPath,
+    "node_modules",
+    "every-plugin",
+    "bin",
+    "every-plugin-serve.mjs",
+  );
+  if (existsSync(candidate)) return candidate;
+  return path.join(process.cwd(), "node_modules", "every-plugin", "bin", "every-plugin-serve.mjs");
+};
+
+/** Reshape a local backend slot into shell-mode delivery when opted in. */
+const applyDevShellSlot = (descriptor: ServiceDescriptor): void => {
+  const filter = devShellSlotFilter();
+  if (!filter) return;
+  if (descriptor.source !== "local" || !descriptor.localPath || !descriptor.command) return;
+  const pluginId = descriptor.key.startsWith("plugin:")
+    ? descriptor.key.slice("plugin:".length)
+    : descriptor.key;
+  if (!filter.all && !filter.keys.has(descriptor.key) && !filter.keys.has(pluginId)) return;
+  descriptor.command = process.execPath;
+  descriptor.args = ["--import", "tsx", shellServeBinFor(descriptor.localPath)];
+  descriptor.env = {
+    ...descriptor.env,
+    BOS_DEV_SHELL: "1",
+    // Skip the serve bin's tsx re-exec — a shell pays a waiting parent otherwise.
+    EVERY_PLUGIN_TSX: "1",
+    PATH: `${path.join(descriptor.localPath, "node_modules", ".bin")}:${process.env.PATH ?? ""}`,
+  };
+};
+
+/**
  * A folder-form plugin ui source (src/routes but no own package.json) is
  * built by its plugin's dev process child (BOS_UI_PORT) — it never spawns
  * its own service unit.
@@ -194,6 +243,7 @@ export function buildServiceDescriptorMap(
     secrets: runtimeConfig.api.secrets,
     ...SERVICE_CONFIGS.api,
   });
+  applyDevShellSlot(map.get("api")!);
 
   if (runtimeConfig.auth) {
     map.set("auth", {
@@ -211,6 +261,7 @@ export function buildServiceDescriptorMap(
       secrets: runtimeConfig.auth.secrets,
       ...SERVICE_CONFIGS.auth,
     });
+    applyDevShellSlot(map.get("auth")!);
   }
 
   if (runtimeConfig.plugins) {
@@ -261,6 +312,7 @@ export function buildServiceDescriptorMap(
               }
             : {}),
         });
+        applyDevShellSlot(map.get(pluginKey)!);
       } else if (isFolderFormUi) {
         // Folder-form ui for the auth mirror: the `auth` app slot owns the
         // dev process (plugin:auth is not spawned), so BOS_UI_PORT rides on

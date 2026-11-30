@@ -96,6 +96,11 @@ export interface PluginDevServeOptions {
   cwd?: string;
   port?: number;
   watch?: boolean;
+  /**
+   * Shell mode (plan 069 phase 1): static dist + health only — no plugin
+   * runtime (the host executes the backend in-process).
+   */
+  shell?: boolean;
 }
 
 export interface PluginDevServerHandle {
@@ -117,6 +122,8 @@ export async function startPluginDevServer(
   options: PluginDevServeOptions = {},
 ): Promise<PluginDevServerHandle> {
   process.env.BOS_DEV_SERVER = "1";
+  // Shell mode: option or the session's BOS_DEV_SHELL env.
+  const shellMode = options.shell === true || process.env.BOS_DEV_SHELL === "1";
   const cwd = options.cwd ?? process.cwd();
   const pluginInfo = getPluginInfo(cwd);
   const devOverlayPath = path.join(cwd, "bos.dev.ts");
@@ -220,10 +227,14 @@ export async function startPluginDevServer(
     staticHandler: serveStatic,
   });
 
-  console.log(`🚀 ${pluginInfo.name} dev server listening on port ${host.port}`);
-  console.log(`├─ 📡 RPC:    http://localhost:${host.port}/api/rpc${rpcPrefix}`);
-  console.log(`├─ 📖 Docs:   http://localhost:${host.port}/api`);
-  console.log(`└─ 💚 Health: http://localhost:${host.port}/`);
+  if (shellMode) {
+    console.log(`🐚 ${pluginInfo.name} shell (static dist + health) on port ${host.port}`);
+  } else {
+    console.log(`🚀 ${pluginInfo.name} dev server listening on port ${host.port}`);
+    console.log(`├─ 📡 RPC:    http://localhost:${host.port}/api/rpc${rpcPrefix}`);
+    console.log(`├─ 📖 Docs:   http://localhost:${host.port}/api`);
+    console.log(`└─ 💚 Health: http://localhost:${host.port}/`);
+  }
 
   const load = async () => {
     try {
@@ -314,7 +325,11 @@ export async function startPluginDevServer(
     }
   };
 
-  void load();
+  if (shellMode) {
+    console.log(`   shell mode: no plugin runtime — the host executes this backend in-process`);
+  } else {
+    void load();
+  }
 
   const close = async () => {
     handlers.rpc = null;
