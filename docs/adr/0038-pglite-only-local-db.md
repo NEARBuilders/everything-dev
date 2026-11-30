@@ -49,15 +49,19 @@ retired entirely (dev and test).**
 
 - **Port conflicts are structurally impossible** for the local default — the
   collision class this ADR exists for cannot recur.
-- **Concurrent access works out of the box.** pglite ≥ 0.4.6 supports multiple
-  instances per data dir across processes (multi-worker file locking):
-  a second process reads what a first wrote, and tools can run while `bos dev`
-  holds the dir. Two dev sessions in one repo share data rather than failing —
-  heavy concurrent writers queue on the file lock, which is acceptable at dev
-  scale. *(Correction, ADR 0044: multiple instances **inside one process** on
-  one data dir do not coordinate at all — they silently corrupt. The shared-dir
-  topology was wrong; every workspace now opens its own `.bos/db/<slug>` and
-  the driver refuses double-opens.)*
+- **Concurrent access needs our guards, not pglite's.** pglite ships no
+  cross-process lock on the Node filesystem — the multi-worker file locking
+  once claimed here does not exist (verified against the pglite source;
+  upstream electric-sql/pglite#1106, fix PR still unmerged). The coordination
+  is ours: the driver refuses double-opens inside a process and takes a
+  cross-process lockfile on each data dir — a second *process* opening a held
+  dir fails loud instead of corrupting it, and a lock left by a dead process
+  is stolen on take. The dev preflight fails same-dir compositions, and the
+  seed runner checks the PID registry. *(Correction, ADR 0044:
+  multiple instances **inside one process** on one data dir do not coordinate
+  at all — they silently corrupt. The shared-dir topology was wrong; every
+  workspace now opens its own `.bos/db/<slug>` and the driver refuses
+  double-opens.)*
 - **drizzle-kit configs are static postgres.** The original version of this ADR
   claimed drizzle-kit needs a `pglite` dialect — wrong: drizzle-kit 0.31
   validates `dialect` against `postgresql|mysql|sqlite|turso|singlestore|gel`

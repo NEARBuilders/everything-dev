@@ -223,15 +223,14 @@ export const ModuleFederationServiceDefault = Layer.effect(
             try: () => {
               const registered = mf.options.remotes.find((remote) => remote.name === remoteName);
               if (!registered) return;
+              // KEEP: removeRemote is still private upstream (mf#4180/#4379/#4824 closed unmerged; mf#5029 reworks it) — mirror of the instance.ts justification; re-verify on merge.
               const handler = (
                 mf as unknown as {
                   remoteHandler?: { removeRemote?: (remote: unknown) => void };
                 }
               ).remoteHandler;
               handler?.removeRemote?.(registered);
-              (mf as unknown as { moduleCache?: Map<string, unknown> }).moduleCache?.delete(
-                remoteName,
-              );
+              mf.moduleCache?.delete(remoteName);
             },
             catch: (error): ModuleFederationError =>
               new ModuleFederationError({
@@ -275,7 +274,6 @@ export const ModuleFederationServiceDefault = Layer.effect(
               let Constructor: any;
 
               if (typeof container === "function") {
-                // Direct function export
                 Constructor = container;
               } else if (container.default) {
                 // Default export

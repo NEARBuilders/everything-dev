@@ -320,25 +320,46 @@ function toSourcePath(sourceDir: string, destPath: string): string | null {
 }
 
 /**
- * Release-scoped workflow refs (ADR 0034 pt 4): when a platform manifest
- * resolves, the child's *framework-owned* reusable-workflow wrappers pin the
- * framework's version tag instead of `@main`. Only refs into the framework
- * repo's own `.github/workflows/` repoint — third-party actions tracking
- * `@main` are nobody's release contract. Applied at content-build time so the
- * three-way hash comparison and the written bytes stay consistent.
+ * Release-scoped workflow refs (ADR 0034 pt 4): the child's framework-owned
+ * reusable-workflow wrappers pin the framework's version tag, never `@main`.
+ * Only refs into the framework repo's own `.github/workflows/` repoint —
+ * third-party `@main` actions are nobody's release contract. Applied at
+ * content-build time so hashes and written bytes agree.
  */
 export function applyReleaseRefs(content: string, releaseTag: string): string {
-  return content.replace(
-    /(uses:\s*\S*everything-dev\/\.github\/workflows\/[^\s@]+@)main\b/g,
-    `$1${releaseTag}`,
-  );
+  return content.replace(new RegExp(WORKFLOW_MAIN_REF_SOURCE, "g"), `$1${releaseTag}`);
 }
 
-/**
- * The workflow pin derives from what the release tarball actually resolved
- * from: the canonical `v<version>` tag when it resolved, otherwise the
- * resolved commit sha. No resolved ref/sha → the release tag itself.
- */
+// KEEP: single pattern source for both the rewriter and the still-unpinned
+// detector — hand-copied regexes drift silently (PR 1099 review). Fresh RegExp
+// per use: a g-flagged regex is stateful under .test().
+const WORKFLOW_MAIN_REF_SOURCE =
+  "(uses:\\s*\\S*everything-dev/\\.github/workflows/[^\\s@]+@)main\\b";
+
+const UNPINNED_WORKFLOW_REF = new RegExp(WORKFLOW_MAIN_REF_SOURCE);
+
+/** Init-side stamp (#1069): run sync's release-pin rewrite over the copied
+ * wrappers before the init snapshot hashes them; returns files still @main. */
+export function stampWorkflowRefs(projectDir: string, releasePin?: string): string[] {
+  const unpinned: string[] = [];
+  for (const file of glob.sync(".github/workflows/*.yml", {
+    cwd: projectDir,
+    nodir: true,
+    dot: true,
+    posix: true,
+  })) {
+    const fullPath = join(projectDir, file);
+    const content = readFileSync(fullPath, "utf-8");
+    const stamped = releasePin ? applyReleaseRefs(content, releasePin) : content;
+    if (stamped !== content) writeFileSync(fullPath, stamped);
+    if (UNPINNED_WORKFLOW_REF.test(stamped)) unpinned.push(file);
+  }
+  return unpinned;
+}
+
+/** The workflow pin derives from what the release tarball resolved from: the
+ * canonical `v<version>` tag when it resolved, else the resolved commit sha
+ * (no resolved ref/sha → the release tag itself). */
 export function resolveWorkflowReleasePin(
   releaseTag: string,
   resolvedRef?: string,

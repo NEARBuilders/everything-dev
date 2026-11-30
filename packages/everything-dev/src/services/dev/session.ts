@@ -6,6 +6,7 @@ import { ShellEnvLive } from "../../env/project-env";
 import { ownerOfPort } from "../../infra/port-ownership";
 import { probePortBindable } from "../../infra/ports";
 import type { RuntimeConfig } from "../../types";
+import { formatDuration } from "../../utils/timing";
 import { SupervisorLive } from "../boot/adapters";
 import { localReadinessSchedule, probeOk, remoteReadinessSchedule } from "../boot/readiness";
 import { BootFailure } from "../boot/types";
@@ -497,6 +498,7 @@ export const runDevSession = (
     const MAX_UNIT_RESTARTS = 3;
     const restartAttempts = new Map<string, number>();
     const restartBackoffMs = deps.restartBackoffMs ?? 1_000;
+    const serviceTimings: Array<{ name: string; durationMs: number }> = [];
 
     const pumpUnitEvents = (
       spec: UnitSpec,
@@ -548,7 +550,7 @@ export const runDevSession = (
         )(handle.events),
       );
 
-    const awaitUnitReady = (spec: UnitSpec) =>
+    const awaitUnitReady = (spec: UnitSpec, startedAtMs: number) =>
       Effect.gen(function* () {
         const schedule =
           spec.payload._tag === "process" ? localReadinessSchedule : remoteReadinessSchedule;
@@ -560,6 +562,20 @@ export const runDevSession = (
               if (readyUnits.has(spec.name) || exitedBeforeReady.has(spec.name)) return true;
               const ok = yield* probeOk(spec.readiness.urls, spec.readiness.method);
               if (ok) {
+                const now = yield* Clock.currentTimeMillis;
+                // First spawn only — replacements re-run this poller and
+                // their ready times are not boot timings. Push before the
+                // ready status so the flip renders the complete set.
+                if (!serviceTimings.some((timing) => timing.name === `ready ${spec.name}`)) {
+                  const durationMs = now - startedAtMs;
+                  serviceTimings.push({ name: `ready ${spec.name}`, durationMs });
+                  view?.setServiceTimings?.([...serviceTimings]);
+                  pipeline.ingest({
+                    source: "dev",
+                    line: `${spec.name} ready in ${formatDuration(durationMs)}`,
+                  });
+                  pipeline.flushSource("dev");
+                }
                 readyUnits.add(spec.name);
                 callbacks.onStatus(spec.name, "ready");
                 return true;
@@ -581,6 +597,7 @@ export const runDevSession = (
     const startUnit = (pkg: string): Effect.Effect<void, never, Scope.Scope> =>
       Effect.gen(function* () {
         const spec = unitSpecFor(pkg);
+        const startedAtMs = yield* Clock.currentTimeMillis;
         const handle = yield* supervisor.spawn(spec).pipe(
           Effect.tapError((err) =>
             Effect.sync(() => {
@@ -594,7 +611,7 @@ export const runDevSession = (
         if (handle === null) return;
         handles.set(pkg, handle);
         yield* pumpUnitEvents(spec, handle);
-        yield* awaitUnitReady(spec);
+        yield* awaitUnitReady(spec, startedAtMs);
       });
 
     const startGroup = (packages: string[]) =>

@@ -1,5 +1,6 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Effect, Exit, Layer, Queue, Stream } from "effect";
@@ -33,12 +34,15 @@ const mocks = vi.hoisted(() => {
     view: {
       updateProcess: vi.fn(),
       addLog: vi.fn(),
+      setServiceTimings: vi.fn(),
       unmount: vi.fn(() => {
         state.sequence.push("unmount");
       }),
     },
     tmpRoot: "",
     registryPath: "",
+    /** Ephemeral port for probes/HTTP — an ambient stack on 3000 must not answer them. */
+    httpPort: 0,
   };
   return state;
 });
@@ -85,9 +89,9 @@ const makeDescriptor = (name: string): ServiceDescriptor => ({
   localPath: mocks.tmpRoot,
   command: process.execPath,
   args: ["-e", "setInterval(() => {}, 1000)"],
-  port: 3000,
+  port: mocks.httpPort,
   readinessPath: "/",
-  defaultPort: 3000,
+  defaultPort: mocks.httpPort,
 });
 
 const fakeRuntimeConfig = {
@@ -172,10 +176,17 @@ const registryEntries = (): Array<Record<string, unknown>> => {
 };
 
 describe("runDevSession quit correctness", () => {
-  beforeAll(() => {
+  beforeAll(async () => {
     mocks.tmpRoot = mkdtempSync(join(tmpdir(), "dev-session-test-"));
     mocks.registryPath = join(mocks.tmpRoot, "pids.json");
     process.env.BO_PID_REGISTRY_PATH = mocks.registryPath;
+    mocks.httpPort = await new Promise<number>((resolve) => {
+      const probe = createServer();
+      probe.listen(0, "127.0.0.1", () => {
+        const port = (probe.address() as AddressInfo).port;
+        probe.close(() => resolve(port));
+      });
+    });
   });
 
   beforeEach(() => {
@@ -186,6 +197,7 @@ describe("runDevSession quit correctness", () => {
     mocks.failStarts = [];
     mocks.view.addLog.mockClear();
     mocks.view.updateProcess.mockClear();
+    mocks.view.setServiceTimings.mockClear();
   });
 
   afterEach(() => {
@@ -206,6 +218,7 @@ describe("runDevSession quit correctness", () => {
     const exit = await exitPromise;
     expect(Exit.isSuccess(exit)).toBe(true);
     expect(mocks.kills).toContain("api");
+    // The host is phase 2 — not yet spawned mid-api startup, so nothing to kill.
     expect(mocks.kills).not.toContain("host");
     expect(mocks.view.unmount).toHaveBeenCalled();
   });
@@ -359,7 +372,7 @@ describe("runDevSession quit correctness", () => {
   });
 
   it("dev restarts a crashed unit with bounded backoff, then fails it loud", async () => {
-    // real HTTP endpoints so the readiness probes pass and units reach ready
+    // real HTTP endpoint so the readiness probes pass and units reach ready
     const servers: ReturnType<typeof createServer>[] = [];
     const listen = (port: number) =>
       new Promise<void>((resolve) => {
@@ -370,7 +383,7 @@ describe("runDevSession quit correctness", () => {
         server.listen(port, "127.0.0.1", () => resolve());
         servers.push(server);
       });
-    await Promise.all([listen(3000), listen(3001)]);
+    await listen(mocks.httpPort);
 
     const { program, getHandle } = runSession(
       { restartBackoffMs: 10, readinessDeadlineMs: 1500 },
@@ -380,10 +393,8 @@ describe("runDevSession quit correctness", () => {
 
     await vi.waitFor(
       async () => {
-        const direct = await Effect.runPromise(
-          probeOk(["http://127.0.0.1:3000/", "http://127.0.0.1:3001/"]),
-        );
-        expect(direct, "direct probe against the test servers").toBe(true);
+        const direct = await Effect.runPromise(probeOk([`http://127.0.0.1:${mocks.httpPort}/`]));
+        expect(direct, "direct probe against the test server").toBe(true);
         expect(mocks.view.updateProcess).toHaveBeenCalledWith("api", "ready", undefined);
       },
       { timeout: 4000 },
@@ -419,7 +430,7 @@ describe("runDevSession quit correctness", () => {
     const resultPromise = Effect.runPromise(
       program.pipe(Effect.catchTag("BootFailure", (error) => Effect.succeed(error))),
     );
-    await waitForSpawns(1);
+    await waitForSpawns(2);
     emitLog("api", "Process exiting");
     void Effect.runPromise(
       Queue.offer(mocks.queues.api!, { type: "exited", code: 1 }).pipe(Effect.ignore),
@@ -427,5 +438,57 @@ describe("runDevSession quit correctness", () => {
     const result = await resultPromise;
     expect(result).toBeInstanceOf(BootFailure);
     expect((result as BootFailure).failed).toContain("api");
+  });
+
+  it("the host spawns only after the non-host group settles (the phase barrier)", async () => {
+    // No HTTP anywhere: api's readiness deadline lapses before the host
+    // spawn — two spawns cannot exist inside the api deadline window.
+    const { program, getHandle } = runSession({ readinessDeadlineMs: 1500 });
+    const exitPromise = Effect.runPromiseExit(program);
+    try {
+      await vi.waitFor(() => expect(mocks.fakeUnits.length).toBe(1), { timeout: 1200 });
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      expect(mocks.fakeUnits.length).toBe(1);
+    } finally {
+      getHandle().shutdown("graceful");
+    }
+    const exit = await exitPromise;
+    expect(Exit.isSuccess(exit)).toBe(true);
+  });
+
+  it("captures per-service spawn→ready timings and pushes them to the renderer", async () => {
+    const server = createServer((_req, res) => {
+      res.writeHead(200);
+      res.end("ok");
+    });
+    await new Promise<void>((resolve) =>
+      server.listen(mocks.httpPort, "127.0.0.1", () => resolve()),
+    );
+    const { program, getHandle } = runSession({ readinessDeadlineMs: 3000 });
+    const exitPromise = Effect.runPromiseExit(program);
+    try {
+      await vi.waitFor(
+        () => {
+          const latest = mocks.view.setServiceTimings.mock.lastCall?.[0] as
+            | Array<{ name: string; durationMs: number }>
+            | undefined;
+          const names = (latest ?? []).map((timing) => timing.name);
+          expect(names).toContain("ready api");
+          expect(names).toContain("ready host");
+        },
+        { timeout: 4000 },
+      );
+    } finally {
+      getHandle().shutdown("graceful");
+    }
+    const exit = await exitPromise;
+    expect(Exit.isSuccess(exit)).toBe(true);
+    const latest = mocks.view.setServiceTimings.mock.lastCall?.[0] as Array<{
+      name: string;
+      durationMs: number;
+    }>;
+    expect(latest).toHaveLength(2);
+    expect(latest.every((timing) => timing.durationMs >= 0)).toBe(true);
+    server.close();
   });
 });

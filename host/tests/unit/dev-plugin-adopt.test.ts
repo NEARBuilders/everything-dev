@@ -4,8 +4,13 @@ import type { RuntimeConfig } from "everything-dev/types";
 import { describe, expect, it, vi } from "vitest";
 import { PluginRpcServing } from "../../src/routes/api";
 import {
+  adoptSlotKeys,
+  createAdoptTickScheduler,
+  DEV_ADOPT_EVENT_COALESCE_MS,
+  DEV_ADOPT_MIN_FALLBACK_POLL_MS,
   type DevAdoptSample,
   type DevAdoptTickDeps,
+  devAdoptFallbackPollMs,
   localPluginSlots,
   runDevAdoptTick,
 } from "../../src/services/dev-plugin-adopt";
@@ -172,6 +177,175 @@ describe("localPluginSlots", () => {
   });
 });
 
+describe("adoptSlotKeys (#1032 — the api/auth app slots join the adopt set)", () => {
+  const local = (localPath = "/repo/api") => ({ source: "local", localPath });
+
+  it("orders auth first, plugins next, api last", () => {
+    const config = {
+      auth: local("/repo/plugins/auth"),
+      api: local("/repo/api"),
+      plugins: {
+        votes: { source: "local", localPath: "/repo/plugins/votes" },
+        registry: { source: "local", localPath: "/repo/plugins/registry" },
+      },
+    } as unknown as RuntimeConfig;
+    const loaded = {
+      auth: { loadArgs: { runtimeId: "auth", config: {} } },
+      votes: { loadArgs: { runtimeId: "votes", config: {} } },
+      registry: { loadArgs: { runtimeId: "registry", config: {} } },
+      api: { loadArgs: { runtimeId: "api", config: {} } },
+    } as never;
+    expect(adoptSlotKeys(config, loaded)).toEqual(["auth", "votes", "registry", "api"]);
+  });
+
+  it("a slot that is remote or has no captured load args stays out (restart-only)", () => {
+    const config = {
+      auth: { source: "remote", localPath: undefined },
+      api: local("/repo/api"),
+      plugins: { votes: { source: "local", localPath: "/repo/plugins/votes" } },
+    } as unknown as RuntimeConfig;
+    const loaded = {
+      votes: { loadArgs: { runtimeId: "votes", config: {} } },
+      api: { key: "api" },
+    } as never;
+    expect(adoptSlotKeys(config, loaded)).toEqual(["votes"]);
+  });
+});
+
+describe("runDevAdoptTick afterMoves (#1032 — the composed-surface refresh)", () => {
+  it("runs afterMoves once with the committed keys, after the reloads", async () => {
+    const deps = makeDeps();
+    const order = deps.order as string[];
+    const reload = vi.fn(async (key: string) => {
+      order.push(`reload:${key}`);
+    });
+    const afterMoves = vi.fn(async (committed: readonly string[]) => {
+      order.push(`afterMoves:${committed.join("+")}`);
+    });
+
+    let next = await runTick(
+      {
+        ...deps,
+        samples: async () => [sample("auth", "gen-a"), sample("api", "gen-a")],
+        reload,
+        afterMoves,
+      },
+      { served: new Map(), pending: new Map() } as never,
+    );
+    deps.now = () => 100;
+    next = await runTick(
+      {
+        ...deps,
+        samples: async () => [sample("auth", "gen-b"), sample("api", "gen-b")],
+        reload,
+        afterMoves,
+      },
+      next as never,
+    );
+    deps.now = () => 2_000;
+    next = await runTick(
+      {
+        ...deps,
+        samples: async () => [sample("auth", "gen-b"), sample("api", "gen-b")],
+        reload,
+        afterMoves,
+      },
+      next as never,
+    );
+
+    expect(order).toEqual([
+      "reload:auth",
+      "move:[DevPluginAdopt] auth moved to generation 1",
+      "reload:api",
+      "move:[DevPluginAdopt] api moved to generation 1",
+      "afterMoves:auth+api",
+    ]);
+    expect(afterMoves).toHaveBeenCalledTimes(1);
+  });
+
+  it("afterMoves is not called when no move commits, and its failure keeps the committed moves", async () => {
+    const deps = makeDeps();
+    const afterMoves = vi.fn(async () => {
+      throw new Error("swap blew up");
+    });
+    let samples = async () => [sample("api", "gen-a")];
+
+    let next = await runTick({ ...deps, samples, afterMoves }, {
+      served: new Map(),
+      pending: new Map(),
+    } as never);
+    expect(afterMoves).not.toHaveBeenCalled();
+
+    deps.now = () => 100;
+    samples = async () => [sample("api", "gen-b")];
+    next = await runTick({ ...deps, samples, afterMoves }, next as never);
+    deps.now = () => 2_000;
+    next = await runTick({ ...deps, samples, afterMoves }, next as never);
+    expect(afterMoves).toHaveBeenCalledTimes(1);
+    expect(deps.order.some((line) => line.startsWith("fail:"))).toBe(true);
+    expect(next.served.get("api")?.generation).toBe(1);
+  });
+});
+
+describe("createAdoptTickScheduler (the fs.watch wiring)", () => {
+  const scheduler = () => createAdoptTickScheduler({ coalesceMs: 75, pollMs: 2_000 });
+
+  it("a rebuild burst coalesces into one tick after the trailing window", () => {
+    const s = scheduler();
+    s.onDistEvent(0);
+    s.onDistEvent(10);
+    s.onDistEvent(20);
+    expect(s.takeDueTick(20)).toBe(false);
+    expect(s.waitMs(20)).toBe(DEV_ADOPT_EVENT_COALESCE_MS);
+    expect(s.takeDueTick(94)).toBe(false);
+    expect(s.takeDueTick(95)).toBe(true);
+    expect(s.waitMs(96)).toBe(DEV_ADOPT_MIN_FALLBACK_POLL_MS);
+  });
+
+  it("a later event pushes the window out — still one tick for the burst", () => {
+    const s = scheduler();
+    s.onDistEvent(0);
+    s.onDistEvent(60);
+    expect(s.takeDueTick(75)).toBe(false);
+    expect(s.takeDueTick(134)).toBe(false);
+    expect(s.takeDueTick(135)).toBe(true);
+  });
+
+  it("with no events the slow fallback poll is the only cadence", () => {
+    const s = scheduler();
+    expect(s.waitMs(0)).toBe(DEV_ADOPT_MIN_FALLBACK_POLL_MS);
+    expect(s.waitMs(1_000)).toBe(DEV_ADOPT_MIN_FALLBACK_POLL_MS);
+    expect(s.takeDueTick(DEV_ADOPT_MIN_FALLBACK_POLL_MS)).toBe(true);
+  });
+
+  it("a poll landing inside a pending event's window waits for the window", () => {
+    const s = scheduler();
+    s.onDistEvent(1_990);
+    expect(s.waitMs(1_999)).toBe(66);
+    expect(s.takeDueTick(2_000)).toBe(false);
+    expect(s.takeDueTick(2_065)).toBe(true);
+  });
+
+  it("an event during a running tick re-owes one more tick", () => {
+    const s = scheduler();
+    s.onDistEvent(0);
+    expect(s.takeDueTick(75)).toBe(true);
+    s.onDistEvent(76);
+    expect(s.waitMs(76)).toBe(75);
+    expect(s.takeDueTick(100)).toBe(false);
+    expect(s.takeDueTick(151)).toBe(true);
+    expect(s.waitMs(152)).toBe(DEV_ADOPT_MIN_FALLBACK_POLL_MS);
+  });
+});
+
+describe("devAdoptFallbackPollMs", () => {
+  it("floors the fallback poll at two seconds regardless of the caller's interval", () => {
+    expect(devAdoptFallbackPollMs(200)).toBe(2_000);
+    expect(devAdoptFallbackPollMs(1_000)).toBe(2_000);
+    expect(devAdoptFallbackPollMs(5_000)).toBe(5_000);
+  });
+});
+
 describe("PluginRpcServing (the dev adopt's swap seam)", () => {
   it("a swapped cell serves the new generation without re-mounting", () => {
     const serving = new PluginRpcServing((router) => ({ router }) as never);
@@ -183,5 +357,24 @@ describe("PluginRpcServing (the dev adopt's swap seam)", () => {
     expect(cell.effectContext).toBe("ctx-2");
 
     expect(serving.swap("unknown-plugin", "router-x", "ctx-x")).toBe(false);
+  });
+
+  it("swapApi rebuilds the api slot's handlers around the fresh router + merged context", () => {
+    const serving = new PluginRpcServing((router) => ({ router }) as never);
+    expect(serving.swapApi("router-x", {} as never, "ctx-x")).toBe(false);
+
+    serving.api = serving.buildApiCell(
+      "router-gen-1",
+      { title: "Test", account: "acct", host: { url: "http://h" } } as never,
+      "ctx-1",
+    );
+    const first = serving.api;
+    expect(first.rpcHandler).toEqual({ router: "router-gen-1" });
+    expect(first.effectContext).toBe("ctx-1");
+
+    expect(serving.swapApi("router-gen-2", { title: "Test" } as never, "ctx-2")).toBe(true);
+    expect(serving.api).toBe(first);
+    expect(first.rpcHandler).toEqual({ router: "router-gen-2" });
+    expect(first.effectContext).toBe("ctx-2");
   });
 });

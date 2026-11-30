@@ -12,7 +12,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { ClientRuntimeConfig } from "../types";
 import { type ClientServiceConfig, createApiClient } from "./api";
-import { createAuthClient } from "./auth";
+import { authClientFromContext } from "./auth";
 import { constructTree } from "./compose";
 import {
   CORE_UI_PLUGIN_KEY,
@@ -330,7 +330,7 @@ export async function hydrate(options: CoreHydrateOptions) {
           rpcBase: runtimeConfig.rpcBase,
           connectionError: options.apiConnectionError,
         }),
-        authClient: createAuthClient({ runtimeConfig, cspNonce }),
+        authClient: authClientFromContext({ runtimeConfig, cspNonce }),
       },
     });
     const providerClient = builtClient ?? client;

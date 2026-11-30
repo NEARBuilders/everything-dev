@@ -10,8 +10,8 @@ import {
 } from "../../../src/services/scaffold/upgrade-audit/checks/db-topology";
 import { patchDbTopology } from "../../../src/services/scaffold/upgrade-audit/steps/patch-db-topology";
 
-// The sync-owned template form — what `bos sync` writes and what ships in
-// everything-dev rc.12: every workspace, the api included, gets plugin_<slug>.
+// The legacy (v1-era) template form — every workspace, the api included,
+// got an inlined `plugin_${slug}` schema derivation.
 const TEMPLATE_LAYER = [
   'import { Context, Effect, Layer } from "effect";',
   'import { PluginIdTag } from "every-plugin";',
@@ -73,7 +73,7 @@ const readLayer = () => readFile(join(projectDir, "api/src/db/layer.ts"), "utf-8
 const run = async (dryRun: boolean) => Effect.runPromise(patchDbTopology(projectDir, dryRun));
 
 describe("detectDbTopology", () => {
-  it("classifies the sync-owned template as plugin-namespaced", () => {
+  it("classifies the legacy template as plugin-namespaced", () => {
     expect(detectDbTopology(TEMPLATE_LAYER)).toBe("plugin-namespaced");
   });
 

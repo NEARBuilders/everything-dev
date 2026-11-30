@@ -51,7 +51,6 @@ import {
   loadUiRouteConfig,
   requireSsrEntryUrl,
 } from "./federation/loader";
-import { enforceCacheLimit } from "./ttl-cache";
 
 const MAX_COMPOSE_VARIANTS = 64;
 
@@ -676,7 +675,11 @@ export const composeUi = Effect.fn("composeUi")(function* (
     isDev ? now + DEV_VARIANT_TTL_MS : Number.POSITIVE_INFINITY,
   );
   cache.lastGood = { variant, savedAt: now };
-  enforceCacheLimit(cache.variants, MAX_COMPOSE_VARIANTS);
+  while (cache.variants.size > MAX_COMPOSE_VARIANTS) {
+    const oldestKey = cache.variants.keys().next().value;
+    if (oldestKey === undefined) break;
+    cache.variants.delete(oldestKey);
+  }
   return variant;
 });
 

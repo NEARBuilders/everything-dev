@@ -151,4 +151,31 @@ describe("migrateRouteMounts", () => {
     const mounted = await readFile(join(projectDir, "ui/src/routes/_authenticated.tsx"), "utf-8");
     expect(mounted).toContain('"/_authenticated"');
   });
+
+  it("rehomes routes whose createFileRoute call carries type arguments or a multiline path", async () => {
+    await writeNested(
+      "_layout/admin.tsx",
+      'import { createFileRoute } from "@tanstack/react-router";\nexport const Route = createFileRoute<{ a: 1 }>("/_layout/admin")({ component: () => null });\n',
+    );
+    await writeNested(
+      "_layout/about.tsx",
+      [
+        'import { createFileRoute } from "@tanstack/react-router";',
+        "export const Route = createFileRoute(",
+        '  "/_layout/about",',
+        ")({ component: () => null });",
+        "",
+      ].join("\n"),
+    );
+
+    const result = await run(false);
+    expect(result.writes).toContain("ui/src/routes/_public.tsx");
+
+    const admin = await readFile(join(projectDir, "ui/src/routes/_public/admin.tsx"), "utf-8");
+    expect(admin).toContain('createFileRoute<{ a: 1 }>("/_public/admin")');
+    const about = await readFile(join(projectDir, "ui/src/routes/_public/about.tsx"), "utf-8");
+    expect(about).toContain('"/_public/about",');
+    expect(result.notes.join("\n")).toContain("rehomed ui/src/routes/_layout/admin.tsx");
+    expect(result.notes.join("\n")).toContain("rehomed ui/src/routes/_layout/about.tsx");
+  });
 });

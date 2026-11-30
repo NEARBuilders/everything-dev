@@ -49,6 +49,8 @@ export const authClient = createAuthClient({
 
 Import directly in any component or route. Simple, correct for CSR.
 
+> Inside an everything-dev app, none of this is hand-rolled: `everything-dev/ui/auth` owns the client factory, mints it per plane through `authClientFromContext`, and components read `useAuthClient()` from `@/app`. The patterns below are for standalone TanStack Router apps.
+
 ### Pattern B: Router context singleton (SSR or CSR with runtime config)
 
 For TanStack Router apps with SSR, Module Federation, or runtime config (`window.__RUNTIME_CONFIG__`):

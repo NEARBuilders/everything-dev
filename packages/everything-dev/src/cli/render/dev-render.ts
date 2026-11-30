@@ -12,6 +12,7 @@ import {
 } from "../../services/dev/render";
 import { linkify } from "../../utils/linkify";
 import { colors, divider, frames, gradients, icons } from "../../utils/theme";
+import { formatTimingLines } from "./dev";
 
 export type {
   DevLogLine,
@@ -311,6 +312,9 @@ export function renderDevLines(state: DevSessionState): string[] {
   if (allReady) {
     lines.push("");
     lines.push(...renderReadyBlock(hostPort));
+    if (state.serviceTimings && state.serviceTimings.length > 0) {
+      lines.push(...formatTimingLines(state.serviceTimings, { total: false }));
+    }
   }
 
   if (state.proxyTarget) {
@@ -376,6 +380,7 @@ export function createDevRenderer(
     proxyTarget: env.API_PROXY,
     processes: initialProcesses.map((p) => ({ ...p })),
     logs: [],
+    serviceTimings: [],
   };
 
   let nextLogSeq = 0;
@@ -409,6 +414,10 @@ export function createDevRenderer(
         lastLogKey = nextKey;
         state.logs = [...state.logs, { source, line, isError, seq: nextLogSeq++ }];
         if (state.logs.length > 100) state.logs = state.logs.slice(-100);
+      }),
+    setServiceTimings: (timings) =>
+      setState(() => {
+        state.serviceTimings = timings;
       }),
     unmount: () => {
       stopListeners();
@@ -453,7 +462,11 @@ export function createDevRenderer(
       const ready = rows.length > 0 && rows.every((p) => p.status === "ready");
       if (ready && !readyPrinted) {
         readyPrinted = true;
-        output.write(`\n${renderReadyBlock(getHostPort(state.processes)).join("\n")}\n\n`);
+        const block = renderReadyBlock(getHostPort(state.processes));
+        if (state.serviceTimings && state.serviceTimings.length > 0) {
+          block.push(...formatTimingLines(state.serviceTimings, { total: false }));
+        }
+        output.write(`\n${block.join("\n")}\n\n`);
       }
       for (const log of state.logs) {
         if (log.seq <= printedLogSeq) continue;

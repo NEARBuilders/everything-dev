@@ -186,4 +186,117 @@ describe("retireZephyr", () => {
     expect(result.writes).toEqual([]);
     expect(result.notes.join("\n")).toMatch(/no Zephyr wiring found/);
   });
+
+  it("excises a deploy block with non-canonical formatting", async () => {
+    await write(
+      "ui/rsbuild.config.ts",
+      [
+        'import { withZephyr } from "zephyr-rsbuild-plugin";',
+        "",
+        'const shouldDeploy = process.env.DEPLOY === "true";',
+        "",
+        "export default { plugins: [] };",
+        "",
+        "if (",
+        "  shouldDeploy &&",
+        '  process.env.TARGET === "production"',
+        ") {",
+        "  // deploy hook — nested braces { a: { b: 1 } } in comments are fine",
+        "        plugins.push( withZephyr({ hooks: {} }) );",
+        "}",
+        "",
+      ].join("\n"),
+    );
+    const result = await run(false);
+    expect(result.writes).toContain("ui/rsbuild.config.ts");
+    const source = await read("ui/rsbuild.config.ts");
+    expect(source).not.toContain("withZephyr");
+    expect(source).not.toContain("shouldDeploy");
+    expect(source).toContain("export default { plugins: [] };");
+    expect(source).toContain("plugins: []");
+  });
+
+  it("leaves a zephyr conditional with live else-branch code untouched", async () => {
+    await write(
+      "ui/rsbuild.config.ts",
+      [
+        'import { withZephyr } from "zephyr-rsbuild-plugin";',
+        "",
+        'const shouldDeploy = process.env.DEPLOY === "true";',
+        "",
+        "export default { plugins: [] };",
+        "",
+        "if (!shouldDeploy) {",
+        '  console.log("skip deploy");',
+        "} else {",
+        "  plugins.push(withZephyr({ hooks: {} }));",
+        "}",
+        "",
+      ].join("\n"),
+    );
+    const result = await run(false);
+    expect(result.writes).toEqual([]);
+    const source = await read("ui/rsbuild.config.ts");
+    expect(source).toContain('console.log("skip deploy")');
+  });
+
+  it("leaves an if-statement whose condition never references shouldDeploy untouched", async () => {
+    await write(
+      "ui/rsbuild.config.ts",
+      [
+        'import { withZephyr } from "zephyr-rsbuild-plugin";',
+        "",
+        "export default { plugins: [] };",
+        "",
+        'if (process.env.WIRE_ZEPHYR === "yes") {',
+        "  plugins.push(withZephyr({ hooks: {} }));",
+        "}",
+        "",
+      ].join("\n"),
+    );
+    const result = await run(false);
+    expect(result.writes).toEqual([]);
+    const source = await read("ui/rsbuild.config.ts");
+    expect(source).toContain("withZephyr");
+  });
+
+  it("is idempotent — a second run writes nothing and leaves files byte-identical", async () => {
+    await write(
+      "ui/rsbuild.config.ts",
+      [
+        'import { withZephyr } from "zephyr-rsbuild-plugin";',
+        "",
+        'const shouldDeploy = process.env.DEPLOY === "true";',
+        "",
+        "export default { plugins: [] };",
+        "",
+        "if (shouldDeploy) {",
+        "  plugins.push(withZephyr({ hooks: {} }));",
+        "}",
+        "",
+      ].join("\n"),
+    );
+    await write(
+      "api/rspack.config.js",
+      [
+        'import { withZephyr } from "zephyr-rspack-plugin";',
+        'import { baseConfig } from "./base";',
+        "",
+        'const shouldDeploy = process.env.DEPLOY === "true";',
+        "",
+        "export default shouldDeploy ? withZephyr({ hooks: {} }) : baseConfig;",
+        "",
+      ].join("\n"),
+    );
+
+    await run(false);
+    const uiOnce = await read("ui/rsbuild.config.ts");
+    const apiOnce = await read("api/rspack.config.js");
+
+    const second = await run(false);
+    expect(second.writes).toEqual([]);
+    expect(await read("ui/rsbuild.config.ts")).toBe(uiOnce);
+    expect(await read("api/rspack.config.js")).toBe(apiOnce);
+    expect(second.notes.join("\n")).toMatch(/no Zephyr wiring found/);
+  });
 });

@@ -6,6 +6,7 @@ import { Effect } from "effect";
 import { generateUiManifest } from "every-plugin/ui/manifest-generator";
 import { planUpgradeInteraction } from "../cli/upgrade-plan";
 import { findConfigPath, MISSING_CONFIG_MESSAGE, readAuthoredConfigInput } from "../config";
+import type { UpgradeOptions, UpgradeResult } from "../contract";
 import { generateCodeArtifacts } from "../services/codegen/artifacts";
 import { checkFederationCompat, checkUiCompositionCompat } from "../services/federation/service";
 import { readInstalledFrameworkVersion } from "../services/framework-version";
@@ -16,7 +17,7 @@ import {
 } from "../services/platform/manifest";
 import { resolvePublishedConfig } from "../services/registry/published";
 import { openResolution } from "../services/resolution/session";
-import { upgradeTemplate } from "../services/scaffold/upgrade";
+import { upgradeTemplateEffect } from "../services/scaffold/upgrade";
 import {
   applyV1Tree,
   auditV1Tree,
@@ -25,6 +26,11 @@ import {
   maintainV1Tree,
   toPlainFinding,
 } from "../services/scaffold/upgrade-audit";
+import {
+  renderCause,
+  UpgradePrepareError,
+  UpgradeV1Error,
+} from "../services/scaffold/upgrade-phases";
 import { selectWorkspaceTargets } from "../services/workspace/build-train";
 import { readWorkspaceCatalog } from "../services/workspace/catalog";
 import { findWorkspaceRoot } from "../services/workspace/workspace";
@@ -39,105 +45,124 @@ const stageLog = (message: string): void => {
   console.log(message);
 };
 
+const toErrorResult = (message: string): UpgradeResult => ({
+  status: "error",
+  packages: [],
+  error: message,
+});
+const gateBlockResult = (gate: GateBlocked): UpgradeResult => ({
+  status: "gate-blocked",
+  packages: [],
+  blockers: gate.findings.map(toPlainFinding),
+});
+
+const v1Train = Effect.fn("upgrade.v1Train")(function* (
+  projectDir: string,
+  input: UpgradeOptions,
+): Effect.fn.Return<UpgradeResult, GateBlocked | UpgradeV1Error> {
+  const v1Leg = <A>(body: () => Promise<A>) =>
+    Effect.tryPromise({
+      try: body,
+      catch: (cause) =>
+        cause instanceof GateBlocked ? cause : new UpgradeV1Error({ phase: "v1", cause }),
+    });
+  if (input.maintain && input.maintain.length > 0) {
+    const migrated: string[] = [];
+    const notes: string[] = [];
+    for (const step of input.maintain) {
+      const result = yield* v1Leg(() => maintainV1Tree(projectDir, step, input.dryRun));
+      for (const path of result.writes) migrated.push(`${step}: wrote ${path}`);
+      for (const path of result.deletes) migrated.push(`${step}: deleted ${path}`);
+      for (const note of result.notes) notes.push(`${step}: ${note}`);
+    }
+    return {
+      status: input.dryRun ? "dry-run" : "upgraded",
+      packages: [],
+      migrated,
+      notes,
+    } satisfies UpgradeResult;
+  }
+  if (isV2Tree(projectDir)) {
+    return {
+      status: "already-upgraded",
+      packages: [],
+      notes: [
+        "bos.app.ts present — this tree is already on the v2 train; nothing to audit or apply",
+      ],
+    } satisfies UpgradeResult;
+  }
+  if (input.audit) {
+    const outcome = yield* v1Leg(() => auditV1Tree(projectDir));
+    const auditResult = {
+      tier: outcome.tier,
+      findings: outcome.findings,
+      manifest: outcome.manifest,
+    };
+    return outcome.gateBlocked
+      ? ({
+          status: "gate-blocked",
+          packages: [],
+          audit: auditResult,
+          blockers: outcome.findings.filter((f) => f.severity === "blocker"),
+        } satisfies UpgradeResult)
+      : ({ status: "audit", packages: [], audit: auditResult } satisfies UpgradeResult);
+  }
+  const outcome = yield* v1Leg(() => applyV1Tree(projectDir, input.dryRun));
+  if (!outcome.ok) {
+    return {
+      status: "gate-blocked",
+      packages: [],
+      blockers: outcome.blockers,
+    } satisfies UpgradeResult;
+  }
+  return {
+    status: input.dryRun ? "dry-run" : "upgraded",
+    packages: [],
+    migrated: outcome.outcome.migrated,
+    notes: outcome.outcome.notes,
+  } satisfies UpgradeResult;
+});
+
 export function registerUpgrade(builder: BosBuilder) {
   return {
     upgrade: builder.upgrade.effect(function* (_opts, input) {
-      return yield* Effect.tryPromise({
-        try: async () => {
-          const configPath = findConfigPath();
-          if (!configPath) {
-            return {
-              status: "error" as const,
-              packages: [],
-              error: `${MISSING_CONFIG_MESSAGE} in current directory`,
-            };
-          }
-
-          const projectDir = resolve(dirname(configPath));
-
-          if (input.from === "v1") {
-            if (input.maintain && input.maintain.length > 0) {
-              const migrated: string[] = [];
-              const notes: string[] = [];
-              for (const step of input.maintain) {
-                try {
-                  const result = await maintainV1Tree(projectDir, step, input.dryRun);
-                  for (const path of result.writes) migrated.push(`${step}: wrote ${path}`);
-                  for (const path of result.deletes) migrated.push(`${step}: deleted ${path}`);
-                  for (const note of result.notes) notes.push(`${step}: ${note}`);
-                } catch (error) {
-                  if (!(error instanceof GateBlocked)) throw error;
-                  return {
-                    status: "gate-blocked" as const,
-                    packages: [],
-                    blockers: error.findings.map(toPlainFinding),
-                  };
-                }
-              }
-              return {
-                status: input.dryRun ? ("dry-run" as const) : ("upgraded" as const),
-                packages: [],
-                migrated,
-                notes,
-              };
-            }
-            if (isV2Tree(projectDir)) {
-              return {
-                status: "already-upgraded" as const,
-                packages: [],
-                notes: [
-                  "bos.app.ts present — this tree is already on the v2 train; nothing to audit or apply",
-                ],
-              };
-            }
-            if (input.audit) {
-              const outcome = await auditV1Tree(projectDir);
-              const auditResult = {
-                tier: outcome.tier,
-                findings: outcome.findings,
-                manifest: outcome.manifest,
-              };
-              return outcome.gateBlocked
-                ? {
-                    status: "gate-blocked" as const,
-                    packages: [],
-                    audit: auditResult,
-                    blockers: outcome.findings.filter((f) => f.severity === "blocker"),
-                  }
-                : { status: "audit" as const, packages: [], audit: auditResult };
-            }
-            const outcome = await applyV1Tree(projectDir, input.dryRun);
-            if (!outcome.ok) {
-              return {
-                status: "gate-blocked" as const,
-                packages: [],
-                blockers: outcome.blockers,
-              };
-            }
-            return {
-              status: input.dryRun ? ("dry-run" as const) : ("upgraded" as const),
-              packages: [],
-              migrated: outcome.outcome.migrated,
-              notes: outcome.outcome.notes,
-            };
-          }
-
-          // The interactive plan (TTY only): show the version delta and the
-          // exact files, let the user toggle per file, offer the post-upgrade
-          // clean. `--force` and non-TTY runs keep the classic behavior.
-          // A declined plan reports cancelled — nothing was written.
-          const decision = await planUpgradeInteraction(projectDir, input);
-          if (decision === null) {
-            return { status: "cancelled" as const, packages: [] };
-          }
-          return await upgradeTemplate(projectDir, { ...input, ...decision });
-        },
-        catch: (error) => ({
-          status: "error" as const,
-          packages: [],
-          error: error instanceof Error ? error.message : "Unknown error",
-        }),
+      const configPath = yield* Effect.try({
+        try: () => findConfigPath(),
+        catch: (cause) => new UpgradePrepareError({ phase: "prepare", cause }),
       });
+      if (!configPath) {
+        return {
+          status: "error",
+          packages: [],
+          error: `${MISSING_CONFIG_MESSAGE} in current directory`,
+        } satisfies UpgradeResult;
+      }
+
+      const projectDir = resolve(dirname(configPath));
+
+      if (input.from === "v1") {
+        return yield* v1Train(projectDir, input).pipe(
+          Effect.catchTags({
+            GateBlocked: (gate) => Effect.succeed(gateBlockResult(gate)),
+            UpgradeV1Error: (error) => Effect.succeed(toErrorResult(error.message)),
+          }),
+        );
+      }
+
+      // The interactive plan (TTY only): show the version delta and the
+      // exact files, let the user toggle per file, offer the post-upgrade
+      // clean. `--force` and non-TTY runs keep the classic behavior.
+      // A declined plan reports cancelled — nothing was written.
+      const decision = yield* Effect.tryPromise({
+        try: () => planUpgradeInteraction(projectDir, input),
+        catch: (cause) => new UpgradePrepareError({ phase: "prepare", cause }),
+      });
+      if (decision === null) {
+        return { status: "cancelled", packages: [] } satisfies UpgradeResult;
+      }
+      return yield* upgradeTemplateEffect(projectDir, { ...input, ...decision }).pipe(
+        Effect.catch((error) => Effect.succeed(toErrorResult(renderCause(error)))),
+      );
     }),
 
     typecheck: builder.typecheck.effect(function* (_opts, input) {

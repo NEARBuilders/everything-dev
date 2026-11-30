@@ -104,7 +104,6 @@
     "@better-auth/api-key": "catalog:",
     "@better-auth/core": "catalog:",
     "@better-auth/passkey": "catalog:",
-    "@effect/oxc": "link:repos/effect/packages/tools/oxc",
     "@electric-sql/pglite": "catalog:",
     "@libsql/client": "catalog:",
     "@opentelemetry/api": "catalog:",
