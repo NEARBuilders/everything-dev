@@ -29,12 +29,10 @@ export function PublicShell({
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col" data-testid="public-shell">
-      <div className="sticky-offset-public flex min-h-0 flex-1 flex-col overflow-y-auto">
-        <PublicHeader focused={focused} showSignIn={showSignIn} />
-        <div className="flex flex-1 flex-col">{children}</div>
-        {footer && <footer className="shrink-0 border-t border-border">{footer}</footer>}
-      </div>
+    <div className="flex w-full flex-1 flex-col" data-testid="public-shell">
+      <PublicHeader focused={focused} showSignIn={showSignIn} />
+      <div className="flex flex-1 flex-col">{children}</div>
+      {footer && <footer className="shrink-0 border-t border-border">{footer}</footer>}
     </div>
   );
 }

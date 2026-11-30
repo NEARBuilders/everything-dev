@@ -26,7 +26,16 @@ Execute in this order unless a plan's dependencies say otherwise.
 |---|---|---|---|---|
 | [067](./067-init-starter-quality-and-scaffold-regression.md) | `bos init` starter quality — the born-healthy matrix driving the real init flow | P1 | 016 | IN PROGRESS (phases 3–5 open) |
 | [068](./068-spawn-app-loop.md) | The spawn loop — reusable `bos init` spawn skill + prompt, exercised by the ejlbraem.com portfolio consumer (067 Phase 5) | P2 | 067 (Phase 5) | IN PROGRESS (PR #1018; composition policy → ADR 0057/0058; tickets #1019–#1026) |
+<<<<<<< HEAD
+| [073](./073-host-surface-and-runtime-product-map.md) | HostSurface, federated capabilities, and runtime product map (design-first) | P1 | — | IN PROGRESS (ADR 0059 accepted via #1057; spike 071 verdict recorded; spike 072 pending) |
+| [069](./069-promote-adr-0059-host-surface-and-capabilities.md) | Promote ADR 0059 and publish the HostSurface/capability contracts | P1 | 073 | DONE (#1057) |
+| [070](./070-composed-route-hook-regression.md) | Regression-test composed route hooks and settle #684 | P1 | — | DONE (verdict [074](./074-composed-route-id-verdict.md); reproduced) |
+| [075](./075-align-composed-route-ids.md) | Align composed route IDs with authored file route IDs (#684) | P1 | 070 | DONE (#1072) |
+| [071](./071-host-surface-document-flow-runtime-control-spike.md) | HostSurface, normal document flow, and RuntimeControl spike | P1 | 069, 070, 075 | DONE — spike verdict [076](./076-host-surface-spike-verdict.md); production merge awaits local layouts + device checks |
 | [072](./072-root-capability-component-export-spike.md) | Root capability/component export and generated facade spike | P1 | 069 | DONE — spike verdict [077](./077-root-capability-component-spike-verdict.md); productize helper + payload change, discard preview route |
+=======
+| [072](./072-root-capability-component-export-spike.md) | Root capability/component export and generated facade spike | P1 | 069 | DONE — spike verdict [077](./077-root-capability-component-spike-verdict.md); productize helper + payload change, discard preview route |
+>>>>>>> origin/main
 | [boot-seam](./boot-seam.md) | The boot seam — stage 5, the remaining deletions | P1 | — | IN PROGRESS (ADR 0048 accepted; stages 1–4 landed) |
 | [004](./004-orpc-boundary-typing.md) | oRPC boundary typing — the `as any` chain at the contract edge | P1 | — | TODO |
 | [009](./009-error-taxonomy-unification.md) | Error taxonomy and `createRpcHandlerOptions` | P2 | 004 | TODO |
@@ -52,6 +61,10 @@ Dependency notes:
 - **004 before 009** — both reshape the same contract-edge code.
 - **032 needs a provisioner that does not exist** — its own prerequisite STOP fires
   (see the plan's re-base note).
+- **069/070/075 before 071/072** — the spikes implement ADR 0059's contract on top of
+  the accepted ADR and the aligned composed route IDs.
+- **071 and 072 may run in parallel** — they prove independent halves of ADR 0059;
+  neither lands implementation code without its recorded verdict.
 
 ## Direction
 

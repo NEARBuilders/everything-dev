@@ -9,11 +9,8 @@ test.describe("Error boundary", () => {
     pageErrors = collectErrors(page);
   });
 
-  test("UI survives an injected 500 API response without an uncaught error", async ({ page }) => {
+  test("UI survives injected 500 API responses without an uncaught error", async ({ page }) => {
     await injectCookies(page);
-    await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
-    await waitForApp(page);
-
     void page.route("**/api/rpc/**", (route) =>
       route.fulfill({
         status: 500,
@@ -21,8 +18,8 @@ test.describe("Error boundary", () => {
         body: JSON.stringify({ ok: false }),
       }),
     );
-
-    await page.getByTestId("sidebar-nav-things").click();
+    await page.goto("/things", { waitUntil: "domcontentloaded" });
+    await waitForApp(page);
     await page.waitForTimeout(2500);
 
     await expect(page.locator("#root")).toBeAttached({ timeout: 15000 });

@@ -59,6 +59,7 @@ export function createRouter<
     ...(cspNonce ? { ssr: { nonce: cspNonce } } : {}),
     defaultPreload: "intent",
     scrollRestoration: true,
+    ...(opts.scrollToTopSelectors ? { scrollToTopSelectors: opts.scrollToTopSelectors } : {}),
     defaultStructuralSharing: true,
     defaultPreloadStaleTime: 0,
     // Pending boundary at 333ms: brief navigations keep the previous page
