@@ -89,14 +89,12 @@ function useGeneration(base: string) {
     { name: "ui", entry, alias: "ui" },
   ]);
   loadedEntryByRemote.set("ui", entry);
-  (mf as unknown as { moduleCache?: Map<string, unknown> }).moduleCache?.delete("ui");
+  mf.moduleCache?.delete("ui");
 }
 
 const loadExpose = async <T>(expose: string, unwrapDefault: boolean): Promise<T> => {
   if (!mf) throw new Error("federation instance not initialized");
-  await (
-    mf as unknown as { initializeSharing?: (scope: string) => Promise<unknown> }
-  ).initializeSharing?.("default");
+  await mf.initializeSharing("default");
   const mod = await (
     mf as never as { loadRemote: (id: string, o: object) => Promise<unknown> }
   ).loadRemote(`ui/${expose.replace(/^\.\//, "")}`, { from: "build" });

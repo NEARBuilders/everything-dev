@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RuntimeConfig } from "../../src/services/config";
 
 const loadRemoteMock = vi.fn();
-const initializeSharingMock = vi.fn(async () => []);
+const initializeSharingMock = vi.fn(() => []);
 const registerRemotesMock = vi.fn();
 const createInstanceMock = vi.fn((options?: { name?: string; remotes?: unknown[] }) => ({
   loadRemote: loadRemoteMock,

@@ -40,7 +40,7 @@
     "host/src/services/config.ts": 7,
     "host/src/services/dev-plugin-adopt.ts": 41,
     "host/src/services/federation/containers.ts": 14,
-    "host/src/services/federation/instance.ts": 61,
+    "host/src/services/federation/instance.ts": 66,
     "host/src/services/federation/lifecycle.ts": 6,
     "host/src/services/federation/loader.ts": 49,
     "host/src/services/instance-replacement.ts": 12,
