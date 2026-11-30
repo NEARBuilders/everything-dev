@@ -222,7 +222,10 @@ describe("listTeamMembers", () => {
         input: { teamId: team.id },
         context: { reqHeaders: viewer.reqHeaders },
       });
-      expect(members.map((m: { userId: string }) => m.userId)).toEqual([member.userId]);
+      expect(members.map((m: { userId: string }) => m.userId)).toEqual([
+        owner.userId,
+        member.userId,
+      ]);
     }
   });
 

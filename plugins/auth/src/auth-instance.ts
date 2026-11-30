@@ -374,7 +374,7 @@ export function createAuthInstance(
         membershipLimit: Number.isFinite(membershipPolicy.limit)
           ? membershipPolicy.limit
           : Number.MAX_SAFE_INTEGER,
-        requireEmailVerificationOnInvitation: true,
+        requireEmailVerificationOnInvitation: config.requireEmailVerificationOnInvitation ?? true,
         teams: {
           enabled: true,
           defaultTeam: { enabled: false },

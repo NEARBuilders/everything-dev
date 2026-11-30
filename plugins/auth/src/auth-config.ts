@@ -87,6 +87,7 @@ export interface AuthConfig {
   baseUrl: string;
   network?: AuthNetwork;
   organizationMembershipLimit?: number | null | false;
+  requireEmailVerificationOnInvitation?: boolean;
   abuseControl?: { rateLimits?: RateRules };
   trustedOrigins?: string[];
   isProduction?: boolean;

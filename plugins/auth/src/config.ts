@@ -199,6 +199,7 @@ export function normalizeAuthConfig(
     baseUrl,
     network: resolveAuthNetwork(variables),
     organizationMembershipLimit: variables.organizationMembershipLimit,
+    requireEmailVerificationOnInvitation: variables.requireEmailVerificationOnInvitation,
     trustedOrigins,
     // Derived from the served origin, not NODE_ENV: the published bundle bakes
     // NODE_ENV at build time (#635), so localhost ran with production cookie
