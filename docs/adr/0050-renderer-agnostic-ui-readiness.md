@@ -43,6 +43,7 @@ Decision 2's clause "`better-near-auth` and `every-plugin` Zod surfaces stay unt
 upstream moves" is dissolved by [ADR 0060](./0060-standard-schema-contracts.md):
 upstream (`@orpc/contract` 2.0.0-beta.45) is Standard Schema native, so those Zod
 surfaces are ordinary consumers of an any-schema seam — an authoring choice, not a
-migration blocker. The per-plugin Zod → Effect Schema migration continues in the
-order above (`registry` piloted there; `proposals` piloted one route under 0060);
-Zod stays the recommended authoring format, and the error-map seam stays Zod.
+migration blocker. The per-plugin contract migration continues in the order above
+(`registry` piloted there; `proposals` piloted one route under 0060); per ADR 0060's
+maintainer decision, forward contracts author against Standard Schema v1 directly
+while existing Zod contracts stay unchanged, and the error-map seam stays Zod.

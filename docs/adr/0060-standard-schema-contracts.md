@@ -1,7 +1,7 @@
-# ADR 0060: Contract layer is Standard Schema native — any StandardSchemaV1, Zod stays the recommended authoring format
+# ADR 0060: Contract layer is Standard Schema native — forward contracts authored as Standard Schema, existing Zod untouched
 
 Date: 2026-11-30
-Status: Proposed
+Status: Accepted (maintainer decision, 2026-11-30)
 
 Depends on: ADR 0050 (renderer-agnostic readiness — the per-plugin contract migration and its pilot), ADR 0031 (package shape — contract → handlers → services).
 
@@ -21,7 +21,7 @@ The verified state of the seam (against `@orpc/contract` 2.0.0-beta.45, our pin)
 
 1. **Contract definitions accept any Standard Schema v1.** The contract layer's schema seams are typed `StandardSchemaV1` (from `@standard-schema/spec`), never Zod-specific. No framework helper may narrow a contract-layer schema parameter to Zod. Widened in this ticket: `createAuthMiddleware`'s `orgMetaSchema` (was `z.ZodType`, now `StandardSchemaV1` — inference is unchanged for Zod inputs, because Zod v4 implements the spec and carries typed `~standard.types`).
 
-2. **Zod remains the recommended authoring format.** The scaffold (`plugins/_template`), skills, and docs keep Zod as the default. Plugins migrate to Effect Schema per-plugin, in ADR 0050 §2's order (`registry` done; this ticket pilots one route in `plugins/proposals`; then `votes`, `ai`, and the `api` shell). A migration is expected to keep behavior parity — the registry pilot's parity-test pattern is the guard.
+2. **Forward contracts are authored against Standard Schema v1, in the simplest way possible; existing Zod contracts stay untouched.** Maintainer decision (2026-11-30), two clauses: (a) existing contracts keep working exactly as they are — Zod schemas pass directly with zero migration, because Zod v4 implements the spec; (b) contracts written from now on author against Standard Schema v1 directly — pass the schema bare when the implementation carries its own JSON Schema (`~standard.jsonSchema`, e.g. Zod v4, Valibot), and use the wrapped bridge of decision 3 only for Effect Schema. The per-plugin `orpcSchema(...)` copies (registry, this ticket's proposals pilot) must be promoted to one framework export before the next plugin migrates — copy-paste bridges are not the simplest way. Migration order (ADR 0050 §2) continues with behavior parity guarded by the registry pilot's parity-test pattern.
 
 3. **The JSON-Schema rule: author wrapped schemas.** Effect Schema contracts must be authored as `Schema.toStandardJSONSchemaV1(Schema.toStandardSchemaV1(...))` — one value with validate + jsonSchema — so the OpenAPI path needs no converter at all. ADR 0050 §2's expectation that "the OpenAPI/MCP generation path must gain an Effect → JSON-Schema converter during the pilot" is resolved this way: the pilot made converters unnecessary, and raw-Effect-schema authoring is handled by the rule below. Where a library without Standard JSON Schema support is used, a converter must be registered or the spec silently degrades to `{}`.
 

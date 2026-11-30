@@ -72,7 +72,7 @@ One row per record; the status column restates the record's own `Status` line.
 | [0057](./0057-plugin-composition-policy.md) | Plugin composition policy — placement-as-taxonomy: app-level auth flows, the declared plugins map never inherits, surgical `null` omission | Accepted |
 | [0058](./0058-capability-onboarding.md) | Capability onboarding — compose by command (`bos plugin add/remove`), capability recipes, agent ergonomics | Accepted |
 | [0059](./0059-host-surface-and-federated-capabilities.md) | A persistent HostSurface, root capability exports, and source-owned components | Accepted |
-| [0060](./0060-standard-schema-contracts.md) | Contract layer is Standard Schema native — any StandardSchemaV1, Zod stays the recommended authoring format | Proposed |
+| [0060](./0060-standard-schema-contracts.md) | Contract layer is Standard Schema native — forward contracts authored as Standard Schema, existing Zod untouched | Accepted |
 
 ## Gaps and renumberings
 
