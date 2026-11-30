@@ -64,8 +64,6 @@ export const SupervisorLive = (inputs: SupervisorInputs): Layer.Layer<Supervisor
                 generatedEnv: inputs.generatedEnv,
                 shellTier: inputs.shellTier,
                 runtimeConfigEnv,
-                nodeEnvDefault:
-                  inputs.runtimeConfig.env === "development" ? "development" : undefined,
               }).pipe(Effect.mapError((cause) => fail(unit, cause)));
             case "host-module":
               return Effect.gen(function* () {

@@ -48,8 +48,8 @@ const authTimeoutResponse = () =>
   });
 
 export function registerAuthHandler(app: Hono<HonoEnv>, plugins: PluginResult) {
-  const services = getAuthServices(plugins);
-  if (!services) {
+  const bootServices = getAuthServices(plugins);
+  if (!bootServices) {
     // Fail loud: an auth plugin that loaded but exposes no services silently
     // unmounts every /api/auth/* route — plain-text 404s that look like the
     // routes never existed. Name exactly which link is broken.
@@ -67,6 +67,8 @@ export function registerAuthHandler(app: Hono<HonoEnv>, plugins: PluginResult) {
   // does not serve must get better-auth's own 404 — not fall through to the
   // SSR fallback (which only matches GET and would swallow the request).
   app.all("/api/auth/*", (c) => {
+    // Per-request resolve (#1032); boot-frozen fallback mid-adopt.
+    const services = getAuthServices(plugins) ?? bootServices;
     const pending = services.handler(c.req.raw);
     // Keep the rejection handled (no unhandled-rejection crash) while surfacing
     // the cause — this fires when the underlying call fails, including after
@@ -87,8 +89,6 @@ export function registerAuthHandler(app: Hono<HonoEnv>, plugins: PluginResult) {
 }
 
 export function createSessionMiddleware(plugins: PluginResult) {
-  const authClientFactory = plugins.authClient;
-
   return async (c: Context<HonoEnv>, next: Next) => {
     if (c.req.path.startsWith("/api/auth/")) {
       return next();
@@ -107,6 +107,9 @@ export function createSessionMiddleware(plugins: PluginResult) {
       cachedRawBody = await rawClone.text();
       return cachedRawBody;
     });
+
+    // Per-request read (#1032) — resolution follows the serving generation.
+    const authClientFactory = plugins.authClient;
 
     if (!authClientFactory) {
       c.set("authContext", null);
