@@ -1,11 +1,35 @@
+import { Lang, parse } from "@ast-grep/napi";
 import { Effect } from "effect";
 import { KNOWN_MOUNTS, MOUNT_ALIASES } from "../domain";
 import { fileExists, listFiles, readText, removePath, writeText } from "../fs";
+import { applySpanEdits } from "../span-edit";
 import { UPSTREAM_REF } from "../upstream-ref";
 import type { StepResult } from "./author-config";
 
 const ROUTES_GLOB = "ui/src/routes/**/*.{ts,tsx}";
 const ROUTE_FILE_RE = /createFileRoute(?:<[^>]*>)?\(\s*["'`]([^"'`]+)["'`]/;
+
+const ROUTE_CALL_MATCHER = {
+  rule: { kind: "call_expression", has: { field: "function", regex: "^createFileRoute$" } },
+};
+
+const routePathSpanOf = (
+  source: string,
+  expected: string,
+): { start: number; end: number } | null => {
+  const calls = parse(Lang.Tsx, source)
+    .root()
+    .findAll(ROUTE_CALL_MATCHER)
+    .sort((a, b) => a.range().start.index - b.range().start.index);
+  const call = calls[0];
+  if (!call) return null;
+  const argument = call.field("arguments")?.namedChildren()[0];
+  if (!argument) return null;
+  const fragment = argument.children().find((child) => child.kind() === "string_fragment");
+  if (!fragment || fragment.text() !== expected) return null;
+  const range = fragment.range();
+  return { start: range.start.index, end: range.end.index };
+};
 
 /**
  * Unknown mount id → registered mount id. Child apps commonly root their UI
@@ -91,7 +115,9 @@ const rehomeRoute = (
     "/" +
     newPathSegments.join("/") +
     (oldPath.endsWith("/") && newPathSegments.length >= 1 ? "/" : "");
-  const next = source.replace(match[0], match[0].replace(oldPath, newPath));
+  const span = routePathSpanOf(source, oldPath);
+  if (!span) return null;
+  const next = applySpanEdits(source, [{ start: span.start, end: span.end, text: newPath }]);
 
   // New file location: drop the old mount directory. If the next directory is
   // already the right mount, keep it; otherwise insert the target mount dir.
