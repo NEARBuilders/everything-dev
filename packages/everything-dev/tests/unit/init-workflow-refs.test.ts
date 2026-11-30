@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -19,7 +19,7 @@ const WRAPPER = [
 ].join("\n");
 
 function scaffoldWrappers(files: Record<string, string>): string {
-  tmpRoot = join(tmpdir(), "init-workflow-refs-");
+  tmpRoot = mkdtempSync(join(tmpdir(), "init-workflow-refs-"));
   mkdirSync(join(tmpRoot, ".github", "workflows"), { recursive: true });
   for (const [name, content] of Object.entries(files)) {
     writeFileSync(join(tmpRoot, ".github", "workflows", name), `${content}\n`);

@@ -327,13 +327,16 @@ function toSourcePath(sourceDir: string, destPath: string): string | null {
  * content-build time so hashes and written bytes agree.
  */
 export function applyReleaseRefs(content: string, releaseTag: string): string {
-  return content.replace(
-    /(uses:\s*\S*everything-dev\/\.github\/workflows\/[^\s@]+@)main\b/g,
-    `$1${releaseTag}`,
-  );
+  return content.replace(new RegExp(WORKFLOW_MAIN_REF_SOURCE, "g"), `$1${releaseTag}`);
 }
 
-const UNPINNED_WORKFLOW_REF = /(uses:\s*\S*everything-dev\/\.github\/workflows\/[^\s@]+@)main\b/;
+// KEEP: single pattern source for both the rewriter and the still-unpinned
+// detector — hand-copied regexes drift silently (PR 1099 review). Fresh RegExp
+// per use: a g-flagged regex is stateful under .test().
+const WORKFLOW_MAIN_REF_SOURCE =
+  "(uses:\\s*\\S*everything-dev/\\.github/workflows/[^\\s@]+@)main\\b";
+
+const UNPINNED_WORKFLOW_REF = new RegExp(WORKFLOW_MAIN_REF_SOURCE);
 
 /** Init-side stamp (#1069): run sync's release-pin rewrite over the copied
  * wrappers before the init snapshot hashes them; returns files still @main. */
