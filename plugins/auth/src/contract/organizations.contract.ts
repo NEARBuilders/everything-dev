@@ -16,6 +16,26 @@ export const organizationRoutes = {
     .output(z.array(organizationInfoSchema.extend({ createdAt: z.date() })))
     .errors(Errors),
 
+  getPublicOrganization: oc
+    .route({ method: "GET", path: "/v1/auth/organizations/public" })
+    .input(
+      z.object({
+        organizationId: z.string().optional(),
+        organizationSlug: z.string().optional(),
+      }),
+    )
+    .output(
+      z
+        .object({
+          id: z.string(),
+          name: z.string(),
+          slug: z.string(),
+          logo: z.string().nullable(),
+        })
+        .nullable(),
+    )
+    .errors(Errors),
+
   getFullOrganization: oc
     .route({ method: "GET", path: "/v1/auth/organizations/get-full" })
     .input(

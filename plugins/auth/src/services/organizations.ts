@@ -23,6 +23,10 @@ export class OrganizationsService extends Context.Service<
     listOrganizations: (
       headers: Headers,
     ) => Effect.Effect<InferOutput<"listOrganizations">, AuthFailure>;
+    getPublicOrganization: (input: {
+      organizationId?: string;
+      organizationSlug?: string;
+    }) => Effect.Effect<InferOutput<"getPublicOrganization">, AuthFailure>;
     getFullOrganization: (
       caller: OrganizationCaller,
       input: {
@@ -124,6 +128,29 @@ export const buildOrganizationsService = ({ auth, db }: { auth: Auth; db: Db }) 
           })),
         ),
       ),
+
+    getPublicOrganization: (input: { organizationId?: string; organizationSlug?: string }) => {
+      if (!input.organizationId && !input.organizationSlug) {
+        return Effect.succeed<InferOutput<"getPublicOrganization">>(null);
+      }
+      return attemptDb(() =>
+        db.query.organization.findFirst({
+          where: input.organizationSlug
+            ? eq(schema.organization.slug, input.organizationSlug)
+            : eq(schema.organization.id, input.organizationId!),
+        }),
+      ).pipe(
+        Effect.map((organization) => {
+          if (!organization || organization.status !== "active") return null;
+          return {
+            id: organization.id,
+            name: organization.name,
+            slug: organization.slug,
+            logo: organization.logo ?? null,
+          };
+        }),
+      );
+    },
 
     getFullOrganization: (
       caller: OrganizationCaller,

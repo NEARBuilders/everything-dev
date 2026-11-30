@@ -24,6 +24,11 @@ export function createOrganizationHandlers(
       );
     }),
 
+    getPublicOrganization: builder.getPublicOrganization.effect(function* ({ input }) {
+      const organizations = yield* OrganizationsService;
+      return yield* mapDomainError(organizations.getPublicOrganization(input));
+    }),
+
     getFullOrganization: builder.getFullOrganization.use(requireAuth).effect(function* ({
       input,
       context,
