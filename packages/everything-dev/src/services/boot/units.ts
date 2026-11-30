@@ -19,7 +19,10 @@ export type UnitPayload =
 
 export interface UnitSpec {
   readonly name: string;
-  /** Boot group tag (host = 2); both groups spawn concurrently — metadata, not ordering. */
+  /** Phase 1 starts before phase 2; the host is always phase 2 — and the
+   * ordering is load-bearing: the dev:ssr boot compose depends on the
+   * siblings' in-memory dev builds having finished, which this barrier
+   * implicitly sequences. See the spawn-ordering ticket before changing. */
   readonly phase: 1 | 2;
   readonly payload: UnitPayload;
   /** HTTP readiness probe — the only readiness signal (stdout is

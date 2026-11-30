@@ -631,17 +631,8 @@ export const runDevSession = (
       });
 
     const startupPhase = Effect.gen(function* () {
-      // Host spawns concurrently with the non-host group (plan 059): it is
-      // the slowest boot and already tolerates cold remotes with its own
-      // per-plugin retry budget — gating on sibling readiness only added
-      // the slowest child's window to every boot.
-      yield* Effect.all(
-        [
-          startGroup(orderedPackages.filter((pkg) => pkg !== "host")),
-          startGroup(orderedPackages.filter((pkg) => pkg === "host")),
-        ],
-        { concurrency: "unbounded", discard: true },
-      );
+      yield* startGroup(orderedPackages.filter((pkg) => pkg !== "host"));
+      yield* startGroup(orderedPackages.filter((pkg) => pkg === "host"));
     });
 
     const startup = yield* Effect.raceFirst(
