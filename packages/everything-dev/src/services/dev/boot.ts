@@ -1,6 +1,8 @@
 import { randomBytes } from "node:crypto";
+import { resolve } from "node:path";
 import { Data, Effect } from "effect";
 import type { DevOptions, PhaseTiming } from "../../contract";
+import defaults from "../../db/defaults.json";
 import { getProcessEnv, operatorEnvRecord, setProcessEnv } from "../../env/process-env";
 import {
   captureShellEnv,
@@ -18,7 +20,7 @@ import {
   type StalenessReport,
 } from "../../infra/staleness";
 import type { InfraPlan } from "../../infra/types";
-import type { BosConfig, SourceMode } from "../../types";
+import type { BosConfig, RuntimeConfig, SourceMode } from "../../types";
 import { run } from "../../utils/run";
 import { mergeGeneratedOverFileEnv } from "../boot/process";
 import { generateCodeArtifacts } from "../codegen/artifacts";
@@ -85,6 +87,16 @@ export const loadEnvStep = (projectEnv: ProjectEnvService, configDir: string) =>
   projectEnv
     .load(configDir)
     .pipe(Effect.mapError((cause: EnvLoadError) => new DevStepError({ phase: "load env", cause })));
+
+/** KEEP: Zero-config auth seed (#1076) — absolute path: host and child have different cwds. */
+export const authPgliteSeedUrl = (
+  authSlot: RuntimeConfig["auth"],
+  ambient: { AUTH_DATABASE_URL?: string; AUTH_ALLOW_PGLITE_DEFAULT?: string },
+): string | null => {
+  if (authSlot?.source !== "local" || !authSlot.localPath) return null;
+  if (ambient.AUTH_DATABASE_URL || ambient.AUTH_ALLOW_PGLITE_DEFAULT) return null;
+  return `pglite:${resolve(authSlot.localPath, defaults.pgliteDefaultDir, "auth")}`;
+};
 
 export const devBootstrap = (deps: BootstrapDeps, input: DevOptions, timings: PhaseTiming[]) =>
   Effect.gen(function* () {
@@ -251,12 +263,25 @@ export const devBootstrap = (deps: BootstrapDeps, input: DevOptions, timings: Ph
 
     const needsEphemeralSecret =
       !("BETTER_AUTH_SECRET" in operatorEnv) || operatorEnv.BETTER_AUTH_SECRET === "";
+    const authSeedUrl = authPgliteSeedUrl(plan.runtimeConfig.auth, {
+      AUTH_DATABASE_URL: operatorEnv.AUTH_DATABASE_URL ?? shell.AUTH_DATABASE_URL,
+      AUTH_ALLOW_PGLITE_DEFAULT:
+        operatorEnv.AUTH_ALLOW_PGLITE_DEFAULT ?? shell.AUTH_ALLOW_PGLITE_DEFAULT,
+    });
+    if (authSeedUrl) {
+      plan.envGenerated.AUTH_DATABASE_URL = authSeedUrl;
+    }
     const mergedEnv = yield* Effect.sync(() => {
       if (needsEphemeralSecret) {
         plan.envGenerated.BETTER_AUTH_SECRET = randomBytes(32).toString("base64url");
       }
       return mergeGeneratedOverFileEnv(plan.envGenerated, operatorEnvRecord(), shell);
     });
+    if (authSeedUrl) {
+      yield* Effect.logInfo(
+        "[env] AUTH_DATABASE_URL seeded for zero-config auth — the in-process host load binds the auth workspace's own pglite dir (dev-only, not persisted)",
+      );
+    }
     if (needsEphemeralSecret) {
       yield* Effect.logInfo(
         "[env] BETTER_AUTH_SECRET generated per-run (dev-only, not persisted — create a .env to keep it stable)",
