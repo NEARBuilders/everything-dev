@@ -236,6 +236,7 @@ export async function startPluginDevServer(
       const { OpenAPIGenerator } = await import("@orpc/openapi");
       const { OpenAPIReferenceHandlerPlugin } = await import("@orpc/openapi/plugins");
       const { ZodToJsonSchemaConverter } = await import("@orpc/zod");
+      const { EffectSchemaToJsonSchemaConverter } = await import("@orpc/experimental-effect");
       const { onError } = await import("@orpc/server");
       const { formatORPCError } = await import("../errors");
 
@@ -290,7 +291,9 @@ export async function startPluginDevServer(
         ],
       });
 
-      const generator = new OpenAPIGenerator({ converters: [new ZodToJsonSchemaConverter()] });
+      const generator = new OpenAPIGenerator({
+        converters: [new ZodToJsonSchemaConverter(), new EffectSchemaToJsonSchemaConverter()],
+      });
 
       handlers.api = new OpenAPIHandler(loaded.router, {
         errorStatusMap: PLUGIN_ERROR_STATUS_MAP,

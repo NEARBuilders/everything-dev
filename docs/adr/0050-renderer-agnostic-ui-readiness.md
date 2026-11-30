@@ -1,7 +1,7 @@
 # ADR 0050: UI renderer-agnostic readiness — Standard Schema contracts, logic seams, no renderer abstraction
 
 Date: 2026-11-27
-Status: Accepted
+Status: Accepted (amended 2026-11-30 — the contract-layer "until upstream moves" clause dissolved by [ADR 0060](./0060-standard-schema-contracts.md))
 
 Depends on: ADR 0031 (package shape — contract → handlers → services), ADR 0037 (sonner shared singleton — the ui shared-deps list as the renderer coupling point), ADR 0023 (ui bootstrap stubs are generated), ADR 0008 (manifest composition — the host owns the route graph).
 
@@ -36,3 +36,13 @@ The conclusion: not now, but the direction is coherent enough to prepare for —
 - Two schema libraries coexist during the migration window. Each plugin's migration is small; the OpenAPI/MCP converter work is front-loaded into the pilot. Wire-compat matters: the pilot must demonstrate the migrated contract accepts and rejects the same inputs as the Zod one.
 - Items 3 and 4 are conventions, not lint rules, until the pattern is established (write-once) — `docs/agents/testing.md` and the AGENTS.md patterns section carry them.
 - ns-effect-ui stays on the watchlist, not the roadmap: it becomes relevant only if the platform ships native clients, and its Web/Native/Test platform-layer pattern (host-agnostic `Context.Service` definitions with per-host implementations) is borrowable today without the package.
+
+## Amendment (2026-11-30): the contract layer no longer waits on upstream
+
+Decision 2's clause "`better-near-auth` and `every-plugin` Zod surfaces stay until
+upstream moves" is dissolved by [ADR 0060](./0060-standard-schema-contracts.md):
+upstream (`@orpc/contract` 2.0.0-beta.45) is Standard Schema native, so those Zod
+surfaces are ordinary consumers of an any-schema seam — an authoring choice, not a
+migration blocker. The per-plugin Zod → Effect Schema migration continues in the
+order above (`registry` piloted there; `proposals` piloted one route under 0060);
+Zod stays the recommended authoring format, and the error-map seam stays Zod.

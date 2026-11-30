@@ -1,7 +1,11 @@
 import "@orpc/openapi/extensions/route";
 import { eventIterator, oc } from "@orpc/contract";
+import { Schema } from "effect";
 import { BAD_REQUEST, FORBIDDEN, NOT_FOUND, UNAUTHORIZED } from "every-plugin/errors";
 import { z } from "zod";
+
+const orpcSchema = <S extends Schema.ConstraintDecoder<unknown>>(schema: S) =>
+  Schema.toStandardJSONSchemaV1(Schema.toStandardSchemaV1(schema));
 
 const ReviewStatus = z.enum(["pending", "approved", "rejected", "removed"]);
 const ApplyStatus = z.enum(["not_started", "applying", "applied", "failed"]);
@@ -71,6 +75,13 @@ export const ProposalEventSchema = z.object({
   submissionCount: z.number().int().nonnegative(),
   timestamp: z.iso.datetime(),
 });
+
+export const getProposalCountInput = orpcSchema(
+  Schema.Struct({
+    pluginId: Schema.String,
+    entityId: Schema.String,
+  }),
+);
 
 export const contract = oc.router({
   propose: oc
@@ -196,7 +207,7 @@ export const contract = oc.router({
 
   getProposalCount: oc
     .route({ method: "GET", path: "/v1/proposals/{pluginId}/{entityId}/count" })
-    .input(z.object({ pluginId: z.string(), entityId: z.string() }))
+    .input(getProposalCountInput)
     .output(
       z.object({
         pluginId: z.string(),
