@@ -235,6 +235,19 @@ export function buildServiceDescriptors(
   resolvedPorts: ResolvedPorts,
 ): ServiceDescriptorPlan[] {
   const descriptors: ServiceDescriptorPlan[] = [];
+  // Assigned urls already carry host paths when gated (see the planInfra
+  // rewrite); this local gate keeps the derivation consistent standalone.
+  const hostPaths = runtimeConfig.env === "development" && process.env.BOS_DEV_HOST_PATHS === "1";
+  const slotUrl = (
+    key: string,
+    isLocal: boolean,
+    port: number | undefined,
+    remoteUrl: string,
+  ): string => {
+    if (!isLocal) return remoteUrl;
+    if (hostPaths) return `http://localhost:${resolvedPorts.host}/__dev/slots/${key}`;
+    return `http://localhost:${port}`;
+  };
 
   if (runtimeConfig.host) {
     const isLocal = runtimeConfig.host.source === "local";
@@ -252,7 +265,7 @@ export function buildServiceDescriptors(
     descriptors.push({
       key: "api",
       source: runtimeConfig.api.source,
-      url: isLocal ? `http://localhost:${resolvedPorts.api}` : runtimeConfig.api.url,
+      url: slotUrl("api", isLocal, resolvedPorts.api, runtimeConfig.api.url),
       port: isLocal ? resolvedPorts.api : undefined,
       localPath: isLocal ? runtimeConfig.api.localPath : undefined,
     });
@@ -263,7 +276,7 @@ export function buildServiceDescriptors(
     descriptors.push({
       key: "auth",
       source: runtimeConfig.auth.source,
-      url: isLocal ? `http://localhost:${resolvedPorts.auth}` : runtimeConfig.auth.url,
+      url: slotUrl("auth", isLocal, resolvedPorts.auth, runtimeConfig.auth.url),
       port: isLocal ? resolvedPorts.auth : undefined,
       localPath: isLocal ? runtimeConfig.auth.localPath : undefined,
     });
@@ -289,7 +302,7 @@ export function buildServiceDescriptors(
         descriptors.push({
           key: `plugin:${pluginId}`,
           source: "local",
-          url: `http://localhost:${p.api}`,
+          url: slotUrl(`plugin:${pluginId}`, true, p.api, ""),
           port: p.api,
           localPath: pluginCfg.localPath,
         });
@@ -404,6 +417,13 @@ export function planInfra(input: InfraInput): Effect.Effect<InfraPlan, InfraErro
     const apiIsLocal = input.bosConfig.api?.source === "local";
     const uiIsLocal = input.bosConfig.ui?.source === "local";
     const authIsLocal = input.bosConfig.auth?.source === "local";
+    // Host-paths mode (plan 069 phase 2, dev only): local backend slots keep
+    // their allocated port (the block contract is untouched) but nothing binds
+    // it — the dist is served by the host at /__dev/slots/{key} and the slot
+    // becomes a supervised builder unit. ui/plugin-ui slots keep their ports
+    // (the browser + HMR load them directly).
+    const hostPaths =
+      input.bosConfig.env === "development" && process.env.BOS_DEV_HOST_PATHS === "1";
     const assignedRuntimeConfig: RuntimeConfig = {
       ...input.bosConfig,
       host: resolvedPorts.host
@@ -421,7 +441,9 @@ export function planInfra(input: InfraInput): Effect.Effect<InfraPlan, InfraErro
           ? {
               ...input.bosConfig.api,
               port: resolvedPorts.api,
-              url: `http://localhost:${resolvedPorts.api}`,
+              url: hostPaths
+                ? `http://localhost:${resolvedPorts.host}/__dev/slots/api`
+                : `http://localhost:${resolvedPorts.api}`,
             }
           : input.bosConfig.api,
       ui:
@@ -438,7 +460,9 @@ export function planInfra(input: InfraInput): Effect.Effect<InfraPlan, InfraErro
           ? {
               ...input.bosConfig.auth,
               port: resolvedPorts.auth,
-              url: `http://localhost:${resolvedPorts.auth}`,
+              url: hostPaths
+                ? `http://localhost:${resolvedPorts.host}/__dev/slots/auth`
+                : `http://localhost:${resolvedPorts.auth}`,
             }
           : input.bosConfig.auth,
       plugins: input.bosConfig.plugins
@@ -464,7 +488,9 @@ export function planInfra(input: InfraInput): Effect.Effect<InfraPlan, InfraErro
                   {
                     ...p,
                     port: pluginPort.api,
-                    url: `http://localhost:${pluginPort.api}`,
+                    url: hostPaths
+                      ? `http://localhost:${resolvedPorts.host}/__dev/slots/${id}`
+                      : `http://localhost:${pluginPort.api}`,
                     ui: patchedUi,
                   },
                 ];
