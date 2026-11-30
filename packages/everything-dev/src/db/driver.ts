@@ -329,10 +329,7 @@ export async function createDatabaseDriver<TSchema extends Record<string, unknow
       throw error;
     }
 
-    const db = drizzle(pglite, { schema: schema as never }) as unknown as PgDatabase<
-      PgQueryResultHKT,
-      TSchema
-    >;
+    const db = drizzle(pglite, { schema: schema as never });
     return {
       db,
       close: async () => {
@@ -344,7 +341,7 @@ export async function createDatabaseDriver<TSchema extends Record<string, unknow
 
   const { Pool } = await import("pg");
   const { drizzle } = await import("drizzle-orm/node-postgres");
-  const pool = new Pool(buildPoolConfig(url, namespace) as never) as unknown as PoolLike;
+  const pool = new Pool(buildPoolConfig(url, namespace) as never);
   pool.on("error", (err: Error) => {
     console.error("[Database] Unexpected pool error:", err.message);
   });
@@ -353,10 +350,7 @@ export async function createDatabaseDriver<TSchema extends Record<string, unknow
     await ensureNamespaceExists(pool, namespace, journalLockKey ?? "drizzle.__drizzle_migrations");
   }
 
-  const db = drizzle(pool as never, { schema: schema as never }) as unknown as PgDatabase<
-    PgQueryResultHKT,
-    TSchema
-  >;
+  const db = drizzle(pool as never, { schema: schema as never });
 
   return {
     db,

@@ -17,6 +17,9 @@ export interface CompositionSession {
  * runtime's remote handler. `registerRemotes` replaces the entry even when
  * removal fails; the worst case is a shallow pin in the runtime's global
  * instance list, which is append-only inside @module-federation.
+ *
+ * KEEP: removeRemote is still private upstream (mf#4180/#4379/#4824 closed
+ * unmerged; mf#5029 reworks it) — re-verify this delegation when it merges.
  */
 function removeInstanceRemotes(instance: ModuleFederationInstance, remoteName?: string): void {
   try {
@@ -38,12 +41,12 @@ function removeInstanceRemotes(instance: ModuleFederationInstance, remoteName?: 
 
 /**
  * Drop the runtime's cached container module for one remote — the dev
- * hot-reload / integrity-bump bypass. Best effort: keyed by remote name on
- * private MF internals; a failure only leaves a stale module reused in dev.
+ * hot-reload / integrity-bump bypass. Best effort on the runtime's public
+ * module cache; a failure only leaves a stale module reused in dev.
  */
 function bypassInstanceModuleCache(mf: ModuleFederationInstance, remoteName: string): void {
   try {
-    (mf as unknown as { moduleCache?: Map<string, unknown> }).moduleCache?.delete(remoteName);
+    mf.moduleCache?.delete(remoteName);
   } catch {
     /* noop */
   }
@@ -169,16 +172,9 @@ export class CompositionRuntime extends Context.Service<
       ): Effect.Effect<void, FederationError> =>
         shareScopePermits.withPermits(1)(
           Effect.tryPromise(() => {
-            const sharing = (
-              mf as unknown as { initializeSharing?: (scope: string) => unknown }
-            ).initializeSharing?.("default");
-            if (sharing instanceof Promise) {
-              return sharing.then(() => undefined);
-            }
-            if (Array.isArray(sharing)) {
-              return Promise.all(sharing).then(() => undefined);
-            }
-            return Promise.resolve();
+            // Public + typed (Array<Promise<void>>) since runtime-core 2.9.2,
+            // but undocumented as concurrency-safe — the permit stays.
+            return Promise.all(mf.initializeSharing("default")).then(() => undefined);
           }).pipe(
             Effect.mapError((cause) => new FederationError({ remoteName: "share scope", cause })),
           ),
