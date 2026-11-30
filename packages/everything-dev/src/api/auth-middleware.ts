@@ -124,11 +124,12 @@ export function createAuthMiddleware<
           data: { authType: "session", hint: "Sign in to continue" },
         });
       }
+      const keyAdminGrant = context.apiKey?.permissions?.platform?.includes("admin") ?? false;
       const currentRole = context.user.role;
-      if (!currentRole || !roles.includes(currentRole)) {
+      if (!keyAdminGrant && (!currentRole || !roles.includes(currentRole))) {
         throw new ORPCError("FORBIDDEN", {
           message: `Requires role: ${roles.join(" or ")}`,
-          data: { requiredRoles: roles, currentRole },
+          data: { requiredRoles: roles, currentRole, keyAdminGrant },
         });
       }
       return next({ context: { userId: context.userId, user: context.user } });

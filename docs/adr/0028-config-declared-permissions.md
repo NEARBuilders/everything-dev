@@ -113,3 +113,14 @@ Session-equivalence is deliberately *not* kept anywhere: no surface intentionall
 inherits the owner's role through a key. If a future surface needs admin power
 over an API key, that must be a declared permission grant on the key's map, not
 role inheritance.
+
+**Corollary (2026-11-30): role gates admit a declared platform-admin grant.**
+`requireRole`/`requireAdmin` admit an API-key principal whose own permission map
+declares `{ platform: ["admin"] }` — the declared-grant path this amendment
+prescribes, consumed by the dev/test bootstrap seam
+(`AUTH_BOOTSTRAP_ADMIN_API_KEY`), whose key needs `adminSetRole` to seed
+regression fixtures. The grant cannot be self-issued: user-facing key creation
+and update refuse client-supplied `permissions` (`SERVER_ONLY_PROPERTY`); only
+server-side key creation (the bootstrap seam's direct row insert) writes it. The
+`hasOrgPermission` admin bypass stays session-only — the grant powers platform
+role gates, not org-permission shortcuts.

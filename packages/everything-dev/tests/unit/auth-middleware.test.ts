@@ -47,6 +47,52 @@ describe("organization middleware", () => {
   });
 });
 
+describe("requireRole", () => {
+  const builder = os.$context<AuthContextShape>();
+  const { requireAdmin } = createAuthMiddleware(builder);
+
+  const adminRoute = builder.use(requireAdmin).handler(({ context }) => context.user?.role);
+
+  const keyPrincipal = {
+    userId: "key-owner",
+    user: { role: null },
+    apiKey: { permissions: { platform: ["admin"] } },
+  };
+
+  it("admits a session user holding the role", async () => {
+    await expect(
+      call(adminRoute, undefined, { context: { userId: "u1", user: { role: "admin" } } }),
+    ).resolves.toBe("admin");
+  });
+
+  it("admits an API-key principal that declares the platform-admin grant (ADR 0028 amendment)", async () => {
+    await expect(call(adminRoute, undefined, { context: keyPrincipal })).resolves.toBeNull();
+  });
+
+  it("denies an API-key principal without the declared grant", async () => {
+    for (const permissions of [null, {}, { platform: ["user"] }, { other: ["admin"] }]) {
+      await expect(
+        call(adminRoute, undefined, { context: { ...keyPrincipal, apiKey: { permissions } } }),
+      ).rejects.toMatchObject({ code: "FORBIDDEN", data: { keyAdminGrant: false } });
+    }
+  });
+
+  it("denies a session user without the role", async () => {
+    await expect(
+      call(adminRoute, undefined, { context: { userId: "u1", user: { role: "member" } } }),
+    ).rejects.toMatchObject({
+      code: "FORBIDDEN",
+      data: { requiredRoles: ["admin"], currentRole: "member" },
+    });
+  });
+
+  it("requires an authenticated principal", async () => {
+    await expect(call(adminRoute, undefined, { context: {} })).rejects.toMatchObject({
+      code: "UNAUTHORIZED",
+    });
+  });
+});
+
 describe("requirePermission", () => {
   const builder = os.$context<AuthContextShape>();
   const { requirePermission } = createAuthMiddleware(builder);
