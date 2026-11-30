@@ -273,7 +273,7 @@
     "packages/everything-dev/src/services/deploy/verify.ts": 13,
     "packages/everything-dev/src/services/deploy/version-manifest.ts": 70,
     "packages/everything-dev/src/services/dev/adopt.ts": 58,
-    "packages/everything-dev/src/services/dev/boot.ts": 11,
+    "packages/everything-dev/src/services/dev/boot.ts": 12,
     "packages/everything-dev/src/services/dev/logs.ts": 17,
     "packages/everything-dev/src/services/dev/render.ts": 7,
     "packages/everything-dev/src/services/dev/service-descriptor.ts": 35,
