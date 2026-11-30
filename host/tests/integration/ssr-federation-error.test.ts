@@ -5,6 +5,7 @@ import type { RuntimeConfig } from "../../src/services/config";
 const loadRemoteMock = vi.fn();
 const createInstanceMock = vi.fn(() => ({
   loadRemote: loadRemoteMock,
+  initializeSharing: vi.fn(() => []),
 }));
 const verifySriForUrlMock = vi.fn();
 
