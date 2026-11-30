@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   type AuthClient,
   authClient,
@@ -85,5 +85,29 @@ describe("authClient", () => {
   it("refuses the browser-only singleton on the server with the context pointer", () => {
     expect(() => authClient()).toThrow("authClient() is browser-only");
     expect(() => authClient()).toThrow("router context");
+  });
+});
+
+describe("client error surface", () => {
+  it("carries the server error code and status for machine-readable branching", async () => {
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            message: "You cannot perform this action",
+            code: "EMAIL_VERIFICATION_REQUIRED_BEFORE_ACCEPTING_OR_REJECTING_INVITATION",
+          }),
+          { status: 403, headers: { "content-type": "application/json" } },
+        ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const client = createAuthClient({ runtimeConfig });
+    const { error } = await client.organization.acceptInvitation({ invitationId: "inv-1" });
+
+    expect(error?.code).toBe(
+      "EMAIL_VERIFICATION_REQUIRED_BEFORE_ACCEPTING_OR_REJECTING_INVITATION",
+    );
+    expect(error?.status).toBe(403);
   });
 });

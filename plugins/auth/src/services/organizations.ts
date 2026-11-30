@@ -22,6 +22,7 @@ export class OrganizationsService extends Context.Service<
   {
     listOrganizations: (
       headers: Headers,
+      callerUserId: string,
     ) => Effect.Effect<InferOutput<"listOrganizations">, AuthFailure>;
     getPublicOrganization: (input: {
       organizationId?: string;
@@ -119,15 +120,25 @@ export const buildOrganizationsService = ({ auth, db }: { auth: Auth; db: Db }) 
     );
 
   return {
-    listOrganizations: (headers: Headers) =>
-      attemptAuth(() => auth.api.listOrganizations({ headers })).pipe(
-        Effect.map((result: any) =>
-          result.map((org: any) => ({
-            ...toOrganizationInfo(org),
-            createdAt: toDate(org.createdAt),
-          })),
-        ),
-      ),
+    listOrganizations: Effect.fn("OrganizationsService.listOrganizations")(function* (
+      headers: Headers,
+      callerUserId: string,
+    ) {
+      const result = yield* attemptAuth(() => auth.api.listOrganizations({ headers }));
+      const memberships = yield* attemptDb(() =>
+        db.query.member.findMany({ where: eq(schema.member.userId, callerUserId) }),
+      );
+      const membershipByOrgId = new Map(memberships.map((m) => [m.organizationId, m]));
+      return (result ?? []).map((org: any) => {
+        const membership = membershipByOrgId.get(org.id);
+        return {
+          ...toOrganizationInfo(org),
+          createdAt: toDate(org.createdAt),
+          role: membership?.role ?? null,
+          memberId: membership?.id ?? null,
+        };
+      });
+    }),
 
     getPublicOrganization: (input: { organizationId?: string; organizationSlug?: string }) => {
       if (!input.organizationId && !input.organizationSlug) {

@@ -20,7 +20,7 @@ export function createOrganizationHandlers(
     listOrganizations: builder.listOrganizations.use(requireAuth).effect(function* ({ context }) {
       const organizations = yield* OrganizationsService;
       return yield* mapDomainError(
-        organizations.listOrganizations(createHeaders(context.reqHeaders)),
+        organizations.listOrganizations(createHeaders(context.reqHeaders), context.userId),
       );
     }),
 

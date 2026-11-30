@@ -34,6 +34,29 @@ describe("organization handlers", () => {
       expect(orgIds).toContain(user.personalOrgId);
       expect(orgIds).toContain(org.id);
     });
+
+    it("includes the caller's role and memberId per organization", async () => {
+      const user = await createTestUser(services.services);
+      await createTestOrg(services.services, user.userId, { name: "Role Org" });
+
+      const handlers = createTestHandlers(services.services);
+      const result = (await handlers.organizations.listOrganizations({
+        context: { reqHeaders: user.reqHeaders },
+      })) as Array<{
+        id: string;
+        name: string;
+        role: string | null;
+        memberId: string | null;
+      }>;
+
+      const personalOrg = result.find((o) => o.id === user.personalOrgId);
+      expect(personalOrg?.role).toBe("owner");
+      expect(personalOrg?.memberId).toBe(user.personalMemberId);
+
+      const created = result.find((o) => o.name === "Role Org");
+      expect(created?.role).toBe("owner");
+      expect(created?.memberId).toBeTruthy();
+    });
   });
 
   describe("getPublicOrganization", () => {

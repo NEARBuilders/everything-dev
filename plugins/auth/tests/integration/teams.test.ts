@@ -35,6 +35,31 @@ describe("team handlers", () => {
       expect(result.name).toBe("Engineering");
       expect(result.organizationId).toBe(org.id);
     });
+
+    it("adds the creator as a team member so their team list sees the team", async () => {
+      const user = await createTestUser(services.services);
+      const org = await createTestOrg(services.services, user.userId);
+      const handlers = createTestHandlers(services.services);
+
+      const result = await handlers.teams.createTeam({
+        input: { name: "Solo", organizationId: org.id },
+        context: { reqHeaders: user.reqHeaders },
+      });
+
+      const teams = (await handlers.teams.listUserTeams({
+        input: { organizationId: org.id },
+        context: { reqHeaders: user.reqHeaders },
+      })) as Array<{ id: string }>;
+      expect(teams.map((t) => t.id)).toContain(result.id);
+
+      const member = await services.services.db.query.teamMember.findFirst({
+        where: and(
+          eq(schema.teamMember.teamId, result.id),
+          eq(schema.teamMember.userId, user.userId),
+        ),
+      });
+      expect(member?.userId).toBe(user.userId);
+    });
   });
 
   describe("listTeams", () => {
@@ -191,8 +216,10 @@ describe("team handlers", () => {
         context: { reqHeaders: member.reqHeaders },
       });
 
-      expect(result).toHaveLength(1);
-      expect(result[0]!.userId).toBe(member.userId);
+      expect(result).toHaveLength(2);
+      const userIds = result.map((m) => m.userId);
+      expect(userIds).toContain(member.userId);
+      expect(userIds).toContain(owner.userId);
     });
   });
 

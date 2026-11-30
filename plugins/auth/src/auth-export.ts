@@ -13,6 +13,7 @@ export interface AuthConfig {
   secret: string;
   baseUrl: string;
   organizationMembershipLimit?: number | null | false;
+  requireEmailVerificationOnInvitation?: boolean;
   trustedOrigins?: string[];
   isProduction?: boolean;
   socialProviders?: {
