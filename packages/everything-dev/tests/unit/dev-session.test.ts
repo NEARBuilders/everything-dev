@@ -218,8 +218,7 @@ describe("runDevSession quit correctness", () => {
     const exit = await exitPromise;
     expect(Exit.isSuccess(exit)).toBe(true);
     expect(mocks.kills).toContain("api");
-    // The host is phase 2: it has not spawned when the shutdown lands mid-api
-    // startup, so nothing to kill there.
+    // The host is phase 2 — not yet spawned mid-api startup, so nothing to kill.
     expect(mocks.kills).not.toContain("host");
     expect(mocks.view.unmount).toHaveBeenCalled();
   });
