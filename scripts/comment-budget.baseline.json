@@ -649,6 +649,8 @@
     "ui/src/router.tsx": 21,
     "ui/src/routes/__root.tsx": 4,
     "ui/vitest.global-setup.ts": 7,
-    "tests/regression/browser/specs/org-switcher.spec.ts": 3
+    "packages/everything-dev/src/ui/remote.ts": 5,
+    "tests/regression/browser/specs/org-switcher.spec.ts": 3,
+    "ui/src/components/chrome.ts": 5
   }
 }

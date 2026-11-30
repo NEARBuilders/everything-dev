@@ -1,3 +1,4 @@
+@layer properties, theme, base, components, plugins, utilities;
 @import "tailwindcss";
 @source "../../plugins/auth/ui/src";
 @import "tw-animate-css";

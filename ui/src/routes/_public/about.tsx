@@ -9,7 +9,8 @@ import {
 import { createFileRoute, Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { getAccount, getActiveRuntime, getAppName, getRepository } from "@/app";
-import { Button, EmptyState, PageContainer, PageHeader } from "@/components";
+import { Button, EmptyState } from "@/components";
+import { PageContainer, PageHeader } from "@/components/chrome";
 import { Markdown } from "@/components/markdown";
 import { pageTitle } from "@/lib/page-title";
 

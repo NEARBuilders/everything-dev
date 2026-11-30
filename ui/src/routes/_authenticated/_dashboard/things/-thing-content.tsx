@@ -1,7 +1,8 @@
 import { TrashIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import type { useApiClient } from "@/app";
-import { Button, ConfirmDialog, InfoRow, LocalDate, SectionHeader } from "@/components";
+import { Button, ConfirmDialog, InfoRow, LocalDate } from "@/components";
+import { SectionHeader } from "@/components/chrome";
 
 type ApiClient = ReturnType<typeof useApiClient>;
 type Thing = NonNullable<Awaited<ReturnType<ApiClient["template"]["getThing"]>>>;
