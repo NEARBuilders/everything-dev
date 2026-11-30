@@ -59,38 +59,63 @@ named replacement.
 
 ## The decision
 
-**Target: thin static+health shells.** Each local plugin/app slot becomes
-one small generated server process per port — dist static serving plus a
-health endpoint, no plugin runtime, no DB, no initialize — spawned directly
-by the supervisor (no `pnpm`/bin/`tsx` chain). The watch builders
-(`rspack build --watch`, `rsbuild dev`) keep running per workspace,
-re-parented onto the supervisor.
+**Target: thin static+health shells** — with host-serving examined as a
+first-class alternative (below) and a staged path that can end there.
+
+Each local plugin/app slot becomes one small generated server process per
+port — dist static serving plus a health endpoint, no plugin runtime, no
+DB, no initialize — spawned directly by the supervisor (no `pnpm`/bin/`tsx`
+chain). The watch builders (`rspack build --watch`, `rsbuild dev`) keep
+running per workspace, re-parented onto the supervisor.
 
 Tradeoffs, stated:
 
-- **Shells (chosen)** preserve the ADR 0012 port contract unchanged (same
-  ports, same pinning), keep MF's HTTP remote loading, and shrink each
-  slot's process chain from ~4 to ~2. The shell is one reusable
-  implementation (~a static server + `/health`), not per-plugin code.
-- **Host-serving (rejected for now)** — the host serves all dists itself and
-  the ports disappear: fewer processes still, but it breaks the ADR 0012
-  contract, needs MF to load remotes from non-HTTP sources, and couples
-  dist delivery to the host lifecycle. Revisit only if the shell fleet is
-  still painful after this lands.
+- **Shells (recommended first step)** preserve the ADR 0012 port contract
+  unchanged (same ports, same pinning), keep MF's HTTP remote loading and
+  every URL shape downstream (slot resolution, UI compose wiring, SSR
+  loopback), and shrink each slot's process chain from ~4 to ~2. The shell
+  is one reusable implementation (~a static server + `/health`), not
+  per-plugin code. Ships behind a descriptor flag with a per-slot flip.
+- **Host-serving (the deeper cut — examined, staged as a possible step 2)**
+  — the host serves backend dists itself at host paths and the backend
+  slots' processes disappear entirely. The precedent is proven: the SSR
+  loopback containers already serve plugin SSR dists through host-owned
+  URLs (`containers.ts`), so a client-plane equivalent is symmetric
+  infrastructure, not a new invention. It removes ~9 more processes
+  (36 → ~16), deletes the backend half of the ADR 0012 port machinery in
+  dev, and — the strategic prize — **makes dev topology equal production
+  topology** (one host + builders), which is the end state #349 wanted and
+  what retires #351 (a lease broker for serve processes that would no
+  longer exist). What it costs: the backend slot URLs change shape (slot
+  resolution, UI-compose wiring, the config port semantics for backend
+  slots), the direct-to-plugin curl surface moves to the host, and the
+  cutover is flag-sized rather than slot-sized. The UI rsbuild dev servers
+  stay browser-reachable either way (HMR is the product).
+
+The staged reading: **step 1 ships shells** (safe, per-slot flippable, no
+URL churn); **step 2 replaces the shell's delivery with host paths** once
+the URL plumbing is reworked — the shell abstraction (dist-at-a-URL +
+health) makes step 2 a plumbing change, not an architecture change. If the
+operator prefers to go straight to host-serving, the successor plan
+re-orders: the URL plumbing becomes phase 1 and the shell is skipped
+entirely.
 
 ## Process budget after
 
-| | Today | After |
-|---|---|---|
-| CLI + host | 2 | 2 |
-| Slot chains (10 slots × ~2.4 procs: wrapper + bin + serve) | ~24 | 10 shells (1 proc each) |
-| Watchers (9) | 9 | 9 |
-| rsbuild devs (4) | 4 | 4 |
-| pnpm wrappers | ~11 | 0 (direct spawn) |
-| **Total** | **36** | **~25** |
+| | Today | After — shells (step 1) | After — host-serving (step 2) |
+|---|---|---|---|
+| CLI + host | 2 | 2 | 2 |
+| Slot chains (10 slots × ~2.4 procs: wrapper + bin + serve) | ~24 | 10 shells (1 proc each) | 0 (host paths) |
+| Watchers (9) | 9 | 9 | 9 |
+| rsbuild devs (4) | 4 | 4 | 4 |
+| pnpm wrappers | ~11 | 0 (direct spawn) | 0 |
+| **Total** | **36** | **~25** | **~16** |
 
-Plus the runtime win: **9 boot initializations → 0 on the serve side** (the
-host's 9 remain), DB pools halve.
+Plus the runtime win either way: **9 boot initializations → 0 on the serve
+side** (the host's 9 remain), DB pools halve. Step 2's additional saving is
+the 10 shell processes and the backend-port machinery; its cost is the URL
+plumbing rework (slot resolution, UI-compose wiring, config port
+semantics).
 
 ## The spawn-ordering constraint (new — #1087)
 
@@ -150,8 +175,13 @@ replacement becomes trivial (a dead shell respawns; no runtime state).
 
 1. Does anything in the wild curl a plugin serve's `/api` (OpenAPI) URL
    directly? (The sweep grep; if found, the shell can 302 to the host
-   surface.)
+   surface — and under host-serving the answer must exist before the port
+   disappears.)
 2. Folder-form UI handshake under shells (per-slot opt-out vs handshake
    preservation).
-3. The lease-broker ticket #351 assumes serve processes — re-scope it to
-   shells (shared static servers) or close it as obsolete.
+3. The lease-broker ticket #351: obsolete under host-serving, re-scoped to
+   shared shells under step 1.
+4. If step 2 is ratified: the exact URL shapes (`/__plugins/{key}/…` vs
+   path-mounted `/api/rpc/{key}` adjacency) and whether the browser ever
+   needs backend-slot URLs (today it does not — backend containers are
+   host-internal).
