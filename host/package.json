@@ -23,6 +23,8 @@
     "@module-federation/runtime-core": "catalog:",
     "@orpc/client": "catalog:",
     "@orpc/contract": "catalog:",
+    "@orpc/json-schema": "catalog:",
+    "@orpc/mcp": "catalog:",
     "@orpc/openapi": "catalog:",
     "@orpc/server": "catalog:",
     "@orpc/zod": "catalog:",

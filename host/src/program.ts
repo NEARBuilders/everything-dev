@@ -33,7 +33,7 @@ import { FederationContainers } from "./services/federation/containers";
 import { FederationLifecycle } from "./services/federation/lifecycle";
 import { FederationLoader } from "./services/federation/loader";
 import { InstanceReplacement } from "./services/instance-replacement";
-import { closeMcpServer } from "./services/mcp";
+import { buildMcpDescriptor, closeMcpServer } from "./services/mcp";
 import { PluginsService } from "./services/plugins";
 import { deploymentDigest, RuntimeSnapshot } from "./services/runtime-snapshot";
 import { SnapshotCoordinator } from "./services/snapshot-coordinator";
@@ -329,24 +329,6 @@ export const createStartServer = (onReady?: () => void, platform?: PlatformBuild
       return c.json(payload, { headers: { "cache-control": "public, max-age=30" } });
     });
 
-    app.get("/.well-known/mcp.json", (c: Context<HonoEnv>) => {
-      const url = new URL(c.req.url);
-      return c.json({
-        name: `${config.title ?? config.account} MCP`,
-        endpoint: `${url.origin}/api/mcp`,
-        transport: "streamable-http",
-        auth: {
-          type: "api-key",
-          header: "x-api-key",
-          login: "bos login",
-          description:
-            "Pass an API key via the x-api-key header. Create one at /settings/api-keys after signing in with your NEAR wallet, or run `bos login` to mint one from a machine with a browser.",
-        },
-        docs: `${url.origin}/api`,
-        spec: `${url.origin}/api/spec.json`,
-      });
-    });
-
     mountTlsAskRoute(app, config);
 
     const loadingState: HealthLoadingState = {
@@ -356,6 +338,12 @@ export const createStartServer = (onReady?: () => void, platform?: PlatformBuild
       error: null,
       ssrEnabled,
     };
+
+    app.get("/.well-known/mcp.json", (c: Context<HonoEnv>) => {
+      const descriptor = buildMcpDescriptor(new URL(c.req.url).origin);
+      if (!descriptor) return c.notFound();
+      return c.json(descriptor);
+    });
 
     app.on(["GET", "HEAD"], "*", createStaticAssetProxyHandler(config, getBaseConfig));
 
