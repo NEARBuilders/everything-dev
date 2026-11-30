@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { type FileHandle, open, readFile, rm } from "node:fs/promises";
+import { type FileHandle, link, open, readFile, rename, rm } from "node:fs/promises";
 import { hostname } from "node:os";
 import { join } from "node:path";
 
@@ -107,13 +107,37 @@ async function readHolder(lockPath: string): Promise<LockHolder | undefined> {
   return undefined;
 }
 
-function warnStaleSteal(lockPath: string, holder: LockHolder | undefined): void {
-  const held = holder
-    ? holder.pid === process.pid
+function warnStaleSteal(lockPath: string, holder: LockHolder): void {
+  const held =
+    holder.pid === process.pid
       ? `pid ${holder.pid} (this process — its registry owns same-process policy)`
-      : `dead holder pid ${holder.pid} on host "${holder.host}" since ${holder.acquiredAt}`
-    : "an unreadable holder";
+      : `dead holder pid ${holder.pid} on host "${holder.host}" since ${holder.acquiredAt}`;
   console.warn(`[db] stealing stale PGlite lock ${lockPath} — ${held}`);
+}
+
+// KEEP: the steal is an atomic rename so only one contender can win it — two
+// processes that rm + re-create a stale lock would delete each other's LIVE
+// lock and both end up holding PGlite open on the same dir (PR 1088 review).
+async function stealStaleLock(lockPath: string, expected: LockHolder): Promise<"stolen" | "lost"> {
+  const stolenPath = `${lockPath}.${randomUUID()}.stale`;
+  try {
+    await rename(lockPath, stolenPath);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return "lost";
+    throw error;
+  }
+  const raw = await readFile(stolenPath, "utf-8").catch(() => "");
+  const holder = parseHolder(raw);
+  if (holder === undefined || holder.token !== expected.token || isForeignLiveHolder(holder)) {
+    // The rename raced a live holder (pid reuse, or the holder replaced its
+    // file between our read and the rename). Restore it when the slot is still
+    // empty — link refuses to overwrite a new holder's lock — then refuse.
+    await link(stolenPath, lockPath).catch(() => {});
+    await rm(stolenPath, { force: true }).catch(() => {});
+    return "lost";
+  }
+  await rm(stolenPath, { force: true }).catch(() => {});
+  return "stolen";
 }
 
 export async function takeDataDirLock(dataDir: string): Promise<DataDirLockHandle> {
@@ -122,16 +146,26 @@ export async function takeDataDirLock(dataDir: string): Promise<DataDirLockHandl
   if (await createLockFileExclusive(lockPath, token)) return { dataDir, lockPath, token };
 
   const holder = await readHolder(lockPath);
-  if (holder !== undefined && isForeignLiveHolder(holder)) {
+  if (holder === undefined) {
+    // KEEP: the file either vanished (a concurrent stealer renamed it away) or
+    // is persistently unreadable (a holder died mid-write). The vanished case
+    // wins the free slot atomically here; the torn-file case falls through to
+    // the refusal below — stealing an unreadable file could race a live
+    // creator's write window and leave two processes holding PGlite open on
+    // the same dir (PR 1088 review).
+    if (await createLockFileExclusive(lockPath, token)) return { dataDir, lockPath, token };
+    throw pgliteLockedByOtherProcessError(dataDir, lockPath, await readHolder(lockPath));
+  }
+  if (isForeignLiveHolder(holder)) {
     throw pgliteLockedByOtherProcessError(dataDir, lockPath, holder);
   }
 
   warnStaleSteal(lockPath, holder);
-  await rm(lockPath, { force: true });
-  if (await createLockFileExclusive(lockPath, token)) return { dataDir, lockPath, token };
-
-  const winner = await readHolder(lockPath);
-  throw pgliteLockedByOtherProcessError(dataDir, lockPath, winner);
+  const stolen = await stealStaleLock(lockPath, holder);
+  if (stolen === "stolen" && (await createLockFileExclusive(lockPath, token))) {
+    return { dataDir, lockPath, token };
+  }
+  throw pgliteLockedByOtherProcessError(dataDir, lockPath, await readHolder(lockPath));
 }
 
 export async function releaseDataDirLock(handle: DataDirLockHandle): Promise<void> {
@@ -142,10 +176,8 @@ export async function releaseDataDirLock(handle: DataDirLockHandle): Promise<voi
     } catch {
       return;
     }
-    let holder: LockHolder;
-    try {
-      holder = JSON.parse(raw) as LockHolder;
-    } catch {
+    const holder = parseHolder(raw);
+    if (holder === undefined) {
       console.warn(`[db] PGlite lock ${handle.lockPath} has an unreadable holder — leaving it`);
       return;
     }

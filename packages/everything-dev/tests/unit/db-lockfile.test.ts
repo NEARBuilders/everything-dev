@@ -108,13 +108,12 @@ describe("takeDataDirLock", () => {
     expect(existsSync(handle.lockPath)).toBe(false);
   });
 
-  it("takes over an unreadable holder instead of refusing", async () => {
+  it("refuses a persistently unreadable holder (it may be a live creator mid-write)", async () => {
     const dir = tempDir("everything-dev-pglite-lock-garbage-");
     writeFileSync(join(dir, LOCK_FILE_NAME), "{not json");
 
-    const handle = await takeDataDirLock(dir);
-    await releaseDataDirLock(handle);
-    expect(existsSync(handle.lockPath)).toBe(false);
+    await expect(takeDataDirLock(dir)).rejects.toThrow(/could not be read/);
+    expect(readFileSync(join(dir, LOCK_FILE_NAME), "utf-8")).toBe("{not json");
   });
 });
 

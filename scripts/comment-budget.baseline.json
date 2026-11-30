@@ -199,7 +199,7 @@
     "packages/everything-dev/src/db/identity.ts": 26,
     "packages/everything-dev/src/db/index.ts": 17,
     "packages/everything-dev/src/db/layer.ts": 17,
-    "packages/everything-dev/src/db/lockfile.ts": 2,
+    "packages/everything-dev/src/db/lockfile.ts": 14,
     "packages/everything-dev/src/db/run-migrations.ts": 120,
     "packages/everything-dev/src/descriptor/constructors.ts": 14,
     "packages/everything-dev/src/descriptor/index.ts": 15,
