@@ -9,7 +9,8 @@ export type CheckId =
   | "ui-seam"
   | "db-topology"
   | "i18n-seam"
-  | "compose-seam";
+  | "compose-seam"
+  | "workflow-refs";
 
 export type RouterSeam = "monolithic" | "authored-seam" | "unknown" | "absent";
 

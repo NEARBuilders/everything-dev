@@ -207,8 +207,18 @@ export const scaffoldRenderers: Record<string, ResultRenderer> = {
     // CI drift alarm (ADR 0034): --check exits 1 when updates are available —
     // after the drift details are printed, never silently.
     if (result.status === "dry-run" && (input as any).check) {
-      if (result.updatesAvailable) {
-        console.log(colors.yellow(`${icons.err} Updates available — run \`bos upgrade\``));
+      const driftedWrappers = result.workflowRefDrift?.length ?? 0;
+      if (result.updatesAvailable || driftedWrappers > 0) {
+        if (result.updatesAvailable) {
+          console.log(colors.yellow(`${icons.err} Updates available — run \`bos upgrade\``));
+        }
+        if (driftedWrappers > 0) {
+          console.log(
+            colors.yellow(
+              `${icons.err} Workflow refs drifted from the release pin (${driftedWrappers} file(s)) — \`bos upgrade\` re-stamps them when the release moves`,
+            ),
+          );
+        }
         console.log();
         process.exit(1);
       }

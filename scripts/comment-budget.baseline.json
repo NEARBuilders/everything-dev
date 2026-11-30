@@ -329,7 +329,7 @@
     "packages/everything-dev/src/services/scaffold/ownership.ts": 54,
     "packages/everything-dev/src/services/scaffold/prune.ts": 22,
     "packages/everything-dev/src/services/scaffold/snapshot.ts": 33,
-    "packages/everything-dev/src/services/scaffold/sync.ts": 106,
+    "packages/everything-dev/src/services/scaffold/sync.ts": 107,
     "packages/everything-dev/src/services/scaffold/upgrade-audit/apply.ts": 3,
     "packages/everything-dev/src/services/scaffold/upgrade-audit/checks/compose-seam.ts": 22,
     "packages/everything-dev/src/services/scaffold/upgrade-audit/checks/db-topology.ts": 2,
@@ -649,6 +649,8 @@
     "ui/src/router.tsx": 21,
     "ui/src/routes/__root.tsx": 4,
     "ui/vitest.global-setup.ts": 7,
+    "packages/every-plugin/src/dev/generation.ts": 4,
+    "packages/everything-dev/src/services/scaffold/upgrade-audit/checks/workflow-refs.ts": 5,
     "packages/everything-dev/src/ui/remote.ts": 5,
     "tests/regression/browser/specs/org-switcher.spec.ts": 3,
     "ui/src/components/chrome.ts": 5
