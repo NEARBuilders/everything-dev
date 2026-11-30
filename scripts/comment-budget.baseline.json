@@ -348,7 +348,7 @@
     "packages/everything-dev/src/services/scaffold/upgrade-audit/steps/patch-db-topology.ts": 13,
     "packages/everything-dev/src/services/scaffold/upgrade-audit/steps/port-route-guards.ts": 28,
     "packages/everything-dev/src/services/scaffold/upgrade-audit/steps/retire-v1-shell.ts": 21,
-    "packages/everything-dev/src/services/scaffold/upgrade-audit/steps/retire-zephyr.ts": 31,
+    "packages/everything-dev/src/services/scaffold/upgrade-audit/steps/retire-zephyr.ts": 39,
     "packages/everything-dev/src/services/scaffold/upgrade-audit/steps/v2-catalog.ts": 3,
     "packages/everything-dev/src/services/scaffold/upgrade-audit/upstream-ref.ts": 14,
     "packages/everything-dev/src/services/scaffold/upgrade-migration.ts": 54,

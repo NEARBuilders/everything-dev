@@ -1,5 +1,7 @@
+import { Lang, parse, type SgNode } from "@ast-grep/napi";
 import { Effect } from "effect";
 import { fileExists, listFiles, readText, writeText } from "../fs";
+import { applySpanEdits, type SpanEdit } from "../span-edit";
 import type { StepResult } from "./author-config";
 
 /**
@@ -10,10 +12,10 @@ import type { StepResult } from "./author-config";
  * machinery. The production URLs currently in the authored descriptor come
  * from the last v1 Zephyr deploys and are replaced by the first v2 deploy.
  *
- * Handles three shapes:
- * - ui/rsbuild.config.ts: statement blocks
- *     `if (shouldDeploy) { plugins.push(withZephyr({ ... })); }`
- *   plus the now-unused integrity import and bos-config path const.
+ * Handles three shapes (matched structurally via ast-grep, so formatting
+ * variations — multiline conditions, comments, indentation — transform):
+ * - ui/rsbuild.config.ts: whole `if (...) { … withZephyr(…) … }` statement
+ *   blocks, plus the now-unused integrity import and bos-config path const.
  * - api/plugins rspack configs: conditional default export
  *     `export default shouldDeploy ? withZephyr({ ... }) : baseConfig`
  *   unwrapped to `export default baseConfig`.
@@ -26,63 +28,85 @@ import type { StepResult } from "./author-config";
 
 const ZEPHYR_DEPS = ["zephyr-rsbuild-plugin", "zephyr-rspack-plugin"] as const;
 
-/** Extracts a balanced-brace block starting at `openIdx` (on "{"). */
-const extractBlock = (source: string, openIdx: number): string | null => {
-  let depth = 0;
-  for (let i = openIdx; i < source.length; i++) {
-    const ch = source[i];
-    if (ch === "{") depth++;
-    else if (ch === "}") {
-      depth--;
-      if (depth === 0) return source.slice(openIdx, i + 1);
-    }
-  }
-  return null;
-};
+const langOf = (path: string): Lang => (path.endsWith(".ts") ? Lang.TypeScript : Lang.JavaScript);
 
-/** Removes whole `if (shouldDeploy) { ... withZephyr ... }` statement blocks. */
-const removeZephyrIfBlocks = (source: string): { next: string; removed: number } => {
-  let next = source;
-  let removed = 0;
-  for (;;) {
-    const ifStart = next.indexOf("if (shouldDeploy)");
-    if (ifStart === -1) break;
-    const blockOpen = next.indexOf("{", ifStart);
-    if (blockOpen === -1) break;
-    const block = extractBlock(next, blockOpen);
-    if (block === null || !block.includes("withZephyr")) break;
-    let end = blockOpen + block.length;
-    if (next[end] === "\n") end += 1;
-    next = (next.slice(0, ifStart) + next.slice(end)).replace(/\n{3,}/g, "\n\n");
-    removed += 1;
+/**
+ * Whole `if (...) { … withZephyr(…) … }` statements — nested hits ride out with
+ * their parent.
+ *
+ * KEEP (PR 1106 review): the condition must reference `shouldDeploy` and the
+ * call must live in the consequence, with no else branch — an `if (!deploy) {
+ * live } else { withZephyr }` shape carries code the old anchor preserved, and
+ * excising it whole would delete live code from the child's config.
+ */
+const findZephyrIfBlocks = (source: string, lang: Lang): SgNode[] =>
+  parse(lang, source)
+    .root()
+    .findAll({
+      rule: {
+        kind: "if_statement",
+        has: {
+          stopBy: "end",
+          kind: "call_expression",
+          has: { field: "function", regex: "^withZephyr$" },
+        },
+      },
+    })
+    .filter((node) => {
+      const condition = node.field("condition")?.text() ?? "";
+      if (!condition.includes("shouldDeploy")) return false;
+      if (node.field("alternative")) return false;
+      const consequence = node.field("consequence");
+      return (
+        (consequence?.findAll({
+          rule: {
+            kind: "call_expression",
+            has: { stopBy: "end", field: "function", regex: "^withZephyr$" },
+          },
+        }).length ?? 0) > 0
+      );
+    });
+
+/** Excises matched if-blocks by exact node span; one trailing newline goes along. */
+const removeZephyrIfBlocks = (source: string, lang: Lang): { next: string; removed: number } => {
+  const edits: SpanEdit[] = [];
+  const matches = findZephyrIfBlocks(source, lang).sort(
+    (a, b) => a.range().start.index - b.range().start.index,
+  );
+  for (const node of matches) {
+    const start = node.range().start.index;
+    const end = node.range().end.index;
+    if (edits.some((edit) => start >= edit.start && end <= edit.end)) continue;
+    edits.push({ start, end: source[end] === "\n" ? end + 1 : end, text: "" });
   }
-  return { next, removed };
+  return { next: applySpanEdits(source, edits).replace(/\n{3,}/g, "\n\n"), removed: edits.length };
 };
 
 /**
- * Unwraps `export default shouldDeploy ? withZephyr({ ... }) : BASE;` to
- * `export default BASE;`. Locates the ternary colon after the withZephyr
- * call closes (never inside the args object, where `key:` pairs live).
+ * Unwraps `export default shouldDeploy ? withZephyr({ ... }) : base;` to
+ * `export default base;` — matched as an AST node, so the `:` operand is
+ * the real alternative branch, never a `key:` pair inside the args.
  */
-const unwrapZephyrTernary = (source: string): { next: string; unwrapped: boolean } => {
-  const marker = source.indexOf("export default shouldDeploy");
-  if (marker === -1) return { next: source, unwrapped: false };
-  const withIdx = source.indexOf("withZephyr(", marker);
-  if (withIdx === -1) return { next: source, unwrapped: false };
-  const callOpen = source.indexOf("{", withIdx);
-  if (callOpen === -1) return { next: source, unwrapped: false };
-  const args = extractBlock(source, callOpen);
-  if (args === null) return { next: source, unwrapped: false };
-  const closeParen = source.indexOf(")", callOpen + args.length);
-  if (closeParen === -1) return { next: source, unwrapped: false };
-  const colonIdx = source.indexOf(":", closeParen);
-  if (colonIdx === -1) return { next: source, unwrapped: false };
-  const semiIdx = source.indexOf(";", colonIdx);
-  if (semiIdx === -1) return { next: source, unwrapped: false };
-  const base = source.slice(colonIdx + 1, semiIdx).trim();
+const unwrapZephyrTernary = (source: string, lang: Lang): { next: string; unwrapped: boolean } => {
+  const ternary = parse(lang, source)
+    .root()
+    .findAll({
+      rule: {
+        kind: "ternary_expression",
+        has: {
+          stopBy: "end",
+          kind: "call_expression",
+          has: { field: "function", regex: "^withZephyr$" },
+        },
+      },
+    })
+    .sort((a, b) => a.range().start.index - b.range().start.index)[0];
+  if (!ternary) return { next: source, unwrapped: false };
+  const base = ternary.field("alternative")?.text().trim();
   if (!base || base.includes("withZephyr")) return { next: source, unwrapped: false };
+  const range = ternary.range();
   return {
-    next: `${source.slice(0, marker)}export default ${base};${source.slice(semiIdx + 1)}`,
+    next: applySpanEdits(source, [{ start: range.start.index, end: range.end.index, text: base }]),
     unwrapped: true,
   };
 };
@@ -150,15 +174,16 @@ const rewriteBuildConfig = (
       return false;
     }
 
+    const lang = langOf(path);
     let next = source;
 
-    const ifBlocks = removeZephyrIfBlocks(next);
+    const ifBlocks = removeZephyrIfBlocks(next, lang);
     next = ifBlocks.next;
     if (ifBlocks.removed > 0) {
       notes.push(`${path}: removed ${ifBlocks.removed} withZephyr deploy block(s)`);
     }
 
-    const ternary = unwrapZephyrTernary(next);
+    const ternary = unwrapZephyrTernary(next, lang);
     next = ternary.next;
     if (ternary.unwrapped) {
       notes.push(`${path}: unwrapped the shouldDeploy ? withZephyr(...) : base default export`);
