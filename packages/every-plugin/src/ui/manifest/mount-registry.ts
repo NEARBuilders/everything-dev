@@ -2,7 +2,7 @@
  * Mount registry v2 — shape-free (ADR 0008 §3).
  *
  * A mount is a host-owned pathless layout position. It carries no product
- * semantics (no "dashboard", no shell, no chrome) — plugins bring their own
+ * semantics (no "dashboard", no app shell) — plugins bring their own
  * layouts and route freely inside their subtree. A mount is declared by a
  * ROOT-level pathless layout file whose `_`-prefixed segment names the mount
  * (`_public.tsx` → `public`); the generator derives it and validates it

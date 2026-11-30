@@ -65,9 +65,9 @@ const renderMountLayout = (mountId: string): string => {
     " *",
     ` * Upstream canonical shapes live in everything-dev's`,
     ` * upgrade-audit fixtures/upstream/routes/ at UPSTREAM_REF ${UPSTREAM_REF}`,
-    " * — conform to those when adding chrome (headers, session context) to",
-    " * this mount. Chrome from the old layout was NOT carried over; port it",
-    " * manually.",
+    " * — conform to those when adding shell components (headers, session",
+    " * context) to this mount. Shell components from the old layout were NOT",
+    " * carried over; port them manually.",
     " */",
     "",
     `import { createFileRoute, Outlet${needsGate ? ", redirect" : ""} } from "@tanstack/react-router";`,
@@ -244,7 +244,7 @@ export const migrateRouteMounts = (
     }
 
     notes.push(
-      "mount layouts are minimal Outlet shells — migrate any chrome (Header/Footer, session) from the old layout into the new mount manually",
+      "mount layouts are minimal Outlet shells — migrate any shell components (Header/Footer, session) from the old layout into the new mount manually",
     );
 
     return { writes, deletes, notes };

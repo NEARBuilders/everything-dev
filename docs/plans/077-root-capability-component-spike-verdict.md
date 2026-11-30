@@ -82,8 +82,10 @@ production plan; this spike measures consumption cost only.
 ## What must happen before productizing
 
 1. Prune the generic surface: `ui/src/components/index.ts` currently exports app
-   chrome (`AppShell`, `AppSidebar`, `UserNav`, `PublicShell`, `PageHeader`, …) —
-   ADR 0059 requires generic-only exports for `ui/components`; split app chrome onto
+   app shell and navigation (`AppShell`, `AppSidebar`, `UserNav`, `PublicShell`,
+   `PageHeader`, …) —
+   ADR 0059 requires generic-only exports for `ui/components`; split app shell
+   components onto
    a separate, non-generic surface.
 2. Decide the SSR story for remote components: the spike renders the pending state on
    the server (mounted gate). Server-rendered remote components would ride the SSR

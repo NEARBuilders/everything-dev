@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Badge } from "@/components";
-import { SectionHeader } from "@/components/chrome";
+import { SectionHeader } from "@/components/app-components";
 import { deployedVersionQueryOptions } from "@/lib/queries/version";
 
 const OUTCOME_LABELS: Record<string, { label: string; tone: "info" | "success" | "danger" }> = {

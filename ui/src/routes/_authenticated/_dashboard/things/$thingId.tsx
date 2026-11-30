@@ -4,7 +4,7 @@ import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { useApiClient } from "@/app";
 import { Button, EmptyState } from "@/components";
-import { PageContainer } from "@/components/chrome";
+import { PageContainer } from "@/components/app-components";
 import { Skeleton } from "@/components/ui/skeleton";
 import { pageTitle } from "@/lib/page-title";
 import {
