@@ -1,5 +1,5 @@
 ---
-"everything-dev": patch:
+"everything-dev": patch
 ---
 
 Child workflow wrappers are stamped with the release-pinned ref (`v<version>`) at init and rewritten by upgrade; `@main` references no longer ship in generated children.
