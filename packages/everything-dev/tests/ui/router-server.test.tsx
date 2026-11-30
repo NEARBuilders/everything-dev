@@ -3,7 +3,16 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createAuthClient } from "../../src/ui/auth";
 import { createServerRouterModule, pickAuthForwardHeaders } from "../../src/ui/router-server";
 
-vi.mock("../../src/ui/auth", () => ({ createAuthClient: vi.fn(() => ({})) }));
+vi.mock("../../src/ui/auth", () => {
+  const createAuthClient = vi.fn(() => ({}));
+  return {
+    createAuthClient,
+    authClientFromContext: vi.fn(
+      (context: { authClient?: unknown }) =>
+        context.authClient ?? createAuthClient(context as never),
+    ),
+  };
+});
 
 const RUNTIME_CONFIG = { hostUrl: "https://example.test", rpcBase: "/api" };
 

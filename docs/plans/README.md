@@ -38,9 +38,10 @@ Execute in this order unless a plan's dependencies say otherwise.
 | [013](./013-doctor-staleness-checks.md) | Doctor staleness checks (dist + nested `node_modules`) | P1 | — | DONE — `packages/everything-dev/src/infra/staleness.ts` ships 5 probes (nested-singleton + stale-dist fail dev preflight; stale-cli-binary, tsgo-patch-drift, sibling-session warn); stale-dist reuses the mtime oracle (`mtimeStalenessOracle`/`isWorkspaceDistStale`); `bos status` gains a non-blocking staleness section; `bos typecheck` warns on sibling sessions; +350 amendment probes |
 | [014](./014-init-chain-caching.md) | Init extends-chain caching | P3 | — | TODO |
 | [016](./016-test-helpers.md) | Shared Effect test helpers + port 0 | P2 | — | TODO |
-| [059](./059-dev-boot-timings-parallel-host.md) | Dev boot timings, development-mode plugin builds, parallel host spawn | P1 | — | TODO |
-| [060](./060-host-side-dev-reload-watch.md) | Host-side dev reload — the host-mediated `/api/*` remainder | P1 | 059 | TODO |
-| [062](./062-single-runtime-dev-design.md) | Single-runtime dev (design-first) | P2 | 059, 060 | TODO |
+| [059](./059-dev-boot-timings-parallel-host.md) | Dev boot timings, development-mode plugin builds, parallel host spawn | P1 | — | DONE (2 of 4 legs + tests) — `bos dev` prints the bootstrap phase timings; the session captures per-service spawn→ready (renderer + log pipeline); dev-session tests are hermetic on an ephemeral probe port. REVERTED legs, each ticketed: the concurrent host spawn (the phase-2 barrier is load-bearing for the dev:ssr boot compose — the compose races the siblings' in-memory builds and /health never reaches ready) and the `NODE_ENV=development` spawn default (changes the children's SSR container path; also a proven no-op for bundle mode — see #1077) |
+| [060](./060-host-side-dev-reload-watch.md) | Host-side dev reload — the host-mediated `/api/*` remainder | P1 | 059 | CLOSED — done-elsewhere (#942/#968, ADR 0051, issue #641); the boot-frozen `api`/`auth` remainder lives in issue #1032 |
+| [062](./062-single-runtime-dev-design.md) | Single-runtime dev (design-first) | P2 | 059, #1032 | DONE — design ratified (staged: shells → host paths), doc at [single-runtime-dev-design.md](./single-runtime-dev-design.md); successor = [069](./069-single-runtime-dev-implementation.md) |
+| [069](./069-single-runtime-dev-implementation.md) | Single-runtime dev implementation — shells (phase 1) → host paths (phase 2) | P1 | #1086 merged, #1087 | IN PROGRESS — phase 1 (shells) implemented on PR #1101 (`BOS_DEV_SHELL` gate, serve-side initialize 0, churn green under shells); phase 2 (host paths) next |
 | [066](./066-effect-sql-db-layer-migration.md) | Migrate the DB connection layer to `effect/unstable/sql` — go/no-go spike owed | P3 | — | TODO |
 | [065](./065-prototype-redact.md) | TanStack Redact on the CSR default path (spike) | P3 | — | TODO |
 | [032](./032-sandbox-orchestrator-spike.md) | Sandbox orchestrator + gateway (spike) | P2 | — | DEFERRED (#922 — re-enters when a tenant needs its own instances) |
@@ -50,7 +51,8 @@ Execute in this order unless a plan's dependencies say otherwise.
 Dependency notes:
 
 - **059 before 060 and 062** — 059's timings are the baseline 060 reports against and
-  062's acceptance bar is measured with.
+  062's acceptance bar is measured with. (059 landed 2026-11-29; the printed
+  timings are the measurement surface for 062's before/after.)
 - **016 before 067** — 067's fixture consumes the helper convention 016 defines.
 - **004 before 009** — both reshape the same contract-edge code.
 - **032 needs a provisioner that does not exist** — its own prerequisite STOP fires

@@ -173,6 +173,7 @@ export type { ApiClient } from "./lib/api";
 export { createApiClient, useApiClient, useOrpc } from "./lib/api";
 export type { AuthClient, AuthContext, Organization, Passkey, SessionData } from "./lib/auth";
 export {
+  authClientFromContext,
   clearAuthenticatedQueries,
   createAuthClient,
   pluginHref,
@@ -183,6 +184,8 @@ export {
   sessionQueryKey,
   sessionQueryOptions,
   useAuthClient,
+  useSession,
+  useSessionPending,
 } from "./lib/auth";
 
 import type {

@@ -78,5 +78,8 @@ generated client types unchanged.
 
 ## Next plugin
 
-`plugins/proposals` (next-smallest contract), then `plugins/votes`, `plugins/ai`, and the
-`api` shell. `better-near-auth` / `every-plugin` Zod surfaces stay until upstream moves.
+`plugins/proposals` piloted one route input under ADR 0060 (the decision record for
+the any-Standard-Schema seam); full-plugin migrations follow in order:
+`plugins/proposals`, then `plugins/votes`, `plugins/ai`, and the `api` shell.
+`better-near-auth` / `every-plugin` Zod surfaces are ordinary consumers now (ADR 0060
+decision 5) — migrating them is optional housekeeping, not a migration blocker.

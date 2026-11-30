@@ -1,7 +1,7 @@
 # ADR 0034: The platform release manifest — one pin, everything derived
 
 Date: 2026-10-20
-Status: Accepted (amended 2026-10-23, #546; 2026-10-24, #573/#574; 2026-10-28; 2026-11-11, #874)
+Status: Accepted (amended 2026-10-23, #546; 2026-10-24, #573/#574; 2026-10-28; 2026-11-11, #874; 2026-11-30, #1069)
 
 Depends on: ADR 0001 (FastKV registry — namespace=signer, action-indexed writes), ADR 0020/0021 (universal runtime image, identity-driven boot), ADR 0031 (package shape), ADR 0032 (framework-owned files inventory), ADR 0033 (database seam), ADR 0040 (the registry wire cutover — the thin tag + immutable version records this decision now publishes through).
 
@@ -210,3 +210,41 @@ Consequences: children on frozen images stay green across parent publishes —
 the image moves only when the child moves it. Legacy pins (pre-`dir`
 manifests) keep the slot-root tier — protected until their next `bos upgrade`,
 which is the repair that moves them onto immutable coordinates.
+
+## Amendment (2026-11-30 — workflow wrappers stamp at init (#1069))
+
+Decision 4 wrote the wrapper-ref rule but shipped only half of it: `bos sync`
+rewrote the reusable-workflow refs at content-build time, while `bos init`'s
+copy phase wrote the templates verbatim — so every freshly-scaffolded child
+was born running the wrappers against `@main`, violating the policy the
+release-manifest model exists to enforce: **a child runs the workflow revision
+matching its own release pin — never `@main`, never a floating latest.**
+
+1. **Init stamps the same pin sync builds into its content.** After the
+   template copy, `stampWorkflowRefs` (one implementation with
+   `applyReleaseRefs`, the pt-4 rewrite) runs over the copied tree's
+   `.github/workflows/*.yml`, before the init snapshot hashes the bytes — so
+   the baseline sync later compares against is already the pinned shape, and a
+   same-release sync is a clean skip. The pin derives from what the release
+   tarball actually resolved from (`resolveWorkflowReleasePin`): the canonical
+   `v<version>` tag when it resolved, else the resolved commit sha.
+2. **The tag always exists when a pin resolves.** Verified against the train:
+   the release leg's npm stage (`scripts/publish-release-packages.ts`) creates
+   the `v<frameworkVersion>` GitHub release — tag included — *before* the
+   FastKV manifest publish, so any `frameworkVersion` a child can resolve
+   already has its tag; the tarball resolver itself fails loud on a missing
+   ref, so an init/upgrade never completes against an unstamped tag.
+3. **Upgrade rewrites in the same step that moves the pin.** The migration
+   phase's template sync (ADR 0032's version-delta gate) rebuilds the wrappers
+   from the new release with the new pin — the ref and the authored `release:`
+   cannot drift apart. Hand-edited refs are framework-owned surface: they
+   conflict and are overwritten by the resolution the operator approves.
+4. **No resolved pin → no silent guess.** `--source` scaffolds resolve no
+   platform manifest and keep `@main`, with a loud init warning naming the
+   files; `bos upgrade` pins them at the first release alignment. `init` never
+   invents a ref it has not proven resolvable.
+
+The wrapper-ref drift alarm inside `bos upgrade --check` remains a recorded
+follow-up on #1069 (a check-time assertion would pull the release tarball —
+scope deliberately not grown here); a drifted child still self-corrects at its
+next version-delta upgrade, where the ref rewrite rides the pin move.

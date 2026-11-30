@@ -1,5 +1,7 @@
+import { Lang, parse, type SgNode } from "@ast-grep/napi";
 import { Effect } from "effect";
 import { fileExists, readText, writeText } from "../fs";
+import { applySpanEdits, type SpanEdit } from "../span-edit";
 import { UPSTREAM_REF } from "../upstream-ref";
 import type { StepResult } from "./author-config";
 
@@ -70,9 +72,47 @@ const renderAdmin = (): string =>
     "",
   ].join("\n");
 
-/** Detects the old raw pass-through wiring that must be replaced. */
-const hasRawRootSession = (source: string): boolean =>
-  /const session = context\.session;/.test(source);
+const RAW_ROOT_SESSION_DECL = "const session = context.session";
+
+const BEFORELOAD_REPLACEMENT =
+  "const session = resolveSessionFromCache(context.queryClient, context.session);";
+
+const LOADER_SEEDING_CALL = "queryClient.setQueryData(sessionQueryKey, session);";
+
+const LOADER_REPLACEMENT = [
+  "const session = resolveSessionFromCache(queryClient, context.session);",
+  "",
+  "    if (session !== undefined && queryClient) {",
+  "      queryClient.setQueryData(sessionQueryKey, session);",
+].join("\n");
+
+const findRawRootSessionDecls = (source: string): SgNode[] =>
+  parse(Lang.Tsx, source).root().findAll(RAW_ROOT_SESSION_DECL);
+
+const loaderSeedingStatementOf = (decl: SgNode): SgNode | null => {
+  const statement = decl.next();
+  if (!statement || statement.kind() !== "if_statement") return null;
+  const condition = statement.field("condition");
+  if (!condition) return null;
+  const text = condition.text().trim();
+  const inner = text.startsWith("(") && text.endsWith(")") ? text.slice(1, -1).trim() : text;
+  if (inner !== "session && queryClient") return null;
+  const body = statement.field("consequence");
+  const seeding = body?.namedChildren()[0];
+  if (!seeding || seeding.text().trim() !== LOADER_SEEDING_CALL) return null;
+  return seeding;
+};
+
+const loaderSeedingSpanOf = (decls: SgNode[]): { start: number; end: number } | null => {
+  for (const decl of decls) {
+    const seeding = loaderSeedingStatementOf(decl);
+    if (seeding) {
+      const declRange = decl.range();
+      return { start: declRange.start.index, end: seeding.range().end.index };
+    }
+  }
+  return null;
+};
 
 const resolveSessionCacheImport = 'import { resolveSessionFromCache } from "@/lib/auth";\n';
 
@@ -221,49 +261,48 @@ export const portRouteGuards = (
       let source = yield* readText(projectDir, ROOT_PATH);
       if (/resolveSessionFromCache/.test(source)) {
         notes.push("root session wiring already uses resolveSessionFromCache");
-      } else if (!hasRawRootSession(source)) {
-        notes.push(
-          "root session wiring unrecognized (no `const session = context.session;`) — inspect manually",
-        );
       } else {
-        // Replace the first raw pass-through (beforeLoad), then the loader's
-        // conditional seeding.
-        source = source.replace(
-          "const session = context.session;",
-          "const session = resolveSessionFromCache(context.queryClient, context.session);",
-        );
-
-        const loaderPattern =
-          /const session = context\.session;\s*if \(session && queryClient\) \{\n\s*queryClient\.setQueryData\(sessionQueryKey, session\);/;
-        const loaderReplacement = [
-          "const session = resolveSessionFromCache(queryClient, context.session);",
-          "",
-          "    if (session !== undefined && queryClient) {",
-          "      queryClient.setQueryData(sessionQueryKey, session);",
-        ].join("\n");
-        if (loaderPattern.test(source)) {
-          source = source.replace(loaderPattern, loaderReplacement);
+        const rawDecls = findRawRootSessionDecls(source);
+        if (rawDecls.length === 0) {
           notes.push(
-            "root loader: raw pass-through → resolveSessionFromCache with explicit signed-out seeding",
+            "root session wiring unrecognized (no `const session = context.session;`) — inspect manually",
           );
         } else {
-          notes.push(
-            "root loader pattern not matched — only beforeLoad patched; inspect loader wiring manually",
-          );
-        }
+          const edits: SpanEdit[] = [];
+          const beforeLoadRange = rawDecls[0].range();
+          edits.push({
+            start: beforeLoadRange.start.index,
+            end: beforeLoadRange.end.index,
+            text: BEFORELOAD_REPLACEMENT,
+          });
 
-        if (
-          !/resolveSessionFromCache/.test(
-            source
-              .split("\n")
-              .filter((l) => l.startsWith("import"))
-              .join("\n"),
-          )
-        ) {
-          source = `${resolveSessionCacheImport}${source}`;
+          const loaderSpan = loaderSeedingSpanOf(rawDecls.slice(1));
+          if (loaderSpan) {
+            edits.push({ ...loaderSpan, text: LOADER_REPLACEMENT });
+            notes.push(
+              "root loader: raw pass-through → resolveSessionFromCache with explicit signed-out seeding",
+            );
+          } else {
+            notes.push(
+              "root loader pattern not matched — only beforeLoad patched; inspect loader wiring manually",
+            );
+          }
+
+          source = applySpanEdits(source, edits);
+
+          if (
+            !/resolveSessionFromCache/.test(
+              source
+                .split("\n")
+                .filter((l) => l.startsWith("import"))
+                .join("\n"),
+            )
+          ) {
+            source = `${resolveSessionCacheImport}${source}`;
+          }
+          if (!dryRun) yield* writeText(projectDir, ROOT_PATH, source);
+          writes.push(ROOT_PATH);
         }
-        if (!dryRun) yield* writeText(projectDir, ROOT_PATH, source);
-        writes.push(ROOT_PATH);
       }
     }
 

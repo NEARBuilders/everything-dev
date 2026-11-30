@@ -78,3 +78,22 @@ verified generation replaces the serving one whole.
   surfaces. AGENTS.md's "API edits hot reload" claim is corrected.
 - Fingerprint sampling is a stat-memo per workspace (two stats per poll;
   hashing only on a changed stat), so the loop's steady-state cost is noise.
+
+## Amendment — 2026-11-29 (#1032): the adopt set grows to the api/auth app slots
+
+The "adopt set: plugin children only" decision above held until the serving
+seams could read live entries. The api slot now has a per-request cell (the
+composed `/api/rpc` + `/api/*` handlers and the merged effect context, rebuilt
+by `PluginRpcServing.swapApi`), the session middleware re-reads the auth
+client factory per request, and `/api/auth/*` re-resolves the auth services
+per request. `forkDevPluginAdopt` watches the `auth` and `api` app slots
+alongside the plugin children — auth first, api LAST: the api shell's
+composed router re-binds its sibling clients at initialize, so it must reload
+after a sibling move for the composed `/api/rpc` surface to serve fresh
+generations. After any committed move the adopt refreshes the merged effect
+context cell (`mergedEffectContextOf`). The MCP route's tool CALLS follow the
+live cell; its tool LIST stays boot-frozen in dev (re-registering McpServer
+tools on adopt is not worth the machinery — a restart refreshes it). A slot
+whose boot failed carries no captured load args and still needs a restart.
+The churn arbiter gained the api leg (`TestApiChurnAdopt`,
+`BOS_FIXTURE_CHURN=1`).

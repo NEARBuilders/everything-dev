@@ -237,6 +237,22 @@ export {
 
 export type AuthClient = ReturnType<typeof createAuthClient>;
 
+export interface AuthClientContextInput {
+  authClient?: unknown;
+  runtimeConfig?: Partial<ClientRuntimeConfig>;
+  headers?: HeadersInit;
+  cspNonce?: string;
+}
+
+export function authClientFromContext(context: AuthClientContextInput): AuthClient {
+  if (context.authClient) return context.authClient as AuthClient;
+  return createAuthClient({
+    runtimeConfig: context.runtimeConfig,
+    headers: context.headers,
+    cspNonce: context.cspNonce,
+  });
+}
+
 export type SessionData = AuthClient["$Infer"]["Session"];
 
 /**
@@ -262,6 +278,15 @@ export interface Passkey {
 
 export function useAuthClient(): AuthClient {
   return useRouter().options.context.authClient as AuthClient;
+}
+
+export function useSession() {
+  const authClient = useAuthClient();
+  return useQuery(sessionQueryOptions(authClient));
+}
+
+export function useSessionPending(): boolean {
+  return useSession().isPending;
 }
 
 export const sessionQueryKey = ["session"] as const;

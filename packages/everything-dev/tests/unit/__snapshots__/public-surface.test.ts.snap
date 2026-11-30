@@ -1510,6 +1510,14 @@ exports[`public-surface guard > symbol list per entry matches the snapshot (upda
     "name": "AuthClient",
   },
   {
+    "kind": "interface",
+    "name": "AuthClientContextInput",
+  },
+  {
+    "kind": "function",
+    "name": "authClientFromContext",
+  },
+  {
     "kind": "reexport-type",
     "name": "AuthContext",
   },
@@ -1624,6 +1632,14 @@ exports[`public-surface guard > symbol list per entry matches the snapshot (upda
   {
     "kind": "function",
     "name": "useRelayHistory",
+  },
+  {
+    "kind": "function",
+    "name": "useSession",
+  },
+  {
+    "kind": "function",
+    "name": "useSessionPending",
   },
   {
     "kind": "reexport",

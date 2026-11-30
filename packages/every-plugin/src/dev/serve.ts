@@ -96,6 +96,11 @@ export interface PluginDevServeOptions {
   cwd?: string;
   port?: number;
   watch?: boolean;
+  /**
+   * KEEP: Shell mode (plan 069 phase 1): static dist + health only — no plugin
+   * runtime (the host executes the backend in-process).
+   */
+  shell?: boolean;
 }
 
 export interface PluginDevServerHandle {
@@ -117,6 +122,8 @@ export async function startPluginDevServer(
   options: PluginDevServeOptions = {},
 ): Promise<PluginDevServerHandle> {
   process.env.BOS_DEV_SERVER = "1";
+  // KEEP: Shell mode: option or the session's BOS_DEV_SHELL env.
+  const shellMode = options.shell === true || process.env.BOS_DEV_SHELL === "1";
   const cwd = options.cwd ?? process.cwd();
   const pluginInfo = getPluginInfo(cwd);
   const devOverlayPath = path.join(cwd, "bos.dev.ts");
@@ -156,9 +163,14 @@ export async function startPluginDevServer(
     await runOnce("rspack", generatedConfig ? ["build", "--config", generatedConfig] : ["build"]);
   } else if (options.watch !== false) {
     const generatedConfig = ensureGeneratedRspackConfig(cwd);
+    // KEEP: Watch builds run development mode (#1077): the rspack CLI presets
+    // production before the config's env default can fire. The no-watch
+    // path (regression/CI) keeps production-shape output.
     watcher = spawn(
       "rspack",
-      generatedConfig ? ["build", "--watch", "--config", generatedConfig] : ["build", "--watch"],
+      generatedConfig
+        ? ["build", "--watch", "--mode", "development", "--config", generatedConfig]
+        : ["build", "--watch", "--mode", "development"],
       {
         cwd,
         stdio: "inherit",
@@ -220,10 +232,14 @@ export async function startPluginDevServer(
     staticHandler: serveStatic,
   });
 
-  console.log(`🚀 ${pluginInfo.name} dev server listening on port ${host.port}`);
-  console.log(`├─ 📡 RPC:    http://localhost:${host.port}/api/rpc${rpcPrefix}`);
-  console.log(`├─ 📖 Docs:   http://localhost:${host.port}/api`);
-  console.log(`└─ 💚 Health: http://localhost:${host.port}/`);
+  if (shellMode) {
+    console.log(`🐚 ${pluginInfo.name} shell (static dist + health) on port ${host.port}`);
+  } else {
+    console.log(`🚀 ${pluginInfo.name} dev server listening on port ${host.port}`);
+    console.log(`├─ 📡 RPC:    http://localhost:${host.port}/api/rpc${rpcPrefix}`);
+    console.log(`├─ 📖 Docs:   http://localhost:${host.port}/api`);
+    console.log(`└─ 💚 Health: http://localhost:${host.port}/`);
+  }
 
   const load = async () => {
     try {
@@ -236,6 +252,7 @@ export async function startPluginDevServer(
       const { OpenAPIGenerator } = await import("@orpc/openapi");
       const { OpenAPIReferenceHandlerPlugin } = await import("@orpc/openapi/plugins");
       const { ZodToJsonSchemaConverter } = await import("@orpc/zod");
+      const { EffectSchemaToJsonSchemaConverter } = await import("@orpc/experimental-effect");
       const { onError } = await import("@orpc/server");
       const { formatORPCError } = await import("../errors");
 
@@ -290,7 +307,9 @@ export async function startPluginDevServer(
         ],
       });
 
-      const generator = new OpenAPIGenerator({ converters: [new ZodToJsonSchemaConverter()] });
+      const generator = new OpenAPIGenerator({
+        converters: [new ZodToJsonSchemaConverter(), new EffectSchemaToJsonSchemaConverter()],
+      });
 
       handlers.api = new OpenAPIHandler(loaded.router, {
         errorStatusMap: PLUGIN_ERROR_STATUS_MAP,
@@ -314,7 +333,11 @@ export async function startPluginDevServer(
     }
   };
 
-  void load();
+  if (shellMode) {
+    console.log(`   shell mode: no plugin runtime — the host executes this backend in-process`);
+  } else {
+    void load();
+  }
 
   const close = async () => {
     handlers.rpc = null;

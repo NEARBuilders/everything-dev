@@ -19,7 +19,7 @@ export type UnitPayload =
 
 export interface UnitSpec {
   readonly name: string;
-  /** Phase 1 starts before phase 2; the host is always phase 2. */
+  /** Phase 2 (host) waits for phase 1 — load-bearing for the dev:ssr boot compose; see the spawn-ordering ticket. */
   readonly phase: 1 | 2;
   readonly payload: UnitPayload;
   /** HTTP readiness probe — the only readiness signal (stdout is
