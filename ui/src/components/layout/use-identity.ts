@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useMemo } from "react";
-import { clearAuthenticatedQueries, sessionQueryOptions, useApiClient, useAuthClient } from "@/app";
+import { clearAuthenticatedQueries, useApiClient, useAuthClient, useSession } from "@/app";
 import { getNearInitials, resolveNearImageUrl } from "@/lib/near-profile";
 import { organizationsQueryOptions } from "@/lib/queries/organizations";
 import { isSyntheticEmail } from "@/lib/synthetic-email";
@@ -13,7 +13,7 @@ export function useIdentity() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const router = useRouter();
-  const sessionQuery = useQuery(sessionQueryOptions(auth));
+  const sessionQuery = useSession();
   const session = sessionQuery.data;
   const user = session?.user;
   const nearAccountId = useNearAccount();

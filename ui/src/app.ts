@@ -184,6 +184,8 @@ export {
   sessionQueryKey,
   sessionQueryOptions,
   useAuthClient,
+  useSession,
+  useSessionPending,
 } from "./lib/auth";
 
 import type {
