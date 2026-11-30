@@ -9,9 +9,10 @@
  *
  *   const { requireAuth, requireAdmin, ... } = createAuthMiddleware<AuthContext>(builder);
  */
+
 import type { DecoratedMiddleware } from "@orpc/server";
 import { ORPCError } from "@orpc/server";
-import type { z } from "zod";
+import type { StandardSchemaV1 } from "@standard-schema/spec";
 
 /** Structural minimum the middlewares read — the generated `AuthPluginContext` satisfies it. */
 export interface AuthContextShape {
@@ -27,13 +28,13 @@ export interface AuthContextShape {
   } | null;
 }
 
-type OrgMetaType<TSchema extends z.ZodType | undefined> = TSchema extends z.ZodType
-  ? z.infer<TSchema>
+type OrgMetaType<TSchema extends StandardSchemaV1 | undefined> = TSchema extends StandardSchemaV1
+  ? StandardSchemaV1.InferOutput<TSchema>
   : Record<string, unknown>;
 
 export function createAuthMiddleware<
   TContext extends AuthContextShape = AuthContextShape,
-  TOrgMetaSchema extends z.ZodType | undefined = undefined,
+  TOrgMetaSchema extends StandardSchemaV1 | undefined = undefined,
 >(builder: any, options?: { orgMetaSchema?: TOrgMetaSchema }) {
   // TContext is used as-is (no intersection) so the narrowed middleware
   // outputs stay exactly the workspace's own types when it passes its
@@ -160,7 +161,10 @@ export function createAuthMiddleware<
             organization: org.organization
               ? {
                   ...org.organization,
-                  metadata: parseOrgMetadata(org.organization.metadata, options?.orgMetaSchema),
+                  metadata: await parseOrgMetadata(
+                    org.organization.metadata,
+                    options?.orgMetaSchema,
+                  ),
                 }
               : null,
           },
@@ -202,7 +206,10 @@ export function createAuthMiddleware<
             organization: org.organization
               ? {
                   ...org.organization,
-                  metadata: parseOrgMetadata(org.organization.metadata, options?.orgMetaSchema),
+                  metadata: await parseOrgMetadata(
+                    org.organization.metadata,
+                    options?.orgMetaSchema,
+                  ),
                 }
               : null,
           },
@@ -269,16 +276,18 @@ export function createAuthMiddleware<
   };
 }
 
-function parseOrgMetadata<TSchema extends z.ZodType | undefined>(
+async function parseOrgMetadata<TSchema extends StandardSchemaV1 | undefined>(
   raw: Record<string, unknown> | null | undefined,
   schema: TSchema | undefined,
-): OrgMetaType<TSchema> | null {
+): Promise<OrgMetaType<TSchema> | null> {
   if (!raw) return null;
   if (!schema) return raw as OrgMetaType<TSchema>;
-  const result = schema.safeParse(raw);
-  if (result.success) return result.data as OrgMetaType<TSchema>;
-  throw new ORPCError("INTERNAL_SERVER_ERROR", {
-    message: "Invalid organization metadata",
-    data: { errors: result.error.issues },
-  });
+  const result = await schema["~standard"].validate(raw);
+  if (result.issues) {
+    throw new ORPCError("INTERNAL_SERVER_ERROR", {
+      message: "Invalid organization metadata",
+      data: { errors: result.issues },
+    });
+  }
+  return result.value as OrgMetaType<TSchema>;
 }
