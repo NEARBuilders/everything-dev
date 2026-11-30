@@ -1566,6 +1566,14 @@ exports[`public-surface guard > symbol list per entry matches the snapshot (upda
     "name": "Organization",
   },
   {
+    "kind": "const",
+    "name": "organizationMembersQueryKey",
+  },
+  {
+    "kind": "function",
+    "name": "organizationMembersQueryOptions",
+  },
+  {
     "kind": "interface",
     "name": "Passkey",
   },

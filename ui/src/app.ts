@@ -177,6 +177,8 @@ export {
   authClientFromContext,
   clearAuthenticatedQueries,
   createAuthClient,
+  organizationMembersQueryKey,
+  organizationMembersQueryOptions,
   pluginHref,
   pluginPath,
   pluginSearch,
