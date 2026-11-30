@@ -1,9 +1,12 @@
 # Single-runtime dev — design: the host becomes the only plugin runtime in `bos dev`
 
-> **Status**: DRAFT for operator ratification (plan 062, issue #643). The
-> decision ask is in [The decision](#the-decision); the numbers and the
-> consumer/fate table are measured against the 2026-11-29 tree
-> (post-#1081, post-#1032, 8-plugin parent app).
+> **Status**: RATIFIED by the operator (2026-11-29) — **staged target**:
+> step 1 ships thin static+health shells; step 2 replaces their delivery
+> with host paths (the full host-serving end state). The successor
+> implementation plan is [069](./069-single-runtime-dev-implementation.md).
+> The decision ask and alternatives are in [The decision](#the-decision);
+> the numbers and the consumer/fate table are measured against the
+> 2026-11-29 tree (post-#1081, post-#1032, 8-plugin parent app).
 
 ## Why this matters (re-verified 2026-11-29)
 
