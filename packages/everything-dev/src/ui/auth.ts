@@ -16,6 +16,7 @@ import { createAuthClient as createBetterAuthClient } from "better-auth/react";
 import type { PasskeyWalletLink, RelayedTransactionT } from "better-near-auth";
 import { DEFAULT_DEVICE_LINK_CLIENT_ID, siwnClient } from "better-near-auth/client";
 import type { ClientRuntimeConfig } from "../types";
+import { orgEndpointRemapPlugin } from "./org-endpoint-remap";
 import { getRuntimeConfig } from "./runtime";
 
 type RuntimeAuthVariables = {
@@ -196,6 +197,7 @@ export function createAuthClient(options: CreateAuthClientOptions = {}) {
     fetchOptions: {
       credentials: "include",
       ...(options.headers ? { headers: options.headers } : {}),
+      plugins: [orgEndpointRemapPlugin()],
     },
     plugins: [
       inferAdditionalFields({
@@ -303,6 +305,24 @@ export function useSessionPending(): boolean {
 }
 
 export const sessionQueryKey = ["session"] as const;
+
+export const organizationMembersQueryKey = "organization-members" as const;
+
+export function organizationMembersQueryOptions(authClient: AuthClient, organizationId?: string) {
+  return {
+    queryKey: [organizationMembersQueryKey, organizationId ?? null],
+    queryFn: async () => {
+      const { data, error } = await authClient.organization.listMembers({
+        query: { organizationId },
+      });
+      if (error) {
+        const record = error as { message?: string };
+        throw new Error(record.message || "Unable to load organization members");
+      }
+      return data;
+    },
+  };
+}
 
 export function sessionQueryOptions(authClient: AuthClient) {
   return {
