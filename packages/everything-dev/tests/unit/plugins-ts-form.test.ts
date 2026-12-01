@@ -144,15 +144,18 @@ describe("pluginRemove on a TS-form project", () => {
     expect(existsSync(join(configDir, "bos.config.json"))).toBe(false);
   });
 
-  it("refuses to remove a plugin inherited from the parent runtime", async () => {
+  it("removes a composed-but-unauthored plugin with an explicit omit", async () => {
     const handler = getHandler("pluginRemove");
     const result = await handler({
       input: { key: "apps" },
     });
 
-    expect(result.status).toBe("error");
-    expect(result.error).toContain("inherited from the parent runtime");
-    expect(readFileSync(join(configDir, "bos.app.ts"), "utf-8")).toBe("export default {};");
+    expect(result.status).toBe("removed");
+    expect(result.delta).toMatchObject({ event: "removed", key: "apps", scope: "plugins" });
+    const source = readFileSync(join(configDir, "bos.app.ts"), "utf-8");
+    expect(source).toContain("registry");
+    expect(source).not.toContain("apps");
+    expect(existsSync(join(configDir, "bos.config.json"))).toBe(false);
   });
 });
 
