@@ -1,9 +1,10 @@
 # SSR as a composition pin — design: collapse the four-plane SSR gate into pin presence
 
-> **Status**: PROPOSED — operator direction chosen 2026-12-01 ("plan the redesign"; the
-> simple #472 flip is superseded by this). Written against commit `48b18831`. A successor
-> implementation plan gets numbered on ratification; #472 is the design's first consumer.
-> Survey grounding: file:line references below were verified on `48b18831`.
+> **Status**: RATIFIED by the operator (2026-12-01, in-thread: "I like the SSR plan") —
+> successor implementation plan [078](./078-ssr-composition-pin-implementation.md).
+> The simple #472 flag-flip is superseded by this design; #472 is the plan's
+> phase-3 consumer. Written against commit `48b18831`; seam-survey file:line
+> references verified at that commit.
 
 ## Why this matters (re-verified 2026-12-01)
 
