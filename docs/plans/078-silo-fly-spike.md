@@ -101,19 +101,25 @@ run through the typed Machines client the provider ships
 teardown goes through alchemy `Destroy` so the state ledger stays truthful.
 My original hand-rolled REST client is deleted.
 
-**Neon per-tenant branch — yes, it is the clean solution.** `@alchemy.run/neon`
-models exactly this: `Neon.Branch` (copy-on-write fork, per stage, expiring),
-`Neon.Role` (app role, reveal-once password), `Neon.Connections` (direct +
-pooled URIs as resources), and migrations applied on deploy
-(`__alchemy_migrations` tracking). A durable tenant stage becomes:
+**Neon per-tenant branch — yes, it is the clean solution — and it is WIRED.**
+`BOS_STAGE_DATA=neon` (stack file) / `--data neon` (`bos stage deploy`) /
+`hosting.reconciler.fly.data: "neon"` (api) gives each stage its own Neon
+**project** created by alchemy (alchemy creates the Neon too — project,
+branches, computes, owner credentials — via `NEON_API_KEY`, env or
+`alchemy profile edit --add Neon`), with two copy-on-write branches matching
+the two-database contract:
 
 ```
-Neon.Branch("Db", { parent }) → Neon.Connections(...) →
-  the stage's env: API_DATABASE_URL / AUTH_DATABASE_URL (bindingEnv shape)
+Neon.Project("Data", { name: bos-<stage>-db })
+  → Neon.Branch("Api")  → API_DATABASE_URL  (connectionUri)
+  → Neon.Branch("Auth") → AUTH_DATABASE_URL (connectionUri)
 ```
 
-Ephemeral stages keep PGlite (no external DB); durable stages get a branch —
-both are alchemy resources in the same stack, so the choice is per-stage data.
+Project-per-stage keeps the amendment's acceptance: the stage is created and
+destroyed only through its stack, and destroy leaves no residue. The shared
+parent-project + branch-fork model (cheaper at scale, schema-bearing parent)
+is the scale-up when a second durable tenant exists. The boot migrations
+still apply the schema at boot against each branch — the parent stays empty.
 
 **TLS — yes, 100% automatic from code, given platform credentials exist once.**
 Three resources cover it: the zone wildcard (`ACME.Certificate` with a DNS-01

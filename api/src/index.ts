@@ -67,10 +67,16 @@ export default createPlugin.withPlugins<PluginsClient>()({
             fly: z
               .object({
                 region: z.string().default("iad").describe("Fly region for new machines"),
+                data: z
+                  .enum(["pglite", "neon"])
+                  .default("pglite")
+                  .describe(
+                    "Stage data — pglite in-machine, or a Neon project per stage (needs NEON_API_KEY in the api process's environment)",
+                  ),
               })
               .optional()
               .describe(
-                "Fly wiring — credentials come from the FLY_API_TOKEN secret; the org resolves from the token",
+                "Fly wiring — credentials come from FLY_API_TOKEN in the api process's environment; the org resolves from the token",
               ),
           })
           .optional()
@@ -148,6 +154,7 @@ export default createPlugin.withPlugins<PluginsClient>()({
           Layer.provideMerge(
             fly.flyHostingAdapterLayer({
               region: reconciler?.fly?.region,
+              data: reconciler?.fly?.data,
             }),
           ),
           Layer.provideMerge(base),

@@ -1394,6 +1394,12 @@ export const StageDeployOptionsSchema = z.object({
     .describe("OCI image ref, digest-pinned in production (e.g. ghcr.io/<repo>@sha256:...)"),
   substrate: StageSubstrateSchema.default("docker"),
   region: z.string().optional().describe("Fly region (default: FLY_REGION, else iad)"),
+  data: z
+    .enum(["pglite", "neon"])
+    .default("pglite")
+    .describe(
+      "Stage data — pglite in-machine, or a Neon project with Api/Auth branches (needs NEON_API_KEY)",
+    ),
   env: z.array(z.string()).default([]).describe("Extra identity env K=V entries (comma-separated)"),
   secret: z
     .string()

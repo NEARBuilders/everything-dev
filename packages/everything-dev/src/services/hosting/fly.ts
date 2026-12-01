@@ -1,10 +1,11 @@
 import { createHash } from "node:crypto";
 import * as Fly from "@alchemy.run/fly";
+import * as Neon from "@alchemy.run/neon";
 import { type Credentials, CredentialsFromEnv } from "@distilled.cloud/fly-io";
 import type { Machine } from "@distilled.cloud/fly-io/machines";
 import * as machines from "@distilled.cloud/fly-io/machines";
 import * as Alchemy from "alchemy";
-import { AlchemyContext, AlchemyContextLive } from "alchemy";
+import { AlchemyContext, AlchemyContextLive, Stage } from "alchemy";
 import { AdoptPolicy } from "alchemy/AdoptPolicy";
 import { ArtifactStore, createArtifactStore } from "alchemy/Artifacts";
 import { AuthProvidersLive } from "alchemy/Auth/Registry";
@@ -36,6 +37,8 @@ export interface FlyHostingOptions {
   readonly healthTimeout?: Duration.Input | undefined;
   readonly healthInterval?: Duration.Input | undefined;
   readonly guest?: { readonly cpuKind: string; readonly cpus: number; readonly memoryMb: number };
+  /** Stage data mode — pglite (in-machine, default) or neon (a project + two branches per stage). */
+  readonly data?: "pglite" | "neon" | undefined;
   readonly stateDir?: string | undefined;
   readonly adopt?: boolean | undefined;
 }
@@ -91,12 +94,13 @@ const alchemyContextLayer = (options: FlyHostingOptions) =>
 
 const platformLayer = Layer.mergeAll(PlatformServices, FetchHttpClient.layer);
 
-const runtimeLayer = (options: FlyHostingOptions) =>
+const runtimeLayer = (options: FlyHostingOptions, stage: string) =>
   Layer.mergeAll(
     alchemyContextLayer(options),
     Interaction.layerNonInteractive(),
     Layer.succeed(ArtifactStore, createArtifactStore()),
     Layer.succeed(AdoptPolicy, options.adopt ?? false),
+    Layer.succeed(Stage, stage),
     AuthProvidersLive,
     State.localState(),
   ).pipe(Layer.provideMerge(platformLayer));
@@ -125,15 +129,39 @@ const machineServices = (internalPort: number) => [
 const stageStack = (stage: string, descriptor: RuntimeDescriptor, options: FlyHostingOptions) =>
   Alchemy.Stack(
     STACK_NAME,
-    { providers: Fly.providers(), state: State.localState() },
+    {
+      providers: (options.data === "neon"
+        ? Layer.mergeAll(Fly.providers(), Neon.providers()).pipe(
+            Layer.provide(Layer.succeed(Stage, stage)),
+          )
+        : Fly.providers()) as any,
+      state: State.localState(),
+    },
     Effect.gen(function* () {
       const app = yield* Fly.App("Runtime", { name: flyAppName(stage) });
       yield* Fly.IpAssignment("Public", { app, type: "shared_v4" });
+
+      const dataEnv =
+        options.data === "neon"
+          ? yield* Effect.gen(function* () {
+              const project = yield* Neon.Project("Data", { name: `${flyAppName(stage)}-db` });
+              const api = yield* Neon.Branch("Api", { project });
+              const auth = yield* Neon.Branch("Auth", { project });
+              return {
+                API_DATABASE_URL: api.connectionUri,
+                AUTH_DATABASE_URL: auth.connectionUri,
+              };
+            })
+          : {};
+
       const machine = yield* Fly.Machine("Runtime", {
         app,
         region: options.region ?? DEFAULT_REGION,
         image: descriptor.image,
-        env: { ...descriptor.identityEnv },
+        env: {
+          ...descriptor.identityEnv,
+          ...dataEnv,
+        },
         guest: options.guest ?? DEFAULT_GUEST,
         services: machineServices(options.internalPort ?? DEFAULT_INTERNAL_PORT),
         deploy: { strategy: "bluegreen", healthTimeout: "300 seconds" },
@@ -167,7 +195,7 @@ export const flyStageTeardownLayer = (
             stage,
             dev: false,
           }).pipe(
-            Effect.provide(runtimeLayer(options)),
+            Effect.provide(runtimeLayer(options, stage)),
             Effect.asVoid,
             Effect.mapError(
               (error) =>
@@ -223,7 +251,7 @@ export const flyHostingAdapterLayer = (options: FlyHostingOptions = {}) => {
         Effect.gen(function* () {
           const stack = stageStack(descriptor.stage, descriptor, options);
           yield* Deploy.deploy({ stack, stage: descriptor.stage, dev: false }).pipe(
-            Effect.provide(runtimeLayer(options)),
+            Effect.provide(runtimeLayer(options, descriptor.stage)),
             Effect.mapError(
               (error) =>
                 new DeployFailed({
