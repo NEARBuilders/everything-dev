@@ -42,6 +42,8 @@ function harness(opts: {
     records?: Record<string, Manifest>;
     /** simulate an unreachable registry for the record reads (offline dev) */
     failRecordReads?: boolean;
+    versions?: string[];
+    failListVersions?: boolean;
   }>;
   cached?: {
     manifest: Manifest;
@@ -69,18 +71,26 @@ function harness(opts: {
     if (node.manifest && node.manifest.frameworkVersion === version) return node.manifest;
     return null;
   };
+  const listVersions = async (account: string, gateway: string) => {
+    const node = opts.chain.find((n) => n.account === account && n.gateway === gateway);
+    if (!node) return [];
+    if (node.failListVersions) throw new Error("registry unreachable");
+    return node.versions ?? [];
+  };
   const fetchParent = async (account: string, gateway: string) =>
     opts.chain.find((n) => n.account === account && n.gateway === gateway)?.config ?? null;
   return {
     writes,
-    run: (localConfig: Record<string, unknown>) => {
+    run: (localConfig: Record<string, unknown>, platformVersion?: string) => {
       tmpRoot = mkdtempSync(join(tmpdir(), "platform-resolve-"));
       return resolvePlatformManifest({
         configDir: tmpRoot,
         localConfig,
         fetchTag,
         fetchRecord,
+        listVersions,
         fetchParent,
+        ...(platformVersion ? { platformVersion } : {}),
         ...(opts.now ? { now: opts.now } : {}),
         ...(opts.useDefaultCache
           ? {}
@@ -298,5 +308,113 @@ describe("resolvePlatformManifest", () => {
       manifest: Manifest;
     };
     expect(cached.manifest.frameworkVersion).toBe("2.0.0-rc.14");
+  });
+
+  it("a caret pin resolves the highest in-window published release", async () => {
+    const h = harness({
+      chain: [
+        {
+          account: "root.near",
+          gateway: "root",
+          manifest: makeManifest("2.0.0-rc.14"),
+          versions: ["2.1.0", "2.0.0", "2.0.0-rc.20", "2.0.0-rc.14"],
+          records: {
+            "2.1.0": makeManifest("2.1.0"),
+            "2.0.0": makeManifest("2.0.0"),
+            "2.0.0-rc.20": makeManifest("2.0.0-rc.20"),
+            "2.0.0-rc.14": makeManifest("2.0.0-rc.14"),
+          },
+        },
+      ],
+    });
+    const resolved = await h.run({ ...childConfig, release: "^2.0.0-rc.14" });
+    expect(resolved?.manifest.frameworkVersion).toBe("2.0.0-rc.20");
+    expect(resolved?.provenance).toBe("record");
+    expect(resolved?.fromCache).toBe(false);
+    expect(h.writes).toHaveLength(1);
+  });
+
+  it("an authored pin outside the caret/tilde/exact grammar fails loud before any registry read", async () => {
+    const h = harness({
+      chain: [
+        {
+          account: "root.near",
+          gateway: "root",
+          manifest: makeManifest("2.0.0-rc.14"),
+          failListVersions: true,
+          failRecordReads: true,
+        },
+      ],
+    });
+    await expect(h.run({ ...childConfig, release: ">=2.0.0" })).rejects.toThrow(
+      /not a supported release pin/,
+    );
+  });
+
+  it("the platformVersion option makes a range pick floor-aware; without it the recorded constraint decides", async () => {
+    const aboveFloor = composePlatformManifest({
+      frameworkVersion: "2.0.0-rc.30",
+      everyPluginVersion: "3.0.0-rc.9",
+      imageRef: "ghcr.io/nearbuilders/everything-dev",
+      catalog: {},
+      templateInventory: [],
+      compatMinChild: "2.1.0",
+    });
+    const h = harness({
+      chain: [
+        {
+          account: "root.near",
+          gateway: "root",
+          versions: ["2.0.0-rc.30", "2.0.0-rc.14"],
+          records: {
+            "2.0.0-rc.30": aboveFloor,
+            "2.0.0-rc.14": makeManifest("2.0.0-rc.14"),
+          },
+        },
+      ],
+    });
+    const floorAware = await h.run({ ...childConfig, release: "^2.0.0-rc.14" }, "2.0.0-rc.16");
+    expect(floorAware?.manifest.frameworkVersion).toBe("2.0.0-rc.14");
+
+    const constraintOnly = await h.run({ ...childConfig, release: "^2.0.0-rc.14" });
+    expect(constraintOnly?.manifest.frameworkVersion).toBe("2.0.0-rc.30");
+  });
+
+  it("an empty range window fails loud citing the range", async () => {
+    const h = harness({
+      chain: [
+        {
+          account: "root.near",
+          gateway: "root",
+          manifest: makeManifest("2.0.0-rc.14"),
+          versions: ["2.0.0-rc.14"],
+          records: { "2.0.0-rc.14": makeManifest("2.0.0-rc.14") },
+        },
+      ],
+    });
+    await expect(h.run({ ...childConfig, release: "^9.0.0-rc.1" })).rejects.toThrow(
+      /no published release resolves the platform range \^9\.0\.0-rc\.1/,
+    );
+  });
+
+  it("a range scan over a failing record read fails loud naming the candidate — the cache never stands in", async () => {
+    const h = harness({
+      chain: [
+        {
+          account: "root.near",
+          gateway: "root",
+          manifest: makeManifest("2.0.0-rc.14"),
+          versions: ["2.0.0-rc.20", "2.0.0-rc.14"],
+          failRecordReads: true,
+        },
+      ],
+      cached: {
+        manifest: makeManifest("2.0.0-rc.14"),
+        source: { account: "root.near", gateway: "root" },
+      },
+    });
+    await expect(h.run({ ...childConfig, release: "^2.0.0-rc.14" })).rejects.toThrow(
+      /candidate 2\.0\.0-rc\.20/,
+    );
   });
 });

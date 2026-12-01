@@ -251,6 +251,7 @@ export const upgradeTemplateEffect = Effect.fn("upgrade.templateEffect")(functio
         source: `bos://${parentSource.platform.source.account}/${parentSource.platform.source.gateway}`,
         fromCache: parentSource.platform.fromCache,
         provenance: parentSource.platform.provenance,
+        ...(parentSource.authoredRange ? { authoredRange: parentSource.authoredRange } : {}),
       },
       updatesAvailable: hasUpdates,
       workflowRefDrift:

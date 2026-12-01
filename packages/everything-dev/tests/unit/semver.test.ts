@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareSemver, satisfiesConstraint } from "../../src/utils/semver";
+import { compareSemver, parsePlatformPin, satisfiesConstraint } from "../../src/utils/semver";
 
 describe("compareSemver", () => {
   it.each([
@@ -70,5 +70,33 @@ describe("satisfiesConstraint", () => {
   it("a version with a prerelease does not satisfy a constraint without one", () => {
     expect(satisfiesConstraint("1.0.0-rc.1", "^1.0.0")).toBe(false);
     expect(satisfiesConstraint("1.0.0-rc.1", "1.0.0")).toBe(false);
+  });
+});
+
+describe("parsePlatformPin", () => {
+  it.each([
+    ["2.0.0-rc.14", { kind: "exact", release: "2.0.0-rc.14" }],
+    ["2.0.0", { kind: "exact", release: "2.0.0" }],
+    ["^2.0.0-rc.14", { kind: "range", range: "^2.0.0-rc.14" }],
+    ["~2.0.0-rc.14", { kind: "range", range: "~2.0.0-rc.14" }],
+    ["^2.0.0", { kind: "range", range: "^2.0.0" }],
+  ])("%s → %j", (pin, expected) => {
+    expect(parsePlatformPin(pin)).toEqual(expected);
+  });
+
+  it.each([
+    ">=2.0.0",
+    "2.0",
+    "2.x",
+    "*",
+    "latest",
+    "v2.0.0",
+    "^v2.0.0",
+    "2.0.0-rc.14+build.5^",
+    "",
+    "^2.0.0-rc.14+build.5",
+    "~2.0.0-rc.14+build.5",
+  ])("%s → null (fail loud at the caller, never interpret-or-ignore)", (pin) => {
+    expect(parsePlatformPin(pin)).toBeNull();
   });
 });

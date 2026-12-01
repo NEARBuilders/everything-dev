@@ -430,6 +430,7 @@
     "effect": "4.1.4",
     "every-plugin": "workspace:^",
     "execa": "^9.5.2",
+    "fd-lock": "^2.2.0",
     "fs-native-extensions": "^1.6.0",
     "glob": "^13.0.6",
     "near-kit": "catalog:",
