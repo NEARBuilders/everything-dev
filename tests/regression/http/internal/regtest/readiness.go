@@ -58,7 +58,13 @@ func WaitForReady(f fatalf, proc *Process) {
 			continue
 		}
 
-		log.Printf("Ready after %v", time.Since(start).Round(time.Millisecond))
+		elapsed := time.Since(start)
+		log.Printf("Ready after %v", elapsed.Round(time.Millisecond))
+		RecordReady(&ReadyMeasurement{
+			Mode:       string(mode),
+			ElapsedMs:  elapsed.Milliseconds(),
+			BootRunner: ScriptName(),
+		})
 		return
 	}
 
