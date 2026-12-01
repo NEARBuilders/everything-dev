@@ -45,31 +45,43 @@ export function closeMcpServer(): Promise<void> {
 export async function mountMcpRoute(
   app: Hono<HonoEnv>,
   options: {
-    apiRouter: unknown;
     config: RuntimeConfig;
-    /** Live accessors (#1032): tool calls dispatch through the serving
-     * generation's effect context. */
+    /** Live accessors: tool calls dispatch through the serving generation's
+     * router and effect context (#1032, #1141). */
+    getApiRouter: () => unknown;
     getEffectContext: () => unknown;
   },
 ) {
-  const { apiRouter, config, getEffectContext } = options;
+  const { config, getApiRouter, getEffectContext } = options;
 
-  const converters = [new ZodToJsonSchemaConverter()];
-  const registrar = new McpRegistrar(apiRouter as any, {
-    converters,
-    plugins: [new SmartCoercionHandlerPlugin({ converters })],
-  });
+  // KEEP: one registrar per router generation — the dev adopt swaps the
+  // serving router and MCP tool calls must follow it like /api/rpc (#1141).
+  const registrars = new WeakMap<object, McpRegistrar<any>>();
+  const registrarFor = (router: unknown): McpRegistrar<any> => {
+    const cached = registrars.get(router as object);
+    if (cached) return cached;
+    const converters = [new ZodToJsonSchemaConverter()];
+    const registrar = new McpRegistrar(router as any, {
+      converters,
+      plugins: [new SmartCoercionHandlerPlugin({ converters })],
+    });
+    registrars.set(router as object, registrar);
+    return registrar;
+  };
 
   const handler = createMcpHandler(async (mcpCtx) => {
     const server = new McpServer({
       name: `${config.title ?? config.account} MCP`,
       version: "1.0.0",
     });
+    // KEEP: the SDK gives this callback no caller context — auth rides a
+    // WeakMap keyed on the exact Request, and `mcpCtx.requestInfo` must be
+    // that same instance passed to handler.fetch below (wire tests pin it).
     const authContext = mcpCtx.requestInfo ? mcpAuthContexts.get(mcpCtx.requestInfo) : undefined;
     if (!authContext) {
       throw new Error("Internal error: no auth context for MCP request");
     }
-    await registrar.register(server, {
+    await registrarFor(getApiRouter()).register(server, {
       context: { ...authContext, "effect/context": getEffectContext() },
     });
     return server;
@@ -98,7 +110,9 @@ export async function mountMcpRoute(
       try {
         const clone = c.req.raw.clone();
         parsedBody = await clone.json();
-      } catch {}
+      } catch {
+        // KEEP: invalid JSON — the MCP transport reports the parse error.
+      }
     }
 
     return handler.fetch(c.req.raw, { parsedBody });

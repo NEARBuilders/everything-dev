@@ -52,10 +52,11 @@ async function jsonRpcBody(res: Response) {
 
 describe("mountMcpRoute endpoint", () => {
   let app: Hono<HonoEnv>;
+  let apiRouter: object;
 
   beforeEach(async () => {
     app = new Hono<HonoEnv>();
-    const router = {
+    apiRouter = {
       echo: os
         .route({ method: "POST", path: "/echo", operationId: "echo" })
         .input(z.object({ message: z.string() }))
@@ -66,7 +67,7 @@ describe("mountMcpRoute endpoint", () => {
         .handler(async ({ input }) => ({ accepted: input.name, payload: input.payload })),
     };
     await mountMcpRoute(app, {
-      apiRouter: router,
+      getApiRouter: () => apiRouter,
       config: { title: "Test MCP" } as never,
       getEffectContext: () => ({}),
     });
@@ -144,5 +145,32 @@ describe("mountMcpRoute endpoint", () => {
       accepted: "a",
       payload: { nested: [1, { deep: null }] },
     });
+  });
+
+  it("follows a router swap — the dev adopt's next generation serves (#1141)", async () => {
+    const before = await jsonRpcBody(await app.request("/api/mcp", rpc("tools/list")));
+    expect((before.result.tools as Array<{ name: string }>).map((tool) => tool.name)).toContain(
+      "echo",
+    );
+
+    apiRouter = {
+      ping: os
+        .route({ method: "POST", path: "/ping", operationId: "ping" })
+        .input(z.object({ nonce: z.string() }))
+        .handler(async ({ input }) => ({ pong: input.nonce })),
+    };
+
+    const after = await jsonRpcBody(await app.request("/api/mcp", rpc("tools/list")));
+    const names = (after.result.tools as Array<{ name: string }>).map((tool) => tool.name);
+    expect(names).toContain("ping");
+    expect(names).not.toContain("echo");
+
+    const call = await app.request(
+      "/api/mcp",
+      rpc("tools/call", { name: "ping", arguments: { nonce: "n1" } }),
+    );
+    expect(call.status).toBe(200);
+    const result = await jsonRpcBody(call);
+    expect(result.result.structuredContent).toEqual({ pong: "n1" });
   });
 });

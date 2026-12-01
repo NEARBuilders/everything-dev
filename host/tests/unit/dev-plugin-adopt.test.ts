@@ -369,11 +369,13 @@ describe("PluginRpcServing (the dev adopt's swap seam)", () => {
       "ctx-1",
     );
     const first = serving.api;
+    expect(first.router).toBe("router-gen-1");
     expect(first.rpcHandler).toEqual({ router: "router-gen-1" });
     expect(first.effectContext).toBe("ctx-1");
 
     expect(serving.swapApi("router-gen-2", { title: "Test" } as never, "ctx-2")).toBe(true);
     expect(serving.api).toBe(first);
+    expect(first.router).toBe("router-gen-2");
     expect(first.rpcHandler).toEqual({ router: "router-gen-2" });
     expect(first.effectContext).toBe("ctx-2");
   });
