@@ -383,7 +383,6 @@ describe("runDevSession process-death contract (real children)", () => {
     const seed: PidEntry = {
       pid: deadPid,
       configDir: tmp,
-      role: "standalone",
       ports: {},
       childPids: [orphan.pid],
       startedAt: Date.now(),

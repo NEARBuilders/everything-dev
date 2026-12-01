@@ -1102,13 +1102,10 @@ export const DbRepairResultSchema = z.object({
   error: z.string().optional(),
 });
 
-export const ProcessRoleSchema = z.enum(["standalone", "workspace-parent", "workspace-child"]);
-
 export const PidEntrySchema = z.object({
   pid: z.number(),
   configDir: z.string(),
   parentPid: z.number().optional(),
-  role: ProcessRoleSchema,
   ports: z
     .object({
       host: z.number().optional(),
@@ -1633,7 +1630,6 @@ export type DbDoctorResult = z.infer<typeof DbDoctorResultSchema>;
 export type DbRepairOptions = z.infer<typeof DbRepairOptionsSchema>;
 export type DbRepairResult = z.infer<typeof DbRepairResultSchema>;
 export type RuntimeOverrideTarget = z.infer<typeof RuntimeOverrideTargetSchema>;
-export type ProcessRole = z.infer<typeof ProcessRoleSchema>;
 export type PidEntry = z.infer<typeof PidEntrySchema>;
 export type PsResult = z.infer<typeof PsResultSchema>;
 export type LogsOptions = z.infer<typeof LogsOptionsSchema>;

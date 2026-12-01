@@ -27,13 +27,7 @@ export function renderPs(result: PsResult): void {
         : ageMs < 3_600_000
           ? `${Math.floor(ageMs / 60_000)}m`
           : `${Math.floor(ageMs / 3_600_000)}h`;
-    const roleTag =
-      entry.role === "workspace-parent"
-        ? colors.magenta("parent")
-        : entry.role === "workspace-child"
-          ? colors.blue("child")
-          : colors.dim("dev");
-    console.log(`  ${colors.green(`pid ${entry.pid}`)}  ${roleTag}  ${colors.dim(ageStr)}`);
+    console.log(`  ${colors.green(`pid ${entry.pid}`)}  ${colors.dim(ageStr)}`);
     console.log(`    ${colors.dim("dir:")}    ${entry.configDir}`);
     if (entry.parentPid !== undefined) {
       console.log(`    ${colors.dim("parent:")} ${entry.parentPid}`);
