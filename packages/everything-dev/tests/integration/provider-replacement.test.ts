@@ -28,21 +28,10 @@ const MARKER = "provider-replacement: this ui is the active provider";
 
 const GATES = ["scaffold", "framework-links", "install", "types", "replace", "build", "boot"];
 
-/** Collected inside the lane — the child's tree is kept only for the run. */
 const providerEvidence = {
   distHasMarker: false,
 };
 
-/**
- * Verdict 077's known gap, closed: a disposable child runtime whose ACTIVE
- * provider is its own ui — not the platform's published bundle. The lane
- * scaffolds the full composition, edits the child's index headline into a
- * marker (a provider-level change no inherited bundle could carry), builds,
- * and proves the replacement is real: the marker is compiled into the
- * provider's serving bundle (web + SSR), and the runtime boots healthy with
- * the replaced provider. The capability contract of the override is mf
- * check's gate (#1197) and its unit fixtures.
- */
 describe("provider replacement — a child ui is the active provider (verdict 077 known gap)", () => {
   let reports: GateReport[] = [];
   let booted: BootEvidence | undefined;
