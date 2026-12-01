@@ -133,15 +133,17 @@ The `buildSignedDelegateAction` callback receives a `TransactionBuilder` from ne
 ### Direct send (user pays gas)
 
 ```typescript
-// Must ensure wallet is connected before .send()
-await authClient.near.ensureConnected();
-return authClient.near.getNearClient()
-  .transaction(accountId)
-  .functionCall(contractId, "method", args, {
-    gas: Gas.Tgas(30),
-    attachedDeposit: BigInt(0),
-  })
-  .send({ waitUntil: "FINAL" });
+async function directSend() {
+  // Must ensure wallet is connected before .send()
+  await authClient.near.ensureConnected();
+  return authClient.near.getNearClient()
+    .transaction(accountId)
+    .functionCall(contractId, "method", args, {
+      gas: Gas.Tgas(30),
+      attachedDeposit: BigInt(0),
+    })
+    .send({ waitUntil: "FINAL" });
+}
 ```
 
 Wallet extensions (Meteor, HERE) may disconnect after the initial sign-in popup. Always call `ensureConnected()` before `.send()` — it opens a reconnection prompt if needed. `buildSignedDelegateAction` does this automatically, but direct `.send()` does not.
@@ -185,22 +187,24 @@ When the wallet disconnects externally (user signs out from wallet UI), `nearSta
 Create named sub-accounts under a parent account (e.g. `myapp.parent.near`). The relayer pays gas for the creation transaction.
 
 ```typescript
-// 1. Check availability before creating
-const { data: availability } = await authClient.near.checkSubAccountAvailability({
-  subAccountName: "myapp",
-});
-if (!availability.available) {
-  console.log("Not available:", availability.reason);
-  // reason: "taken" | "invalid" | "too-long" | "not-configured"
-  return;
-}
+async function createNamedSubAccount() {
+  // 1. Check availability before creating
+  const { data: availability } = await authClient.near.checkSubAccountAvailability({
+    subAccountName: "myapp",
+  });
+  if (!availability.available) {
+    console.log("Not available:", availability.reason);
+    // reason: "taken" | "invalid" | "too-long" | "not-configured"
+    return;
+  }
 
-// 2. Create sub-account with the user's public key for full access
-const { data: result } = await authClient.near.createSubAccount({
-  subAccountName: "myapp",
-  publicKey: "ed25519:...",
-});
-console.log(result.accountId); // myapp.parent.near
+  // 2. Create sub-account with the user's public key for full access
+  const { data: result } = await authClient.near.createSubAccount({
+    subAccountName: "myapp",
+    publicKey: "ed25519:...",
+  });
+  console.log(result.accountId); // myapp.parent.near
+}
 ```
 
 The client does lightweight validation before calling the server: `checkSubAccountAvailability` returns `{ available: false, reason: "invalid" }` immediately for names failing the regex/length check, skipping the server round-trip.
@@ -257,7 +261,9 @@ Correct:
 export const authClient = createAuthClient({
   plugins: [siwnClient({ recipient: "myapp.near" })],
 });
+```
 
+```typescript
 // OR: router context singleton (SSR apps)
 export function createAuthClient() {
   return createBetterAuthClient({
@@ -436,17 +442,19 @@ await authClient.near.createSubAccount({
 Correct:
 
 ```typescript
-const { data } = await authClient.near.checkSubAccountAvailability({
-  subAccountName: "myapp",
-});
-if (!data.available) {
-  console.log("Sub-account not available:", data.reason);
-  return;
+async function createNamedSubAccount() {
+  const { data } = await authClient.near.checkSubAccountAvailability({
+    subAccountName: "myapp",
+  });
+  if (!data.available) {
+    console.log("Sub-account not available:", data.reason);
+    return;
+  }
+  await authClient.near.createSubAccount({
+    subAccountName: "myapp",
+    publicKey: "ed25519:...",
+  });
 }
-await authClient.near.createSubAccount({
-  subAccountName: "myapp",
-  publicKey: "ed25519:...",
-});
 ```
 
 Always check availability first to avoid unnecessary server round-trips and 409 CONFLICT errors. The availability check is cheap (regex + length check client-side, then RPC account lookup server-side).

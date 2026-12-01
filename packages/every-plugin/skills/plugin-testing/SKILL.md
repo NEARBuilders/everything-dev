@@ -30,12 +30,12 @@ describe("MyService", () => {
   const service = new MyService("https://api.example.com", "test-key");
 
   it("ping returns ok", async () => {
-    const result = await Effect.runPromise(service.ping());
+    const result: { status: string } = await Effect.runPromise(service.ping());
     expect(result.status).toBe("ok");
   });
 
   it("getById returns item", async () => {
-    const result = await Effect.runPromise(service.getById("item-1"));
+    const result: { item: { id: string } } = await Effect.runPromise(service.getById("item-1"));
     expect(result.item.id).toBe("item-1");
   });
 
@@ -54,16 +54,16 @@ import { describe, expect, it, beforeAll, afterAll } from "vitest";
 import { createPluginRuntime } from "every-plugin";
 import Plugin from "../index";
 
+const runtime = createPluginRuntime({
+  registry: {
+    "my-plugin": { module: Plugin },
+  },
+});
+
 describe("MyPlugin integration", () => {
-  let runtime: ReturnType<typeof createPluginRuntime>;
   let client: any;
 
   beforeAll(async () => {
-    runtime = createPluginRuntime({
-      registry: {
-        "my-plugin": { module: Plugin },
-      },
-    });
     const result = await runtime.usePlugin("my-plugin", {
       variables: { baseUrl: "https://api.example.com" },
       secrets: { apiKey: "test-key" },
@@ -131,7 +131,9 @@ When a plugin uses `buildScoped(...)` inside `initialize`, verify that scoped re
 ```typescript
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createPlugin, createPluginRuntime } from "every-plugin";
+import { oc } from "@orpc/contract";
 import { Context, Effect, Layer } from "effect";
+import { z } from "zod";
 
 let released = false;
 
@@ -148,25 +150,25 @@ const TestLive = Layer.effect(
   ),
 );
 
+const plugin = createPlugin({
+  variables: z.object({}),
+  secrets: z.object({}),
+  contract: oc.router({}),
+  initialize: () =>
+    Effect.succeed(
+      TestLive,
+    ),
+  createRouter: (builder) => ({
+    // ... routes ...
+  }),
+});
+
+const runtime = createPluginRuntime({
+  registry: { "lifecycle-test": { module: plugin } },
+});
+
 describe("scope lifecycle", () => {
-  let runtime: ReturnType<typeof createPluginRuntime>;
-
   beforeAll(async () => {
-    const plugin = createPlugin({
-      // ... variables, secrets, contract ...
-      initialize: () =>
-        Effect.succeed(
-          TestLive,
-        ),
-      createRouter: (builder) => ({
-        // ... routes ...
-      }),
-    });
-
-    runtime = createPluginRuntime({
-      registry: { "lifecycle-test": { module: plugin } },
-    });
-
     await runtime.usePlugin("lifecycle-test", {
       variables: {}, secrets: {},
     });
