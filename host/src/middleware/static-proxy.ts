@@ -3,6 +3,7 @@ import { proxy } from "hono/proxy";
 import type { AuthVariables } from "../lib/auth";
 import { STATIC_ASSET_PATTERN } from "../middleware/security";
 import type { RuntimeConfig } from "../services/config";
+import { seoResponse } from "../services/seo";
 import { getTenantRuntimeErrorResponse, resolveRequestRuntime } from "../services/tenant-runtime";
 import { isClientAbortError } from "../utils/errors";
 import { logger } from "../utils/logger";
@@ -107,6 +108,10 @@ export function createStaticAssetProxyHandler(
       pathname === "/health"
     ) {
       return next();
+    }
+
+    if (pathname === "/robots.txt" || pathname === "/sitemap.xml") {
+      return seoResponse(pathname, c.req.url);
     }
 
     const lastSegment = pathname.split("/").pop() ?? "";
