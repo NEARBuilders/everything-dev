@@ -415,6 +415,15 @@ export async function resolveRequestRuntime(
   if (binding.status === "pending_deletion") {
     throw new TenantRuntimeError("Tenant has been deleted", 410);
   }
+  if (binding.status !== "active") {
+    // KEEP: CORS and TLS-ask honor only `active` — pending serves the base runtime (#1121).
+    return {
+      config: baseConfig,
+      tenantAccountId: null,
+      gatewayId,
+      ssrAllowed: Boolean(baseConfig.ui.ssrUrl),
+    };
+  }
 
   const bosUrl = `bos://${tenantAccountId}/${gatewayId}`;
   const remoteConfig = await getRemoteConfigCached(bosUrl, options?.io);

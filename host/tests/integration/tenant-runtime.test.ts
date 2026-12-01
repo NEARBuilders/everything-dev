@@ -307,6 +307,43 @@ describe("resolveRequestRuntime", () => {
     expect(fetchBosConfigMock).not.toHaveBeenCalled();
   });
 
+  it("serves a pending tenant the base runtime — only active bindings resolve overrides (#1121)", async () => {
+    const baseConfig = createBaseRuntimeConfig();
+
+    setRemoteConfigs(ROOT_CONFIG, {
+      ...ALICE_CONFIG,
+      title: "Alice",
+      description: "Alice links",
+      repository: "https://github.com/example/alice",
+    });
+
+    buildRuntimeConfigMock.mockResolvedValue({
+      ...baseConfig,
+      account: "alice.linktree.near",
+      title: "Alice",
+      ui: { ...baseConfig.ui, url: "https://cdn.example.com/alice-ui" },
+    });
+
+    const result = await resolveRequestRuntime(
+      baseConfig,
+      new Request("https://alice.linktree.com/"),
+      {
+        bindingResolver: createMockBindingResolver({
+          hostname: "alice.linktree.com",
+          status: "pending",
+          allowUiOverrides: true,
+          allowSsr: true,
+        }),
+        io: createInMemoryIo(),
+      },
+    );
+
+    expect(result.tenantAccountId).toBeNull();
+    expect(result.config.account).toBe("linktree.near");
+    expect(result.config.ui.url).toBe("https://cdn.example.com/base-ui");
+    expect(fetchBosConfigMock).not.toHaveBeenCalled();
+  });
+
   it("rejects a pending_deletion tenant with 410 based on the binding status", async () => {
     await expect(
       resolveRequestRuntime(createBaseRuntimeConfig(), new Request("https://alice.linktree.com/"), {
