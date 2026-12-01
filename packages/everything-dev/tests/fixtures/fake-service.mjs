@@ -16,6 +16,18 @@ if (process.argv.includes("--ignore-term")) {
   process.on("SIGTERM", () => {});
 }
 
+if (process.argv.includes("--exit-after-ready")) {
+  const { existsSync, readFileSync, appendFileSync } = await import("node:fs");
+  const pidLogIndex = process.argv.indexOf("--pid-log");
+  const logPath = pidLogIndex !== -1 ? process.argv[pidLogIndex + 1] : undefined;
+  const isFirstSpawn =
+    !logPath || !existsSync(logPath) || readFileSync(logPath, "utf-8").trim() === "";
+  if (logPath) appendFileSync(logPath, `${process.pid}\n`);
+  if (isFirstSpawn) {
+    setTimeout(() => process.exit(0), 900);
+  }
+}
+
 spawn("sleep", ["300"], { stdio: "ignore" });
 
 const server = createServer((_req, res) => {

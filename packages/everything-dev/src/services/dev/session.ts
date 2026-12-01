@@ -638,6 +638,19 @@ export const runDevSession = (
         }
       });
 
+    const syncChildPids = (): void => {
+      if (isWorkspaceChild) return;
+      const childPids = [...handles.values()]
+        .map((handle) => Number(handle.pid))
+        .filter((pid) => Number.isFinite(pid) && pid > 1 && pid !== process.pid);
+      if (childPids.length === 0) return;
+      try {
+        updateChildPids(process.pid, childPids);
+      } catch {
+        // best-effort; registry hygiene is non-critical for the running session
+      }
+    };
+
     const startUnit = (pkg: string): Effect.Effect<void, never, Scope.Scope> =>
       Effect.gen(function* () {
         const spec = unitSpecFor(pkg);
@@ -655,6 +668,7 @@ export const runDevSession = (
         );
         if (handle === null) return;
         handles.set(pkg, handle);
+        syncChildPids();
         yield* pumpUnitEvents(spec, handle);
         yield* awaitUnitReady(spec, startedAtMs);
       });
@@ -696,8 +710,6 @@ export const runDevSession = (
 
     if (startup === null) return;
 
-    const allHandles = [...handles.values()];
-
     // KEEP: production-like boots (start command — the runtime image's PID 1)
     // fail non-zero when any service failed to start or never became ready,
     // so the container itself is the boot verdict: the deploy smoke's exit
@@ -713,20 +725,6 @@ export const runDevSession = (
       const failure = new BootFailure({ failed: [...startFailures] });
       yield* Effect.logError(`[Dev] ${failure.message}`);
       return yield* failure;
-    }
-
-    const childPids = allHandles
-      .map((handle) => Number(handle.pid))
-      .filter((pid) => Number.isFinite(pid) && pid > 1 && pid !== process.pid);
-
-    if (!isWorkspaceChild && childPids.length > 0) {
-      yield* Effect.sync(() => {
-        try {
-          updateChildPids(process.pid, childPids);
-        } catch {
-          // best-effort; registry hygiene is non-critical for the running session
-        }
-      });
     }
 
     const readyAtMs = yield* Clock.currentTimeMillis;
@@ -853,6 +851,7 @@ const runApp = (
 
   process.on("SIGINT", () => trigger("graceful"));
   process.on("SIGTERM", () => trigger("graceful"));
+  process.on("SIGHUP", () => trigger("graceful"));
 
   const program = Effect.scoped(
     runDevSession(
