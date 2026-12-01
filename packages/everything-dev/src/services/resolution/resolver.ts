@@ -140,7 +140,7 @@ export class BundleResolver extends Context.Service<
     /** Resolve a fetch target from the staged namespace; null = miss or not our namespace — fall through to the network. */
     readonly lookup: (input: string | URL | Request) => Effect.Effect<Response | null>;
   }
->()("everything-dev/resolver/BundleResolver") {
+>()("everything-dev/resolution/resolver/BundleResolver") {
   static layer(namespace: BundleNamespace | undefined): Layer.Layer<BundleResolver> {
     if (!namespace) {
       return Layer.succeed(

@@ -23,7 +23,7 @@ import { DEV_GENERATION_FILENAME, parseDevGeneration } from "every-plugin/dev-ge
  * generation, so there is nothing to adopt.
  */
 /** The dev generation identity is the whole dist's JS content — see
- * `everything-dev/dev-adopt`. */
+ * `everything-dev/dev/adopt`. */
 
 /** How often an adopter samples the watched workspaces. */
 export const DEV_ADOPT_POLL_MS = 1_000;

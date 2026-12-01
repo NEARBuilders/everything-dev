@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import type { AdoptState } from "everything-dev/dev-adopt";
+import type { AdoptState } from "everything-dev/dev/adopt";
 import type { RuntimeConfig } from "everything-dev/types";
 import { describe, expect, it, vi } from "vitest";
 import { PluginRpcServing } from "../../src/routes/api";

@@ -1,6 +1,6 @@
 import { Cache, Clock, Context, Duration, Effect, Exit, Layer, Schedule } from "effect";
 import type { BosEnv } from "everything-dev/config";
-import { verifySriForUrl } from "everything-dev/integrity";
+import { verifySriForUrl } from "everything-dev/deploy/integrity";
 import {
   type ConstructedTree,
   type ConstructInput,

@@ -1,4 +1,4 @@
-import type { ResolutionIo } from "everything-dev/resolution";
+import type { ResolutionIo } from "everything-dev/resolution/session";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RuntimeConfig } from "../../src/services/config";
 
@@ -15,9 +15,9 @@ vi.mock("everything-dev/config", async (importOriginal) => {
   };
 });
 
-vi.mock("everything-dev/integrity", async () => {
-  const actual = await vi.importActual<typeof import("everything-dev/integrity")>(
-    "everything-dev/integrity",
+vi.mock("everything-dev/deploy/integrity", async () => {
+  const actual = await vi.importActual<typeof import("everything-dev/deploy/integrity")>(
+    "everything-dev/deploy/integrity",
   );
   return { ...actual, verifySriForUrl: verifySriForUrlMock };
 });

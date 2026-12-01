@@ -211,47 +211,6 @@ exports[`public-surface guard > symbol list per entry matches the snapshot (upda
 ]
 `;
 
-exports[`public-surface guard > symbol list per entry matches the snapshot (update it in the same PR as the export change) > ./dag 1`] = `
-[
-  {
-    "kind": "function",
-    "name": "buildDependencyDAG",
-  },
-  {
-    "kind": "interface",
-    "name": "DependencyDAG",
-  },
-  {
-    "kind": "function",
-    "name": "getDependenciesForNode",
-  },
-  {
-    "kind": "function",
-    "name": "getImplicitApiDependencies",
-  },
-  {
-    "kind": "function",
-    "name": "getSingletonKey",
-  },
-  {
-    "kind": "function",
-    "name": "manifestPluginsToNodes",
-  },
-  {
-    "kind": "function",
-    "name": "mergeManifestNodes",
-  },
-  {
-    "kind": "function",
-    "name": "normalizeToNodes",
-  },
-  {
-    "kind": "function",
-    "name": "topologicalSort",
-  },
-]
-`;
-
 exports[`public-surface guard > symbol list per entry matches the snapshot (update it in the same PR as the export change) > ./db 1`] = `
 [
   {
@@ -353,6 +312,43 @@ exports[`public-surface guard > symbol list per entry matches the snapshot (upda
 ]
 `;
 
+exports[`public-surface guard > symbol list per entry matches the snapshot (update it in the same PR as the export change) > ./deploy/integrity 1`] = `
+[
+  {
+    "kind": "function",
+    "name": "applyDeployResults",
+  },
+  {
+    "kind": "function",
+    "name": "computeSriHash",
+  },
+  {
+    "kind": "function",
+    "name": "computeSriHashForUrl",
+  },
+  {
+    "kind": "interface",
+    "name": "DeployResultEntry",
+  },
+  {
+    "kind": "class",
+    "name": "IntegrityRegistry",
+  },
+  {
+    "kind": "function",
+    "name": "resolveEntryUrl",
+  },
+  {
+    "kind": "function",
+    "name": "verifyConfigAgainstChain",
+  },
+  {
+    "kind": "function",
+    "name": "verifySriForUrl",
+  },
+]
+`;
+
 exports[`public-surface guard > symbol list per entry matches the snapshot (update it in the same PR as the export change) > ./deploy/rollback 1`] = `
 [
   {
@@ -378,6 +374,43 @@ exports[`public-surface guard > symbol list per entry matches the snapshot (upda
   {
     "kind": "function",
     "name": "verifyRollbackSnapshot",
+  },
+]
+`;
+
+exports[`public-surface guard > symbol list per entry matches the snapshot (update it in the same PR as the export change) > ./deploy/version-manifest 1`] = `
+[
+  {
+    "kind": "function",
+    "name": "clearRemoteVersionCache",
+  },
+  {
+    "kind": "function",
+    "name": "composeWorkspaceVersionManifest",
+  },
+  {
+    "kind": "function",
+    "name": "pinnedManifestDocumentUrl",
+  },
+  {
+    "kind": "function",
+    "name": "readBuildReport",
+  },
+  {
+    "kind": "interface",
+    "name": "RemoteDigest",
+  },
+  {
+    "kind": "function",
+    "name": "resolvedIntegrityMap",
+  },
+  {
+    "kind": "interface",
+    "name": "ResolvedRemoteVersion",
+  },
+  {
+    "kind": "function",
+    "name": "resolveRemoteVersion",
   },
 ]
 `;
@@ -531,7 +564,7 @@ exports[`public-surface guard > symbol list per entry matches the snapshot (upda
 ]
 `;
 
-exports[`public-surface guard > symbol list per entry matches the snapshot (update it in the same PR as the export change) > ./dev-adopt 1`] = `
+exports[`public-surface guard > symbol list per entry matches the snapshot (update it in the same PR as the export change) > ./dev/adopt 1`] = `
 [
   {
     "kind": "interface",
@@ -580,7 +613,7 @@ exports[`public-surface guard > symbol list per entry matches the snapshot (upda
 ]
 `;
 
-exports[`public-surface guard > symbol list per entry matches the snapshot (update it in the same PR as the export change) > ./dev-log-pipeline 1`] = `
+exports[`public-surface guard > symbol list per entry matches the snapshot (update it in the same PR as the export change) > ./dev/logs 1`] = `
 [
   {
     "kind": "function",
@@ -782,92 +815,6 @@ exports[`public-surface guard > symbol list per entry matches the snapshot (upda
   {
     "kind": "function",
     "name": "withSecrets",
-  },
-]
-`;
-
-exports[`public-surface guard > symbol list per entry matches the snapshot (update it in the same PR as the export change) > ./integrity 1`] = `
-[
-  {
-    "kind": "function",
-    "name": "applyDeployResults",
-  },
-  {
-    "kind": "function",
-    "name": "computeSriHash",
-  },
-  {
-    "kind": "function",
-    "name": "computeSriHashForUrl",
-  },
-  {
-    "kind": "interface",
-    "name": "DeployResultEntry",
-  },
-  {
-    "kind": "class",
-    "name": "IntegrityRegistry",
-  },
-  {
-    "kind": "function",
-    "name": "resolveEntryUrl",
-  },
-  {
-    "kind": "function",
-    "name": "verifyConfigAgainstChain",
-  },
-  {
-    "kind": "function",
-    "name": "verifySriForUrl",
-  },
-]
-`;
-
-exports[`public-surface guard > symbol list per entry matches the snapshot (update it in the same PR as the export change) > ./lockfile 1`] = `
-[
-  {
-    "kind": "type",
-    "name": "CompositionLockfile",
-  },
-  {
-    "kind": "function",
-    "name": "digestOfLockfile",
-  },
-  {
-    "kind": "const",
-    "name": "LOCKFILE_NAME",
-  },
-  {
-    "kind": "function",
-    "name": "lockfileOf",
-  },
-  {
-    "kind": "function",
-    "name": "lockfilePath",
-  },
-  {
-    "kind": "function",
-    "name": "lockfilePointerDigest",
-  },
-  {
-    "kind": "function",
-    "name": "parseLockfile",
-  },
-  {
-    "kind": "function",
-    "name": "readLockfileIfExists",
-  },
-  {
-    "kind": "function",
-    "name": "serializeLockfile",
-  },
-  {
-    "kind": "function",
-    "name": "writeLockfile",
-  },
-  {
-    "kind": "function",
-    "name": "writeLockfileSync",
   },
 ]
 `;
@@ -1133,6 +1080,47 @@ exports[`public-surface guard > symbol list per entry matches the snapshot (upda
 ]
 `;
 
+exports[`public-surface guard > symbol list per entry matches the snapshot (update it in the same PR as the export change) > ./registry/dag 1`] = `
+[
+  {
+    "kind": "function",
+    "name": "buildDependencyDAG",
+  },
+  {
+    "kind": "interface",
+    "name": "DependencyDAG",
+  },
+  {
+    "kind": "function",
+    "name": "getDependenciesForNode",
+  },
+  {
+    "kind": "function",
+    "name": "getImplicitApiDependencies",
+  },
+  {
+    "kind": "function",
+    "name": "getSingletonKey",
+  },
+  {
+    "kind": "function",
+    "name": "manifestPluginsToNodes",
+  },
+  {
+    "kind": "function",
+    "name": "mergeManifestNodes",
+  },
+  {
+    "kind": "function",
+    "name": "normalizeToNodes",
+  },
+  {
+    "kind": "function",
+    "name": "topologicalSort",
+  },
+]
+`;
+
 exports[`public-surface guard > symbol list per entry matches the snapshot (update it in the same PR as the export change) > ./registry/fastkv 1`] = `
 [
   {
@@ -1202,40 +1190,7 @@ exports[`public-surface guard > symbol list per entry matches the snapshot (upda
 ]
 `;
 
-exports[`public-surface guard > symbol list per entry matches the snapshot (update it in the same PR as the export change) > ./resolution 1`] = `
-[
-  {
-    "kind": "function",
-    "name": "openResolution",
-  },
-  {
-    "kind": "interface",
-    "name": "ResolutionIo",
-  },
-  {
-    "kind": "class",
-    "name": "ResolutionSession",
-  },
-  {
-    "kind": "class",
-    "name": "ResolutionSessionService",
-  },
-  {
-    "kind": "function",
-    "name": "resolveMergedConfigInput",
-  },
-  {
-    "kind": "function",
-    "name": "walkExtendsChain",
-  },
-  {
-    "kind": "interface",
-    "name": "WalkLink",
-  },
-]
-`;
-
-exports[`public-surface guard > symbol list per entry matches the snapshot (update it in the same PR as the export change) > ./resolver 1`] = `
+exports[`public-surface guard > symbol list per entry matches the snapshot (update it in the same PR as the export change) > ./resolution/resolver 1`] = `
 [
   {
     "kind": "interface",
@@ -1264,6 +1219,39 @@ exports[`public-surface guard > symbol list per entry matches the snapshot (upda
   {
     "kind": "function",
     "name": "resolveContained",
+  },
+]
+`;
+
+exports[`public-surface guard > symbol list per entry matches the snapshot (update it in the same PR as the export change) > ./resolution/session 1`] = `
+[
+  {
+    "kind": "function",
+    "name": "openResolution",
+  },
+  {
+    "kind": "interface",
+    "name": "ResolutionIo",
+  },
+  {
+    "kind": "class",
+    "name": "ResolutionSession",
+  },
+  {
+    "kind": "class",
+    "name": "ResolutionSessionService",
+  },
+  {
+    "kind": "function",
+    "name": "resolveMergedConfigInput",
+  },
+  {
+    "kind": "function",
+    "name": "walkExtendsChain",
+  },
+  {
+    "kind": "interface",
+    "name": "WalkLink",
   },
 ]
 `;
@@ -2349,43 +2337,6 @@ exports[`public-surface guard > symbol list per entry matches the snapshot (upda
   {
     "kind": "reexport-type",
     "name": "VerifyReport",
-  },
-]
-`;
-
-exports[`public-surface guard > symbol list per entry matches the snapshot (update it in the same PR as the export change) > ./version-manifest-resolve 1`] = `
-[
-  {
-    "kind": "function",
-    "name": "clearRemoteVersionCache",
-  },
-  {
-    "kind": "function",
-    "name": "composeWorkspaceVersionManifest",
-  },
-  {
-    "kind": "function",
-    "name": "pinnedManifestDocumentUrl",
-  },
-  {
-    "kind": "function",
-    "name": "readBuildReport",
-  },
-  {
-    "kind": "interface",
-    "name": "RemoteDigest",
-  },
-  {
-    "kind": "function",
-    "name": "resolvedIntegrityMap",
-  },
-  {
-    "kind": "interface",
-    "name": "ResolvedRemoteVersion",
-  },
-  {
-    "kind": "function",
-    "name": "resolveRemoteVersion",
   },
 ]
 `;

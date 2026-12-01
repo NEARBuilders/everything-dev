@@ -13,7 +13,7 @@ vi.mock("@module-federation/enhanced/runtime", () => ({
   createInstance: createInstanceMock,
 }));
 
-vi.mock("everything-dev/integrity", () => ({
+vi.mock("everything-dev/deploy/integrity", () => ({
   verifySriForUrl: verifySriForUrlMock,
 }));
 

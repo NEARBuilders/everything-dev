@@ -5,8 +5,8 @@ import {
   type RuntimeConfig,
   resolveConfigComposableEntries,
 } from "everything-dev/config";
-import { resolveEntryUrl } from "everything-dev/integrity";
-import { type ResolutionIo, walkExtendsChain } from "everything-dev/resolution";
+import { resolveEntryUrl } from "everything-dev/deploy/integrity";
+import { type ResolutionIo, walkExtendsChain } from "everything-dev/resolution/session";
 import type { BosConfig, BosConfigInput } from "everything-dev/types";
 import { asDigest, fetchVerified } from "everything-dev/verify";
 import type { RuntimePlugin } from "../types";

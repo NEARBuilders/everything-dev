@@ -23,7 +23,7 @@ vi.mock("every-plugin/remote-entry", async (importOriginal) => {
       }),
   };
 });
-vi.mock("everything-dev/integrity", () => ({
+vi.mock("everything-dev/deploy/integrity", () => ({
   IntegrityRegistry: class {
     registerEntry() {}
   },

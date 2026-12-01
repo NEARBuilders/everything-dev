@@ -110,7 +110,7 @@ const stripUnusedImports = (source: string, path: string, notes: string[]): stri
   }
 
   const integrityImport = next.match(
-    /import\s*\{([^}]*)\}\s*from\s*"everything-dev\/integrity";\n/,
+    /import\s*\{([^}]*)\}\s*from\s*"everything-dev\/(?:deploy\/)?integrity";\n/,
   );
   if (integrityImport) {
     const names = integrityImport[1]
@@ -121,7 +121,7 @@ const stripUnusedImports = (source: string, path: string, notes: string[]): stri
     const allUnused = names.every((name) => !withoutImport.includes(name));
     if (allUnused) {
       next = next.replace(integrityImport[0], "");
-      notes.push(`${path}: removed the unused everything-dev/integrity import`);
+      notes.push(`${path}: removed the unused integrity import`);
     }
   }
 
