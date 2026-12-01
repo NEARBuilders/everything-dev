@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { Effect } from "effect";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
-  BOOT_PORTS,
+  BOOT_PORTS_ALT,
   type BootEvidence,
   bootChild,
   buildChild,
@@ -103,7 +103,7 @@ describe("provider replacement — a child ui is the active provider (verdict 07
           {
             gate: "boot",
             effect: Effect.gen(function* () {
-              evidence = yield* bootChild(child, BOOT_PORTS);
+              evidence = yield* bootChild(child, BOOT_PORTS_ALT);
             }),
           },
         ]),
