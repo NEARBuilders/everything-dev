@@ -43,7 +43,6 @@ function plugin(ref: { key: string; mfName: string }, manifest: PluginManifest) 
 
 describe("constructTree core-over-plugin precedence (ADR 0010 decision #1)", () => {
   afterEach(() => vi.restoreAllMocks());
-
   it("lets the core ui's route claim shadow a plugin's identical path", async () => {
     const core = plugin(
       { key: "ui", mfName: "core-ui" },
@@ -64,15 +63,24 @@ describe("constructTree core-over-plugin precedence (ADR 0010 decision #1)", () 
       },
     });
 
-    // The core's /login wins; the plugin's shadowed route is skipped
-    // entirely — no throw, no second /login under the public mount.
+    // The core's /login wins; the plugin's route is declined with the
+    // structured record — no throw, no second /login under the public mount.
     expect(tree.mountCounts.public).toBe(1);
     expect(tree.nav.items.map((item) => item.id)).toEqual(["ui:_public/login"]);
-    expect(log).toHaveBeenCalledWith(
-      expect.stringContaining(
-        'route claim "ui:_public/login" (/login) shadows "auth:_public/login"',
-      ),
-    );
+    expect(tree.declined).toEqual([
+      {
+        owner: "auth",
+        id: "_public",
+        cause: "core-wins",
+        detail: 'mount "public" is declared by core ui',
+      },
+      {
+        owner: "auth",
+        id: "_public/login",
+        cause: "core-wins",
+        detail: 'path "/login" is claimed by core ui',
+      },
+    ]);
   });
 
   it("shadows the shadowed route's whole subtree without failing parentage", async () => {
@@ -94,7 +102,6 @@ describe("constructTree core-over-plugin precedence (ADR 0010 decision #1)", () 
         record({ id: "_public/login/device/", path: "/device/", parentId: "_public/login" }),
       ]),
     );
-    const log = vi.spyOn(console, "log").mockImplementation(() => {});
 
     const tree = await constructTree({
       name: "server",
@@ -102,16 +109,43 @@ describe("constructTree core-over-plugin precedence (ADR 0010 decision #1)", () 
       resolve: async (ref) => (ref.key === "ui" ? core.resolve(ref) : auth.resolve(ref)),
     });
 
-    // The core's /login shadows the plugin's login subtree — including the
-    // grandchildren listed before their own shadowed parent — and the
-    // composition still succeeds.
+    // The core's /login declines the plugin's login subtree — including the
+    // grandchildren listed before their own declined parent — and the
+    // composition still succeeds. Each declined route carries its cause.
     expect(tree.mountCounts.public).toBe(1);
     expect(tree.nav.items.map((item) => item.id)).toEqual(["ui:_public/login"]);
-    expect(log).toHaveBeenCalledWith(
-      expect.stringContaining(
-        'route claim "ui:_public/login" (/login) shadows "auth:_public/login"',
-      ),
-    );
+    expect(tree.declined).toEqual([
+      {
+        owner: "auth",
+        id: "_public",
+        cause: "core-wins",
+        detail: 'mount "public" is declared by core ui',
+      },
+      {
+        owner: "auth",
+        id: "_public/login",
+        cause: "core-wins",
+        detail: 'path "/login" is claimed by core ui',
+      },
+      {
+        owner: "auth",
+        id: "_public/login/",
+        cause: "parent-declined",
+        detail: 'parent "_public/login" is declined',
+      },
+      {
+        owner: "auth",
+        id: "_public/login/device/",
+        cause: "parent-declined",
+        detail: 'parent "_public/login" is declined',
+      },
+      {
+        owner: "auth",
+        id: "_public/login/device/approve",
+        cause: "parent-declined",
+        detail: 'parent "_public/login/device/" is declined',
+      },
+    ]);
   });
 
   it("still throws on plugin-vs-plugin path collisions, naming both", async () => {
@@ -145,7 +179,6 @@ describe("constructTree core-over-plugin precedence (ADR 0010 decision #1)", () 
       { key: "auth", mfName: "auth-ui" },
       manifestOf("auth", [mountLayout("_public", "public"), loginRoute("_public/login")]),
     );
-    const log = vi.spyOn(console, "log").mockImplementation(() => {});
 
     const tree = await constructTree({
       name: "server",
@@ -156,7 +189,14 @@ describe("constructTree core-over-plugin precedence (ADR 0010 decision #1)", () 
     // Core's declaration wins; the plugin's routes still compose under the
     // shared mount via their own layout-record parentage.
     expect(tree.mountCounts.public).toBe(1);
-    expect(log).toHaveBeenCalledWith(expect.stringContaining("[Compose] mount declaration"));
+    expect(tree.declined).toEqual([
+      {
+        owner: "auth",
+        id: "_public",
+        cause: "core-wins",
+        detail: 'mount "public" is declared by core ui',
+      },
+    ]);
   });
 
   it("still throws on plugin-vs-plugin duplicate mount declarations", async () => {

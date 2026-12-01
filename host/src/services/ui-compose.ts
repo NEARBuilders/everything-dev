@@ -661,6 +661,13 @@ export const composeUi = Effect.fn("composeUi")(function* (
     });
   }
 
+  for (const claim of constructed.declined) {
+    const legacy = claim.cause === "core-wins" ? " — core ui wins; shadowed route skipped" : "";
+    yield* Effect.logInfo(
+      `[Compose] ${claim.owner}:${claim.id} declined (${claim.cause}) — ${claim.detail}${legacy}`,
+    );
+  }
+
   const variant: ComposedUi = {
     routerModule,
     routeTree: constructed.rootRoute,

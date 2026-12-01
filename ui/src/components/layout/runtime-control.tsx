@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/sheet";
 import { useMediaQuery } from "@/hooks";
 import {
+  DECLINED_CLAIMS,
   REMOTE_ROUTES,
   RUNTIME_BACKENDS,
   RUNTIME_CONTENT_SOURCES,
@@ -26,7 +27,6 @@ import {
   RUNTIME_MAP_ENV,
   RUNTIME_RELEASE,
   RUNTIME_SOURCES,
-  SHADOWED_ROUTES,
   UNRESOLVED_SOURCES,
 } from "@/lib/runtime-map.gen";
 import { matchRouteOwner, remoteSources, routesByOwner, shortDigest } from "./runtime-control-data";
@@ -159,13 +159,13 @@ function RuntimeSummary({ runtimeConfig }: RuntimeControlProps) {
         </div>
       )}
 
-      {SHADOWED_ROUTES.length > 0 && (
+      {DECLINED_CLAIMS.length > 0 && (
         <div className="flex flex-col gap-1.5">
-          <SectionLabel>Shadowed claims</SectionLabel>
-          <ul className="flex flex-col gap-1" data-testid="runtime-control-shadowed">
-            {SHADOWED_ROUTES.map((shadowed) => (
-              <li key={shadowed.id} className="font-mono text-xs text-muted-foreground">
-                {shadowed.owner}/{shadowed.id} — {shadowed.reason}
+          <SectionLabel>Declined claims</SectionLabel>
+          <ul className="flex flex-col gap-1" data-testid="runtime-control-declined">
+            {DECLINED_CLAIMS.map((claim) => (
+              <li key={claim.id} className="font-mono text-xs text-muted-foreground">
+                {claim.owner}/{claim.id} — {claim.cause} — {claim.detail}
               </li>
             ))}
           </ul>

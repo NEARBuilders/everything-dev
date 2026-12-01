@@ -66,6 +66,16 @@ export interface ConstructedTree {
   nav: NavManifest;
   /** constructed route count per mount id */
   mountCounts: Record<string, number>;
+  declined: DeclinedClaim[];
+}
+
+export type DeclinedClaimCause = "core-wins" | "mount-not-declared" | "parent-declined";
+
+export interface DeclinedClaim {
+  owner: string;
+  id: string;
+  cause: DeclinedClaimCause;
+  detail: string;
 }
 
 interface MountDeclaration {
@@ -175,6 +185,7 @@ export async function constructTree(input: ConstructInput): Promise<ConstructedT
 
   const declarations = new Map<MountId, MountDeclaration>();
   const mountByLayoutId = new Map<string, MountId>();
+  const declined: DeclinedClaim[] = [];
   for (const plugin of ordered) {
     if (!plugin.manifest?.routes) continue;
     for (const record of plugin.manifest.routes) {
@@ -189,9 +200,12 @@ export async function constructTree(input: ConstructInput): Promise<ConstructedT
       const existing = declarations.get(mountId);
       if (existing) {
         if (existing.key === CORE_UI_PLUGIN_KEY && plugin.key !== CORE_UI_PLUGIN_KEY) {
-          console.log(
-            `[Compose] mount declaration "${existing.key}:${existing.record.id}" (${mountId}) shadows "${plugin.key}:${record.id}" — core ui wins; shadowed declaration skipped`,
-          );
+          declined.push({
+            owner: plugin.key,
+            id: record.id,
+            cause: "core-wins",
+            detail: `mount "${mountId}" is declared by core ui`,
+          });
           mountByLayoutId.set(record.id, mountId);
           continue;
         }
@@ -312,9 +326,12 @@ export async function constructTree(input: ConstructInput): Promise<ConstructedT
           if (firstSegment.startsWith("_")) {
             const mount = resolveMountSegment(firstSegment.slice(1));
             if (mount && !mountRoutes.has(mount)) {
-              console.log(
-                `[Compose] plugin "${plugin.key}" route "${record.id}" mounts into "${mount}", which this runtime does not declare — route omitted`,
-              );
+              declined.push({
+                owner: plugin.key,
+                id: record.id,
+                cause: "mount-not-declared",
+                detail: `mount "${mount}" is not declared by this runtime`,
+              });
               shadowedIds.add(record.id);
               pending.splice(i, 1);
               i -= 1;
@@ -326,6 +343,12 @@ export async function constructTree(input: ConstructInput): Promise<ConstructedT
         if (parentId) {
           if (shadowedIds.has(parentId)) {
             shadowedIds.add(record.id);
+            declined.push({
+              owner: plugin.key,
+              id: record.id,
+              cause: "parent-declined",
+              detail: `parent "${parentId}" is declined`,
+            });
             pending.splice(i, 1);
             i -= 1;
             progressed = true;
@@ -348,9 +371,12 @@ export async function constructTree(input: ConstructInput): Promise<ConstructedT
               plugin.key !== CORE_UI_PLUGIN_KEY &&
               claimant.startsWith(`${CORE_UI_PLUGIN_KEY}:`)
             ) {
-              console.log(
-                `[Compose] route claim "${claimant}" (${routePath}) shadows "${plugin.key}:${record.id}" — core ui wins; shadowed route skipped`,
-              );
+              declined.push({
+                owner: plugin.key,
+                id: record.id,
+                cause: "core-wins",
+                detail: `path "${routePath}" is claimed by core ui`,
+              });
               shadowedIds.add(record.id);
               break;
             }
@@ -428,5 +454,6 @@ export async function constructTree(input: ConstructInput): Promise<ConstructedT
     manifests: resolved.map((plugin) => plugin.manifest),
     nav: { items: nav },
     mountCounts,
+    declined,
   };
 }

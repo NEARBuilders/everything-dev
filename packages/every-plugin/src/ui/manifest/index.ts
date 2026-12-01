@@ -10,6 +10,8 @@ export {
   type ConstructInput,
   type ConstructPluginRef,
   constructTree,
+  type DeclinedClaim,
+  type DeclinedClaimCause,
   type ResolvedPlugin,
 } from "./construct";
 export * from "./contract";
