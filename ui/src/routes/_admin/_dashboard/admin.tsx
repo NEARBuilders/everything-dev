@@ -1,5 +1,5 @@
 import { createFileRoute, Outlet } from "@tanstack/react-router";
-import { PageContainer } from "@/components/chrome";
+import { PageContainer } from "@/components/app-components";
 import { pageTitle } from "@/lib/page-title";
 
 export const Route = createFileRoute("/_admin/_dashboard/admin")({

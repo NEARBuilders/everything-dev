@@ -50,8 +50,8 @@ export function AppHeader({ runtimeConfig }: AppHeaderProps) {
               const isLast = index === crumbs.length - 1;
               return (
                 <Fragment key={`${crumb.label}-${index}`}>
-                  {index > 0 && <BreadcrumbSeparator className="hidden sm:flex" />}
-                  <BreadcrumbItem className={isLast ? "min-w-0" : "hidden sm:inline-flex"}>
+                  {index > 0 && <BreadcrumbSeparator className="max-sm:hidden sm:flex" />}
+                  <BreadcrumbItem className={isLast ? "min-w-0" : "max-sm:hidden sm:inline-flex"}>
                     {isLast || !crumb.to ? (
                       <BreadcrumbPage>
                         <span className="block truncate">{crumb.label}</span>
@@ -74,7 +74,7 @@ export function AppHeader({ runtimeConfig }: AppHeaderProps) {
           >
             <UsersIcon className="size-4 shrink-0" />
             <span className="truncate">
-              <span className="hidden sm:inline">Working as </span>
+              <span className="max-sm:hidden sm:inline">Working as </span>
               <span className="font-medium text-foreground">{activeTeamName}</span>
             </span>
           </div>

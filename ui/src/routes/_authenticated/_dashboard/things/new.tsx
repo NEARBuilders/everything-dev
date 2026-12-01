@@ -12,7 +12,7 @@ import {
   Input,
   Textarea,
 } from "@/components";
-import { PageContainer, PageHeader } from "@/components/chrome";
+import { PageContainer, PageHeader } from "@/components/app-components";
 import { FieldGroup } from "@/components/ui/field";
 import { pageTitle } from "@/lib/page-title";
 import { invalidateThingAfterProposal } from "@/lib/queries/things";

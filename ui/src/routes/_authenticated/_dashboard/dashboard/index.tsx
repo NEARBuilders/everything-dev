@@ -4,7 +4,12 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useApiClient, useSession } from "@/app";
 import { Skeleton } from "@/components";
-import { AddEmailDialog, PageContainer, PageHeader, SectionHeader } from "@/components/chrome";
+import {
+  AddEmailDialog,
+  PageContainer,
+  PageHeader,
+  SectionHeader,
+} from "@/components/app-components";
 import { consumeAddEmailPromptPending } from "@/lib/add-email-prompt";
 import { type FeatureArea, isFeatureArea } from "@/lib/feature-areas";
 import { pageTitle } from "@/lib/page-title";

@@ -1118,6 +1118,7 @@ export async function runPnpmInstallForUpgrade(
   destination: string,
   opts?: {
     spinner?: { message: (msg: string) => void };
+    signal?: AbortSignal;
   },
 ): Promise<void> {
   const timeout = COMMAND_TIMEOUTS.pnpm ?? 2 * 60_000;
@@ -1125,6 +1126,7 @@ export async function runPnpmInstallForUpgrade(
     cwd: destination,
     stdio: ["inherit", "pipe", "pipe"],
     timeout,
+    cancelSignal: opts?.signal,
     all: true,
     env: { ...process.env, BOS_NO_BANNER: "1" },
   });
@@ -1174,6 +1176,7 @@ export async function runPnpmApproveAll(
   destination: string,
   opts?: {
     spinner?: { message: (msg: string) => void };
+    signal?: AbortSignal;
   },
 ): Promise<boolean> {
   try {
@@ -1183,6 +1186,7 @@ export async function runPnpmApproveAll(
       destination,
       opts?.spinner,
       "Approving pnpm permissions",
+      opts?.signal,
     );
     return true;
   } catch {
@@ -1216,12 +1220,14 @@ async function runWithProgress(
   cwd: string,
   spinner: { message: (msg: string) => void } | undefined,
   label: string,
+  signal?: AbortSignal,
 ): Promise<void> {
   const timeout = COMMAND_TIMEOUTS[command] ?? 2 * 60_000;
   const child = execa(command, args, {
     cwd,
     stdio: "inherit",
     timeout,
+    cancelSignal: signal,
     env: { ...process.env, BOS_NO_BANNER: "1" },
   });
 

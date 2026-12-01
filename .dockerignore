@@ -15,17 +15,28 @@ docs/plans
 .agents
 .opencode
 .cursor
+.claude
 CLAUDE.md
+
+# Tool caches and synthed config (gitignored, regenerated at build time)
+.tanstack
+.every-plugin
+.mf
+.near/data
+.alchemy
 
 # Host-only provisioning tooling (alchemy stack; never in any image)
 infra
 
-# BOS runtime state (regression stacks regenerate it inside the container)
+# BOS runtime state (regression stacks regenerate it inside the container);
+# nested form covers per-workspace db dirs under plugins/* and packages/*
 .bos
+**/.bos
 
 # Dependencies (installed fresh in container)
 node_modules
 **/node_modules
+**/*.tsbuildinfo
 
 # Build artifacts
 dist
@@ -35,6 +46,10 @@ dist
 **/.velite
 .turbo
 **/.turbo
+
+# Spawned consumer apps live locally only (the matching `!apps/ejlbraem.com`
+# exclusion in pnpm-workspace.yaml keeps the lockfile deterministic)
+apps/ejlbraem.com
 
 # Local databases
 *.db
@@ -67,6 +82,7 @@ AGENTS.md
 
 # OS
 .DS_Store
+**/.DS_Store
 Thumbs.db
 
 # Test artifacts
@@ -92,4 +108,11 @@ CONTRIBUTING.md
 
 # Logs
 *.log
+**/*.log
 npm-debug.log*
+pnpm-debug.log*
+
+# Docker itself + the retired Railway compose file
+Dockerfile
+Dockerfile.railway
+.dockerignore

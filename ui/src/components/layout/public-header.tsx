@@ -44,7 +44,7 @@ export function PublicHeader({ focused = false, showSignIn = true }: PublicHeade
           <Logo mark={false} size="lg" />
         </Link>
         {!focused && (
-          <nav aria-label={t("nav.main")} className="hidden items-center gap-1 sm:flex">
+          <nav aria-label={t("nav.main")} className="max-sm:hidden items-center gap-1 sm:flex">
             {PUBLIC_LINKS.map((link) => (
               <Button
                 key={link.to}

@@ -12,6 +12,7 @@ const BOOTSTRAP_ADMIN_EMAIL = "bootstrap-admin@regression.internal";
 const BOOTSTRAP_NAME = "bootstrap-admin";
 const BOOTSTRAP_KEY_PREFIX = "api_";
 const BOOTSTRAP_KEY_START_LENGTH = 8;
+const BOOTSTRAP_KEY_PERMISSIONS = JSON.stringify({ platform: ["admin"] });
 
 /**
  * The base64url translation of @better-auth/api-key's default key hasher —
@@ -35,12 +36,12 @@ const dbQuery = <A>(run: () => Promise<A>) =>
  * Dev/test-only seam (ADR 0038 addendum): when `AUTH_BOOTSTRAP_ADMIN_API_KEY`
  * is set, boot-time seeding via the API needs a platform admin + real API key
  * row before any HTTP helper can run. The inserted key verifies through the
- * stock `x-api-key` → `verifyApiKey` path; nothing else about auth changes.
- *
- * The environment's presence of the secret is the explicit opt-in — no
- * production deployment should ever set this variable (the boot log says so).
- * Any failure here fails plugin init loudly: a regression run with a half
- * bootstrapped admin seam would only fail later, confusingly.
+ * stock `x-api-key` → `verifyApiKey` path and declares the platform-admin
+ * grant `requireRole` admits keys by (ADR 0028 amendment) — a key principal
+ * carries no role. The environment's presence of the secret is the explicit
+ * opt-in — no production deployment should ever set this variable (the boot
+ * log says so). Any failure here fails plugin init loudly: a regression run
+ * with a half bootstrapped admin seam would only fail later, confusingly.
  */
 export function ensureBootstrapAdmin({ db, secret }: { db: Database; secret: string }) {
   return Effect.gen(function* () {
@@ -86,6 +87,14 @@ export function ensureBootstrapAdmin({ db, secret }: { db: Database; secret: str
         existing.configId === "user-keys" &&
         existing.enabled !== false
       ) {
+        if (existing.permissions !== BOOTSTRAP_KEY_PERMISSIONS) {
+          yield* dbQuery(() =>
+            db
+              .update(schema.apikey)
+              .set({ permissions: BOOTSTRAP_KEY_PERMISSIONS, updatedAt: now })
+              .where(eq(schema.apikey.id, existing.id)),
+          );
+        }
         return;
       }
       return yield* new BootstrapAdminFailure({
@@ -105,6 +114,7 @@ export function ensureBootstrapAdmin({ db, secret }: { db: Database; secret: str
           referenceId: user.id,
           prefix: BOOTSTRAP_KEY_PREFIX,
           key: hashed,
+          permissions: BOOTSTRAP_KEY_PERMISSIONS,
           enabled: true,
           createdAt: now,
           updatedAt: now,

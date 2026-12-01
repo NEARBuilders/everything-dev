@@ -14,6 +14,8 @@ pre-commit:
 
 pre-push:
   commands:
+    catalog-mirror:
+      run: node --import tsx scripts/check-catalog-mirror.ts
     typecheck:
       run: node scripts/ensure-effect-toolchain.mjs && pnpm run typecheck
     effect-lint:

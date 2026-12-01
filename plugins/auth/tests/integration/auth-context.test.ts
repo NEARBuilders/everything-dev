@@ -125,6 +125,26 @@ describe("getContext handler", () => {
     expect(result.principal!.type === "user" && result.principal!.user.role).toBeNull();
   });
 
+  it("surfaces a declared platform-admin grant in the key context", async () => {
+    const user = await createTestUser(services.services);
+    const apiKey = (await services.services.auth.api.createApiKey({
+      body: {
+        userId: user.userId,
+        configId: "user-keys",
+        name: "Granted Key",
+        permissions: { platform: ["admin"] },
+      },
+    })) as { key: string };
+    const handlers = createTestHandlers(services.services);
+
+    const result = await handlers.session.getContext({
+      context: { reqHeaders: { "x-api-key": apiKey.key } },
+    });
+
+    expect(result.apiKey?.permissions).toEqual({ platform: ["admin"] });
+    expect(result.user?.role).toBeNull();
+  });
+
   it("returns apiKey context for Bearer token with api_ prefix", async () => {
     const user = await createTestUser(services.services);
     const apiKey = await createTestApiKey(services.services, { userId: user.userId });

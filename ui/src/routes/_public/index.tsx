@@ -2,7 +2,7 @@ import { ArrowRightIcon, ArrowUpRightIcon } from "@phosphor-icons/react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { getAppName, getRepository } from "@/app";
 import { Button } from "@/components";
-import { SectionHeader } from "@/components/chrome";
+import { SectionHeader } from "@/components/app-components";
 import { PageContainer } from "@/components/layout/page-container";
 
 const STEPS = [

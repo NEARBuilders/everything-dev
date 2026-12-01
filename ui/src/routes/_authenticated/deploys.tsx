@@ -13,7 +13,7 @@ import {
   LocalDate,
   Skeleton,
 } from "@/components";
-import { PageContainer, PageHeader, SectionHeader } from "@/components/chrome";
+import { PageContainer, PageHeader, SectionHeader } from "@/components/app-components";
 import { pageTitle } from "@/lib/page-title";
 import { deployQueryKeys, deploysQueryOptions } from "@/lib/queries/deploys";
 

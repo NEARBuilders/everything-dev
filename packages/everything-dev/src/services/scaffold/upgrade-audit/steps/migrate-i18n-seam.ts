@@ -105,8 +105,8 @@ const renderRuntime = (): string =>
 
 /**
  * Wraps the single child of the root's `<div id="root">` shell with the
- * provider. Child roots carry app-owned chrome, so anything but the known
- * one-child-shell shape is left for manual wiring rather than guessed at.
+ * provider. Child roots carry app-owned shell/navigation, so anything but the
+ * known one-child-shell shape is left for manual wiring rather than guessed at.
  */
 const mountProvider = (source: string): { source: string; mounted: boolean } => {
   const lines = source.split("\n");

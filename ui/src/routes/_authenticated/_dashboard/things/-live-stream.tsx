@@ -3,7 +3,7 @@ import { Link, useRouter } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useApiClient } from "@/app";
 import { Badge, Button, EmptyState, LocalDate } from "@/components";
-import { PageContainer, PageHeader } from "@/components/chrome";
+import { PageContainer, PageHeader } from "@/components/app-components";
 import { Item, ItemContent, ItemDescription, ItemGroup, ItemTitle } from "@/components/ui/item";
 import { Spinner } from "@/components/ui/spinner";
 import { ThingBackLink } from "./-thing-details-view";

@@ -223,7 +223,7 @@ function DocPage() {
                   </span>
                 </Link>
               ) : (
-                <span className="hidden sm:block" />
+                <span className="max-sm:hidden sm:block" />
               )}
               {next && (
                 <Link
@@ -247,7 +247,7 @@ function DocPage() {
       {toc.length > 0 && (
         <nav
           aria-label="On this page"
-          className="sticky top-6 hidden max-h-[calc(100dvh-3rem)] self-start overflow-y-auto text-[13px] xl:block"
+          className="sticky top-6 max-h-[calc(100dvh-3rem)] self-start overflow-y-auto text-[13px] max-xl:hidden xl:block"
           data-testid="docs.toc"
         >
           <h2 className="mb-2 text-xs font-bold tracking-wider text-muted-foreground uppercase">

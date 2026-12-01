@@ -209,13 +209,18 @@ const openPgliteDirs = new Set<string>();
  * The guard key is the decoded, absolute filesystem path of the data dir —
  * `pglite:.bos/db/x` (cwd-relative), `pglite:file:///abs/x`, and any other
  * spelling of one dir must collide. `file://` URLs decode via `fileURLToPath`;
- * feeding the raw URL to `resolve`/`mkdirSync` would treat `file:` as a
- * relative directory name and create junk.
+ * feeding the raw URL to `resolve`/`mkdirSync` would treat `file:` as a relative directory name and create junk.
  */
 function pgliteGuardKey(rawDir: string): string | undefined {
   if (rawDir === ":memory:" || rawDir.endsWith("/:memory:")) return undefined;
   const withoutScheme = rawDir.startsWith("file://") ? fileURLToPath(rawDir) : rawDir;
   return resolve(withoutScheme);
+}
+
+/** The data dir a `pglite:` URL names, absolute — the cross-process lockfile's coordinate (ADR 0044); undefined for `:memory:` and non-pglite URLs. */
+export function pgliteDataDirOf(url: string): string | undefined {
+  if (!url.startsWith("pglite:")) return undefined;
+  return pgliteGuardKey(url.slice("pglite:".length));
 }
 
 function pgliteDoubleOpenError(dataDir: string): Error {
@@ -280,8 +285,8 @@ function pgliteIncompatibleDataDirError(
  * points. The `namespace` option expresses every topology the platform needs:
  * `plugin_<slug>` on a shared database, undefined for public-schema (api) or
  * dedicated-database (auth) workloads. `journalLockKey` is the advisory-lock
- * coordinate the migration runner holds for this workspace (its own journal,
- * ADR 0045) — namespace creation serializes against it.
+ * coordinate the migration runner holds (its own journal, ADR 0045) —
+ * namespace creation serializes against it.
  */
 export async function createDatabaseDriver<TSchema extends Record<string, unknown>>(
   url: string,

@@ -621,7 +621,6 @@
     "tests/regression/lib/start-stack.mjs": 16,
     "ui/postcss.config.mjs": 4,
     "ui/src/app.ts": 66,
-    "ui/src/components/chrome.ts": 5,
     "ui/src/components/info-popover.tsx": 1,
     "ui/src/components/layout/nav-items.ts": 11,
     "ui/src/components/markdown.tsx": 21,
@@ -633,6 +632,8 @@
     "ui/src/lib/slug.ts": 5,
     "ui/src/router.tsx": 21,
     "ui/src/routes/__root.tsx": 4,
-    "ui/vitest.global-setup.ts": 7
+    "ui/vitest.global-setup.ts": 7,
+    "ui/src/components/app-components.ts": 5,
+    "packages/everything-dev/src/services/scaffold/upgrade-phases.ts": 12
   }
 }

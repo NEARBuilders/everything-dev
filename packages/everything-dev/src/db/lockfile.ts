@@ -1,4 +1,6 @@
+import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { readFileSync as readFileSyncSync } from "node:fs";
 import { type FileHandle, link, open, readFile, rename, rm } from "node:fs/promises";
 import { hostname } from "node:os";
 import { join } from "node:path";
@@ -16,10 +18,19 @@ interface LockHolder {
   token: string;
   host: string;
   acquiredAt: string;
+  bootId?: string;
 }
 
-// KEEP: liveness-by-pid can false-negative when the holder died and its pid was
-// reused before the steal — accepted for dev-grade tooling (ADR 0044).
+// KEEP: liveness-by-pid false-negatives on pid reuse (dev-grade, ADR 0044). A
+// holder from a previous boot reads as dead — its pid may be recycled.
+let cachedBootId: string | undefined | null = null;
+
+export function currentBootId(): string | undefined {
+  if (cachedBootId !== null) return cachedBootId;
+  cachedBootId = readBootId();
+  return cachedBootId;
+}
+
 function pidIsAlive(pid: number): boolean {
   if (!Number.isInteger(pid) || pid <= 0) return false;
   try {
@@ -30,7 +41,33 @@ function pidIsAlive(pid: number): boolean {
   }
 }
 
+function readBootId(): string | undefined {
+  if (process.platform === "linux") {
+    try {
+      const raw = readFileSyncSync("/proc/sys/kernel/random/boot_id", "utf-8").trim();
+      return raw.length > 0 ? raw : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+  if (process.platform === "darwin") {
+    try {
+      const raw = execFileSync("sysctl", ["-n", "kern.boottime"], { encoding: "utf-8" }).trim();
+      return raw.length > 0 ? raw : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+  return undefined;
+}
+
+function bootDiffersFromThisBoot(holder: LockHolder): boolean {
+  const mine = currentBootId();
+  return holder.bootId !== undefined && mine !== undefined && holder.bootId !== mine;
+}
+
 function isForeignLiveHolder(holder: LockHolder): boolean {
+  if (bootDiffersFromThisBoot(holder)) return false;
   return holder.pid !== process.pid && pidIsAlive(holder.pid);
 }
 
@@ -56,6 +93,7 @@ async function createLockFileExclusive(lockPath: string, token: string): Promise
     token,
     host: hostname(),
     acquiredAt: new Date().toISOString(),
+    bootId: currentBootId(),
   };
   let handle: FileHandle;
   try {
@@ -84,6 +122,7 @@ function parseHolder(raw: string): LockHolder | undefined {
         token: parsed.token,
         host: typeof parsed.host === "string" ? parsed.host : "",
         acquiredAt: typeof parsed.acquiredAt === "string" ? parsed.acquiredAt : "",
+        ...(typeof parsed.bootId === "string" ? { bootId: parsed.bootId } : {}),
       };
     }
     return undefined;
