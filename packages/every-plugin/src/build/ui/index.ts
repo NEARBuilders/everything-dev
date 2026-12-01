@@ -26,6 +26,7 @@ import type { RsbuildPlugin } from "@rsbuild/core";
 import { PLUGIN_UI_SHARED_EXPOSES } from "../../ui/manifest/contract";
 import { type UiManifestGenPluginOptions, uiManifestGenPlugin } from "./manifest-plugin";
 
+export { CSS_LAYER_ORDER, cssLayersPlugin } from "./css-layers";
 export { type CoreUiRsbuildConfigInput, createCoreUiRsbuildConfig } from "./factory";
 export {
   ensureGeneratedCoreUiRsbuildConfig,

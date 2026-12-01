@@ -42,6 +42,7 @@ vi.mock("../../src/services/resolution/session", async (importOriginal) => {
 import { rollbackToPreviousSnapshot } from "../../src/services/deploy/rollback-flow";
 import { publishToFastKv } from "../../src/services/deploy/train";
 import { openResolution } from "../../src/services/resolution/session";
+import { clearHttpCache } from "../../src/utils/http-client";
 
 const sriOf = (content: Buffer | string) =>
   `sha384-${createHash("sha384").update(content).digest("base64")}`;
@@ -56,12 +57,12 @@ const isManifestKey = (key: string) =>
   key === POINTER_KEY || key === versionKey("") || /\/versions\//.test(key);
 
 class FakeRegistry {
-  readonly latest = new Map<string, string>();
-  readonly history = new Map<string, Array<{ block_height: number; value: string }>>();
+  readonly latest = new Map<string, string | null>();
+  readonly history = new Map<string, Array<{ block_height: number; value: string | null }>>();
   throwOn: string | null = null;
   private blockHeight = 100;
 
-  write(args: Record<string, string>): void {
+  write(args: Record<string, string | null>): void {
     this.blockHeight += 1;
     for (const [key, value] of Object.entries(args)) {
       this.latest.set(key, value);
@@ -241,12 +242,13 @@ describe("release-train registry legs (#578) — the real train over a fake Fast
   let registry: FakeRegistry;
   let configDir: string;
   let savedEnv: Record<string, string | undefined>;
-  let writtenArgs: Array<Record<string, string>>;
+  let writtenArgs: Array<Record<string, string | null>>;
 
   const LOCAL_VERSION = "2.0.0-rc.2";
   const PREVIOUS_VERSION = "2.0.0-rc.1";
 
   beforeEach(async () => {
+    clearHttpCache();
     storage = new MockStorage();
     await storage.ready;
     registry = new FakeRegistry();
@@ -322,11 +324,13 @@ describe("release-train registry legs (#578) — the real train over a fake Fast
       rawConfig: bosConfig,
     } as never);
     writtenArgs = [];
-    submitRegistryWriteMock.mockImplementation(async (tx: { args: Record<string, string> }) => {
-      writtenArgs.push({ ...tx.args });
-      registry.write(tx.args);
-      return { success: true, txHash: `tx_${writtenArgs.length}` };
-    });
+    submitRegistryWriteMock.mockImplementation(
+      async (tx: { args: Record<string, string | null> }) => {
+        writtenArgs.push({ ...tx.args });
+        registry.write(tx.args);
+        return { success: true, txHash: `tx_${writtenArgs.length}` };
+      },
+    );
   });
 
   afterEach(() => {
@@ -491,5 +495,47 @@ describe("release-train registry legs (#578) — the real train over a fake Fast
       Object.keys(restore).filter((key) => /\/versions\//.test(key)),
       "the rollback writes no new version records — slots are append-only",
     ).toEqual([]);
+  });
+
+  it("a first release's smoke rollback deletes the pointer instead of restoring one — no residue points at a release whose deploy failed (#1031)", async () => {
+    const dist = join(configDir, "ui", "dist");
+    writeDist(dist, "v1", { react: "19.2.4" });
+    writeFileSync(
+      join(configDir, "packages", "everything-dev", "package.json"),
+      `${JSON.stringify({ name: "everything-dev", version: LOCAL_VERSION })}\n`,
+    );
+
+    const first = await runDeploy();
+    expect(first.status).toBe("published");
+    expect(first.releaseLeg).toBe(true);
+    expect(registry.latest.get(POINTER_KEY)).toBeTruthy();
+
+    const rollback = await rollbackToPreviousSnapshot({
+      account: ACCOUNT,
+      domain: GATEWAY,
+      env: "production",
+      runtimeConfig: null,
+      configDir,
+      network: "mainnet",
+      privateKey: "ed25519:test",
+    });
+
+    expect(rollback.ok).toBe(true);
+    expect(writtenArgs).toHaveLength(2);
+    const unpublish = writtenArgs[1]!;
+    expect(unpublish[POINTER_KEY], "the FastKV null tombstone is the wire's delete").toBe(null);
+    const stampedConfig = JSON.parse(unpublish[CONFIG_KEY]!) as {
+      rolledBackFrom?: string;
+    };
+    expect(stampedConfig.rolledBackFrom).toBeTruthy();
+    const auditEntry = Object.entries(unpublish).find(([key]) => key.includes("/deploys/"));
+    expect(auditEntry).toBeDefined();
+    expect(
+      (JSON.parse(auditEntry![1]!) as { firstReleaseRollback?: boolean }).firstReleaseRollback,
+    ).toBe(true);
+    expect(
+      registry.latest.get(POINTER_KEY),
+      "the failed version is no longer the live release",
+    ).toBe(null);
   });
 });

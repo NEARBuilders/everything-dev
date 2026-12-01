@@ -18,6 +18,7 @@ export interface ApplyStepLog {
 export const apply = (
   projectDir: string,
   dryRun: boolean,
+  options?: { readonly uiSeamShim?: boolean },
 ): Effect.Effect<ApplyStepLog[], GateBlocked | Error> =>
   Effect.gen(function* () {
     // Route mount restructure clears blocker-class findings (unknown mounts),
@@ -36,7 +37,9 @@ export const apply = (
 
     const configResult = yield* authorConfig(projectDir, report.manifest.plugins, dryRun);
     const pnpmResult = yield* migratePnpm(projectDir, dryRun);
-    const seamResult = yield* migrateUiSeam(projectDir, dryRun);
+    const seamResult = yield* migrateUiSeam(projectDir, dryRun, {
+      shim: options?.uiSeamShim,
+    });
     const shellResult = yield* retireV1Shell(projectDir, dryRun);
     const zephyrResult = yield* retireZephyr(projectDir, dryRun);
     const manifestResult = yield* applyManifest(projectDir, rewrites, dryRun);

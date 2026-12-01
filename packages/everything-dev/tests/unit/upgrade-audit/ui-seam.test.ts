@@ -134,7 +134,7 @@ describe("extractCreateQueryClient", () => {
 
 describe("migrateUiSeam", () => {
   it("rewrites the monolithic factory to the authored seam, preserving createQueryClient", async () => {
-    const result = await run(migrateUiSeam(projectDir, false));
+    const result = await run(migrateUiSeam(projectDir, false, { shim: true }));
     expect(result.writes).toContain("ui/src/router.tsx");
     expect(result.writes).toContain("ui/src/router-client.ts");
     const source = await readFile(join(projectDir, "ui/src/router.tsx"), "utf-8");
@@ -149,6 +149,15 @@ describe("migrateUiSeam", () => {
     expect(shim).toContain("LOCAL SHIM");
     expect(shim).toContain("everything-dev/ui/router-client");
     expect(shim).toContain("Exit path");
+  });
+
+  it("scaffolds no shim by default and flags the resolution requirement loudly", async () => {
+    const result = await run(migrateUiSeam(projectDir, false));
+    expect(result.writes).toContain("ui/src/router.tsx");
+    expect(result.writes).not.toContain("ui/src/router-client.ts");
+    expect(result.notes.join("\n")).toMatch(/router-client shim NOT scaffolded/);
+    expect(result.notes.join("\n")).toMatch(/--ui-seam-shim/);
+    await expect(readFile(join(projectDir, "ui/src/router-client.ts"), "utf-8")).rejects.toThrow();
   });
 
   it("drops the old template default components without notes", async () => {

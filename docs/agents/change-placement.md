@@ -1,7 +1,7 @@
 # Change placement — bugs, missing capabilities, and pattern improvements
 
 The runtime map says **who owns what** ([`runtime-map.md`](runtime-map.md)); this says **what to do about it**. The
-short version is in [the book](../book/12-contributing.md).
+short version is in [the book](../book/13-contributing.md).
 
 ## First rule: sync-owned is a contribution channel, not a fence
 

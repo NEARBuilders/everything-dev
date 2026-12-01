@@ -1,4 +1,4 @@
-import type { ResolutionIo } from "everything-dev/resolution";
+import type { ResolutionIo } from "everything-dev/resolution/session";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RuntimeConfig } from "../../src/services/config";
 
@@ -15,9 +15,9 @@ vi.mock("everything-dev/config", async (importOriginal) => {
   };
 });
 
-vi.mock("everything-dev/integrity", async () => {
-  const actual = await vi.importActual<typeof import("everything-dev/integrity")>(
-    "everything-dev/integrity",
+vi.mock("everything-dev/deploy/integrity", async () => {
+  const actual = await vi.importActual<typeof import("everything-dev/deploy/integrity")>(
+    "everything-dev/deploy/integrity",
   );
   return { ...actual, verifySriForUrl: verifySriForUrlMock };
 });
@@ -304,6 +304,43 @@ describe("resolveRequestRuntime", () => {
         io: createInMemoryIo(),
       }),
     ).rejects.toMatchObject({ status: 503, message: "Tenant is suspended" });
+    expect(fetchBosConfigMock).not.toHaveBeenCalled();
+  });
+
+  it("serves a pending tenant the base runtime — only active bindings resolve overrides (#1121)", async () => {
+    const baseConfig = createBaseRuntimeConfig();
+
+    setRemoteConfigs(ROOT_CONFIG, {
+      ...ALICE_CONFIG,
+      title: "Alice",
+      description: "Alice links",
+      repository: "https://github.com/example/alice",
+    });
+
+    buildRuntimeConfigMock.mockResolvedValue({
+      ...baseConfig,
+      account: "alice.linktree.near",
+      title: "Alice",
+      ui: { ...baseConfig.ui, url: "https://cdn.example.com/alice-ui" },
+    });
+
+    const result = await resolveRequestRuntime(
+      baseConfig,
+      new Request("https://alice.linktree.com/"),
+      {
+        bindingResolver: createMockBindingResolver({
+          hostname: "alice.linktree.com",
+          status: "pending",
+          allowUiOverrides: true,
+          allowSsr: true,
+        }),
+        io: createInMemoryIo(),
+      },
+    );
+
+    expect(result.tenantAccountId).toBeNull();
+    expect(result.config.account).toBe("linktree.near");
+    expect(result.config.ui.url).toBe("https://cdn.example.com/base-ui");
     expect(fetchBosConfigMock).not.toHaveBeenCalled();
   });
 

@@ -18,7 +18,7 @@ export interface DelegateSubmitOptions {
   account: string;
   contract: string;
   network: NetworkId;
-  args: Record<string, string>;
+  args: Record<string, string | null>;
   delegatePrivateKey: string;
   relayEndpoint: string;
   apiKey: string;

@@ -11,7 +11,7 @@ export interface KeychainTransactionConfig {
   account: string;
   contract: string;
   method: string;
-  args: Record<string, string>;
+  args: Record<string, string | null>;
   network: "mainnet" | "testnet";
   verbose?: boolean;
 }

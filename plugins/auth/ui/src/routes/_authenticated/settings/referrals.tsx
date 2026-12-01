@@ -29,6 +29,7 @@ import {
   ItemTitle,
 } from "@/components/ui/item";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useLoginTranslation } from "@/i18n/runtime";
 
 export const Route = createFileRoute("/_authenticated/settings/referrals")({
   head: () => ({
@@ -45,15 +46,6 @@ export const Route = createFileRoute("/_authenticated/settings/referrals")({
 
 const REFERRALS_PAGE_SIZE = 20;
 
-async function copyText(value: string, message: string) {
-  try {
-    await navigator.clipboard.writeText(value);
-    toast.success(message);
-  } catch {
-    toast.error("Failed to copy");
-  }
-}
-
 function Stat({ label, value, testId }: { label: string; value: number; testId: string }) {
   return (
     <div
@@ -67,6 +59,7 @@ function Stat({ label, value, testId }: { label: string; value: number; testId: 
 }
 
 function ReferralsSettings() {
+  const t = useLoginTranslation();
   const auth = useAuthClient();
   const [page, setPage] = useState(0);
   const offset = page * REFERRALS_PAGE_SIZE;
@@ -75,7 +68,7 @@ function ReferralsSettings() {
     queryKey: ["referral-dashboard"],
     queryFn: async (): Promise<ReferralDashboard> => {
       const { data, error } = await auth.referrals.dashboard();
-      if (error) throw new Error(error.message ?? "Could not load your referral code");
+      if (error) throw new Error(error.message ?? t("settings.referrals.loadFailed"));
       return data;
     },
   });
@@ -87,10 +80,19 @@ function ReferralsSettings() {
         limit: REFERRALS_PAGE_SIZE,
         offset,
       });
-      if (error) throw new Error(error.message ?? "Could not load your referrals");
+      if (error) throw new Error(error.message ?? t("settings.referrals.listLoadFailed"));
       return data;
     },
   });
+
+  const copyValue = async (value: string, successMessage: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      toast.success(successMessage);
+    } catch {
+      toast.error(t("settings.copy.failed"));
+    }
+  };
 
   const code = dashboardQuery.data?.code;
   const shareLink = code ? `${window.location.origin}/login?ref=${code}` : null;
@@ -103,8 +105,8 @@ function ReferralsSettings() {
     return (
       <section className="flex flex-col gap-6">
         <SectionHeader
-          title="Referrals"
-          description="Invite people and track who joined with your link."
+          title={t("settings.referrals.title")}
+          description={t("settings.referrals.description")}
           sectionTestId="referrals.heading"
         />
         <div className="flex flex-col gap-4" data-testid="referrals.loading">
@@ -119,21 +121,21 @@ function ReferralsSettings() {
     return (
       <section className="flex flex-col gap-6">
         <SectionHeader
-          title="Referrals"
-          description="Invite people and track who joined with your link."
+          title={t("settings.referrals.title")}
+          description={t("settings.referrals.description")}
           sectionTestId="referrals.heading"
         />
         <EmptyState
           icon={WarningCircleIcon}
-          title="Couldn't load your referrals"
-          description="Check your connection and try again."
+          title={t("settings.referrals.loadError.title")}
+          description={t("settings.error.connection")}
           action={
             <Button
               variant="outline"
               onClick={() => void dashboardQuery.refetch()}
               data-testid="referrals.retry-button"
             >
-              Try again
+              {t("settings.error.retry")}
             </Button>
           }
         />
@@ -144,8 +146,8 @@ function ReferralsSettings() {
   return (
     <section className="flex flex-col gap-6">
       <SectionHeader
-        title="Referrals"
-        description="Invite people and track who joined with your link."
+        title={t("settings.referrals.title")}
+        description={t("settings.referrals.description")}
         sectionTestId="referrals.heading"
       />
 
@@ -160,15 +162,15 @@ function ReferralsSettings() {
                 {code}
               </span>
             </ItemTitle>
-            <ItemDescription>Your referral code — share your invite link below.</ItemDescription>
+            <ItemDescription>{t("settings.referrals.code.description")}</ItemDescription>
           </ItemContent>
           <ItemActions>
             <Button
               variant="ghost"
               size="icon"
-              aria-label="Copy referral code"
+              aria-label={t("settings.referrals.copyCodeAria")}
               data-testid="referrals.copy-code"
-              onClick={() => void copyText(code, "Referral code copied")}
+              onClick={() => void copyValue(code, t("settings.referrals.codeCopied"))}
             >
               <CopyIcon />
             </Button>
@@ -185,17 +187,15 @@ function ReferralsSettings() {
                   {shareLink}
                 </span>
               </ItemTitle>
-              <ItemDescription>
-                Anyone signing in through this link counts as your referral.
-              </ItemDescription>
+              <ItemDescription>{t("settings.referrals.link.description")}</ItemDescription>
             </ItemContent>
             <ItemActions>
               <Button
                 variant="ghost"
                 size="icon"
-                aria-label="Copy invite link"
+                aria-label={t("settings.referrals.copyLinkAria")}
                 data-testid="referrals.copy-link"
-                onClick={() => void copyText(shareLink, "Invite link copied")}
+                onClick={() => void copyValue(shareLink, t("settings.referrals.linkCopied"))}
               >
                 <CopyIcon />
               </Button>
@@ -206,22 +206,22 @@ function ReferralsSettings() {
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Stat
-          label="Total"
+          label={t("settings.referrals.stat.total")}
           value={dashboardQuery.data?.stats.total ?? 0}
           testId="referrals.stat-total"
         />
         <Stat
-          label="Completed"
+          label={t("settings.referrals.stat.completed")}
           value={dashboardQuery.data?.stats.completed ?? 0}
           testId="referrals.stat-completed"
         />
         <Stat
-          label="Pending"
+          label={t("settings.referrals.stat.pending")}
           value={dashboardQuery.data?.stats.pending ?? 0}
           testId="referrals.stat-pending"
         />
         <Stat
-          label="Joined today"
+          label={t("settings.referrals.stat.joinedToday")}
           value={dashboardQuery.data?.stats.joinedToday ?? 0}
           testId="referrals.stat-joined-today"
         />
@@ -235,23 +235,23 @@ function ReferralsSettings() {
       ) : referralsQuery.isError ? (
         <EmptyState
           icon={WarningCircleIcon}
-          title="Couldn't load your referrals"
-          description="Check your connection and try again."
+          title={t("settings.referrals.loadError.title")}
+          description={t("settings.error.connection")}
           action={
             <Button
               variant="outline"
               onClick={() => void referralsQuery.refetch()}
               data-testid="referrals.retry-button"
             >
-              Try again
+              {t("settings.error.retry")}
             </Button>
           }
         />
       ) : total === 0 ? (
         <EmptyState
           icon={ChatCircleDotsIcon}
-          title="No referrals yet"
-          description="Share your invite link — people who sign in through it show up here."
+          title={t("settings.referrals.empty.title")}
+          description={t("settings.referrals.empty.description")}
         />
       ) : (
         <>
@@ -275,10 +275,13 @@ function ReferralsSettings() {
                           : "text-muted-foreground"
                       }
                     >
-                      {referral.status === "completed" ? "Completed" : "Pending"}
+                      {referral.status === "completed"
+                        ? t("settings.referrals.stat.completed")
+                        : t("settings.referrals.stat.pending")}
                     </span>
                     {" · "}
-                    Joined <LocalDate value={referral.createdAt} format="relative" />
+                    {t("settings.referrals.joined")}{" "}
+                    <LocalDate value={referral.createdAt} format="relative" />
                   </ItemDescription>
                 </ItemContent>
               </Item>
@@ -293,10 +296,14 @@ function ReferralsSettings() {
                 onClick={() => setPage((current) => Math.max(0, current - 1))}
                 data-testid="referrals.prev-page"
               >
-                Previous
+                {t("settings.pagination.previous")}
               </Button>
               <span className="text-sm text-muted-foreground">
-                {offset + 1}–{offset + referrals.length} of {total}
+                {t("settings.pagination.range", {
+                  from: offset + 1,
+                  to: offset + referrals.length,
+                  total,
+                })}
               </span>
               <Button
                 variant="outline"
@@ -305,7 +312,7 @@ function ReferralsSettings() {
                 onClick={() => setPage((current) => current + 1)}
                 data-testid="referrals.next-page"
               >
-                Next
+                {t("settings.pagination.next")}
               </Button>
             </div>
           )}

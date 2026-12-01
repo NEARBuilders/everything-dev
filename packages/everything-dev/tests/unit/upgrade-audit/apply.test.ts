@@ -52,6 +52,33 @@ describe("authorConfig", () => {
     expect(source).toContain("Partial<AppDescriptor>");
   });
 
+  it("carries api variables into the descriptor verbatim", async () => {
+    const variables = { gatewayContractId: "abc.v1.near", featureFlag: true };
+    await writeFile(
+      join(projectDir, "bos.config.json"),
+      JSON.stringify(
+        {
+          extends: "bos://dev.everything.near/everything.dev",
+          account: "example.near",
+          domain: "example.dev",
+          app: {
+            ui: { development: "local:ui" },
+            api: { development: "local:api", secrets: ["API_KEY"], variables },
+          },
+          plugins: {},
+        },
+        null,
+        2,
+      ),
+    );
+    await run(authorConfig(projectDir, [], false));
+    const source = await readFile(join(projectDir, "bos.app.ts"), "utf-8");
+    expect(source).toContain('"path": "api"');
+    expect(source).toContain('"variables": {');
+    expect(source).toContain('"gatewayContractId": "abc.v1.near"');
+    expect(source).toContain('"featureFlag": true');
+  });
+
   it("dry-run writes nothing", async () => {
     await run(authorConfig(projectDir, [], true));
     await expect(readFile(join(projectDir, "bos.app.ts"), "utf-8")).rejects.toThrow();

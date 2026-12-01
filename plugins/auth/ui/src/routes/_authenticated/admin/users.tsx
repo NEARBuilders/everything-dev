@@ -36,6 +36,7 @@ import {
   ItemTitle,
 } from "@/components/ui/item";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LoginI18nProvider, useLoginTranslation } from "@/i18n/runtime";
 import type { AuthApiClient } from "@/lib/api";
 import { AdminBanDialog, AdminRoleDialog, AdminSessionsDialog } from "./-admin-users-dialogs";
 import type { AdminSession, AdminUser } from "./-admin-users-types";
@@ -53,7 +54,7 @@ export const Route = createFileRoute("/_authenticated/admin/users")({
       adminUsersQueryOptions(context.apiClient.auth, { field: "email", value: "" }, 0),
     );
   },
-  component: AdminUsers,
+  component: AdminUsersRoute,
 });
 
 type AdminSearch = { field: "email" | "name"; value: string };
@@ -78,7 +79,16 @@ function adminUsersQueryOptions(authApi: AuthApiClient, search: AdminSearch, off
   };
 }
 
+function AdminUsersRoute() {
+  return (
+    <LoginI18nProvider>
+      <AdminUsers />
+    </LoginI18nProvider>
+  );
+}
+
 function AdminUsers() {
+  const t = useLoginTranslation();
   const auth = useAuthClient();
   const authApi = Route.useRouteContext().apiClient.auth;
   const queryClient = useQueryClient();
@@ -114,36 +124,36 @@ function AdminUsers() {
       authApi.adminBanUser(input),
     onSuccess: async () => {
       setBanTarget(null);
-      toast.success("User banned");
+      toast.success(t("settings.admin.users.bannedToast"));
       await invalidate();
     },
-    onError: (error: Error) => toast.error(error.message || "Failed to ban user"),
+    onError: (error: Error) => toast.error(error.message || t("settings.admin.users.banFailed")),
   });
 
   const unbanMutation = useMutation({
     mutationFn: (userId: string) => authApi.adminUnbanUser({ userId }),
     onSuccess: async () => {
-      toast.success("User unbanned");
+      toast.success(t("settings.admin.users.unbannedToast"));
       await invalidate();
     },
-    onError: (error: Error) => toast.error(error.message || "Failed to unban user"),
+    onError: (error: Error) => toast.error(error.message || t("settings.admin.users.unbanFailed")),
   });
 
   const setRoleMutation = useMutation({
     mutationFn: (input: { userId: string; role: "admin" | "user" }) => authApi.adminSetRole(input),
     onSuccess: async () => {
       setRoleTarget(null);
-      toast.success("Role updated");
+      toast.success(t("settings.admin.users.roleUpdatedToast"));
       await invalidate();
     },
-    onError: (error: Error) => toast.error(error.message || "Failed to update role"),
+    onError: (error: Error) => toast.error(error.message || t("settings.admin.users.roleFailed")),
   });
 
   const revokeSessionMutation = useMutation({
     mutationFn: (sessionToken: string) => authApi.adminRevokeUserSession({ sessionToken }),
     onSuccess: async () => {
       setRevokingToken(null);
-      toast.success("Session revoked");
+      toast.success(t("settings.admin.users.sessionRevokedToast"));
       if (sessionsTarget) {
         await queryClient.invalidateQueries({
           queryKey: ["admin-users", "sessions", sessionsTarget.id],
@@ -152,44 +162,46 @@ function AdminUsers() {
     },
     onError: (error: Error) => {
       setRevokingToken(null);
-      toast.error(error.message || "Failed to revoke session");
+      toast.error(error.message || t("settings.admin.users.revokeSessionFailed"));
     },
   });
 
   const revokeAllMutation = useMutation({
     mutationFn: (userId: string) => authApi.adminRevokeUserSessions({ userId }),
     onSuccess: async () => {
-      toast.success("All sessions revoked");
+      toast.success(t("settings.admin.users.allSessionsRevokedToast"));
       if (sessionsTarget) {
         await queryClient.invalidateQueries({
           queryKey: ["admin-users", "sessions", sessionsTarget.id],
         });
       }
     },
-    onError: (error: Error) => toast.error(error.message || "Failed to revoke sessions"),
+    onError: (error: Error) =>
+      toast.error(error.message || t("settings.admin.users.revokeSessionsFailed")),
   });
 
   const removeMutation = useMutation({
     mutationFn: (userId: string) => authApi.adminRemoveUser({ userId }),
     onSuccess: async () => {
       setRemoveTarget(null);
-      toast.success("User removed");
+      toast.success(t("settings.admin.users.removedToast"));
       await invalidate();
     },
-    onError: (error: Error) => toast.error(error.message || "Failed to remove user"),
+    onError: (error: Error) => toast.error(error.message || t("settings.admin.users.removeFailed")),
   });
 
   const impersonateMutation = useMutation({
     mutationFn: async (userId: string) => {
       const { error } = await auth.admin.impersonateUser({ userId });
-      if (error) throw new Error(error.message || "Failed to impersonate user");
+      if (error) throw new Error(error.message || t("settings.admin.users.impersonateFailed"));
     },
     onSuccess: async () => {
-      toast.success("Impersonation active — you are now signed in as this user");
+      toast.success(t("settings.admin.users.impersonatedToast"));
       await refreshSessionCache(auth, queryClient);
       await router.navigate({ to: "/dashboard" });
     },
-    onError: (error: Error) => toast.error(error.message || "Failed to impersonate user"),
+    onError: (error: Error) =>
+      toast.error(error.message || t("settings.admin.users.impersonateFailed")),
   });
 
   const isPending =
@@ -198,11 +210,16 @@ function AdminUsers() {
     setRoleMutation.isPending ||
     removeMutation.isPending;
 
+  const searchField =
+    search.field === "email"
+      ? t("settings.admin.users.field.email")
+      : t("settings.admin.users.field.name");
+
   return (
     <PageContainer>
       <PageHeader
-        title="Users"
-        description="Platform-wide accounts. Search, promote, ban and clean up."
+        title={t("settings.admin.users.title")}
+        description={t("settings.admin.users.description")}
         headerTestId="admin-users.heading"
       />
 
@@ -213,7 +230,7 @@ function AdminUsers() {
             setSearch((prev) => ({ ...prev, value: event.target.value }));
             setOffset(0);
           }}
-          placeholder={`Search by ${search.field}`}
+          placeholder={t("settings.admin.users.searchPlaceholder", { field: searchField })}
           className="max-w-xs"
           data-testid="admin-users.search-input"
         />
@@ -229,7 +246,7 @@ function AdminUsers() {
           }}
           data-testid="admin-users.search-field-toggle"
         >
-          by {search.field}
+          {t("settings.admin.users.searchToggle", { field: searchField })}
         </Button>
       </div>
 
@@ -242,24 +259,26 @@ function AdminUsers() {
       ) : usersQuery.isError ? (
         <EmptyState
           icon={ProhibitIcon}
-          title="Couldn't load users"
-          description="Check your connection and try again."
+          title={t("settings.admin.users.loadError.title")}
+          description={t("settings.error.connection")}
           action={
             <Button
               variant="outline"
               onClick={() => void usersQuery.refetch()}
               data-testid="admin-users.retry-button"
             >
-              Try again
+              {t("settings.error.retry")}
             </Button>
           }
         />
       ) : users.length === 0 ? (
         <EmptyState
           icon={UserCircleIcon}
-          title="No users found"
+          title={t("settings.admin.users.empty.title")}
           description={
-            search.value.trim() ? "No account matches that search." : "No accounts exist yet."
+            search.value.trim()
+              ? t("settings.admin.users.empty.noMatch")
+              : t("settings.admin.users.empty.none")
           }
         />
       ) : (
@@ -275,18 +294,25 @@ function AdminUsers() {
               </ItemMedia>
               <ItemContent className="basis-0">
                 <ItemTitle className="max-w-full">
-                  <span className="min-w-0 truncate">{user.name || "Unnamed"}</span>
+                  <span className="min-w-0 truncate">
+                    {user.name || t("settings.admin.users.unnamed")}
+                  </span>
                 </ItemTitle>
                 <ItemDescription>
                   <span className="truncate">{user.email}</span>
                   {" · "}
-                  joined <LocalDate value={user.createdAt} format="relative" />
+                  {t("settings.admin.users.joined")}{" "}
+                  <LocalDate value={user.createdAt} format="relative" />
                 </ItemDescription>
               </ItemContent>
               <ItemActions className="max-sm:hidden flex-wrap justify-end sm:flex">
-                {user.role === "admin" && <Badge>Admin</Badge>}
-                {user.banned ? <Badge variant="destructive">Banned</Badge> : null}
-                {user.isAnonymous ? <Badge variant="outline">Anonymous</Badge> : null}
+                {user.role === "admin" && <Badge>{t("settings.admin.users.badge.admin")}</Badge>}
+                {user.banned ? (
+                  <Badge variant="destructive">{t("settings.admin.users.badge.banned")}</Badge>
+                ) : null}
+                {user.isAnonymous ? (
+                  <Badge variant="outline">{t("settings.admin.users.badge.anonymous")}</Badge>
+                ) : null}
               </ItemActions>
               <ItemActions>
                 <DropdownMenu>
@@ -295,7 +321,9 @@ function AdminUsers() {
                       <Button
                         variant="ghost"
                         size="icon"
-                        aria-label={`Actions for ${user.name || user.email}`}
+                        aria-label={t("settings.admin.users.menuAria", {
+                          name: user.name || user.email,
+                        })}
                         data-testid={`admin-users.menu-${user.id}`}
                       />
                     }
@@ -305,7 +333,7 @@ function AdminUsers() {
                   <DropdownMenuContent align="end">
                     <DropdownMenuItem onClick={() => setRoleTarget(user)}>
                       <ShieldCheckIcon />
-                      Set role
+                      {t("settings.admin.users.setRole")}
                     </DropdownMenuItem>
                     {user.banned ? (
                       <DropdownMenuItem
@@ -313,29 +341,29 @@ function AdminUsers() {
                         data-testid="admin-users.unban-action"
                       >
                         <ProhibitIcon />
-                        Unban
+                        {t("settings.admin.users.unban")}
                       </DropdownMenuItem>
                     ) : (
                       <DropdownMenuItem onClick={() => setBanTarget(user)}>
                         <ProhibitIcon />
-                        Ban
+                        {t("settings.admin.users.ban")}
                       </DropdownMenuItem>
                     )}
                     <DropdownMenuItem onClick={() => setSessionsTarget(user)}>
                       <TicketIcon />
-                      Sessions
+                      {t("settings.admin.users.sessions")}
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       onClick={() => impersonateMutation.mutate(user.id)}
                       disabled={impersonateMutation.isPending}
                     >
                       <UserCircleIcon />
-                      Impersonate
+                      {t("settings.admin.users.impersonate")}
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem variant="destructive" onClick={() => setRemoveTarget(user)}>
                       <TrashIcon />
-                      Remove user
+                      {t("settings.admin.users.removeUser")}
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
@@ -348,7 +376,11 @@ function AdminUsers() {
       {total > PAGE_SIZE && (
         <div className="flex items-center justify-end gap-2" data-testid="admin-users.pagination">
           <span className="text-sm text-muted-foreground">
-            {offset + 1}–{Math.min(offset + PAGE_SIZE, total)} of {total}
+            {t("settings.pagination.range", {
+              from: offset + 1,
+              to: Math.min(offset + PAGE_SIZE, total),
+              total,
+            })}
           </span>
           <Button
             variant="outline"
@@ -357,7 +389,7 @@ function AdminUsers() {
             onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
             data-testid="admin-users.prev"
           >
-            Previous
+            {t("settings.pagination.previous")}
           </Button>
           <Button
             variant="outline"
@@ -366,7 +398,7 @@ function AdminUsers() {
             onClick={() => setOffset(offset + PAGE_SIZE)}
             data-testid="admin-users.next"
           >
-            Next
+            {t("settings.pagination.next")}
           </Button>
         </div>
       )}
@@ -432,13 +464,16 @@ function ConfirmRemoveDialog({
   onConfirm: () => void;
   onOpenChange: (open: boolean) => void;
 }) {
+  const t = useLoginTranslation();
   return (
     <ConfirmDialog
       open
       onOpenChange={onOpenChange}
-      title={`Remove ${user.name || user.email || "this user"}?`}
-      description="Their account, sessions and linked accounts are deleted permanently. This cannot be undone."
-      confirmLabel="Remove user"
+      title={t("settings.admin.users.removeTitle", {
+        name: user.name || user.email || t("settings.admin.users.removeNameFallback"),
+      })}
+      description={t("settings.admin.users.removeDescription")}
+      confirmLabel={t("settings.admin.users.removeConfirm")}
       variant="destructive"
       isPending={isPending}
       onConfirm={onConfirm}

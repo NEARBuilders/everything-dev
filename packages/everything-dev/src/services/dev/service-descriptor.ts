@@ -120,23 +120,26 @@ const SERVICE_CONFIGS = {
 >;
 
 /**
- * KEEP: Shell slots (plan 069 phase 1): `BOS_DEV_SHELL` opts local backend slots
- * into shell-mode delivery (static dist + health, no plugin runtime).
- * Values: unset = off; "1"/"*" = every local backend slot; else a key list.
+ * KEEP: Static slots (plan 069 phase 1): `BOS_DEV_STATIC` opts local backend
+ * slots into static delivery (built dist + health only, no plugin runtime —
+ * the host executes the backend in-process). `*` = all local backend slots,
+ * else a key list; the child serve handshake reuses the name with "1".
  */
-const devShellSlotFilter = (): { all: boolean; keys: Set<string> } | null => {
-  const raw = process.env.BOS_DEV_SHELL?.trim();
+const devStaticSlotFilter = (): { all: boolean; keys: Set<string> } | null => {
+  const raw = process.env.BOS_DEV_STATIC?.trim();
   if (!raw) return null;
   const keys = raw
     .split(",")
     .map((key) => key.trim())
     .filter(Boolean);
   if (keys.length === 0) return null;
-  const all = keys.includes("*") || keys.includes("1") || keys.includes("true");
-  return { all, keys: new Set(keys) };
+  return { all: keys.includes("*"), keys: new Set(keys) };
 };
 
-const shellServeBinFor = (localPath: string): string => {
+const pluginIdOf = (key: string): string =>
+  key.startsWith("plugin:") ? key.slice("plugin:".length) : key;
+
+const staticServeBinFor = (localPath: string): string => {
   const candidate = path.join(
     localPath,
     "node_modules",
@@ -148,21 +151,20 @@ const shellServeBinFor = (localPath: string): string => {
   return path.join(process.cwd(), "node_modules", "every-plugin", "bin", "every-plugin-serve.mjs");
 };
 
-/** Reshape a local backend slot into shell-mode delivery when opted in. */
-const applyDevShellSlot = (descriptor: ServiceDescriptor): void => {
-  const filter = devShellSlotFilter();
+const applyDevStaticSlot = (
+  descriptor: ServiceDescriptor,
+  filter: ReturnType<typeof devStaticSlotFilter>,
+): void => {
   if (!filter) return;
   if (descriptor.source !== "local" || !descriptor.localPath || !descriptor.command) return;
-  const pluginId = descriptor.key.startsWith("plugin:")
-    ? descriptor.key.slice("plugin:".length)
-    : descriptor.key;
+  const pluginId = pluginIdOf(descriptor.key);
   if (!filter.all && !filter.keys.has(descriptor.key) && !filter.keys.has(pluginId)) return;
   descriptor.command = process.execPath;
-  descriptor.args = ["--import", "tsx", shellServeBinFor(descriptor.localPath)];
+  descriptor.args = ["--import", "tsx", staticServeBinFor(descriptor.localPath)];
   descriptor.env = {
     ...descriptor.env,
-    BOS_DEV_SHELL: "1",
-    // KEEP: Skip the serve bin's tsx re-exec — a shell pays a waiting parent otherwise.
+    BOS_DEV_STATIC: "1",
+    // KEEP: Skip the serve bin's tsx re-exec — a static slot pays a waiting parent otherwise.
     EVERY_PLUGIN_TSX: "1",
     PATH: `${path.join(descriptor.localPath, "node_modules", ".bin")}:${process.env.PATH ?? ""}`,
   };
@@ -187,6 +189,7 @@ export function buildServiceDescriptorMap(
 ): Map<string, ServiceDescriptor> {
   const map = new Map<string, ServiceDescriptor>();
   const ssr = options?.ssr ?? false;
+  const staticFilter = devStaticSlotFilter();
 
   const hostIsRemote = runtimeConfig.host.source === "remote";
   const hostProbeUrl = hostIsRemote
@@ -243,7 +246,7 @@ export function buildServiceDescriptorMap(
     secrets: runtimeConfig.api.secrets,
     ...SERVICE_CONFIGS.api,
   });
-  applyDevShellSlot(map.get("api")!);
+  applyDevStaticSlot(map.get("api")!, staticFilter);
 
   if (runtimeConfig.auth) {
     map.set("auth", {
@@ -261,7 +264,7 @@ export function buildServiceDescriptorMap(
       secrets: runtimeConfig.auth.secrets,
       ...SERVICE_CONFIGS.auth,
     });
-    applyDevShellSlot(map.get("auth")!);
+    applyDevStaticSlot(map.get("auth")!, staticFilter);
   }
 
   if (runtimeConfig.plugins) {
@@ -312,7 +315,7 @@ export function buildServiceDescriptorMap(
               }
             : {}),
         });
-        applyDevShellSlot(map.get(pluginKey)!);
+        applyDevStaticSlot(map.get(pluginKey)!, staticFilter);
       } else if (isFolderFormUi) {
         // Folder-form ui for the auth mirror: the `auth` app slot owns the
         // dev process (plugin:auth is not spawned), so BOS_UI_PORT rides on
@@ -322,9 +325,9 @@ export function buildServiceDescriptorMap(
         if (authDescriptor) {
           map.set("auth", {
             ...authDescriptor,
-            // KEEP: merge, not replace — applyDevShellSlot already seeded this
-            // env; a wholesale set would drop BOS_DEV_SHELL and respawn a full
-            // runtime, recreating the double-init shells exist to kill.
+            // KEEP: merge, not replace — applyDevStaticSlot already seeded this
+            // env; a wholesale set would drop BOS_DEV_STATIC and respawn a full
+            // runtime, recreating the double-init the static slots exist to kill.
             env: { ...authDescriptor.env, BOS_UI_PORT: String(folderUiPort) },
             uiPort: folderUiPort,
           });
@@ -354,19 +357,18 @@ export function buildServiceDescriptorMap(
     }
   }
 
-  // KEEP: fail loud on shell-gate typos — `BOS_DEV_SHELL=vots` matching
+  // KEEP: fail loud on gate typos — `BOS_DEV_STATIC=vots` matching
   // nothing otherwise silently leaves every slot on the full runtime.
-  const shellFilter = devShellSlotFilter();
-  if (shellFilter && !shellFilter.all) {
+  if (staticFilter && !staticFilter.all) {
     const served = new Set<string>();
     for (const key of map.keys()) {
       served.add(key);
-      served.add(key.startsWith("plugin:") ? key.slice("plugin:".length) : key);
+      served.add(pluginIdOf(key));
     }
-    for (const wanted of shellFilter.keys) {
+    for (const wanted of staticFilter.keys) {
       if (!served.has(wanted)) {
         console.warn(
-          `[dev] BOS_DEV_SHELL key "${wanted}" matched no local backend slot — check the spelling`,
+          `[dev] BOS_DEV_STATIC key "${wanted}" matched no local backend slot — check the spelling ("*" opts every local backend slot in)`,
         );
       }
     }

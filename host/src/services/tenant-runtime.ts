@@ -5,8 +5,8 @@ import {
   type RuntimeConfig,
   resolveConfigComposableEntries,
 } from "everything-dev/config";
-import { resolveEntryUrl } from "everything-dev/integrity";
-import { type ResolutionIo, walkExtendsChain } from "everything-dev/resolution";
+import { resolveEntryUrl } from "everything-dev/deploy/integrity";
+import { type ResolutionIo, walkExtendsChain } from "everything-dev/resolution/session";
 import type { BosConfig, BosConfigInput } from "everything-dev/types";
 import { asDigest, fetchVerified } from "everything-dev/verify";
 import type { RuntimePlugin } from "../types";
@@ -434,6 +434,15 @@ export async function resolveRequestRuntime(
   }
   if (binding.status === "pending_deletion") {
     throw new TenantRuntimeError("Tenant has been deleted", 410);
+  }
+  if (binding.status !== "active") {
+    // KEEP: CORS and TLS-ask honor only `active` — pending serves the base runtime (#1121).
+    return {
+      config: baseConfig,
+      tenantAccountId: null,
+      gatewayId,
+      ssrAllowed: Boolean(baseConfig.ui.ssrUrl),
+    };
   }
 
   const bosUrl = `bos://${tenantAccountId}/${gatewayId}`;

@@ -79,4 +79,42 @@ describe("orgEndpointRemapPlugin", () => {
     expect(String(url)).toContain("/api/auth/organization/get-full-organization");
     expect(init.method).toBe("GET");
   });
+
+  it("skips a relative URL instead of throwing when the baseURL resolves empty", async () => {
+    const { orgEndpointRemapPlugin } = await import("../../src/ui/org-endpoint-remap");
+    const plugin = orgEndpointRemapPlugin();
+    const context = {
+      url: "/api/auth/organization/list-members",
+      method: "GET",
+      body: null,
+    };
+    await plugin.hooks.onRequest(context as never);
+    expect(context.url).toBe("/api/auth/organization/list-members");
+  });
+
+  it("fails loud when a remapped POST carries no foldable object body", async () => {
+    const { orgEndpointRemapPlugin } = await import("../../src/ui/org-endpoint-remap");
+    const plugin = orgEndpointRemapPlugin();
+    for (const body of ["organizationId=org-1", "42", null]) {
+      const context = {
+        url: "https://host.test/api/auth/organization/list-members",
+        method: "POST",
+        body,
+      };
+      expect(() => plugin.hooks.onRequest(context as never)).toThrow(/must be an args object/);
+    }
+  });
+
+  it("refuses to stringify non-primitive arguments into the query", async () => {
+    const { orgEndpointRemapPlugin } = await import("../../src/ui/org-endpoint-remap");
+    const plugin = orgEndpointRemapPlugin();
+    const context = {
+      url: "https://host.test/api/auth/organization/list-members",
+      method: "POST",
+      body: { organizationId: { id: "org-1" } },
+    };
+    expect(() => plugin.hooks.onRequest(context as never)).toThrow(
+      /must be a string, number, or boolean/,
+    );
+  });
 });

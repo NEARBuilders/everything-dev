@@ -40,9 +40,14 @@ export const UI_EXPOSES = {
   router: "./Router",
 } as const;
 
-/** Exposes a PLUGIN ui source ships (the core additionally exposes compose/Router). */
 export const PLUGIN_UI_SHARED_EXPOSES = {
   routeConfig: UI_EXPOSES.routeConfig,
+} as const;
+
+/** Capability contract of any active core ui provider (ADR 0059 §4) — components stays optional. */
+export const CORE_UI_REQUIRED_CAPABILITIES = {
+  web: ["Hydrate"],
+  node: [UI_EXPOSES.routeConfig, UI_EXPOSES.compose, UI_EXPOSES.router],
 } as const;
 
 /**

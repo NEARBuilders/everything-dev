@@ -272,8 +272,11 @@ exactly the error `pnpm run setup` exists to prevent.
   do not coordinate and silently corrupt committed data (issue #787). The driver refuses
   double-opens in-process and holds a cross-process lockfile on each data dir: a second
   process opening a held dir (e.g. a tool while `bos dev` runs) fails loud with the
-  holder pid instead of corrupting it, and a lock left by a dead process is stolen on
-  take — PGlite itself takes no file lock on Node (upstream electric-sql/pglite#1106).
+  holder pid instead of corrupting it, and the lock is a kernel flock — a dead holder's
+  lock is released by the OS, so the dir is immediately re-takable with no steal
+  protocol (the formal model found the old hand-rolled steal's double-hold
+  window; issue #1180) — PGlite itself takes no file lock on Node (upstream
+  electric-sql/pglite#1106).
   `bos dev` preflight fails any same-dir composition, and the seed runner checks the
   shared PID registry. Stop the stack before pointing tools at its data dirs.
 - **Production or a shared server:** write a real `postgres://` URL into `*_DATABASE_URL`
@@ -432,7 +435,7 @@ Use these helpers from `@/app`:
 - `getRuntimeConfig()` — full client config
 
 Tenant model and the fixed-core host rules (the detail lives in
-[the book](docs/book/11-tenancy-and-direction.md)):
+[the book](docs/book/12-tenancy-and-direction.md)):
 
 - `extends` is the lineage edge between runtimes; `account` is the tenant namespace
   root for the active runtime; `domain` is the public ingress. A runtime can extend
@@ -1065,10 +1068,14 @@ key via Better Auth `getContext()`, populating `context.apiKey` with
 
 ### MCP tool generation
 
-The MCP server (`host/src/services/mcp.ts`) generates tools from the API's OpenAPI spec.
-The base API router composes all plugin routes via `pluginsClient`, so every API
-operation — including auth, NEAR SIWN, relay, and API key management — becomes an MCP
-tool. Auth context flows through `AsyncLocalStorage` into every tool invocation.
+The MCP server (`host/src/services/mcp.ts`) registers an `McpRegistrar`
+(`@orpc/mcp`) over the composed API router. The base API router composes all
+plugin routes via `pluginsClient`, so every API operation — including auth,
+NEAR SIWN, relay, and API key management — becomes an MCP tool. Auth context is
+handed to each tool call per request: the route stores it in a `WeakMap` keyed
+on the request, and the MCP handler resolves it and attaches the serving
+generation's effect context. Tool calls follow the live serving cell, the same
+way `/api/rpc` does (#1141).
 
 ### Agent entry points (URL-served)
 

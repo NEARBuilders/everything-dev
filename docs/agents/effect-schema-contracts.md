@@ -15,7 +15,14 @@ bridges, and chaining them produces one value that carries **validate + jsonSche
 
 ```ts
 import { Schema } from "effect";
+import { orpcSchema } from "every-plugin/schema";
+```
 
+`orpcSchema` is the framework's one bridge, the `every-plugin/schema` subpath export
+(`packages/every-plugin/src/schema.ts`, ADR 0060 decision 2) — import it, never re-declare
+a per-plugin copy. Its definition:
+
+```ts
 const orpcSchema = <S extends Schema.ConstraintDecoder<unknown>>(
   schema: S,
 ) => Schema.toStandardJSONSchemaV1(Schema.toStandardSchemaV1(schema));

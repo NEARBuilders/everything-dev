@@ -1,4 +1,4 @@
-import { openResolution } from "everything-dev/resolution";
+import { openResolution } from "everything-dev/resolution/session";
 import type { ClientRuntimeConfig } from "everything-dev/types";
 import type { RenderOptionsWithApi, RouterContext } from "everything-dev/ui/types";
 import type { RuntimeConfig } from "@/types";

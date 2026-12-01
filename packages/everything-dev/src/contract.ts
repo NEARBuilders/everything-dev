@@ -834,8 +834,15 @@ export const UpgradeOptionsSchema = z.object({
     .default(false)
     .describe("With --from v1: audit only — emit .bos/v2-upgrade-manifest.json, write nothing"),
 
+  uiSeamShim: z
+    .boolean()
+    .default(false)
+    .describe(
+      "With --from v1: scaffold the local ui/src/router-client.ts shim (stand-in for everything-dev/ui/router-client on framework versions that don't publish it). Default off — the authored router imports the framework module directly; re-run with the flag only if typecheck cannot resolve it.",
+    ),
+
   maintain: z
-    .array(z.enum(["port-route-guards", "db-topology", "i18n-seam", "compose-seam"]))
+    .array(z.enum(["route-mounts", "port-route-guards", "i18n-seam", "compose-seam"]))
     .optional()
     .describe(
       "With --from v1: re-run post-upgrade maintenance steps (regression guards after sync)",
@@ -912,6 +919,7 @@ export const UpgradeResultSchema = z.object({
        * target); pointer = the moving manifest.json thin tag (latest
        * resolution) — #574. */
       provenance: z.enum(["record", "pointer"]).optional(),
+      authoredRange: z.object({ range: z.string(), resolvesTo: z.string() }).optional(),
     })
     .optional(),
   /** Dry-run/check only: whether any update is available. */
@@ -1201,6 +1209,19 @@ export const MfCheckUiRemoteSchema = z.object({
   reason: z.string().optional(),
 });
 
+export const MfCheckCapabilitySchema = z.object({
+  name: z.string(),
+  present: z.boolean(),
+});
+
+export const MfCheckCapabilitiesSchema = z.object({
+  ok: z.boolean(),
+  reachable: z.boolean(),
+  web: z.array(MfCheckCapabilitySchema),
+  node: z.array(MfCheckCapabilitySchema),
+  reason: z.string().optional(),
+});
+
 export const MfCheckResultSchema = z.object({
   status: z.enum(["ok", "fail"]),
   hostVersion: z.string().nullable(),
@@ -1214,6 +1235,7 @@ export const MfCheckResultSchema = z.object({
       remotes: z.array(MfCheckUiRemoteSchema),
     })
     .optional(),
+  capabilities: MfCheckCapabilitiesSchema.optional(),
   /** The release compat gate (ADR 0034 pt 5) — present when a release manifest resolves. */
   manifest: z
     .object({

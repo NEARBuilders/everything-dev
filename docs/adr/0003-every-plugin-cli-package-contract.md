@@ -23,7 +23,7 @@ The `build:types → tsc → rspack` ordering existed only because `EmitPluginMa
 - **`every-plugin <verb>` is the canonical surface** for `dev | types | build | deploy`. The CLI:
   - runs `tsc -p tsconfig.contract.json` first (no-op when absent), making the manifest-ordering invariant the CLI's job;
   - `build`/`deploy` spawn `rspack build` against the workspace's `rspack.config.js`;
-  - **config-less is now the default** — with no `rspack.config.js`, the CLI synthesizes `.every-plugin/rspack.config.generated.mjs`: `createPluginBaseConfig` (ADR 0002) merged with an optional `build.config.ts` partial override, wrapped by `withPluginDeploy` (from `everything-dev/integrity`) when `bos.config.json` is reachable by walking up from the workspace. Deploy without a reachable `bos.config.json` refuses with instructions, since integrity reporting would silently vanish.
+  - **config-less is now the default** — with no `rspack.config.js`, the CLI synthesizes `.every-plugin/rspack.config.generated.mjs`: `createPluginBaseConfig` (ADR 0002) merged with an optional `build.config.ts` partial override, wrapped by `withPluginDeploy` (from `everything-dev/deploy/integrity`) when `bos.config.json` is reachable by walking up from the workspace. Deploy without a reachable `bos.config.json` refuses with instructions, since integrity reporting would silently vanish.
 - **Ownership boundary:**
   - `every-plugin` owns the plugin lifecycle: contract types, rspack composition, dev serve, verbs.
   - `everything-dev` owns production concerns across workspaces: zephyr wrapping, integrity/SRI writes, `bos.config.json` reporting, publish orchestration (`bos publish --deploy` shells `scripts.deploy`, so the contract holds either way).

@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import type { AdoptState } from "everything-dev/dev-adopt";
+import type { AdoptState } from "everything-dev/dev/adopt";
 import type { RuntimeConfig } from "everything-dev/types";
 import { describe, expect, it, vi } from "vitest";
 import { PluginRpcServing } from "../../src/routes/api";
@@ -15,7 +15,7 @@ import {
   runDevAdoptTick,
 } from "../../src/services/dev-plugin-adopt";
 
-const fingerprint = (digest: string) => ({
+const dist = (digest: string) => ({
   digest,
   newestMtimeMs: 100,
   files: new Map(),
@@ -24,7 +24,7 @@ const fingerprint = (digest: string) => ({
 const sample = (key: string, container: string | null, label = key): DevAdoptSample => ({
   key,
   label,
-  fingerprint: container === null ? null : fingerprint(container),
+  sample: container === null ? null : dist(container),
 });
 
 const makeDeps = () => {
@@ -80,6 +80,112 @@ describe("runDevAdoptTick", () => {
       "reload:plugin:votes",
       "move:[DevPluginAdopt] plugins/votes moved to generation 1",
     ]);
+    expect(state.served.get("plugin:votes")?.generation).toBe(1);
+  });
+
+  it("a ready marker adopts on the first tick — no settle window (#1103)", async () => {
+    const deps = makeDeps();
+    deps.now = () => 0;
+    let state = await runTick(
+      { ...deps, samples: async () => [sample("plugin:votes", "gen-a", "plugins/votes")] },
+      { served: new Map(), pending: new Map() },
+    );
+    expect(deps.reload).not.toHaveBeenCalled();
+
+    deps.now = () => 100;
+    state = await runTick(
+      {
+        ...deps,
+        samples: async () => [
+          { ...sample("plugin:votes", "gen-b", "plugins/votes"), buildReady: true },
+        ],
+        sampleOne: async () =>
+          ({ ...sample("plugin:votes", "gen-b", "plugins/votes"), buildReady: true }) as const,
+      },
+      state,
+    );
+    expect(deps.reload).toHaveBeenCalledTimes(1);
+    expect(state.served.get("plugin:votes")?.generation).toBe(1);
+  });
+
+  it("a building marker never reloads — the ready flip re-arms (#1103)", async () => {
+    const deps = makeDeps();
+    deps.now = () => 0;
+    let state = await runTick(
+      { ...deps, samples: async () => [sample("plugin:votes", "gen-a", "plugins/votes")] },
+      { served: new Map(), pending: new Map() },
+    );
+
+    for (const now of [100, 5_000]) {
+      deps.now = () => now;
+      state = await runTick(
+        {
+          ...deps,
+          samples: async () => [
+            { ...sample("plugin:votes", "mid-rebuild", "plugins/votes"), buildReady: false },
+          ],
+        },
+        state,
+      );
+    }
+    expect(deps.reload).not.toHaveBeenCalled();
+    expect(state.served.get("plugin:votes")?.content).toBe("gen-a");
+
+    deps.now = () => 5_100;
+    state = await runTick(
+      {
+        ...deps,
+        samples: async () => [
+          { ...sample("plugin:votes", "gen-b", "plugins/votes"), buildReady: true },
+        ],
+        sampleOne: async () =>
+          ({ ...sample("plugin:votes", "gen-b", "plugins/votes"), buildReady: true }) as const,
+      },
+      state,
+    );
+    expect(deps.reload).toHaveBeenCalledTimes(1);
+    expect(state.served.get("plugin:votes")?.generation).toBe(1);
+  });
+
+  it("a rebuild that starts between the sample and the commit defers the move (#1103)", async () => {
+    const deps = makeDeps();
+    deps.now = () => 0;
+    let state = await runTick(
+      { ...deps, samples: async () => [sample("plugin:votes", "gen-a", "plugins/votes")] },
+      { served: new Map(), pending: new Map() },
+    );
+
+    deps.now = () => 100;
+    state = await runTick(
+      {
+        ...deps,
+        samples: async () => [
+          { ...sample("plugin:votes", "gen-b", "plugins/votes"), buildReady: true },
+        ],
+        sampleOne: async () =>
+          ({ ...sample("plugin:votes", "gen-b", "plugins/votes"), buildReady: false }) as const,
+      },
+      state,
+    );
+    expect(deps.reload).not.toHaveBeenCalled();
+    expect(deps.logFailure).toHaveBeenCalledWith(
+      expect.stringContaining("adopt deferred — a rebuild is in flight"),
+    );
+    expect(state.served.get("plugin:votes")?.content).toBe("gen-a");
+
+    deps.now = () => 5_000;
+    state = await runTick(
+      {
+        ...deps,
+        samples: async () => [
+          { ...sample("plugin:votes", "gen-b", "plugins/votes"), buildReady: true },
+        ],
+        sampleOne: async () =>
+          ({ ...sample("plugin:votes", "gen-b", "plugins/votes"), buildReady: true }) as const,
+      },
+      state,
+    );
+    expect(deps.reload).toHaveBeenCalledTimes(1);
     expect(state.served.get("plugin:votes")?.generation).toBe(1);
   });
 
@@ -369,11 +475,13 @@ describe("PluginRpcServing (the dev adopt's swap seam)", () => {
       "ctx-1",
     );
     const first = serving.api;
+    expect(first.router).toBe("router-gen-1");
     expect(first.rpcHandler).toEqual({ router: "router-gen-1" });
     expect(first.effectContext).toBe("ctx-1");
 
     expect(serving.swapApi("router-gen-2", { title: "Test" } as never, "ctx-2")).toBe(true);
     expect(serving.api).toBe(first);
+    expect(first.router).toBe("router-gen-2");
     expect(first.rpcHandler).toEqual({ router: "router-gen-2" });
     expect(first.effectContext).toBe("ctx-2");
   });

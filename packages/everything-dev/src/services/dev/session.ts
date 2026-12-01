@@ -1,6 +1,8 @@
 import path from "node:path";
 import { Clock, DateTime, Deferred, Effect, Exit, Fiber, Layer, type Scope, Stream } from "effect";
 import { MF_MANIFEST_FILENAME } from "every-plugin/build/artifact-names";
+import { type BootMetricsService, writeBootMetrics } from "../../boot-metrics";
+import type { PhaseTiming } from "../../contract";
 import { getProcessEnv } from "../../env/process-env";
 import { ShellEnvLive } from "../../env/project-env";
 import { ownerOfPort } from "../../infra/port-ownership";
@@ -30,8 +32,8 @@ import {
 import {
   type AdoptState,
   advanceAdopt,
-  type BackendDistFingerprint,
-  createBackendFingerprintSampler,
+  type BackendDistSample,
+  createBackendDistSampler,
   DEV_ADOPT_POLL_MS,
   DEV_ADOPT_SETTLE_MS,
   initialAdoptState,
@@ -161,8 +163,10 @@ export const runDevSession = (
   orchestrator: AppOrchestrator,
   onSessionReady?: (handle: DevSessionHandle) => void,
   deps: DevSessionDeps = {},
+  bootstrapTimings?: PhaseTiming[],
 ) =>
   Effect.gen(function* () {
+    const bootStartedAtMs = yield* Clock.currentTimeMillis;
     adoptOrphanedChildren(configDir);
     const services = yield* ServiceDescriptorMap;
     const runtimeConfig = yield* DevRuntimeConfig;
@@ -528,6 +532,7 @@ export const runDevSession = (
     const restartAttempts = new Map<string, number>();
     const restartBackoffMs = deps.restartBackoffMs ?? 1_000;
     const serviceTimings: Array<{ name: string; durationMs: number }> = [];
+    const spawnTimes = new Map<string, number>();
 
     const pumpUnitEvents = (
       spec: UnitSpec,
@@ -633,10 +638,24 @@ export const runDevSession = (
         }
       });
 
+    const syncChildPids = (): void => {
+      if (isWorkspaceChild) return;
+      const childPids = [...handles.values()]
+        .map((handle) => Number(handle.pid))
+        .filter((pid) => Number.isFinite(pid) && pid > 1 && pid !== process.pid);
+      if (childPids.length === 0) return;
+      try {
+        updateChildPids(process.pid, childPids);
+      } catch {
+        // best-effort; registry hygiene is non-critical for the running session
+      }
+    };
+
     const startUnit = (pkg: string): Effect.Effect<void, never, Scope.Scope> =>
       Effect.gen(function* () {
         const spec = unitSpecFor(pkg);
         const startedAtMs = yield* Clock.currentTimeMillis;
+        if (!spawnTimes.has(pkg)) spawnTimes.set(pkg, startedAtMs);
         const handle = yield* supervisor.spawn(spec).pipe(
           Effect.tapError((err) =>
             Effect.sync(() => {
@@ -649,6 +668,7 @@ export const runDevSession = (
         );
         if (handle === null) return;
         handles.set(pkg, handle);
+        syncChildPids();
         yield* pumpUnitEvents(spec, handle);
         yield* awaitUnitReady(spec, startedAtMs);
       });
@@ -669,9 +689,18 @@ export const runDevSession = (
         yield* startUnit(pkg);
       });
 
+    const startupPhases: PhaseTiming[] = [];
+    const hostPackages = orderedPackages.filter((pkg) => pkg === "host");
     const startupPhase = Effect.gen(function* () {
+      const servicesStart = yield* Clock.currentTimeMillis;
       yield* startGroup(orderedPackages.filter((pkg) => pkg !== "host"));
-      yield* startGroup(orderedPackages.filter((pkg) => pkg === "host"));
+      const hostStart = yield* Clock.currentTimeMillis;
+      startupPhases.push({ name: "services", durationMs: hostStart - servicesStart });
+      yield* startGroup(hostPackages);
+      if (hostPackages.length > 0) {
+        const done = yield* Clock.currentTimeMillis;
+        startupPhases.push({ name: "host", durationMs: done - hostStart });
+      }
     });
 
     const startup = yield* Effect.raceFirst(
@@ -680,8 +709,6 @@ export const runDevSession = (
     );
 
     if (startup === null) return;
-
-    const allHandles = [...handles.values()];
 
     // KEEP: production-like boots (start command — the runtime image's PID 1)
     // fail non-zero when any service failed to start or never became ready,
@@ -700,19 +727,30 @@ export const runDevSession = (
       return yield* failure;
     }
 
-    const childPids = allHandles
-      .map((handle) => Number(handle.pid))
-      .filter((pid) => Number.isFinite(pid) && pid > 1 && pid !== process.pid);
-
-    if (!isWorkspaceChild && childPids.length > 0) {
-      yield* Effect.sync(() => {
-        try {
-          updateChildPids(process.pid, childPids);
-        } catch {
-          // best-effort; registry hygiene is non-critical for the running session
-        }
+    const readyAtMs = yield* Clock.currentTimeMillis;
+    yield* Effect.sync(() => {
+      const bootServices: BootMetricsService[] = orderedPackages.map((pkg) => {
+        const startingMs = (spawnTimes.get(pkg) ?? bootStartedAtMs) - bootStartedAtMs;
+        const readyTiming = serviceTimings.find((timing) => timing.name === `ready ${pkg}`);
+        const ready = readyUnits.has(pkg);
+        const failed = exitedBeforeReady.has(pkg) || startFailures.includes(pkg);
+        return {
+          name: pkg,
+          source: services.get(pkg)?.source,
+          startingMs,
+          readyMs: ready && readyTiming ? startingMs + readyTiming.durationMs : null,
+          status: ready ? "ready" : failed ? "error" : "starting",
+        };
       });
-    }
+      void writeBootMetrics(configDir, {
+        mode: runtimeConfig.env,
+        startedAt: DateTime.formatIso(DateTime.makeUnsafe(bootStartedAtMs)),
+        ssr: getProcessEnv("BOS_SSR") === "1",
+        totalToReadyMs: readyAtMs - bootStartedAtMs,
+        phases: [...(bootstrapTimings ?? []), ...startupPhases],
+        services: bootServices,
+      });
+    });
 
     yield* forkBackendAdopt({
       configDir,
@@ -732,7 +770,7 @@ export const runDevSession = (
  * through the spawn machinery (`replaceUnit` — the same path a crash restart
  * takes). The child replacement refreshes the child's own serving surface;
  * the host's dev adopt (host/src/services/dev-plugin-adopt.ts) is the plane
- * that moves host-mediated serving — the two watchers share the fingerprint
+ * that moves host-mediated serving — the two watchers share the dist-digest
  * and settle semantics from `./adopt`, and stay otherwise independent.
  * Development only: production stacks never adopt (a dead unit stays a loud
  * failure there, ADR 0048).
@@ -747,12 +785,12 @@ const forkBackendAdopt = (input: {
   Effect.gen(function* () {
     if (input.runtimeConfig.env !== "development") return;
 
-    const samplers = new Map<string, () => Promise<BackendDistFingerprint | null>>();
+    const samplers = new Map<string, () => Promise<BackendDistSample | null>>();
     const labels = new Map<string, string>();
     for (const [key, descriptor] of input.services.entries()) {
       if (descriptor.source !== "local" || !descriptor.localPath) continue;
       if (key !== "api" && key !== "auth" && !key.startsWith("plugin:")) continue;
-      samplers.set(key, createBackendFingerprintSampler(descriptor.localPath));
+      samplers.set(key, createBackendDistSampler(descriptor.localPath));
       const relative = path.relative(input.configDir, descriptor.localPath);
       labels.set(
         key,
@@ -769,7 +807,7 @@ const forkBackendAdopt = (input: {
           const outcome = yield* Effect.gen(function* () {
             const observations = [];
             for (const [key, sample] of samplers) {
-              observations.push({ key, fingerprint: yield* Effect.promise(sample) });
+              observations.push({ key, sample: yield* Effect.promise(sample) });
             }
             const advanced = advanceAdopt(state, {
               now: Date.now(),
@@ -813,11 +851,18 @@ const runApp = (
 
   process.on("SIGINT", () => trigger("graceful"));
   process.on("SIGTERM", () => trigger("graceful"));
+  process.on("SIGHUP", () => trigger("graceful"));
 
   const program = Effect.scoped(
-    runDevSession(configDir, data.orchestrator, (sessionHandle) => {
-      handle = sessionHandle;
-    }),
+    runDevSession(
+      configDir,
+      data.orchestrator,
+      (sessionHandle) => {
+        handle = sessionHandle;
+      },
+      undefined,
+      data.timings,
+    ),
   ).pipe(
     Effect.provide(
       Layer.mergeAll(
@@ -859,6 +904,7 @@ export interface DevSessionData {
   /** The generated infra env tier — required so a start session can never silently run with an empty tier. */
   envGenerated: Record<string, string>;
   shellEnv: Record<string, string>;
+  timings?: PhaseTiming[];
 }
 
 export interface StartSummary {

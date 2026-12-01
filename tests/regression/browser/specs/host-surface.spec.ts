@@ -25,9 +25,7 @@ test.describe("Host surface", () => {
     }
   });
 
-  test("signed-in docs shows one docs sidebar and zero global app sidebar chrome", async ({
-    page,
-  }) => {
+  test("signed-in docs shows one docs sidebar and no global app sidebar", async ({ page }) => {
     await injectCookies(page);
     await page.goto("/docs", { waitUntil: "domcontentloaded" });
     await waitForApp(page);
@@ -71,6 +69,7 @@ test.describe("Host surface", () => {
     const panel = page.getByTestId("runtime-control-panel");
     await expect(panel).toBeVisible();
     await expect(page.getByTestId("runtime-control-path")).toHaveText("/");
+    await expect(page.getByTestId("runtime-control-owner")).toHaveText("core ui");
 
     await page.keyboard.press("Escape");
     await expect(panel).toBeHidden();

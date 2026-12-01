@@ -15,14 +15,14 @@ import {
   toHostSharedEntry,
 } from "every-plugin/shared-deps-spec";
 import type { BosEnv } from "everything-dev/config";
+import { IntegrityRegistry, verifyConfigAgainstChain } from "everything-dev/deploy/integrity";
+import { createPluginRuntime } from "everything-dev/federation";
 import {
   buildDependencyDAG,
   type DependencyDAG,
   getDependenciesForNode,
   getSingletonKey,
-} from "everything-dev/dag";
-import { createPluginRuntime } from "everything-dev/federation";
-import { IntegrityRegistry, verifyConfigAgainstChain } from "everything-dev/integrity";
+} from "everything-dev/registry/dag";
 import type { RuntimeConfig, RuntimePluginConfig, SharedConfig } from "everything-dev/types";
 import { entryUrls, type RemoteEntry } from "everything-dev/ui/manifest";
 import type { RuntimePlugin } from "../types";

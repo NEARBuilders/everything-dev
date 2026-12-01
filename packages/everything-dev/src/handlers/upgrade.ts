@@ -8,7 +8,11 @@ import { planUpgradeInteraction } from "../cli/upgrade-plan";
 import { findConfigPath, MISSING_CONFIG_MESSAGE, readAuthoredConfigInput } from "../config";
 import type { UpgradeOptions, UpgradeResult } from "../contract";
 import { generateCodeArtifacts } from "../services/codegen/artifacts";
-import { checkFederationCompat, checkUiCompositionCompat } from "../services/federation/service";
+import {
+  checkFederationCompat,
+  checkUiCapabilities,
+  checkUiCompositionCompat,
+} from "../services/federation/service";
 import { readInstalledFrameworkVersion } from "../services/framework-version";
 import {
   ManifestService,
@@ -103,7 +107,9 @@ const v1Train = Effect.fn("upgrade.v1Train")(function* (
         } satisfies UpgradeResult)
       : ({ status: "audit", packages: [], audit: auditResult } satisfies UpgradeResult);
   }
-  const outcome = yield* v1Leg(() => applyV1Tree(projectDir, input.dryRun));
+  const outcome = yield* v1Leg(() =>
+    applyV1Tree(projectDir, input.dryRun, { uiSeamShim: input.uiSeamShim }),
+  );
   if (!outcome.ok) {
     return {
       status: "gate-blocked",
@@ -419,6 +425,8 @@ export function registerUpgrade(builder: BosBuilder) {
         // host's boot guard). Absent when no UI remotes exist.
         const ui = await checkUiCompositionCompat(authored, { timeoutMs: input.timeoutMs });
 
+        const capabilities = await checkUiCapabilities(authored, { timeoutMs: input.timeoutMs });
+
         // ADR 0034 pt 5 — the release compat gate, additive to the federation
         // check (a sibling, never a relaxation). Absent when no manifest
         // resolves (in-image hosts self-describe; the smoke gate covers them).
@@ -430,6 +438,7 @@ export function registerUpgrade(builder: BosBuilder) {
             const resolved = await manifestService.resolvePlatformManifest({
               configDir: projectDir,
               localConfig: authored as Record<string, unknown>,
+              platformVersion: readInstalledFrameworkVersion(projectDir, "everything-dev"),
             });
             if (resolved) {
               const root = findWorkspaceRoot(projectDir)?.dir ?? projectDir;
@@ -453,13 +462,17 @@ export function registerUpgrade(builder: BosBuilder) {
         }
 
         return {
-          status: report.ok && (manifest?.ok ?? true) ? ("ok" as const) : ("fail" as const),
+          status:
+            report.ok && (manifest?.ok ?? true) && (capabilities?.ok ?? true)
+              ? ("ok" as const)
+              : ("fail" as const),
           hostVersion: report.hostVersion,
           hostReachable: report.hostReachable,
           hostReason: report.hostReason,
           remotes: report.remotes,
           ...(ui.remotes.length > 0 ? { ui: { ok: ui.ok, remotes: ui.remotes } } : {}),
           ...(manifest ? { manifest } : {}),
+          ...(capabilities ? { capabilities } : {}),
         };
       });
     }),
@@ -498,6 +511,7 @@ export function registerUpgrade(builder: BosBuilder) {
             resolved = await manifestService.resolvePlatformManifest({
               configDir: projectDir,
               localConfig: authoredConfig,
+              platformVersion: readInstalledFrameworkVersion(projectDir, "everything-dev"),
             });
           } catch (pinError) {
             // The authored release names a release the chain no longer serves

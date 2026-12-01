@@ -13,14 +13,14 @@ import type { StepResult } from "./author-config";
  * prevents the /login ↔ guarded-route redirect ping-pong ("Too many
  * redirects" is the router's redirect-budget tripwire).
  *
- * Unlike the v1→v2 apply pipeline (gated by the pre-upgrade audit), this
- * step is a maintenance port for post-upgrade trees and runs standalone:
- * `pnpm port-route-guards [--dry-run]`
+ * Unlike the v1→v2 apply pipeline (gated by the pre-upgrade audit), this is
+ * a maintenance port for post-upgrade trees (`bos upgrade --maintain`).
  *
  * Upstream snapshots: fixtures/upstream/routes/<file> at UPSTREAM_REF.
  *
  * Scope decisions, deliberate divergences from upstream main/HEAD:
- * - `_authenticated`/`_admin` are rewritten whole (tiny, pure delegation).
+ * - `_authenticated`/`_admin` are rewritten whole (tiny, pure delegation)
+ *   only for the known inline pattern; custom bodies are skipped and flagged.
  * - `__root.tsx` is patched surgically (beforeLoad/loader session wiring
  *   only) — child roots commonly carry app-owned shell components that
  *   lacks, and bos sync does not overwrite hand-placed route bodies.
@@ -248,8 +248,12 @@ export const portRouteGuards = (
         notes.push(`${path} already delegates to the framework guard`);
         continue;
       }
-      if (!source.includes(guardId))
-        notes.push(`${path}: session guard pattern not recognized — replaced anyway`);
+      if (!source.includes(guardId)) {
+        notes.push(
+          `${path}: custom route body — session guard pattern not recognized, left untouched; port the requireSession delegation manually`,
+        );
+        continue;
+      }
       if (!dryRun) yield* writeText(projectDir, path, render());
       writes.push(path);
     }

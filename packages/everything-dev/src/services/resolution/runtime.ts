@@ -37,6 +37,11 @@ import {
   resolveContractOrigin,
 } from "./load";
 import { type BosEnv, isPlainObject, resolveExtendsRef } from "./merge";
+import {
+  type PublishedProduction,
+  publishedProductionEffect,
+  unresolvableProductionMessage,
+} from "./published-config";
 
 const warnOutsideEffect = (...args: unknown[]): void => {
   console.warn(...args);
@@ -55,7 +60,13 @@ export async function buildRuntimePluginsForConfig(
   env: BosEnv,
   remotePlugins?: string[],
 ): Promise<Record<string, RuntimePluginConfig> | undefined> {
-  const plugins = await resolveRuntimePlugins(config.plugins ?? {}, baseDir, env, remotePlugins);
+  const plugins = await resolveRuntimePlugins(
+    config.plugins ?? {},
+    baseDir,
+    env,
+    config,
+    remotePlugins,
+  );
   return Object.keys(plugins).length > 0 ? plugins : undefined;
 }
 
@@ -108,11 +119,23 @@ export const buildRuntimeConfigEffect = Effect.fn("buildRuntimeConfig")(function
   const uiConfig = config.app.ui;
   const apiConfig = config.app.api;
   const authConfig = config.app.auth;
+  const forcedRemote = {
+    ui: options?.uiSource === "remote",
+    api: options?.apiSource === "remote",
+    auth: options?.authSource === "remote",
+    host: options?.hostSource === "remote",
+  };
+  const published: PublishedProduction | null =
+    env === "development" && Object.values(forcedRemote).some(Boolean)
+      ? yield* publishedProductionEffect(config)
+      : null;
+  const resolveProduction = (key: keyof typeof forcedRemote, authored: string | undefined) =>
+    forcedRemote[key] && !authored ? published?.[key] : authored;
   const uiRuntime =
     env === "development"
       ? resolveDevelopmentTarget(
           uiConfig.development,
-          uiConfig.production,
+          resolveProduction("ui", uiConfig.production),
           baseDir,
           options?.uiSource,
           "app.ui",
@@ -122,7 +145,7 @@ export const buildRuntimeConfigEffect = Effect.fn("buildRuntimeConfig")(function
     env === "development"
       ? resolveDevelopmentTarget(
           apiConfig.development,
-          apiConfig.production,
+          resolveProduction("api", apiConfig.production),
           baseDir,
           options?.apiSource,
           "app.api",
@@ -135,7 +158,7 @@ export const buildRuntimeConfigEffect = Effect.fn("buildRuntimeConfig")(function
     ? env === "development"
       ? resolveDevelopmentTarget(
           authConfig.development,
-          authConfig.production,
+          resolveProduction("auth", authConfig.production),
           baseDir,
           options?.authSource,
           "app.auth",
@@ -149,12 +172,34 @@ export const buildRuntimeConfigEffect = Effect.fn("buildRuntimeConfig")(function
     env === "development"
       ? resolveDevelopmentTarget(
           hostConfig.development,
-          hostConfig.production,
+          resolveProduction("host", hostConfig.production),
           baseDir,
           options?.hostSource,
           "app.host",
         )
       : resolveRuntimeTarget(hostConfig.production, baseDir, "remote");
+  if (env === "development") {
+    if (forcedRemote.ui && !uiRuntime.url) {
+      return yield* new ConfigExtendsError({
+        message: unresolvableProductionMessage("app.ui", "--ui remote", config, published),
+      });
+    }
+    if (forcedRemote.api && !apiRuntime.url) {
+      return yield* new ConfigExtendsError({
+        message: unresolvableProductionMessage("app.api", "--api remote", config, published),
+      });
+    }
+    if (authConfig && authRuntime && forcedRemote.auth && !authRuntime.url) {
+      return yield* new ConfigExtendsError({
+        message: unresolvableProductionMessage("app.auth", "--auth remote", config, published),
+      });
+    }
+    if (forcedRemote.host && !hostRuntime.url) {
+      return yield* new ConfigExtendsError({
+        message: unresolvableProductionMessage("app.host", "--host remote", config, published),
+      });
+    }
+  }
 
   const hostListeningUrl =
     env === "development"
@@ -510,6 +555,7 @@ const resolveRuntimePluginsEffect = Effect.fn("resolveRuntimePlugins")(function*
   plugins: Record<string, PluginOverrideValue>,
   baseDir: string,
   env: BosEnv,
+  config: BosConfig,
   remotePlugins?: string[],
 ): Effect.fn.Return<Record<string, RuntimePluginConfig>, ConfigExtendsError> {
   const entries = Object.entries(plugins)
@@ -521,6 +567,14 @@ const resolveRuntimePluginsEffect = Effect.fn("resolveRuntimePlugins")(function*
       (entry): entry is { pluginId: string; normalized: BosPluginRef } =>
         entry.normalized !== null && entry.normalized !== false,
     );
+
+  const forcedRemote = (pluginId: string): boolean =>
+    remotePlugins !== undefined && (remotePlugins.length === 0 || remotePlugins.includes(pluginId));
+  const published: PublishedProduction | null =
+    remotePlugins !== undefined &&
+    entries.some(({ pluginId, normalized }) => forcedRemote(pluginId) && !normalized.production)
+      ? yield* publishedProductionEffect(config)
+      : null;
 
   const resolved = yield* Effect.forEach(
     entries,
@@ -556,18 +610,32 @@ const resolveRuntimePluginsEffect = Effect.fn("resolveRuntimePlugins")(function*
             : remotePlugins.length === 0 || remotePlugins.includes(pluginId)
               ? ("remote" as const)
               : undefined;
+        const publishedUrl =
+          forceSource === "remote" && typeof resolvedReference.entry.production !== "string"
+            ? published?.plugins[pluginId]
+            : undefined;
         const pluginRuntime = buildRuntimePluginConfig(
           pluginId,
           env,
-          resolvedReference,
+          publishedUrl
+            ? {
+                ...resolvedReference,
+                entry: { ...resolvedReference.entry, production: publishedUrl },
+              }
+            : resolvedReference,
           forceSource,
         );
 
         if (!pluginRuntime.localPath && !pluginRuntime.url) {
           if (forceSource === "remote") {
-            emitConfigWarning(
-              `[Config] Plugin "${pluginId}" has no production URL in bos.config.json and cannot be resolved as remote. Add a "production" field or remove it from --remote-plugins.`,
-            );
+            throw new ConfigExtendsError({
+              message: unresolvableProductionMessage(
+                `Plugin "${pluginId}"`,
+                "--remote-plugins",
+                config,
+                published,
+              ),
+            });
           }
           return null;
         }
@@ -603,9 +671,12 @@ function resolveRuntimePlugins(
   plugins: Record<string, PluginOverrideValue>,
   baseDir: string,
   env: BosEnv,
+  config: BosConfig,
   remotePlugins?: string[],
 ): Promise<Record<string, RuntimePluginConfig>> {
-  return Effect.runPromise(resolveRuntimePluginsEffect(plugins, baseDir, env, remotePlugins));
+  return Effect.runPromise(
+    resolveRuntimePluginsEffect(plugins, baseDir, env, config, remotePlugins),
+  );
 }
 
 async function resolveRemotePluginRuntimeName(baseUrl: string, fallback: string): Promise<string> {

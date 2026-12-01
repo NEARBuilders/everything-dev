@@ -48,6 +48,9 @@ Execute in this order unless a plan's dependencies say otherwise.
 | [078](./078-silo-fly-spike.md) | Silo fly spike — tenant stages on Fly Machines + the #1046 binding slice | P1 | — | IN PROGRESS (code + docker-substrate smoke landed, see the plan's measurements; fly-credentials run + verdict pending) |
 | [063](./063-prototype-import-map-plane.md) | Import-map browser composition plane (prototype) | P2 | — | DEFERRED (#922 — rides 064's eventual call) |
 | [064](./064-prototype-tanstack-start-host.md) | TanStack Start as host (prototype) | P2 | — | DEFERRED (#922 — re-enters when a real host limitation bites) |
+| [ssr-pin](./ssr-composition-pin-design.md) | SSR as a composition pin — collapse the four-plane SSR gate into pin presence (design-first; #472 rides it) | P2 | — | DONE — design ratified 2026-12-01; successor = [078](./078-ssr-composition-pin-implementation.md) |
+| [078](./078-ssr-composition-pin-implementation.md) | SSR composition pin implementation — measure → pin gate → always-emit → the flip (#472) → tenant collapse | P1 | ssr-pin (ratified), #1087 | TODO |
+| [079](./079-manifest-resolution-v2.md) | Manifest resolution v2 — caret-tolerant pins + per-dep compat windows (#586) | P2 | #585 (landed) | TODO |
 
 Dependency notes:
 
@@ -84,7 +87,7 @@ Work that outlived its plan and has no plan file. Pick these up as issues.
   purpose.
 - **Core `ui` tenant override** — plan 026 recorded a user decision (2026-09-18) to
   retire it, but the host still honours `ui` overrides
-  (`host/src/services/tenant-runtime.ts`) and [the book](../book/11-tenancy-and-direction.md)
+  (`host/src/services/tenant-runtime.ts`) and [the book](../book/12-tenancy-and-direction.md)
   documents them as supported. Remove the override or strike the decision.
 
 ## Recorded here, nowhere else
@@ -149,7 +152,7 @@ decision is; everything else is history.
 | 054 | the platform release manifest | ADR 0034 |
 | 055 | deploy developer experience — reconciler, `bos secrets`, zero-config databases | the CHANGELOG; ADR 0038, 0051 |
 | 057, 058 | semver comparator unification; toolchain lockstep guards | `packages/everything-dev/src/utils/semver.ts`; `.github/renovate.json` |
-| `beta-v2/`, `wayfinder/` | the v2 platform architecture and its decision map (grafting, `app.ts`, `Context.Tag`, `modules/` keys — all superseded) | ADR 0001, 0005, 0007, 0008, 0017, 0027, 0040; [the book](../book/11-tenancy-and-direction.md); the open questions are in [target state](./target-state/README.md) |
+| `beta-v2/`, `wayfinder/` | the v2 platform architecture and its decision map (grafting, `app.ts`, `Context.Tag`, `modules/` keys — all superseded) | ADR 0001, 0005, 0007, 0008, 0017, 0027, 0040; [the book](../book/12-tenancy-and-direction.md); the open questions are in [target state](./target-state/README.md) |
 | `v1-current/`, `extensions/`, `infra/`, `notes/`, `offline/` | DB/auth absorption design; browser-executed plugins; TOML infra; an Alchemy evaluation; offline shell and sync queue — unimplemented or stale | ADR 0033, 0038; [target state](./target-state/README.md) |
 | `deploy-agents-rebuild/` | deploy consolidation (tickets 01–05, shipped as the single train) and a vendored agents control plane (06–15, paused: hosted-first) | `.github/workflows/deploy.yml`; `plugins/agent-connect`; [target state](./target-state/README.md) |
 | `prototypes/` | runnable grafting, tenant-override, manifest-compose and DB-absorption prototypes (TypeScript 5, two without a lockfile, run by no gate) | ADR 0007 (appendix), 0008 (appendix), 0033 |

@@ -22,7 +22,7 @@ interface RegistryWriteRequest {
   account: string;
   contract: string;
   method: string;
-  args: Record<string, string>;
+  args: Record<string, string | null>;
   network: NetworkId;
   privateKey?: string;
 }

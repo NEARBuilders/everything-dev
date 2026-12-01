@@ -2,6 +2,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { LoginI18nProvider } from "@/i18n/runtime";
 import { NearMethod } from "./-near-method";
 
 const harness = vi.hoisted(() => ({
@@ -64,7 +65,9 @@ function renderNearMethod(networkId: "mainnet" | "testnet" = "mainnet") {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
-      <NearMethod networkId={networkId} />
+      <LoginI18nProvider>
+        <NearMethod networkId={networkId} />
+      </LoginI18nProvider>
     </QueryClientProvider>,
   );
 }

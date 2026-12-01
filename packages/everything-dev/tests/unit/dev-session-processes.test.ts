@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { type AddressInfo, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -52,7 +52,12 @@ const grabPorts = async (): Promise<[number, number, number]> => {
   return [a, b, c];
 };
 
-const fakeDescriptor = (key: string, port: number, ignoreTerm: boolean): ServiceDescriptor => ({
+const fakeDescriptor = (
+  key: string,
+  port: number,
+  ignoreTerm: boolean,
+  extraArgs: string[] = [],
+): ServiceDescriptor => ({
   key,
   source: "local",
   url: `http://localhost:${port}`,
@@ -60,7 +65,7 @@ const fakeDescriptor = (key: string, port: number, ignoreTerm: boolean): Service
   name: key,
   localPath: fixtureDir,
   command: process.execPath,
-  args: [fixturePath, String(port), ...(ignoreTerm ? ["--ignore-term"] : [])],
+  args: [fixturePath, String(port), ...(ignoreTerm ? ["--ignore-term"] : []), ...extraArgs],
   port,
   readinessPath: "/health",
   defaultPort: port,
@@ -104,12 +109,13 @@ const startSession = (
   configDir: string,
   ports: [number, number, number],
   deps: DevSessionDeps = {},
-  descriptorOpts: { ignoreTerm?: boolean } = {},
+  descriptorOpts: { ignoreTerm?: boolean; extraArgs?: Record<string, string[]> } = {},
 ) => {
   const ignoreTerm = descriptorOpts.ignoreTerm ?? false;
+  const extraArgs = descriptorOpts.extraArgs ?? {};
   const descriptors = new Map<string, ServiceDescriptor>([
-    ["service-a", fakeDescriptor("service-a", ports[0], ignoreTerm)],
-    ["service-b", fakeDescriptor("service-b", ports[1], ignoreTerm)],
+    ["service-a", fakeDescriptor("service-a", ports[0], ignoreTerm, extraArgs["service-a"])],
+    ["service-b", fakeDescriptor("service-b", ports[1], ignoreTerm, extraArgs["service-b"])],
   ]);
   const orchestrator = {
     packages: ["service-a", "service-b"],
@@ -401,4 +407,48 @@ describe("runDevSession process-death contract (real children)", () => {
     const exit = await done;
     expect(Exit.isSuccess(exit)).toBe(true);
   }, 20_000);
+
+  it("records replacement children: a crashed-and-restarted unit's pid replaces the old one in the registry", async () => {
+    const tmp = makeTmp();
+    const exitCodes: number[] = [];
+    const pidLog = join(tmp, "pid-log.txt");
+    process.env.BO_PID_REGISTRY_PATH = join(tmp, "pids.json");
+
+    const ports = await grabPorts();
+    const { handle, done } = startSession(
+      tmp,
+      ports,
+      { exit: (code) => exitCodes.push(code) },
+      { extraArgs: { "service-a": ["--exit-after-ready", "--pid-log", pidLog] } },
+    );
+
+    const entry = await awaitRegistryEntry();
+    const originalPids = [...(entry.childPids ?? [])];
+    expect(originalPids.length).toBe(2);
+
+    await vi.waitFor(
+      () => {
+        const spawned = readFileSync(pidLog, "utf-8").trim().split("\n").map(Number);
+        expect(spawned.length).toBe(2);
+        expect(spawned[0]).toBe(originalPids[0]);
+      },
+      { timeout: 15_000, interval: 100 },
+    );
+
+    const spawned = readFileSync(pidLog, "utf-8").trim().split("\n").map(Number);
+    expect(isPidAlive(spawned[0])).toBe(false);
+    expect(isPidAlive(spawned[1])).toBe(true);
+
+    await vi.waitFor(
+      () => {
+        const current = readRegistry().find((e) => e.pid === process.pid);
+        expect(current?.childPids).toEqual([spawned[1], originalPids[1]]);
+      },
+      { timeout: 15_000, interval: 100 },
+    );
+
+    handle().shutdown("graceful");
+    const exit = await done;
+    expect(Exit.isSuccess(exit)).toBe(true);
+  }, 30_000);
 });

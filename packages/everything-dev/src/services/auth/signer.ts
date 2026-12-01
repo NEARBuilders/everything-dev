@@ -26,7 +26,7 @@ export type SubmitMode =
       mode: "custody";
       account: string;
       contract: string;
-      args: Record<string, string>;
+      args: Record<string, string | null>;
       custodyWallet: CustodyWalletRecord;
       idempotencyKey: string;
     }
@@ -35,7 +35,7 @@ export type SubmitMode =
       account: string;
       contract: string;
       network: NetworkId;
-      args: Record<string, string>;
+      args: Record<string, string | null>;
       credential: SessionCredential;
       configDir: string;
     }
@@ -44,7 +44,7 @@ export type SubmitMode =
       account: string;
       contract: string;
       network: NetworkId;
-      args: Record<string, string>;
+      args: Record<string, string | null>;
       privateKey?: string;
       strategy: SigningStrategy;
     };

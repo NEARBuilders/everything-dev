@@ -1,8 +1,10 @@
+import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { Effect } from "effect";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   claimedPorts,
   getRegistryPath,
@@ -407,5 +409,151 @@ describe("process-registry", () => {
     } finally {
       rmSync(projectDir, { recursive: true, force: true });
     }
+  });
+
+  describe("registry write lock (issue #1198)", () => {
+    const pkgRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+    const holders: ChildProcessWithoutNullStreams[] = [];
+
+    afterEach(() => {
+      for (const holder of holders.splice(0)) holder.kill();
+    });
+
+    function spawnRegistryLockHolder(): ChildProcessWithoutNullStreams {
+      const holderScript = [
+        `const { openSync } = await import("node:fs");`,
+        `const { createRequire } = await import("node:module");`,
+        `const require2 = createRequire(${JSON.stringify(join(pkgRoot, "package.json"))});`,
+        `const fsx = require2("fs-native-extensions");`,
+        `const fd = openSync(${JSON.stringify(`${registryPath}.lock`)}, "a+");`,
+        `if (!fsx.tryLock(fd)) { console.log("BUSY"); process.exit(1); }`,
+        `console.log("held " + process.pid);`,
+        `setInterval(() => {}, 1000);`,
+      ].join("\n");
+      const holder = spawn(process.execPath, ["--input-type=module", "-e", holderScript], {
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      holders.push(holder);
+      return holder;
+    }
+
+    async function waitForHolderLine(holder: ChildProcessWithoutNullStreams): Promise<void> {
+      await new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("lock holder never reported")), 10_000);
+        holder.stdout.on("data", (chunk: Buffer) => {
+          if (chunk.toString().includes("held")) {
+            clearTimeout(timer);
+            resolve();
+          }
+        });
+        holder.once("exit", () => {
+          clearTimeout(timer);
+          reject(new Error("lock holder exited before holding"));
+        });
+      });
+    }
+
+    it("writes through a held lock after the bounded spin, with a warning", async () => {
+      const holder = spawnRegistryLockHolder();
+      await waitForHolderLine(holder);
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+      registerStandalone({
+        pid: process.pid,
+        configDir: tempDir,
+        ports: {},
+        startedAt: Date.now(),
+        description: "degraded write",
+      });
+
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("registry lock still held"));
+      warn.mockRestore();
+      expect(readRegistry().some((e) => e.description === "degraded write")).toBe(true);
+
+      holder.kill();
+      await new Promise<void>((resolve) => holder.once("exit", () => resolve()));
+      warn.mockImplementation(() => {});
+      const clean = vi.spyOn(console, "warn");
+      registerStandalone({
+        pid: process.pid,
+        configDir: tempDir,
+        ports: {},
+        startedAt: Date.now(),
+        description: "clean write",
+      });
+      expect(clean).not.toHaveBeenCalled();
+      clean.mockRestore();
+      warn.mockRestore();
+    }, 20_000);
+
+    it("keeps the rendezvous lock file and never leaves a tmp file behind", async () => {
+      registerStandalone({
+        pid: process.pid,
+        configDir: tempDir,
+        ports: {},
+        startedAt: Date.now(),
+        description: "rendezvous",
+      });
+      expect(existsSync(`${registryPath}.lock`)).toBe(true);
+      expect(existsSync(`${registryPath}.tmp`)).toBe(false);
+      unregisterPid(process.pid);
+      expect(existsSync(`${registryPath}.lock`)).toBe(true);
+    });
+
+    it("two concurrent writer processes do not lose each other's entries", async () => {
+      const pkgRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+      const script = (slug: string) =>
+        [
+          `const { registerStandalone, updateChildPids } = await import(${JSON.stringify(join(pkgRoot, "src", "services", "processes", "registry.ts"))});`,
+          `const entry = { pid: process.pid, configDir: process.cwd(), ports: {}, startedAt: Date.now(), description: ${JSON.stringify(slug)} };`,
+          `registerStandalone(entry);`,
+          `for (let i = 0; i < 10; i++) updateChildPids(process.pid, [i]);`,
+          `console.log("done");`,
+          `setInterval(() => {}, 1000);`,
+        ].join("\n");
+      const children = ["writer-a", "writer-b"].map((slug) => {
+        const child = spawn(
+          process.execPath,
+          ["--import", "tsx", "--input-type=module", "-e", script(slug)],
+          { cwd: pkgRoot, stdio: ["ignore", "pipe", "pipe"] },
+        );
+        holders.push(child as ChildProcessWithoutNullStreams);
+        let out = "";
+        child.stdout?.on("data", (chunk: Buffer) => (out += chunk.toString()));
+        child.stderr?.on("data", (chunk: Buffer) => (out += chunk.toString()));
+        return { out: () => out };
+      });
+      await Promise.all(
+        children.map(
+          ({ out }) =>
+            new Promise<void>((resolve, reject) => {
+              const timer = setTimeout(
+                () => reject(new Error(`writer never finished: ${out()}`)),
+                20_000,
+              );
+              const poll = vi.waitFor(
+                () => {
+                  expect(out()).toContain("done");
+                  return true;
+                },
+                { timeout: 20_000, interval: 100 },
+              );
+              poll.then(
+                () => {
+                  clearTimeout(timer);
+                  resolve();
+                },
+                (error: unknown) => {
+                  clearTimeout(timer);
+                  reject(error);
+                },
+              );
+            }),
+        ),
+      );
+      const descriptions = readRegistry().map((e) => e.description);
+      expect(descriptions).toContain("writer-a");
+      expect(descriptions).toContain("writer-b");
+    }, 45_000);
   });
 });

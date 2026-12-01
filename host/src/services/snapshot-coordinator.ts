@@ -6,7 +6,7 @@ import {
   resolveConfigComposableEntries,
 } from "everything-dev/config";
 import { remoteDigests } from "everything-dev/digest";
-import { resolveMergedConfigInput } from "everything-dev/resolution";
+import { resolveMergedConfigInput } from "everything-dev/resolution/session";
 import { bootSnapshotOf, writeBootSnapshot } from "everything-dev/snapshot";
 import type { BosConfig, BosConfigInput, RuntimeConfig } from "everything-dev/types";
 import { formatChainFailures, verifyChain } from "everything-dev/verify";

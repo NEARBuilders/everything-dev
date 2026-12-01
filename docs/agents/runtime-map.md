@@ -12,7 +12,7 @@ Companions: [`how-it-fits.md`](how-it-fits.md) — the drawn tour (authored → 
 
 | Artifact | What it is |
 |---|---|
-| `.bos/generated/runtime-map.json` | Full inventory: ui sources, **backends** (host, api, the auth server, plugin backends — remote ones carry the composed plugin version + contract hash; the host ships no manifest asset and is inventoried source-level only), mounts, every composed route with its owner and full path, shadowed claims, content sources, unresolved sources |
+| `.bos/generated/runtime-map.json` | Full inventory: ui sources, **backends** (host, api, the auth server, plugin backends — remote ones carry the composed plugin version + contract hash; the host ships no manifest asset and is inventoried source-level only), mounts, every composed route with its owner and full path, declined claims, content sources, unresolved sources |
 | `ui/src/lib/runtime-map.gen.ts` | Typed view: `REMOTE_ROUTES`, `RemotePath`, `RUNTIME_SOURCES`, `RUNTIME_BACKENDS`, `RUNTIME_MOUNTS`, `SHADOWED_ROUTES`, `UNRESOLVED_SOURCES` |
 
 Both are gitignored. `bos types gen` regenerates them — the generator is
@@ -50,7 +50,7 @@ jq '.routes[] | select(.fullPath == "/settings")' .bos/generated/runtime-map.jso
 The TS surface is the typed version: `REMOTE_ROUTES` lists every non-core route (local
 plugin UIs included) with `id`, `path` (the full path), `owner`, `mount` and `type`.
 
-**"Did my change just shadow a plugin route (or get shadowed)?"** — `SHADOWED_ROUTES` (and `.shadowed` in the JSON). The core ui wins claims; each entry names the loser (`owner`, `id`) and the reason. A plugin route that vanished is here — not deleted, shadowed.
+**"Why does my plugin route not render (or did my change just decline one)?"** — `DECLINED_CLAIMS` (and `.declined` in the JSON). Composition resolves competing claims by core-wins precedence (ADR 0010 decision #1); each declined claim names the loser (`owner`, `id`), the `cause` (`core-wins` — a core claim superseded it; `mount-not-declared` — its mount doesn't exist in this runtime, a level mismatch; `parent-declined` — cascaded), and a human `detail`. A plugin route that vanished is here — not deleted, declined.
 
 **"Which auth-plugin version am I actually composing?"** — the backend inventory:
 

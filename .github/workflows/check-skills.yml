@@ -58,14 +58,14 @@ jobs:
       - name: Install intent CLI
         run: pnpm add -g @tanstack/intent
 
-      # NOTE: this validate step is currently RED for both packages (~86
-      # pre-existing snippet findings — mixed excerpt-parse pedantry and
-      # possible real drift; triage in #298). Once clean, also validate
-      # packages/better-near-auth (~37 more findings) and drop this note.
+      - name: Install workspace deps
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
       - name: Validate skills
         run: |
           intent validate packages/everything-dev --github-summary
           intent validate packages/every-plugin --github-summary
+          intent validate packages/better-near-auth --github-summary
 
       # stale detects skill-vs-library content/version drift (needsReview).
       # Dead metadata.sources paths are caught by docs:check in ci.yml —

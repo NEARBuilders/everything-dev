@@ -53,6 +53,11 @@ export async function planUpgradeInteraction(
   p.log.message(
     `Release: ${plan.release?.resolved ?? "latest"} (${plan.release?.source ?? "extends chain"})`,
   );
+  if (plan.release?.authoredRange) {
+    p.log.message(
+      `Authored range ${plan.release.authoredRange.range} resolves to ${plan.release.authoredRange.resolvesTo}`,
+    );
+  }
   if (plan.changelogUrl) p.log.message(`Changelog: ${plan.changelogUrl}`);
 
   const selected = await p.multiselect({

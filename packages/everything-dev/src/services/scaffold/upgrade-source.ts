@@ -1,4 +1,5 @@
 import { getExtendsRef, parseBosRef } from "../../utils/bos-ref";
+import { parsePlatformPin } from "../../utils/semver";
 import type { ResolvedPlatformManifest } from "../platform/manifest";
 import {
   type ResolutionOutcome,
@@ -21,6 +22,7 @@ export interface ExtendedRootSource {
    * is the pending-delta fact the migration phase is derived from; it needs
    * no flag carried across the re-exec boundary. */
   authoredRelease?: string;
+  authoredRange?: { range: string; resolvesTo: string };
 }
 
 /** Injectable registry I/O — partial overrides over the resolution machine's
@@ -166,12 +168,38 @@ export async function readExtendedRootSource(
     options,
   });
 
+  const authoredRelease =
+    typeof localConfig.release === "string" && localConfig.release
+      ? localConfig.release
+      : undefined;
+  const authoredPin = authoredRelease ? parsePlatformPin(authoredRelease) : undefined;
+  let authoredRange: ExtendedRootSource["authoredRange"];
+  if (authoredPin?.kind === "range") {
+    try {
+      const outcome = await resolveRelease({
+        query: { kind: "Range", range: authoredPin.range },
+        localConfig,
+        localRepository:
+          typeof localConfig.repository === "string" ? localConfig.repository : undefined,
+        configDir: projectDir,
+        seams: { ...options.seams, cacheRead: () => neverCached },
+        ...(options.fetchParent ? { fetchParent: options.fetchParent } : {}),
+      });
+      if (outcome.state === "Resolved") {
+        authoredRange = { range: authoredPin.range, resolvesTo: outcome.manifest.frameworkVersion };
+      }
+    } catch {
+      authoredRange = undefined;
+    }
+  }
+
   return {
     catalog: platform.manifest.catalog,
     repository: walk.repository,
     extendsChain,
     platform,
-    ...(typeof localConfig.release === "string" ? { authoredRelease: localConfig.release } : {}),
+    ...(authoredRelease ? { authoredRelease } : {}),
+    ...(authoredRange ? { authoredRange } : {}),
   };
 }
 

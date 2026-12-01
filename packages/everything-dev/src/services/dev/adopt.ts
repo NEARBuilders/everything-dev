@@ -2,13 +2,14 @@ import { createHash } from "node:crypto";
 import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { MF_MANIFEST_FILENAME } from "every-plugin/build/artifact-names";
+import { DEV_GENERATION_FILENAME, parseDevGeneration } from "every-plugin/dev-generation";
 
 /**
  * The backend dev-generation plane's shared primitives (issue #942, stack/2b
  * on the reconciler — ADR 0049's plane split): both dev adopters — the dev
  * session's supervisor (child replacement) and the dev host's serving plane
- * (in-process plugin reload) — key adoption on the same built-dist
- * fingerprint and the same settle state machine.
+ * (in-process plugin reload) — key adoption on the same built-dist digest
+ * and the same settle state machine.
  *
  * The generation identity is the CONTENT of the whole built dist, not
  * mtimes: a handler churn rewrites only the expose chunk
@@ -22,7 +23,7 @@ import { MF_MANIFEST_FILENAME } from "every-plugin/build/artifact-names";
  * generation, so there is nothing to adopt.
  */
 /** The dev generation identity is the whole dist's JS content — see
- * `everything-dev/dev-adopt`. */
+ * `everything-dev/dev/adopt`. */
 
 /** How often an adopter samples the watched workspaces. */
 export const DEV_ADOPT_POLL_MS = 1_000;
@@ -37,7 +38,7 @@ export const DEV_ADOPT_POLL_MS = 1_000;
  */
 export const DEV_ADOPT_SETTLE_MS = 3_000;
 
-interface BuiltArtifactFingerprint {
+interface BuiltArtifactSample {
   readonly mtimeMs: number;
   readonly content: string;
 }
@@ -45,10 +46,10 @@ interface BuiltArtifactFingerprint {
 /** A sampled dist: every watched file's content hash plus the dist-wide
  * content digest (the generation identity). Null when the workspace has no
  * built container (mid-build wipe, not built yet). */
-export interface BackendDistFingerprint {
+export interface BackendDistSample {
   readonly digest: string;
   readonly newestMtimeMs: number;
-  readonly files: ReadonlyMap<string, BuiltArtifactFingerprint>;
+  readonly files: ReadonlyMap<string, BuiltArtifactSample>;
 }
 
 /** The dist files that carry a serving generation: top-level JS chunks and
@@ -59,8 +60,8 @@ const SERVING_FILE = (name: string): boolean =>
 const hashContent = (bytes: Buffer): string =>
   createHash("sha256").update(bytes).digest("hex").slice(0, 16);
 
-export const fingerprintContentOf = (fingerprint: BackendDistFingerprint | null): string =>
-  fingerprint?.digest ?? "missing";
+export const distDigestOf = (sample: BackendDistSample | null): string =>
+  sample?.digest ?? "missing";
 
 /**
  * The dev freshness coordinate for a backend workspace, sampled with a
@@ -68,9 +69,9 @@ export const fingerprintContentOf = (fingerprint: BackendDistFingerprint | null)
  * file, so steady-state polling costs one directory read + N stats per
  * workspace. Returns null when the workspace has no built container.
  */
-export const createBackendFingerprintSampler = (localPath: string) => {
+export const createBackendDistSampler = (localPath: string) => {
   const memo = new Map<string, { statKey: string; content: string }>();
-  return async (): Promise<BackendDistFingerprint | null> => {
+  return async (): Promise<BackendDistSample | null> => {
     const distDir = path.join(localPath, "dist");
     let names: string[];
     try {
@@ -82,7 +83,7 @@ export const createBackendFingerprintSampler = (localPath: string) => {
 
     let newestMtimeMs = 0;
     const digest = createHash("sha256");
-    const files = new Map<string, BuiltArtifactFingerprint>();
+    const files = new Map<string, BuiltArtifactSample>();
     const seen = new Set<string>();
     for (const name of names) {
       seen.add(name);
@@ -115,6 +116,21 @@ export const createBackendFingerprintSampler = (localPath: string) => {
   };
 };
 
+/**
+ * The builder's done-signal from `dist/dev-generation.json` (#1103): null
+ * means no marker — the settle heuristic stays that unit's completion signal.
+ */
+export type DevBuildSignal = "ready" | "building" | null;
+
+export const readDevBuildSignal = async (localPath: string): Promise<DevBuildSignal> => {
+  try {
+    const raw = await readFile(path.join(localPath, "dist", DEV_GENERATION_FILENAME), "utf8");
+    return parseDevGeneration(JSON.parse(raw))?.status ?? null;
+  } catch {
+    return null;
+  }
+};
+
 /** One adopt decision: the unit moved to a new generation and the adopter
  * serves/replaces it. `generation` counts moves per unit — the boot build
  * is generation 0, the first adopted move is 1. */
@@ -126,7 +142,7 @@ interface AdoptMove {
 
 interface AdoptServed {
   readonly content: string;
-  readonly fingerprint: BackendDistFingerprint;
+  readonly sample: BackendDistSample;
   readonly generation: number;
 }
 
@@ -147,7 +163,9 @@ export const initialAdoptState: AdoptState = {
 
 export interface AdoptObservation {
   readonly key: string;
-  readonly fingerprint: BackendDistFingerprint | null;
+  readonly sample: BackendDistSample | null;
+  /** The `DevBuildSignal` at sample time. */
+  readonly buildReady?: boolean;
 }
 
 interface AdvanceAdoptInput {
@@ -158,17 +176,16 @@ interface AdvanceAdoptInput {
 
 /**
  * One settle step of the file-watcher state machine (issue #942): sample the
- * watched workspaces, and let a content change adopt only after it has been
- * stable for `settleMs` — rspack rewrites several dist files across a
- * window, and adopting mid-rebuild would serve a half-written generation.
+ * watched workspaces, and adopt a content change once it is safe — the
+ * builder's ready marker (#1103) makes fresh content adopt immediately,
+ * building content wait for the flip, and units without a marker fall back
+ * to the settle window.
  *
  * Per unit: a missing dist clears pending (nothing to adopt, the old
  * generation keeps serving); content equal to the served generation clears
- * pending (same generation); a new content enters/advances pending, and
- * pending settles into a move after `settleMs` of stability. A move updates
- * the served generation and increments the unit's counter — so an adoption
- * is owed exactly once per content change, and a failed adopt (the adopter
- * declines to commit) re-owes on the next step.
+ * pending (same generation); a move updates the served generation and
+ * increments the unit's counter — an adoption is owed exactly once per
+ * content change, and a failed adopt re-owes on the next step.
  */
 export const advanceAdopt = (
   state: AdoptState,
@@ -179,16 +196,16 @@ export const advanceAdopt = (
   const moves: AdoptMove[] = [];
 
   for (const observation of input.observations) {
-    const { key, fingerprint } = observation;
-    const content = fingerprintContentOf(fingerprint);
+    const { key, sample, buildReady } = observation;
+    const content = distDigestOf(sample);
     const current = served.get(key);
 
-    if (!fingerprint || !current) {
+    if (!sample || !current) {
       pending.delete(key);
-      if (fingerprint && !current) {
+      if (sample && !current) {
         served.set(key, {
           content,
-          fingerprint,
+          sample,
           generation: 0,
         });
       }
@@ -197,7 +214,20 @@ export const advanceAdopt = (
 
     if (current.content === content) {
       pending.delete(key);
-      served.set(key, { ...current, fingerprint });
+      served.set(key, { ...current, sample });
+      continue;
+    }
+
+    if (buildReady === false) {
+      pending.delete(key);
+      continue;
+    }
+
+    if (buildReady === true) {
+      pending.delete(key);
+      const generation = current.generation + 1;
+      served.set(key, { content, sample, generation });
+      moves.push({ key, content, generation });
       continue;
     }
 
@@ -210,7 +240,7 @@ export const advanceAdopt = (
 
     pending.delete(key);
     const generation = current.generation + 1;
-    served.set(key, { content, fingerprint, generation });
+    served.set(key, { content, sample, generation });
     moves.push({ key, content, generation });
   }
 

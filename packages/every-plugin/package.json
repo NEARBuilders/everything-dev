@@ -73,6 +73,19 @@
       "import": "./dist/errors.mjs",
       "require": "./dist/errors.cjs"
     },
+    "./schema": {
+      "bun": {
+        "types": "./src/schema.ts",
+        "import": "./src/schema.ts"
+      },
+      "development": {
+        "types": "./src/schema.ts",
+        "import": "./src/schema.ts"
+      },
+      "types": "./dist/schema.d.mts",
+      "import": "./dist/schema.mjs",
+      "require": "./dist/schema.cjs"
+    },
     "./remote-entry": {
       "bun": {
         "types": "./src/remote-entry.ts",
@@ -253,6 +266,18 @@
       "types": "./dist/dev/serve.d.mts",
       "import": "./dist/dev/serve.mjs"
     },
+    "./dev-generation": {
+      "bun": {
+        "types": "./src/dev/generation.ts",
+        "import": "./src/dev/generation.ts"
+      },
+      "development": {
+        "types": "./src/dev/generation.ts",
+        "import": "./src/dev/generation.ts"
+      },
+      "types": "./dist/dev/generation.d.mts",
+      "import": "./dist/dev/generation.mjs"
+    },
     "./package.json": "./package.json"
   },
   "bin": {
@@ -302,6 +327,7 @@
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "@vitest/ui": "4.1.5",
+    "postcss": "^8.5.0",
     "tsdown": "^0.22.0",
     "vite-tsconfig-paths": "^6.0.5",
     "vitest": "^4.1.8"

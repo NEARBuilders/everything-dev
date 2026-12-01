@@ -161,6 +161,7 @@ const renderTsconfigPathMapping = (existing: string): string => {
 export const migrateUiSeam = (
   projectDir: string,
   dryRun: boolean,
+  options?: { readonly shim?: boolean },
 ): Effect.Effect<StepResult, Error> =>
   Effect.gen(function* () {
     const exists = yield* fileExists(projectDir, ROUTER_PATH);
@@ -193,27 +194,34 @@ export const migrateUiSeam = (
       yield* writeText(projectDir, ROUTER_PATH, next);
     }
 
-    // Generate a local router-client shim so the authored import resolves
-    // even on framework versions that don't publish ui/router-client.
-    const shimExists = yield* fileExists(projectDir, ROUTER_CLIENT_PATH);
-    let shimWritten = false;
-    if (!shimExists) {
-      if (!dryRun) {
-        yield* writeText(projectDir, ROUTER_CLIENT_PATH, renderRouterClientShim());
-      }
-      shimWritten = true;
-    }
+    const withShim = options?.shim ?? false;
 
-    // Add tsconfig path mapping so the shim resolves the framework import.
+    let shimWritten = false;
     let tsconfigWritten = false;
-    const tsconfigExists = yield* fileExists(projectDir, TSCONFIG_PATH);
-    if (tsconfigExists) {
-      const tsconfigSource = yield* readText(projectDir, TSCONFIG_PATH);
-      const nextTsconfig = renderTsconfigPathMapping(tsconfigSource);
-      if (nextTsconfig !== tsconfigSource && !dryRun) {
-        yield* writeText(projectDir, TSCONFIG_PATH, nextTsconfig);
-        tsconfigWritten = true;
+    const notes: string[] = [];
+
+    if (withShim) {
+      const shimExists = yield* fileExists(projectDir, ROUTER_CLIENT_PATH);
+      if (!shimExists) {
+        if (!dryRun) {
+          yield* writeText(projectDir, ROUTER_CLIENT_PATH, renderRouterClientShim());
+        }
+        shimWritten = true;
       }
+
+      const tsconfigExists = yield* fileExists(projectDir, TSCONFIG_PATH);
+      if (tsconfigExists) {
+        const tsconfigSource = yield* readText(projectDir, TSCONFIG_PATH);
+        const nextTsconfig = renderTsconfigPathMapping(tsconfigSource);
+        if (nextTsconfig !== tsconfigSource && !dryRun) {
+          yield* writeText(projectDir, TSCONFIG_PATH, nextTsconfig);
+          tsconfigWritten = true;
+        }
+      }
+    } else {
+      notes.push(
+        "router-client shim NOT scaffolded (opt in with `bos upgrade --from v1 --ui-seam-shim`) — the authored router imports everything-dev/ui/router-client, which must be published by the framework release this app lands on; if typecheck fails to resolve it, re-run with the flag",
+      );
     }
 
     const allWrites = [ROUTER_PATH];
@@ -231,6 +239,7 @@ export const migrateUiSeam = (
               "no createQueryClient found in the old factory — the core default query timings apply",
             ]),
         ...customComponentNotes(source),
+        ...notes,
       ],
     };
   });

@@ -254,9 +254,7 @@ export function checkPlatformCompat(
           message: `strict singleton "${name}" is ${childVersion}, the release pins ${pin.version}`,
         });
       }
-      continue;
-    }
-    if (typeof pin.requiredVersion === "string" && childVersion) {
+    } else if (typeof pin.requiredVersion === "string" && childVersion) {
       if (!satisfiesConstraint(childVersion, pin.requiredVersion)) {
         violations.push({
           kind: "shared-dep",
@@ -265,9 +263,32 @@ export function checkPlatformCompat(
         });
       }
     }
+    if (!pin.compat || !childVersion) continue;
+    const windowLabel = compatWindowLabel(pin.compat);
+    if (pin.compat.minChild && compareSemver(childVersion, pin.compat.minChild) < 0) {
+      violations.push({
+        kind: "shared-dep",
+        name,
+        message: `"${name}" is ${childVersion}, below the release's compat window (${windowLabel})`,
+      });
+    } else if (pin.compat.maxChild && compareSemver(childVersion, pin.compat.maxChild) > 0) {
+      violations.push({
+        kind: "shared-dep",
+        name,
+        message: `"${name}" is ${childVersion}, above the release's compat window (${windowLabel})`,
+      });
+    }
   }
 
   return violations;
+}
+
+function compatWindowLabel(compat: { minChild?: string; maxChild?: string }): string {
+  return (
+    [compat.minChild && `floor ${compat.minChild}`, compat.maxChild && `ceiling ${compat.maxChild}`]
+      .filter(Boolean)
+      .join(", ") || "unbounded"
+  );
 }
 
 /**

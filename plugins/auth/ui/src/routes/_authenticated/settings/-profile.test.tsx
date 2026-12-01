@@ -2,6 +2,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { LoginI18nProvider } from "@/i18n/runtime";
 import { ProfileSettings } from "./-components/profile-settings";
 
 const harness = vi.hoisted(() => ({
@@ -61,7 +62,9 @@ describe("profile settings", () => {
 
     render(
       <QueryClientProvider client={queryClient}>
-        <ProfileSettings />
+        <LoginI18nProvider>
+          <ProfileSettings />
+        </LoginI18nProvider>
       </QueryClientProvider>,
     );
 
@@ -97,7 +100,9 @@ describe("profile settings", () => {
 
     render(
       <QueryClientProvider client={queryClient}>
-        <ProfileSettings />
+        <LoginI18nProvider>
+          <ProfileSettings />
+        </LoginI18nProvider>
       </QueryClientProvider>,
     );
 

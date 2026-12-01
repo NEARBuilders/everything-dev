@@ -199,7 +199,13 @@ export function createAdminAdapter(api: AuthApiClient): OrgWorkspaceAdapter {
         throw error;
       });
       const { members, invitations, teams, ...org } = full;
-      return { org, members, invitations, teams, myRole: null };
+      return {
+        org: { ...org, role: null, memberId: null },
+        members,
+        invitations,
+        teams,
+        myRole: null,
+      };
     },
 
     teamMembers: (teamId) => api.adminListTeamMembers({ teamId }),

@@ -70,7 +70,7 @@ something:
 | Generated | `*.gen.*` — route trees, types, entries | `bos dev`, `bos build`, `bos typecheck` |
 
 Editing a framework-owned file is allowed; making the change permanent goes through
-the upstream-change protocol in [12 · Contributing](12-contributing.md). Never edit a
+the upstream-change protocol in [13 · Contributing](13-contributing.md). Never edit a
 generated file.
 
 ## The map of who owns what

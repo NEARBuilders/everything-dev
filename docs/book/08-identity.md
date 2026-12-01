@@ -90,7 +90,7 @@ Every API surface — REST, oRPC RPC, plugin RPC, MCP — accepts the same crede
 session cookie or an `x-api-key` header. An agent gets a key with
 `bos login`, or from **Settings → API Keys**, and can then work the running app over
 MCP without cloning anything. The permission posture for API keys is the same
-declared catalog. See [13 · Reference](13-reference.md) for the entry points.
+declared catalog. See [14 · Reference](14-reference.md) for the entry points.
 
 ## Check it
 

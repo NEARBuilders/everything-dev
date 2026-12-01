@@ -113,6 +113,9 @@ jobs:
       - name: Guard — changesets target publishable packages only (#572)
         run: node scripts/changeset-guard.mjs
 
+      - name: Guard — Dockerfile manifest COPY lists match the workspace importers (#1138)
+        run: node scripts/dockerfile-importer-guard.mjs
+
       - name: Setup pnpm
         uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
 
@@ -188,6 +191,9 @@ jobs:
 
       - name: Enforce the comment budget
         run: pnpm run lint:comments
+
+      - name: Guard — responsive display pairs use the max-<bp>:hidden convention (#1149)
+        run: node scripts/responsive-display-guard.mjs
 
       - name: Check agent skills lock
         run: pnpm run skills:check

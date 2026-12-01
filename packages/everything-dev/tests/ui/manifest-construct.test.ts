@@ -233,8 +233,7 @@ describe("constructTree", () => {
     expect((tree.rootRoute as unknown as { options: { ssr: unknown } }).options.ssr).toBe(true);
   });
 
-  it("shadows a plugin's path claim that collides with the core ui's (core wins)", async () => {
-    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+  it("declines a plugin's path claim that collides with the core ui's (core wins)", async () => {
     const core: TestPlugin = {
       key: "ui",
       routes: [mountLayout("public"), route("_public/login", "/login", { parentId: "_public" })],
@@ -247,11 +246,14 @@ describe("constructTree", () => {
     const tree = await construct([core, other]);
 
     expect(tree.mountCounts).toEqual({ public: 1 });
-    expect(log).toHaveBeenCalledWith(
-      expect.stringContaining(
-        'route claim "ui:_public/login" (/login) shadows "other:_public/login-clone"',
-      ),
-    );
+    expect(tree.declined).toEqual([
+      {
+        owner: "other",
+        id: "_public/login-clone",
+        cause: "core-wins",
+        detail: 'path "/login" is claimed by core ui',
+      },
+    ]);
   });
 
   it("still rejects plugin-vs-plugin path collisions under the same mount parent", async () => {
@@ -411,8 +413,7 @@ describe("constructTree", () => {
     ).resolves.toBeDefined();
   });
 
-  it("shadows a plugin's duplicate mount declaration (core wins)", async () => {
-    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+  it("declines a plugin's duplicate mount declaration (core wins)", async () => {
     const core: TestPlugin = { key: "ui", routes: [mountLayout("public")] };
     const other: TestPlugin = {
       key: "auth",
@@ -420,9 +421,14 @@ describe("constructTree", () => {
     };
     const tree = await construct([core, other]);
     expect(tree.mountCounts).toEqual({ public: 1 });
-    expect(log).toHaveBeenCalledWith(
-      expect.stringContaining('mount declaration "ui:_public" (public) shadows "auth:_public"'),
-    );
+    expect(tree.declined).toEqual([
+      {
+        owner: "auth",
+        id: "_public",
+        cause: "core-wins",
+        detail: 'mount "public" is declared by core ui',
+      },
+    ]);
   });
 
   it("still rejects duplicate mount declarations across plugin sources", async () => {

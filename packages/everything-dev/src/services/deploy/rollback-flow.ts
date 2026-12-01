@@ -11,11 +11,9 @@ import { type DeployTrainInput, publishToFastKv } from "./train";
 
 /**
  * The shared rollback flow (ticket #422): the post-publish smoke failure
- * protocol and the `bos rollback` command both stamp `rolledBackFrom` onto
- * the target snapshot and republish it verbatim (`exactPayload`) — one
- * implementation here; the callers differ only in how they pick and vet the
- * target (the command's two-stage verification with --force; the smoke
- * protocol's simple refusal).
+ * protocol and the `bos rollback` command stamp `rolledBackFrom` onto the
+ * target snapshot and republish it verbatim (`exactPayload`) — one
+ * implementation; the callers differ in how they pick and vet the target.
  */
 
 export interface RollbackSnapshotInput {
@@ -84,7 +82,7 @@ export async function publishRollbackSnapshot(
   input: RollbackSnapshotInput,
   opts?: {
     skipVerify?: boolean;
-    restorePlatformPointer?: { key: string; value: string };
+    restorePlatformPointer?: { key: string; value: string | null };
     /** Promote framing (ADR 0042): activate a recorded deployment
      * without the rollback branding — the payload republishes verbatim with
      * NO rolledBackFrom stamp (a promotion is not a rollback). */
@@ -124,19 +122,16 @@ export async function publishRollbackSnapshot(
   }
 
   // Stamp the raw snapshot verbatim — the historical parse here was both a
-  // crash (host-less child snapshots have no app.host of their own) and
-  // lossy (Zod's strip mode dropped keys the schema didn't know); a
-  // rollback's whole value proposition is byte-faithful republication.
-  // Promote skips the rolledBackFrom brand: activating a recorded deployment
-  // is not a rollback, and the lockfile leg composes from the payload either
-  // way (ADR 0042 .
+  // crash (host-less child snapshots have no app.host) and lossy (Zod's strip
+  // mode dropped unknown keys); a rollback's value is byte-faithful
+  // republication. Promote skips the brand: activating a recorded deployment
+  // is not a rollback (ADR 0042).
   const payload = opts?.promote
     ? (targetValue as BosConfigInput)
     : buildRollbackPayload(targetValue as BosConfigInput, new Date().toISOString());
   const result = await publishToFastKv({
-    // The declared input type is the parsed BosConfig; the runtime payload is
-    // the raw snapshot — the same declared-vs-runtime split the train's
-    // exactPayload branch documents (train.ts exactPayload).
+    // Declared-vs-runtime split: the runtime payload is the raw snapshot, not
+    // the parsed input type (train.ts exactPayload documents the same cast).
     bosConfig: payload as unknown as DeployTrainInput["bosConfig"],
     runtimeConfig: input.runtimeConfig,
     configDir: input.configDir,
@@ -166,15 +161,20 @@ export async function publishRollbackSnapshot(
   return { ok: true, registryUrl: result.registryUrl, txHash: result.txHash };
 }
 
-/** The platform-pointer restore for a rollback (#573): the pointer's own
- * history[1] is the pre-release manifest — the same "previous entry" logic
- * the config rollback uses. Best-effort: a failed lookup returns undefined
- * and the drift alarm (#571's cross-check) catches any residue loudly. */
+/** The platform-pointer restore for a rollback (#573): the pointer's newest
+ * history entry before the live one is the pre-release manifest — the same
+ * "previous entry" logic the config rollback uses. When no entry precedes
+ * the live one, the pre-release state had no pointer, so the restore is the
+ * FastKV null tombstone (#1031) — only for callers that own the deletion
+ * (the smoke flow); the commands stay restore-only. History tombstones are
+ * skipped. Best-effort: a failed lookup returns undefined and the drift
+ * alarm catches any residue (#571). */
 export async function resolvePointerRestore(
   account: string,
   domain: string,
   registry?: string,
-): Promise<{ key: string; value: string } | undefined> {
+  opts?: { allowDelete?: boolean },
+): Promise<{ key: string; value: string | null } | undefined> {
   try {
     const pointerHistory = await fetchConfigHistory({
       accountId: account,
@@ -183,12 +183,17 @@ export async function resolvePointerRestore(
       limit: 5,
       keyPath: MANIFEST_TAG_REL_KEY,
     });
-    const previousPointer = pointerHistory[1];
-    if (!previousPointer) return undefined;
-    return {
-      key: getManifestKey(account, domain),
-      value: JSON.stringify(previousPointer.value),
-    };
+    const previousPointer = pointerHistory.slice(1).find((entry) => entry.value !== null);
+    if (previousPointer) {
+      return {
+        key: getManifestKey(account, domain),
+        value: JSON.stringify(previousPointer.value),
+      };
+    }
+    if (pointerHistory[0] && opts?.allowDelete) {
+      return { key: getManifestKey(account, domain), value: null };
+    }
+    return undefined;
   } catch {
     console.warn("  platform pointer restore unavailable — the drift alarm will catch any residue");
     return undefined;
@@ -222,31 +227,34 @@ export async function rollbackToPreviousSnapshot(input: RollbackSnapshotInput): 
     };
   }
 
+  // #1031: nothing precedes the failed release — republish it stamped
+  // `rolledBackFrom` (defeats the identical-config skip) and let the pointer
+  // tombstone ride the same write. The config stays (the next publish
+  // overwrites it); the classifier reads the absent pointer as first state.
   const previous = history[1];
-  if (!previous) {
+  if (!history[0]) {
     return {
       ok: false,
       registryUrl: "",
       error: "no previous snapshot in the publish history — nothing to roll back to",
     };
   }
+  const target = previous ?? history[0]!;
 
-  // The pointer restore mirrors the config rollback: the pointer's history[1]
-  // is the pre-release manifest. Best-effort — a failed restore leaves the
-  // drift alarm to catch the residue loudly.
   const restorePlatformPointer = await resolvePointerRestore(
     input.account,
     input.domain,
     input.registry,
+    { allowDelete: true },
   );
 
-  const result = await publishRollbackSnapshot(previous.value, input, {
+  const result = await publishRollbackSnapshot(target.value, input, {
     restorePlatformPointer,
   });
   if (result.ok) {
     return {
       ok: true,
-      blockHeight: String(previous.blockHeight),
+      blockHeight: String(target.blockHeight),
       registryUrl: result.registryUrl,
       txHash: result.txHash,
     };

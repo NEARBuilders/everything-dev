@@ -26,9 +26,11 @@ import {
   ItemMedia,
   ItemTitle,
 } from "@/components/ui/item";
+import { useLoginTranslation } from "@/i18n/runtime";
 import { isSyntheticEmail } from "@/lib/synthetic-email";
 
 export function SecurityTab({ user }: { user: { email?: string; isAnonymous?: boolean | null } }) {
+  const t = useLoginTranslation();
   const auth = useAuthClient();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -40,15 +42,15 @@ export function SecurityTab({ user }: { user: { email?: string; isAnonymous?: bo
 
   const changePasswordMutation = useMutation({
     mutationFn: () => {
-      if (newPassword !== confirmPassword) throw new Error("Passwords do not match");
-      if (newPassword.length < 8) throw new Error("Password must be at least 8 characters");
+      if (newPassword !== confirmPassword) throw new Error(t("settings.security.passwordMismatch"));
+      if (newPassword.length < 8) throw new Error(t("settings.security.passwordTooShort"));
       return (async () => {
         const { error } = await auth.changePassword({ currentPassword, newPassword });
         if (error) throw new Error(error.message);
       })();
     },
     onSuccess: () => {
-      toast.success("Password changed");
+      toast.success(t("settings.security.passwordChanged"));
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
@@ -64,7 +66,7 @@ export function SecurityTab({ user }: { user: { email?: string; isAnonymous?: bo
     },
     onSuccess: () => {
       setConfirmRevoke(false);
-      toast.success("Other sessions revoked");
+      toast.success(t("settings.security.sessionsRevoked"));
     },
     onError: (err: Error) => toast.error(err.message),
   });
@@ -72,7 +74,7 @@ export function SecurityTab({ user }: { user: { email?: string; isAnonymous?: bo
   const signOutMutation = useMutation({
     mutationFn: async () => {
       const { error } = await auth.signOut();
-      if (error) throw new Error(error.message || "Failed to sign out");
+      if (error) throw new Error(error.message || t("settings.security.signOutFailed"));
       await auth.near.disconnect().catch(() => {});
     },
     onSuccess: async () => {
@@ -92,8 +94,8 @@ export function SecurityTab({ user }: { user: { email?: string; isAnonymous?: bo
   return (
     <section className="flex flex-col gap-6">
       <SectionHeader
-        title="Security"
-        description="Passwords and signed-in devices."
+        title={t("settings.security.title")}
+        description={t("settings.security.description")}
         sectionTestId="settings.security-heading"
       />
       <ItemGroup>
@@ -103,9 +105,9 @@ export function SecurityTab({ user }: { user: { email?: string; isAnonymous?: bo
               <LockIcon />
             </ItemMedia>
             <ItemContent>
-              <ItemTitle>Password</ItemTitle>
+              <ItemTitle>{t("settings.security.password.title")}</ItemTitle>
               <ItemDescription className="wrap-anywhere">
-                Used when you sign in with {user.email}.
+                {t("settings.security.password.description", { email: user.email ?? "" })}
               </ItemDescription>
             </ItemContent>
             <ItemActions className="w-full sm:w-auto">
@@ -115,7 +117,7 @@ export function SecurityTab({ user }: { user: { email?: string; isAnonymous?: bo
                 onClick={() => setChangingPassword(true)}
                 data-testid="settings.change-password-button"
               >
-                Change password
+                {t("settings.security.password.change")}
               </Button>
             </ItemActions>
           </Item>
@@ -125,8 +127,8 @@ export function SecurityTab({ user }: { user: { email?: string; isAnonymous?: bo
             <DevicesIcon />
           </ItemMedia>
           <ItemContent>
-            <ItemTitle>Other devices</ItemTitle>
-            <ItemDescription>Sign out everywhere except this device.</ItemDescription>
+            <ItemTitle>{t("settings.security.others.title")}</ItemTitle>
+            <ItemDescription>{t("settings.security.others.description")}</ItemDescription>
           </ItemContent>
           <ItemActions className="w-full sm:w-auto">
             <Button
@@ -136,7 +138,7 @@ export function SecurityTab({ user }: { user: { email?: string; isAnonymous?: bo
               disabled={revokeSessionsMutation.isPending}
               data-testid="settings.revoke-sessions-button"
             >
-              Sign out others
+              {t("settings.security.others.action")}
             </Button>
           </ItemActions>
         </Item>
@@ -145,8 +147,8 @@ export function SecurityTab({ user }: { user: { email?: string; isAnonymous?: bo
             <SignOutIcon />
           </ItemMedia>
           <ItemContent>
-            <ItemTitle>This device</ItemTitle>
-            <ItemDescription>Sign out and return to the home page.</ItemDescription>
+            <ItemTitle>{t("settings.security.device.title")}</ItemTitle>
+            <ItemDescription>{t("settings.security.device.description")}</ItemDescription>
           </ItemContent>
           <ItemActions className="w-full sm:w-auto">
             <Button
@@ -156,7 +158,9 @@ export function SecurityTab({ user }: { user: { email?: string; isAnonymous?: bo
               disabled={signOutMutation.isPending}
               data-testid="settings.signout-button"
             >
-              {signOutMutation.isPending ? "Signing out…" : "Sign out"}
+              {signOutMutation.isPending
+                ? t("settings.security.signingOut")
+                : t("settings.security.signOut")}
             </Button>
           </ItemActions>
         </Item>
@@ -166,12 +170,16 @@ export function SecurityTab({ user }: { user: { email?: string; isAnonymous?: bo
         <DialogContent>
           <form onSubmit={handlePasswordSubmit} className="flex flex-col gap-6">
             <DialogHeader>
-              <DialogTitle>Change password</DialogTitle>
-              <DialogDescription>Use at least 8 characters.</DialogDescription>
+              <DialogTitle>{t("settings.security.changePassword.title")}</DialogTitle>
+              <DialogDescription>
+                {t("settings.security.changePassword.description")}
+              </DialogDescription>
             </DialogHeader>
             <FieldGroup>
               <Field>
-                <FieldLabel htmlFor="settings-current-password">Current password</FieldLabel>
+                <FieldLabel htmlFor="settings-current-password">
+                  {t("settings.security.changePassword.current")}
+                </FieldLabel>
                 <Input
                   id="settings-current-password"
                   type="password"
@@ -181,7 +189,9 @@ export function SecurityTab({ user }: { user: { email?: string; isAnonymous?: bo
                 />
               </Field>
               <Field>
-                <FieldLabel htmlFor="settings-new-password">New password</FieldLabel>
+                <FieldLabel htmlFor="settings-new-password">
+                  {t("settings.security.changePassword.new")}
+                </FieldLabel>
                 <Input
                   id="settings-new-password"
                   type="password"
@@ -191,7 +201,9 @@ export function SecurityTab({ user }: { user: { email?: string; isAnonymous?: bo
                 />
               </Field>
               <Field>
-                <FieldLabel htmlFor="settings-confirm-password">Confirm new password</FieldLabel>
+                <FieldLabel htmlFor="settings-confirm-password">
+                  {t("settings.security.changePassword.confirm")}
+                </FieldLabel>
                 <Input
                   id="settings-confirm-password"
                   type="password"
@@ -203,7 +215,7 @@ export function SecurityTab({ user }: { user: { email?: string; isAnonymous?: bo
             </FieldGroup>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setChangingPassword(false)}>
-                Cancel
+                {t("settings.cancel")}
               </Button>
               <Button
                 type="submit"
@@ -214,7 +226,9 @@ export function SecurityTab({ user }: { user: { email?: string; isAnonymous?: bo
                   !confirmPassword
                 }
               >
-                {changePasswordMutation.isPending ? "Updating…" : "Update password"}
+                {changePasswordMutation.isPending
+                  ? t("settings.security.changePassword.updating")
+                  : t("settings.security.changePassword.update")}
               </Button>
             </DialogFooter>
           </form>
@@ -224,10 +238,10 @@ export function SecurityTab({ user }: { user: { email?: string; isAnonymous?: bo
       <ConfirmDialog
         open={confirmRevoke}
         onOpenChange={setConfirmRevoke}
-        title="Sign out other devices?"
-        description="Every other browser and phone will need to sign in again."
-        confirmLabel="Sign out other devices"
-        cancelLabel="Cancel"
+        title={t("settings.security.revokeTitle")}
+        description={t("settings.security.revokeDescription")}
+        confirmLabel={t("settings.security.revokeConfirm")}
+        cancelLabel={t("settings.cancel")}
         variant="destructive"
         onConfirm={() => revokeSessionsMutation.mutate()}
         isPending={revokeSessionsMutation.isPending}

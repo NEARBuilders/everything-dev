@@ -27,14 +27,8 @@ import { GateBlocked } from "./domain";
 import type { StepResult } from "./steps/author-config";
 import { migrateI18nSeam } from "./steps/migrate-i18n-seam";
 import { migrateRouteMounts } from "./steps/migrate-route-mounts";
-import { patchDbTopology } from "./steps/patch-db-topology";
 import { portRouteGuards } from "./steps/port-route-guards";
-export type UpgradeAuditStep =
-  | "port-route-guards"
-  | "db-topology"
-  | "i18n-seam"
-  | "compose-seam"
-  | "route-mounts";
+export type UpgradeAuditStep = "route-mounts" | "port-route-guards" | "i18n-seam" | "compose-seam";
 
 export type PlainFinding = {
   readonly check: string;
@@ -91,11 +85,12 @@ export const auditV1Tree = async (projectDir: string): Promise<AuditOutcome> => 
 export const applyV1Tree = async (
   projectDir: string,
   dryRun: boolean,
+  options?: { readonly uiSeamShim?: boolean },
 ): Promise<
   { ok: true; outcome: ApplyOutcome } | { ok: false; blockers: readonly PlainFinding[] }
 > => {
   try {
-    const logs = await Effect.runPromise(apply(projectDir, dryRun));
+    const logs = await Effect.runPromise(apply(projectDir, dryRun, options));
     const migrated: string[] = [];
     const notes: string[] = [];
     for (const log of logs) {
@@ -124,8 +119,6 @@ export const maintainV1Tree = async (
     }
     case "port-route-guards":
       return await Effect.runPromise(portRouteGuards(projectDir, dryRun));
-    case "db-topology":
-      return await Effect.runPromise(patchDbTopology(projectDir, dryRun));
     case "i18n-seam":
       return await Effect.runPromise(migrateI18nSeam(projectDir, dryRun));
     case "compose-seam": {

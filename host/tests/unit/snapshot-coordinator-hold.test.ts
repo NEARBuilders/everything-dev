@@ -159,7 +159,7 @@ vi.mock("everything-dev/config", async (importOriginal) => {
   return { ...actual, buildRuntimeConfigEffect: vi.fn() };
 });
 
-vi.mock("everything-dev/resolution", () => ({
+vi.mock("everything-dev/resolution/session", () => ({
   resolveMergedConfigInput: resolveMergedConfigInputMock,
 }));
 

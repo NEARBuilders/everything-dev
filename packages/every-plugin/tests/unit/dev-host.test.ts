@@ -89,3 +89,49 @@ describe("direct module host", () => {
     expect(await rpcRes.json()).toEqual({ json: { ok: true, name: "direct-host" } });
   });
 });
+
+describe("direct module host — static mode", () => {
+  let staticHost: Awaited<ReturnType<typeof startDirectModuleHost>> | null = null;
+  let staticBaseUrl = "";
+
+  beforeAll(async () => {
+    staticHost = await startDirectModuleHost({
+      name: "static-plugin",
+      version: "1.0.0",
+      port: 0,
+      static: true,
+      handlers: { rpc: null, api: null },
+    });
+    staticBaseUrl = `http://127.0.0.1:${staticHost.port}`;
+  });
+
+  afterAll(async () => {
+    if (staticHost) {
+      await staticHost.close();
+    }
+  });
+
+  it("reports status static — never a permanent loading", async () => {
+    const status = (await (await fetch(`${staticBaseUrl}/`)).json()) as {
+      ok: boolean;
+      module: string;
+      status: string;
+    };
+    expect(status).toMatchObject({ ok: true, module: "static-plugin", status: "static" });
+  });
+
+  it("answers rpc and api paths with a truthful 501, not an eternal loading 503", async () => {
+    for (const path of ["/api/rpc/ping", "/api", "/api/ping"]) {
+      const res = await fetch(`${staticBaseUrl}${path}`, { method: "POST" });
+      expect(res.status).toBe(501);
+      const body = (await res.json()) as { error: string };
+      expect(body.error).toContain("static slot");
+    }
+  });
+
+  it("still serves health and static content", async () => {
+    expect(await (await fetch(`${staticBaseUrl}/health`)).text()).toBe("OK");
+    const notFound = await fetch(`${staticBaseUrl}/nope.js`);
+    expect(notFound.status).toBe(404);
+  });
+});

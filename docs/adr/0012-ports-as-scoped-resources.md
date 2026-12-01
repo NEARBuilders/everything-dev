@@ -76,3 +76,18 @@ entry even when it holds no port — otherwise orphaned bundler watchers outlive
 dev server. The process registry writes through pid-unique temporary paths with
 registration guarded, because a shared temporary path interleaves writers. And no
 code path rewrites the developer's `.env` to materialize dev variables.
+
+## Amendment (2026-12-01): the registry write is flock-serialized
+
+The pid-unique-temporary-paths mitigation described above was not what shipped:
+`writeRegistry` used a shared `.tmp` path (writer interleave) and the registry's
+read-modify-write mutations ran with no mutual exclusion — concurrent sessions
+dropped each other's entries, and a lost entry is an orphaned process tree no
+tool can find and kill (issue #1198; the model at
+`docs/plans/formal-verification/Registry.tla` reproduces the lost update). The
+registry mutations now serialize on an exclusive flock held across each whole
+read-modify-write, with the tmp + rename kept for the atomic content swap. The
+lock file (`pids.json.lock`) is a permanent rendezvous inode, never removed.
+The wait is a bounded spin (~250ms — the section is microseconds), and on
+timeout the write degrades to unlocked with a warning: registry writes are
+hygiene, not corruption prevention, and must never wedge `bos`.

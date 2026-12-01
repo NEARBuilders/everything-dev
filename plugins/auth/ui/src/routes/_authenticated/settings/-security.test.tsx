@@ -2,6 +2,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { LoginI18nProvider } from "@/i18n/runtime";
 import { SecurityTab } from "./-security-tab";
 
 const harness = vi.hoisted(() => ({
@@ -53,7 +54,9 @@ describe("security settings", () => {
 
     render(
       <QueryClientProvider client={queryClient}>
-        <SecurityTab user={{ email: "person@example.com" }} />
+        <LoginI18nProvider>
+          <SecurityTab user={{ email: "person@example.com" }} />
+        </LoginI18nProvider>
       </QueryClientProvider>,
     );
 
@@ -69,7 +72,9 @@ describe("security settings", () => {
   it("rejects mismatched passwords before calling the auth endpoint", async () => {
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <SecurityTab user={{ email: "person@example.com" }} />
+        <LoginI18nProvider>
+          <SecurityTab user={{ email: "person@example.com" }} />
+        </LoginI18nProvider>
       </QueryClientProvider>,
     );
     fireEvent.click(screen.getByRole("button", { name: "Change password" }));
@@ -94,7 +99,9 @@ describe("security settings", () => {
 
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <SecurityTab user={{ email: "person@example.com" }} />
+        <LoginI18nProvider>
+          <SecurityTab user={{ email: "person@example.com" }} />
+        </LoginI18nProvider>
       </QueryClientProvider>,
     );
 
@@ -130,7 +137,9 @@ describe("security settings", () => {
 
     render(
       <QueryClientProvider client={queryClient}>
-        <SecurityTab user={{ email: "person@example.com" }} />
+        <LoginI18nProvider>
+          <SecurityTab user={{ email: "person@example.com" }} />
+        </LoginI18nProvider>
       </QueryClientProvider>,
     );
 

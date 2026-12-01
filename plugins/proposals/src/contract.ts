@@ -2,10 +2,8 @@ import "@orpc/openapi/extensions/route";
 import { eventIterator, oc } from "@orpc/contract";
 import { Schema } from "effect";
 import { BAD_REQUEST, FORBIDDEN, NOT_FOUND, UNAUTHORIZED } from "every-plugin/errors";
+import { orpcSchema } from "every-plugin/schema";
 import { z } from "zod";
-
-const orpcSchema = <S extends Schema.ConstraintDecoder<unknown>>(schema: S) =>
-  Schema.toStandardJSONSchemaV1(Schema.toStandardSchemaV1(schema));
 
 const ReviewStatus = z.enum(["pending", "approved", "rejected", "removed"]);
 const ApplyStatus = z.enum(["not_started", "applying", "applied", "failed"]);
