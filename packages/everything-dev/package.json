@@ -216,6 +216,7 @@
       "import": "./dist/ui/tenant.mjs",
       "require": "./dist/ui/tenant.cjs"
     },
+    "./ui/theme.css": "./src/ui/theme.css",
     "./ui/entry": {
       "development": {
         "types": "./src/ui/entry.ts",
@@ -383,7 +384,8 @@
   "files": [
     "dist",
     "skills",
-    "!skills/_artifacts"
+    "!skills/_artifacts",
+    "src/ui/theme.css"
   ],
   "sideEffects": false,
   "bin": {

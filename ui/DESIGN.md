@@ -40,6 +40,13 @@ Never use the Tailwind palette (`bg-blue-600`), hex values, or arbitrary values
 (`p-[13px]`, `rounded-[12px]`). If something is missing, add a token here and in
 `styles.css`, not a one-off.
 
+The name-to-variable mapping (the `@theme inline` block that teaches Tailwind the
+`bg-*`/`text-*` names) lives once in `everything-dev/ui/theme.css`; every sheet —
+core and plugins — imports it. Add *values* to `:root`/`.dark` in `styles.css`;
+they inherit into every workspace at runtime. To override or extend a *name*, add a
+local `@theme inline` block to your sheet after the import — Tailwind's last block
+wins, so your mapping takes precedence without touching the shared file.
+
 Legacy aliases (`brand-accent*`, `status-*`, `link`) still resolve but are being removed —
 use the new names.
 
