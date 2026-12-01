@@ -369,7 +369,7 @@ describe("generateRuntimeMapEffect — backend inventory (#594 review)", () => {
         generateRuntimeMapEffect(tempDir, runtime, {
           env: "development",
           release: "2.0.0-rc.21",
-          extendsChain: ["bos://dev.everything.near/everything.dev"],
+          extendsChain: ["/app/bos.app.ts", "bos://dev.everything.near/everything.dev"],
         }),
       ),
     );

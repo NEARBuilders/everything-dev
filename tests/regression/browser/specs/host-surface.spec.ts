@@ -69,6 +69,7 @@ test.describe("Host surface", () => {
     const panel = page.getByTestId("runtime-control-panel");
     await expect(panel).toBeVisible();
     await expect(page.getByTestId("runtime-control-path")).toHaveText("/");
+    await expect(page.getByTestId("runtime-control-owner")).toHaveText("core ui");
 
     await page.keyboard.press("Escape");
     await expect(panel).toBeHidden();
