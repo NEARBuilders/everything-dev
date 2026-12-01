@@ -19,13 +19,13 @@ import { type PidEntry, pruneDead, readRegistry } from "../processes/registry";
  *
  * Ordering is forced by the database topology. In dev every workspace DB is a
  * PGlite data dir held open by its service process for the process's lifetime
- * (ADR 0044); PGlite takes no cross-process lock, so a concurrent open would
- * corrupt the dir — nothing here may run while services are up. The phase
- * therefore runs pre-spawn, which must also ensure the schema itself: a fresh
- * until the services' in-process migrate-on-boot fires, and this phase runs
- * before it. `loadMigrations` + `runMigrations` replay each local workspace's
- * migrations against the same per-workspace journal the services use (ADR
- * 0045), so the later in-process run converges to a no-op.
+ * (ADR 0044); a concurrent open must not race the seed's writes — the driver's
+ * cross-process lockfile refuses it (issue #1071), and this phase runs pre-spawn
+ * so it never contends at all. The phase must also ensure the schema itself:
+ * a fresh data dir is empty until the services' in-process migrate-on-boot
+ * fires — and this phase runs before it; `loadMigrations` + `runMigrations`
+ * replay each local workspace's migrations against the same per-workspace
+ * journal the services use (ADR 0045), so the later in-process run converges to a no-op.
  *
  * Steps are the general surface — arbitrary idempotent scripts (upserts by
  * contract) against any workspace DB, run once per `seed.version`. The marker
@@ -507,11 +507,11 @@ async function runSeedStep(
 }
 
 /**
- * A dev stack holds its PGlite data dirs open for its services' lifetime — a
- * cross-process seed run would corrupt them (no cross-process lock; ADR 0044).
- * Fail fast when the shared pid registry shows a live session for this
- * project. Postgres workspaces are unaffected; an unreadable registry degrades
- * to best-effort (proceed).
+ * A dev stack holds its PGlite data dirs open for its services' lifetime — the
+ * seed's own opens would be refused by the driver's cross-process lockfile
+ * (issue #1071), so a stack must be down before any seed write. This guard is
+ * the fast, explicit pre-check (ADR 0044); Postgres workspaces are unaffected
+ * and an unreadable registry degrades to best-effort (proceed).
  */
 export function guardAgainstLiveStack(configDir: string, workspaces: SeedWorkspace[]): void {
   if (!workspaces.some((ws) => ws.url.startsWith("pglite:"))) return;
@@ -526,8 +526,8 @@ export function guardAgainstLiveStack(configDir: string, workspaces: SeedWorkspa
   if (held) {
     throw new SeedPhaseError(
       "a dev stack for this project appears to be running (`bos ps`) — its services hold this " +
-        "project's PGlite data dirs open and a seed run would corrupt them (PGlite has " +
-        "no cross-process lock). Stop it first (`bos kill`), then re-run.",
+        "project's PGlite data dirs open, so the seed's opens would be refused by the " +
+        "driver's cross-process lockfile. Stop it first (`bos kill`), then re-run.",
       "guard",
     );
   }

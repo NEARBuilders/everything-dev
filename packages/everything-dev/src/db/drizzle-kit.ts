@@ -4,6 +4,8 @@ import { join, resolve } from "node:path";
 import { Context, Data, Effect, Layer } from "effect";
 import { bindingEnv } from "./binding";
 import type { DatabaseBinding } from "./bindings";
+import { pgliteDataDirOf } from "./driver";
+import { type DataDirLockHandle, releaseDataDirLock, takeDataDirLock } from "./lockfile";
 
 export class DrizzleKitError extends Data.TaggedError("DrizzleKitError")<{
   readonly command: string;
@@ -31,8 +33,8 @@ interface SpawnSpec {
 /**
  * The single choke point for invoking drizzle-kit. Every child receives the
  * composition root's materialized environment (`bindingEnv`) so the config it
- * evaluates never has to re-derive credentials from ambient state.
- */
+ * evaluates never re-derives credentials from ambient state. */
+
 function spawnDrizzleKit(spec: SpawnSpec): Effect.Effect<void, DrizzleKitError> {
   return Effect.callback((resume) => {
     let stderr = "";
@@ -91,6 +93,32 @@ function spawnDrizzleKit(spec: SpawnSpec): Effect.Effect<void, DrizzleKitError> 
   });
 }
 
+/** drizzle-kit opens the data dir with its own PGlite driver and never calls `createDatabaseDriver` — a session against a dir a live dev stack holds open corrupts committed data (ADR 0044, #1112). `pglite:` bindings run the child under the same cross-process lock the runtime driver takes; Postgres URLs need no lock (the server coordinates clients). */
+function withDataDirLock(
+  command: string,
+  url: string,
+  inner: Effect.Effect<void, DrizzleKitError>,
+): Effect.Effect<void, DrizzleKitError> {
+  const dataDir = pgliteDataDirOf(url);
+  if (dataDir === undefined) return inner;
+  return Effect.acquireUseRelease(
+    Effect.tryPromise({
+      try: () => {
+        mkdirSync(dataDir, { recursive: true });
+        return takeDataDirLock(dataDir);
+      },
+      catch: (cause) =>
+        new DrizzleKitError({
+          command,
+          message: cause instanceof Error ? cause.message : String(cause),
+          exitCode: undefined,
+        }),
+    }),
+    () => inner,
+    (lock: DataDirLockHandle) => Effect.promise(() => releaseDataDirLock(lock)),
+  );
+}
+
 function childEnv(binding: DatabaseBinding): Record<string, string | undefined> {
   return {
     ...process.env,
@@ -138,80 +166,87 @@ export interface DrizzleKitOptions {
 export const makeDrizzleKitLive = (options: DrizzleKitOptions): Layer.Layer<DrizzleKit> =>
   Layer.succeed(DrizzleKit, {
     studio: (binding) =>
-      Effect.gen(function* () {
-        const localConfig = workspaceConfigPath(binding);
+      withDataDirLock(
+        "studio",
+        binding.url,
+        Effect.gen(function* () {
+          const localConfig = workspaceConfigPath(binding);
 
-        if (localConfig && binding.identity.workspaceDir) {
-          options.onLog?.(`Starting Drizzle Studio for ${binding.key} (local)...`);
+          if (localConfig && binding.identity.workspaceDir) {
+            options.onLog?.(`Starting Drizzle Studio for ${binding.key} (local)...`);
+            yield* spawnDrizzleKit({
+              args: ["drizzle-kit", "studio", "--config", localConfig],
+              cwd: binding.identity.workspaceDir,
+              env: childEnv(binding),
+              command: "studio",
+              stdio: "inherit",
+            });
+            return;
+          }
+
+          if (binding.source === "local") {
+            return yield* new DrizzleKitError({
+              command: "studio",
+              message:
+                `No drizzle.config.ts found in ${binding.identity.workspaceDir ?? binding.key}. ` +
+                `Run 'drizzle-kit init' first in the plugin workspace.`,
+              exitCode: undefined,
+            });
+          }
+
+          options.onLog?.(`Introspecting database schema for ${binding.key}...`);
+          const dbDir = writeGeneratedConfig(binding, options.projectDir);
           yield* spawnDrizzleKit({
-            args: ["drizzle-kit", "studio", "--config", localConfig],
-            cwd: binding.identity.workspaceDir,
+            args: ["drizzle-kit", "pull", "--config", join(dbDir, "drizzle.config.ts")],
+            cwd: dbDir,
+            env: childEnv(binding),
+            command: "pull",
+            stdio: "inherit",
+          }).pipe(
+            Effect.mapError(
+              (error) =>
+                new DrizzleKitError({
+                  command: "pull",
+                  exitCode: error.exitCode,
+                  message:
+                    `Failed to introspect database for "${binding.key}". ` +
+                    `Check that ${binding.identity.secretName} is correct and the database is reachable. ` +
+                    error.message,
+                }),
+            ),
+          );
+
+          options.onLog?.(`Starting Drizzle Studio for ${binding.key}...`);
+          yield* spawnDrizzleKit({
+            args: ["drizzle-kit", "studio", "--config", join(dbDir, "drizzle.config.ts")],
+            cwd: dbDir,
             env: childEnv(binding),
             command: "studio",
             stdio: "inherit",
           });
-          return;
-        }
+        }),
+      ),
 
-        if (binding.source === "local") {
-          return yield* new DrizzleKitError({
-            command: "studio",
-            message:
-              `No drizzle.config.ts found in ${binding.identity.workspaceDir ?? binding.key}. ` +
-              `Run 'drizzle-kit init' first in the plugin workspace.`,
-            exitCode: undefined,
-          });
-        }
-
-        options.onLog?.(`Introspecting database schema for ${binding.key}...`);
-        const dbDir = writeGeneratedConfig(binding, options.projectDir);
-        yield* spawnDrizzleKit({
-          args: ["drizzle-kit", "pull", "--config", join(dbDir, "drizzle.config.ts")],
-          cwd: dbDir,
-          env: childEnv(binding),
-          command: "pull",
-          stdio: "inherit",
-        }).pipe(
-          Effect.mapError(
-            (error) =>
-              new DrizzleKitError({
-                command: "pull",
-                exitCode: error.exitCode,
-                message:
-                  `Failed to introspect database for "${binding.key}". ` +
-                  `Check that ${binding.identity.secretName} is correct and the database is reachable. ` +
-                  error.message,
-              }),
-          ),
-        );
-
-        options.onLog?.(`Starting Drizzle Studio for ${binding.key}...`);
-        yield* spawnDrizzleKit({
-          args: ["drizzle-kit", "studio", "--config", join(dbDir, "drizzle.config.ts")],
-          cwd: dbDir,
-          env: childEnv(binding),
-          command: "studio",
-          stdio: "inherit",
-        });
-      }),
-
-    migrate: (binding) => {
-      const configPath = workspaceConfigPath(binding);
-      if (!configPath || !binding.identity.workspaceDir) {
-        return Effect.fail(
-          new DrizzleKitError({
+    migrate: (binding) =>
+      withDataDirLock(
+        "migrate",
+        binding.url,
+        Effect.gen(function* () {
+          const configPath = workspaceConfigPath(binding);
+          if (!configPath || !binding.identity.workspaceDir) {
+            return yield* new DrizzleKitError({
+              command: "migrate",
+              message: `No drizzle.config.ts found in ${binding.identity.workspaceDir ?? binding.key}.`,
+              exitCode: undefined,
+            });
+          }
+          yield* spawnDrizzleKit({
+            args: ["drizzle-kit", "migrate", "--config", configPath],
+            cwd: binding.identity.workspaceDir,
+            env: childEnv(binding),
             command: "migrate",
-            message: `No drizzle.config.ts found in ${binding.identity.workspaceDir ?? binding.key}.`,
-            exitCode: undefined,
-          }),
-        );
-      }
-      return spawnDrizzleKit({
-        args: ["drizzle-kit", "migrate", "--config", configPath],
-        cwd: binding.identity.workspaceDir,
-        env: childEnv(binding),
-        command: "migrate",
-        stdio: "pipe",
-      });
-    },
+            stdio: "pipe",
+          });
+        }),
+      ),
   });
