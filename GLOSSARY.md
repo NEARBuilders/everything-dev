@@ -56,6 +56,14 @@ _Avoid_: config slot (retired — the ticket-11 vocabulary; attachment slots in 
 A pathless layout position that plugin routes parent onto — `_public`, `_authenticated`, `_admin` — declared by a root-level `_`-prefixed route file and carrying a gate and nothing else (ADR 0008).
 _Avoid_: slot (retired), mount point (the pre-manifest term), layout (any layout route; a mount is the gate kind)
 
+**Client shell**:
+The HTML skeleton the browser renders before (or instead of) hydration — always in no-SSR deployments, and the per-request tenant-gate failure path when SSR composition fails (ADR 0007). Host chrome only: ADR 0008 moved the shell concept out of the registry so composed plugins never construct route objects for it.
+_Avoid_: shell bare (say which — client shell, api shell, or the CLI shell), fallback page (it is the app's real boot surface, not an error page)
+
+**API shell**:
+The slim `api/` app-level workspace — one of the entries beside `host`/`ui` (ADR 0057): a thin plugin wrapper owning app-level routes and the DB layer while feature routes live in their plugins. "Shell" = thin wrapper package, same sense as "plugin shell".
+_Avoid_: shell bare, api plugin (the api entry is app-level, not in the declared `plugins` map — placement is the taxonomy)
+
 **Shared singleton**:
 A dependency every UI remote negotiates as one copy with the page — React, the TanStack router and query libraries, `everything-dev/ui/auth` and `ui/i18n`, sonner — because two copies crash or disagree (ADR 0018, ADR 0037).
 _Avoid_: shared dep (the federation config key's name), singleton (unqualified)
