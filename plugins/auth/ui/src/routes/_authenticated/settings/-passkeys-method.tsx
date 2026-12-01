@@ -32,10 +32,12 @@ import {
   ItemTitle,
 } from "@/components/ui/item";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useLoginTranslation } from "@/i18n/runtime";
 import { passkeyQueryKey } from "@/lib/query-keys";
 import { MethodHeader } from "./-method-header";
 
 export function PasskeysMethod() {
+  const t = useLoginTranslation();
   const auth = useAuthClient();
   const queryClient = useQueryClient();
   const { data: passkeys = [], isPending } = useQuery({
@@ -62,7 +64,7 @@ export function PasskeysMethod() {
     onSuccess: () => {
       setPasskeyName("");
       setAdding(false);
-      toast.success("Passkey added");
+      toast.success(t("settings.passkeys.added"));
       void queryClient.invalidateQueries({ queryKey: passkeyQueryKey });
     },
     onError: (err: Error) => toast.error(err.message),
@@ -75,7 +77,7 @@ export function PasskeysMethod() {
     },
     onSuccess: () => {
       setPasskeyToDelete(null);
-      toast.success("Passkey removed");
+      toast.success(t("settings.passkeys.removed"));
       void queryClient.invalidateQueries({ queryKey: passkeyQueryKey });
     },
     onError: (err: Error) => toast.error(err.message),
@@ -89,8 +91,8 @@ export function PasskeysMethod() {
   return (
     <section className="flex flex-col gap-4" data-testid="settings.passkeys">
       <MethodHeader
-        title="Passkeys"
-        description="Sign in with your fingerprint, face or device PIN."
+        title={t("settings.passkeys.title")}
+        description={t("settings.passkeys.description")}
         action={
           <Button
             variant="outline"
@@ -98,7 +100,7 @@ export function PasskeysMethod() {
             data-testid="settings.add-passkey-button"
           >
             <PlusIcon data-icon="inline-start" />
-            Add passkey
+            {t("settings.passkeys.add")}
           </Button>
         }
       />
@@ -113,11 +115,13 @@ export function PasskeysMethod() {
               </ItemMedia>
               <ItemContent className="basis-0">
                 <ItemTitle className="max-w-full">
-                  <span className="min-w-0 truncate">{passkey.name || "Passkey"}</span>
+                  <span className="min-w-0 truncate">
+                    {passkey.name || t("settings.passkeys.fallbackName")}
+                  </span>
                 </ItemTitle>
                 {passkey.createdAt && (
                   <ItemDescription>
-                    Added <LocalDate value={passkey.createdAt} />
+                    {t("settings.passkeys.addedLabel")} <LocalDate value={passkey.createdAt} />
                   </ItemDescription>
                 )}
               </ItemContent>
@@ -129,7 +133,9 @@ export function PasskeysMethod() {
                         variant="ghost"
                         size="icon"
                         disabled={removePasskeyMutation.isPending}
-                        aria-label={`Actions for ${passkey.name || "passkey"}`}
+                        aria-label={t("settings.passkeys.menuAria", {
+                          name: passkey.name || t("settings.passkeys.fallbackNameLower"),
+                        })}
                         data-testid={`settings.passkey-menu-${passkey.id}`}
                       />
                     }
@@ -142,7 +148,7 @@ export function PasskeysMethod() {
                       onClick={() => setPasskeyToDelete(passkey)}
                     >
                       <TrashIcon />
-                      Remove passkey
+                      {t("settings.passkeys.remove")}
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
@@ -152,7 +158,7 @@ export function PasskeysMethod() {
         </ItemGroup>
       ) : (
         <p className="text-sm text-muted-foreground" data-testid="settings.passkeys-empty">
-          No passkeys yet. Add one to sign in with your fingerprint or face.
+          {t("settings.passkeys.empty")}
         </p>
       )}
 
@@ -160,26 +166,28 @@ export function PasskeysMethod() {
         <DialogContent>
           <form onSubmit={handleAdd} className="flex flex-col gap-6">
             <DialogHeader>
-              <DialogTitle>Add a passkey</DialogTitle>
-              <DialogDescription>Your device will ask you to confirm.</DialogDescription>
+              <DialogTitle>{t("settings.passkeys.addTitle")}</DialogTitle>
+              <DialogDescription>{t("settings.passkeys.addDescription")}</DialogDescription>
             </DialogHeader>
             <Field>
-              <FieldLabel htmlFor="settings-passkey-name">Name</FieldLabel>
+              <FieldLabel htmlFor="settings-passkey-name">{t("settings.passkeys.name")}</FieldLabel>
               <Input
                 id="settings-passkey-name"
                 type="text"
                 value={passkeyName}
                 onChange={(e) => setPasskeyName(e.target.value)}
-                placeholder="e.g. Work laptop"
+                placeholder={t("settings.passkeys.namePlaceholder")}
                 maxLength={64}
               />
             </Field>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setAdding(false)}>
-                Cancel
+                {t("settings.cancel")}
               </Button>
               <Button type="submit" disabled={addPasskeyMutation.isPending}>
-                {addPasskeyMutation.isPending ? "Waiting for passkey…" : "Create passkey"}
+                {addPasskeyMutation.isPending
+                  ? t("auth.login.passkey.pending")
+                  : t("settings.passkeys.create")}
               </Button>
             </DialogFooter>
           </form>
@@ -191,10 +199,12 @@ export function PasskeysMethod() {
         onOpenChange={(open: boolean) => {
           if (!open) setPasskeyToDelete(null);
         }}
-        title="Remove passkey?"
-        description={`You won't be able to sign in with ${passkeyToDelete?.name || "this passkey"} anymore.`}
-        confirmLabel="Remove"
-        cancelLabel="Cancel"
+        title={t("settings.passkeys.removeTitle")}
+        description={t("settings.passkeys.removeDescription", {
+          name: passkeyToDelete?.name || t("settings.passkeys.fallbackNameLower"),
+        })}
+        confirmLabel={t("settings.passkeys.removeConfirm")}
+        cancelLabel={t("settings.cancel")}
         variant="destructive"
         onConfirm={() => {
           if (passkeyToDelete) removePasskeyMutation.mutate(passkeyToDelete.id);

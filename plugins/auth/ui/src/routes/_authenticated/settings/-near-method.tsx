@@ -31,6 +31,7 @@ import {
   ItemTitle,
 } from "@/components/ui/item";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useLoginTranslation } from "@/i18n/runtime";
 import { nearAccountsQueryKey, passkeyQueryKey } from "@/lib/query-keys";
 import { MethodHeader } from "./-method-header";
 
@@ -46,6 +47,7 @@ function toPromise(action: (callbacks: NearCallbacks) => unknown): Promise<void>
 }
 
 export function NearMethod({ networkId }: { networkId: PasskeyWalletNetwork }) {
+  const t = useLoginTranslation();
   const auth = useAuthClient();
   const queryClient = useQueryClient();
   const [accountToUnlink, setAccountToUnlink] = useState<ListedNearAccount | null>(null);
@@ -84,7 +86,7 @@ export function NearMethod({ networkId }: { networkId: PasskeyWalletNetwork }) {
   const linkNamedMutation = useMutation({
     mutationFn: () => toPromise((callbacks) => auth.near.link(callbacks)),
     onSuccess: () => {
-      toast.success("NEAR account linked");
+      toast.success(t("settings.near.linkedToast"));
       refresh();
     },
     onError,
@@ -93,7 +95,7 @@ export function NearMethod({ networkId }: { networkId: PasskeyWalletNetwork }) {
   const createFromPasskeyMutation = useMutation({
     mutationFn: () => toPromise((callbacks) => auth.near.linkPasskeyWallet(callbacks)),
     onSuccess: () => {
-      toast.success("NEAR account created from your passkey");
+      toast.success(t("settings.near.createdFromPasskeyToast"));
       refresh();
     },
     onError,
@@ -108,7 +110,7 @@ export function NearMethod({ networkId }: { networkId: PasskeyWalletNetwork }) {
       if (error) throw new Error(error.message);
     },
     onSuccess: () => {
-      toast.success("Primary account updated");
+      toast.success(t("settings.near.primaryUpdatedToast"));
       refresh();
     },
     onError,
@@ -124,7 +126,7 @@ export function NearMethod({ networkId }: { networkId: PasskeyWalletNetwork }) {
     },
     onSuccess: () => {
       setAccountToUnlink(null);
-      toast.success("NEAR account unlinked");
+      toast.success(t("settings.near.unlinkedToast"));
       refresh();
     },
     onError,
@@ -135,8 +137,8 @@ export function NearMethod({ networkId }: { networkId: PasskeyWalletNetwork }) {
   return (
     <section className="flex flex-col gap-4" data-testid="settings.near-wallet">
       <MethodHeader
-        title="NEAR wallet"
-        description="Linked NEAR accounts for signing in and signing transactions."
+        title={t("settings.near.title")}
+        description={t("settings.near.description")}
         action={
           <Button
             variant="outline"
@@ -146,10 +148,10 @@ export function NearMethod({ networkId }: { networkId: PasskeyWalletNetwork }) {
           >
             <PlusIcon data-icon="inline-start" />
             {linkNamedMutation.isPending
-              ? "Connecting…"
+              ? t("settings.near.connecting")
               : accounts.length
-                ? "Link another account"
-                : "Link a named account"}
+                ? t("settings.near.linkAnother")
+                : t("settings.near.link")}
           </Button>
         }
       />
@@ -159,10 +161,8 @@ export function NearMethod({ networkId }: { networkId: PasskeyWalletNetwork }) {
             <FingerprintIcon />
           </ItemMedia>
           <ItemContent>
-            <ItemTitle>No NEAR account yet</ItemTitle>
-            <ItemDescription>
-              Create one derived from your passkey — no seed phrase, no gas needed.
-            </ItemDescription>
+            <ItemTitle>{t("settings.near.noAccount.title")}</ItemTitle>
+            <ItemDescription>{t("settings.near.noAccount.description")}</ItemDescription>
           </ItemContent>
           <ItemActions className="w-full sm:w-auto">
             <Button
@@ -172,7 +172,9 @@ export function NearMethod({ networkId }: { networkId: PasskeyWalletNetwork }) {
               disabled={linking}
               data-testid="settings.create-near-from-passkey-button"
             >
-              {createFromPasskeyMutation.isPending ? "Creating…" : "Create from passkey"}
+              {createFromPasskeyMutation.isPending
+                ? t("settings.near.creating")
+                : t("settings.near.createFromPasskey")}
             </Button>
           </ItemActions>
         </Item>
@@ -184,9 +186,9 @@ export function NearMethod({ networkId }: { networkId: PasskeyWalletNetwork }) {
         />
       ) : accountsQuery.isError ? (
         <p className="text-sm text-destructive" data-testid="settings.near-accounts-error">
-          Couldn't load your NEAR accounts.{" "}
+          {t("settings.near.loadError")}{" "}
           <Button variant="link" size="sm" onClick={() => accountsQuery.refetch()}>
-            Retry
+            {t("settings.near.retry")}
           </Button>
         </p>
       ) : accounts.length > 0 ? (
@@ -201,14 +203,14 @@ export function NearMethod({ networkId }: { networkId: PasskeyWalletNetwork }) {
                   <span className="min-w-0 truncate font-mono">{account.accountId}</span>
                 </ItemTitle>
                 <ItemDescription>
-                  {account.isPrimary ? "Primary" : "Linked"}
+                  {account.isPrimary ? t("settings.near.primary") : t("settings.near.linked")}
                   {account.network === "testnet" && " · testnet"}
                 </ItemDescription>
               </ItemContent>
               <ItemActions>
                 {account.isPrimary ? (
                   <Badge variant="success" data-testid={`settings.near-primary-${account.id}`}>
-                    Primary
+                    {t("settings.near.primary")}
                   </Badge>
                 ) : null}
                 <DropdownMenu>
@@ -217,7 +219,7 @@ export function NearMethod({ networkId }: { networkId: PasskeyWalletNetwork }) {
                       <Button
                         variant="ghost"
                         size="icon"
-                        aria-label={`Actions for ${account.accountId}`}
+                        aria-label={t("settings.near.menuAria", { name: account.accountId })}
                         data-testid={`settings.near-menu-${account.id}`}
                       />
                     }
@@ -231,7 +233,7 @@ export function NearMethod({ networkId }: { networkId: PasskeyWalletNetwork }) {
                         disabled={setPrimaryMutation.isPending}
                       >
                         <StarIcon />
-                        Make primary
+                        {t("settings.near.makePrimary")}
                       </DropdownMenuItem>
                     )}
                     <DropdownMenuItem
@@ -239,7 +241,7 @@ export function NearMethod({ networkId }: { networkId: PasskeyWalletNetwork }) {
                       onClick={() => setAccountToUnlink(account)}
                     >
                       <TrashIcon />
-                      Unlink
+                      {t("settings.near.unlink")}
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
@@ -250,7 +252,7 @@ export function NearMethod({ networkId }: { networkId: PasskeyWalletNetwork }) {
       ) : (
         !canCreateFromPasskey && (
           <p className="text-sm text-muted-foreground" data-testid="settings.near-accounts-empty">
-            No NEAR account linked yet. Connect a wallet to stake and publish.
+            {t("settings.near.empty")}
           </p>
         )
       )}
@@ -260,10 +262,12 @@ export function NearMethod({ networkId }: { networkId: PasskeyWalletNetwork }) {
         onOpenChange={(open: boolean) => {
           if (!open) setAccountToUnlink(null);
         }}
-        title="Unlink NEAR account?"
-        description={`You won't be able to sign in with ${accountToUnlink?.accountId ?? "this account"} anymore.`}
-        confirmLabel="Unlink"
-        cancelLabel="Cancel"
+        title={t("settings.near.unlinkTitle")}
+        description={t("settings.near.unlinkDescription", {
+          account: accountToUnlink?.accountId ?? t("settings.near.unlinkNameFallback"),
+        })}
+        confirmLabel={t("settings.near.unlink")}
+        cancelLabel={t("settings.cancel")}
         variant="destructive"
         onConfirm={() => {
           if (accountToUnlink) unlinkMutation.mutate(accountToUnlink);

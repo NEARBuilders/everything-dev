@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/item";
 import type { LoginLocale } from "@/i18n/catalogs";
 import { LoginLanguageSelector } from "@/i18n/language-selector";
-import { LoginI18nProvider } from "@/i18n/runtime";
+import { LoginI18nProvider, useLoginTranslation } from "@/i18n/runtime";
 import { isSyntheticEmail } from "@/lib/synthetic-email";
 
 type ProfileUser = {
@@ -33,6 +33,7 @@ type ProfileUser = {
 };
 
 export function ProfileSettings() {
+  const t = useLoginTranslation();
   const auth = useAuthClient();
   const { data: session } = useQuery(sessionQueryOptions(auth));
   const user = session?.user;
@@ -47,8 +48,8 @@ export function ProfileSettings() {
     <>
       <section className="flex flex-col gap-6">
         <SectionHeader
-          title="Profile"
-          description="How organizers and members see you."
+          title={t("settings.profile.title")}
+          description={t("settings.profile.description")}
           sectionTestId="settings.profile-heading"
         />
         {user.isAnonymous && (
@@ -57,10 +58,8 @@ export function ProfileSettings() {
               <WarningIcon />
             </ItemMedia>
             <ItemContent>
-              <ItemTitle>Temporary account</ItemTitle>
-              <ItemDescription>
-                Add a passkey or NEAR wallet so you can sign in again.
-              </ItemDescription>
+              <ItemTitle>{t("settings.profile.temporary.title")}</ItemTitle>
+              <ItemDescription>{t("settings.profile.temporary.description")}</ItemDescription>
             </ItemContent>
             <ItemActions className="w-full sm:w-auto">
               <Button
@@ -69,7 +68,7 @@ export function ProfileSettings() {
                 nativeButton={false}
                 render={<Link to="/settings/auth-methods" />}
               >
-                Add sign-in method
+                {t("settings.profile.temporary.action")}
               </Button>
             </ItemActions>
           </Item>
@@ -80,10 +79,8 @@ export function ProfileSettings() {
               <EnvelopeIcon />
             </ItemMedia>
             <ItemContent>
-              <ItemTitle>Add your email</ItemTitle>
-              <ItemDescription>
-                Sign in from another device and recover your account.
-              </ItemDescription>
+              <ItemTitle>{t("settings.profile.addEmail.title")}</ItemTitle>
+              <ItemDescription>{t("settings.profile.addEmail.description")}</ItemDescription>
             </ItemContent>
             <ItemActions className="w-full sm:w-auto">
               <Button
@@ -91,7 +88,7 @@ export function ProfileSettings() {
                 onClick={() => setAddEmailOpen(true)}
                 data-testid="settings.add-email-button"
               >
-                Add email
+                {t("settings.profile.addEmail.action")}
               </Button>
             </ItemActions>
           </Item>
@@ -106,6 +103,7 @@ export function ProfileSettings() {
 }
 
 function LanguageSettings({ user }: { user: ProfileUser }) {
+  const t = useLoginTranslation();
   const auth = useAuthClient();
   const queryClient = useQueryClient();
 
@@ -116,24 +114,25 @@ function LanguageSettings({ user }: { user: ProfileUser }) {
       return;
     }
     await queryClient.invalidateQueries({ queryKey: sessionQueryKey });
-    toast.success("Language updated");
+    toast.success(t("settings.language.updated"));
   };
 
   return (
     <section className="flex flex-col gap-6">
-      <SectionHeader title="Language" description="Choose the language used across the app." />
+      <SectionHeader
+        title={t("settings.language.title")}
+        description={t("settings.language.description")}
+      />
       <div className="max-w-md">
         <Field>
-          <FieldLabel htmlFor="settings-language">Display language</FieldLabel>
+          <FieldLabel htmlFor="settings-language">{t("settings.language.label")}</FieldLabel>
           <LoginI18nProvider
             initialLocale={user.locale as LoginLocale | undefined}
             onLocaleChange={saveLocale}
           >
             <LoginLanguageSelector id="settings-language" testId="settings.language-select" />
           </LoginI18nProvider>
-          <FieldDescription>
-            Your choice is saved to your account and used on every device.
-          </FieldDescription>
+          <FieldDescription>{t("settings.language.help")}</FieldDescription>
         </Field>
       </div>
     </section>
@@ -141,6 +140,7 @@ function LanguageSettings({ user }: { user: ProfileUser }) {
 }
 
 function DisplayNameForm({ user }: { user: ProfileUser }) {
+  const t = useLoginTranslation();
   const auth = useAuthClient();
   const queryClient = useQueryClient();
   const [name, setName] = useState(user.name || "");
@@ -152,7 +152,7 @@ function DisplayNameForm({ user }: { user: ProfileUser }) {
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: sessionQueryKey });
-      toast.success("Profile updated");
+      toast.success(t("settings.profile.saved"));
     },
     onError: (err: Error) => toast.error(err.message),
   });
@@ -168,14 +168,14 @@ function DisplayNameForm({ user }: { user: ProfileUser }) {
   return (
     <form onSubmit={handleSubmit} className="max-w-md">
       <Field>
-        <FieldLabel htmlFor="settings-display-name">Display name</FieldLabel>
+        <FieldLabel htmlFor="settings-display-name">{t("settings.displayName.label")}</FieldLabel>
         <div className="flex gap-2">
           <Input
             id="settings-display-name"
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Your display name"
+            placeholder={t("settings.displayName.placeholder")}
             autoComplete="name"
             maxLength={64}
             className="flex-1"
@@ -186,22 +186,25 @@ function DisplayNameForm({ user }: { user: ProfileUser }) {
             disabled={updateMutation.isPending || unchanged || !name.trim()}
             data-testid="settings.display-name-save"
           >
-            {updateMutation.isPending ? "Saving…" : "Save"}
+            {updateMutation.isPending
+              ? t("settings.displayName.saving")
+              : t("settings.displayName.save")}
           </Button>
         </div>
-        <FieldDescription>Shown on events you join and in your organizations.</FieldDescription>
+        <FieldDescription>{t("settings.displayName.help")}</FieldDescription>
       </Field>
     </form>
   );
 }
 
 function AccountDetails({ user, onAddEmail }: { user: ProfileUser; onAddEmail: () => void }) {
+  const t = useLoginTranslation();
   const copyId = async () => {
     try {
       await navigator.clipboard.writeText(user.id);
-      toast.success("User ID copied");
+      toast.success(t("settings.account.userIdCopied"));
     } catch {
-      toast.error("Failed to copy");
+      toast.error(t("settings.copy.failed"));
     }
   };
 
@@ -209,7 +212,7 @@ function AccountDetails({ user, onAddEmail }: { user: ProfileUser; onAddEmail: (
   const emailValue: React.ReactNode =
     emailIsSynthetic || user.isAnonymous ? (
       <span className="inline-flex items-center gap-2">
-        <span className="text-muted-foreground">Not linked</span>
+        <span className="text-muted-foreground">{t("settings.account.notLinked")}</span>
         {!user.isAnonymous && (
           <Button
             variant="link"
@@ -217,7 +220,7 @@ function AccountDetails({ user, onAddEmail }: { user: ProfileUser; onAddEmail: (
             onClick={onAddEmail}
             data-testid="settings.account-add-email"
           >
-            Add
+            {t("settings.account.add")}
           </Button>
         )}
       </span>
@@ -229,21 +232,21 @@ function AccountDetails({ user, onAddEmail }: { user: ProfileUser; onAddEmail: (
 
   return (
     <section className="flex flex-col gap-6">
-      <SectionHeader title="Account" />
+      <SectionHeader title={t("settings.account.title")} />
       <div className="flex flex-col">
-        <InfoRow label="Email" value={emailValue} />
+        <InfoRow label={t("settings.account.email")} value={emailValue} />
         <InfoRow
-          label="Account type"
+          label={t("settings.account.type")}
           value={
             user.isAnonymous ? (
-              <Badge variant="warning">Temporary</Badge>
+              <Badge variant="warning">{t("settings.account.temporary")}</Badge>
             ) : (
-              <Badge variant="secondary">Standard</Badge>
+              <Badge variant="secondary">{t("settings.account.standard")}</Badge>
             )
           }
         />
         <InfoRow
-          label="User ID"
+          label={t("settings.account.userId")}
           mono
           value={
             <span className="inline-flex max-w-full items-center gap-2">
@@ -252,7 +255,7 @@ function AccountDetails({ user, onAddEmail }: { user: ProfileUser; onAddEmail: (
                 variant="ghost"
                 size="icon-sm"
                 onClick={() => void copyId()}
-                aria-label="Copy user ID"
+                aria-label={t("settings.account.copyUserId")}
               >
                 <CopyIcon />
               </Button>

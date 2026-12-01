@@ -9,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useLoginTranslation } from "@/i18n/runtime";
 
 export interface CreatedApiKey {
   id: string;
@@ -26,15 +27,19 @@ export function ApiKeyRevealDialog({
   apiKey: CreatedApiKey | null;
   onDismiss: () => void;
 }) {
+  const t = useLoginTranslation();
+
   const handleCopy = async () => {
     if (!apiKey) return;
     try {
       await navigator.clipboard.writeText(apiKey.key);
-      toast.success("API key copied");
+      toast.success(t("settings.apiKeys.reveal.copied"));
     } catch {
-      toast.error("Failed to copy API key");
+      toast.error(t("settings.apiKeys.reveal.copyFailed"));
     }
   };
+
+  const name = apiKey?.name ? `"${apiKey.name}"` : t("settings.apiKeys.reveal.nameFallback");
 
   return (
     <Dialog
@@ -45,10 +50,9 @@ export function ApiKeyRevealDialog({
     >
       <DialogContent data-testid="api-keys.reveal">
         <DialogHeader>
-          <DialogTitle>Copy your new key</DialogTitle>
+          <DialogTitle>{t("settings.apiKeys.reveal.title")}</DialogTitle>
           <DialogDescription>
-            You won't see {apiKey?.name ? `"${apiKey.name}"` : "this key"} in full again. Store it
-            somewhere safe.
+            {t("settings.apiKeys.reveal.description", { name })}
           </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-3">
@@ -65,12 +69,12 @@ export function ApiKeyRevealDialog({
             data-testid="api-keys.copy-button"
           >
             <CopyIcon data-icon="inline-start" />
-            Copy key
+            {t("settings.apiKeys.reveal.copy")}
           </Button>
         </div>
         <DialogFooter>
           <Button onClick={onDismiss} data-testid="api-keys.reveal-done">
-            Done
+            {t("settings.apiKeys.reveal.done")}
           </Button>
         </DialogFooter>
       </DialogContent>
