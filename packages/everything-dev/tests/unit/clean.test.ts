@@ -79,6 +79,7 @@ describe("planClean", () => {
         "compose-retired",
         "manifest-cache",
         "resolved-config",
+        "boot-metrics",
         "build-cache",
       ].sort(),
     );
