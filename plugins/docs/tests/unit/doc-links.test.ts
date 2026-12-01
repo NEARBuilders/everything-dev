@@ -119,7 +119,7 @@ describe("resolveDocHref — paths outside the corpus", () => {
   });
 
   it("routes public assets to the site root", () => {
-    expect(resolveDocHref("../../ui/public/llms.txt", "docs/book/13-reference.md", inCorpus)).toBe(
+    expect(resolveDocHref("../../ui/public/llms.txt", "docs/book/14-reference.md", inCorpus)).toBe(
       "/llms.txt",
     );
   });
@@ -154,10 +154,10 @@ describe("resolveDocHref — an unknown corpus", () => {
   });
 
   it("still routes skills, public assets, and the root README", () => {
-    expect(resolveDocHref("../../ui/public/skill.md", "docs/book/13-reference.md")).toBe(
+    expect(resolveDocHref("../../ui/public/skill.md", "docs/book/14-reference.md")).toBe(
       "/skill.md",
     );
-    expect(resolveDocHref("../../README.md", "docs/book/13-reference.md")).toBe("/about");
+    expect(resolveDocHref("../../README.md", "docs/book/14-reference.md")).toBe("/about");
   });
 });
 

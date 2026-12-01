@@ -1,6 +1,6 @@
 ---
 title: The everything.dev book
-description: The manual — the model, how a runtime is put together, and how to author, run, publish, and trust one. Thirteen short chapters, each citing the decisions behind it.
+description: The manual — the model, how a runtime is put together, and how to author, run, publish, verify, and boot one. Fourteen short chapters, each citing the decisions behind it.
 order: 1
 tags:
   - book
@@ -41,12 +41,13 @@ the decision ledger; this book summarizes them and never replaces them.
 
 9. [Publishing](09-publishing.md) — the registry, the deploy train, releases
 10. [Verification](10-verification.md) — the spine, the pin planes, boot, supply chain
-11. [Tenancy and direction](11-tenancy-and-direction.md) — tenants, hosting, where the platform is going
+11. [The boot chain](11-boot-chain.md) — how a published runtime comes up: image, identity, config, bundles, federation, plugins, tenants
+12. [Tenancy and direction](12-tenancy-and-direction.md) — tenants, hosting, where the platform is going
 
 **Working here**
 
-12. [Contributing](12-contributing.md) — change placement, standards, testing, decisions
-13. [Reference](13-reference.md) — commands, agent entry points, where to look
+13. [Contributing](13-contributing.md) — change placement, standards, testing, decisions
+14. [Reference](14-reference.md) — commands, agent entry points, where to look
 
 ## How to read it
 
@@ -55,7 +56,7 @@ the decision ledger; this book summarizes them and never replaces them.
 | New to the platform | 01 and 02, then follow your task |
 | Building an app | 01–04, then 06, 08, and 09 |
 | Building a plugin | 02, 04, 05, then 06 and 07 |
-| Changing the platform | All of it, starting with 12 |
+| Changing the platform | All of it, starting with 13 |
 
 ## Conventions
 

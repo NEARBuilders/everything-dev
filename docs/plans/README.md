@@ -82,7 +82,7 @@ Work that outlived its plan and has no plan file. Pick these up as issues.
   purpose.
 - **Core `ui` tenant override** — plan 026 recorded a user decision (2026-09-18) to
   retire it, but the host still honours `ui` overrides
-  (`host/src/services/tenant-runtime.ts`) and [the book](../book/11-tenancy-and-direction.md)
+  (`host/src/services/tenant-runtime.ts`) and [the book](../book/12-tenancy-and-direction.md)
   documents them as supported. Remove the override or strike the decision.
 
 ## Recorded here, nowhere else
@@ -147,7 +147,7 @@ decision is; everything else is history.
 | 054 | the platform release manifest | ADR 0034 |
 | 055 | deploy developer experience — reconciler, `bos secrets`, zero-config databases | the CHANGELOG; ADR 0038, 0051 |
 | 057, 058 | semver comparator unification; toolchain lockstep guards | `packages/everything-dev/src/utils/semver.ts`; `.github/renovate.json` |
-| `beta-v2/`, `wayfinder/` | the v2 platform architecture and its decision map (grafting, `app.ts`, `Context.Tag`, `modules/` keys — all superseded) | ADR 0001, 0005, 0007, 0008, 0017, 0027, 0040; [the book](../book/11-tenancy-and-direction.md); the open questions are in [target state](./target-state/README.md) |
+| `beta-v2/`, `wayfinder/` | the v2 platform architecture and its decision map (grafting, `app.ts`, `Context.Tag`, `modules/` keys — all superseded) | ADR 0001, 0005, 0007, 0008, 0017, 0027, 0040; [the book](../book/12-tenancy-and-direction.md); the open questions are in [target state](./target-state/README.md) |
 | `v1-current/`, `extensions/`, `infra/`, `notes/`, `offline/` | DB/auth absorption design; browser-executed plugins; TOML infra; an Alchemy evaluation; offline shell and sync queue — unimplemented or stale | ADR 0033, 0038; [target state](./target-state/README.md) |
 | `deploy-agents-rebuild/` | deploy consolidation (tickets 01–05, shipped as the single train) and a vendored agents control plane (06–15, paused: hosted-first) | `.github/workflows/deploy.yml`; `plugins/agent-connect`; [target state](./target-state/README.md) |
 | `prototypes/` | runnable grafting, tenant-override, manifest-compose and DB-absorption prototypes (TypeScript 5, two without a lockfile, run by no gate) | ADR 0007 (appendix), 0008 (appendix), 0033 |

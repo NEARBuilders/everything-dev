@@ -1,12 +1,12 @@
 ---
-title: "11 · Tenancy and direction"
+title: "12 · Tenancy and direction"
 description: How one platform serves many apps — lineage, tenants, the shared host — where hosting is going, and the directions the platform has recorded but not finished.
-order: 110
+order: 120
 tags:
   - book
 ---
 
-# 11 · Tenancy and direction
+# 12 · Tenancy and direction
 
 Everything.dev is both an app and the base that other apps extend. This chapter is
 about that second role: how apps relate, what a tenant may change, and which parts of
@@ -119,4 +119,4 @@ work may be partial; **proposed** means the design exists but is not committed;
 - The [`everything-dev#super-app`](../../packages/everything-dev/skills/super-app/SKILL.md) skill — setting up a base runtime with tenant apps.
 - ADRs [0027](../adr/0027-apps-decomposition-every-app.md), [0035](../adr/0035-deploy-console-hosting-adapter.md), [0050](../adr/0050-renderer-agnostic-ui-readiness.md).
 - [Target state](../plans/target-state/README.md) — the longer view, what is recorded but not built, and the open questions.
-- Next: [12 · Contributing](12-contributing.md).
+- Next: [13 · Contributing](13-contributing.md).
