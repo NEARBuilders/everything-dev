@@ -5,6 +5,7 @@ import { type ProgressEvent, pluginEvents } from "../../services/dev/progress";
 import { colors } from "../../utils/theme";
 import { exitCodeFor } from "../exit-codes";
 import { promptInitBasic, promptInitOverrides } from "../prompts";
+import { printComposition } from "../render/composition";
 import { printTimingSummary } from "../render/dev";
 import type { CommandContext } from "./context";
 
@@ -61,6 +62,7 @@ export const runInit = async (ctx: CommandContext): Promise<void> => {
     const overrides = await promptInitOverrides({
       parentPluginKeys,
       plugins: initInput.plugins,
+      compose: initInput.compose,
       overrides: initInput.overrides as OverrideSection[] | undefined,
       level: initInput.level,
     });
@@ -74,6 +76,7 @@ export const runInit = async (ctx: CommandContext): Promise<void> => {
       account: basic.account,
       domain: basic.domain || undefined,
       plugins: overrides.plugins,
+      compose: overrides.compose,
       overrides: overrides.overrides,
       level: overrides.level ?? initInput.level,
       noInteractive: true,
@@ -130,6 +133,7 @@ export const runInit = async (ctx: CommandContext): Promise<void> => {
     console.log(`  ${colors.dim("Overrides:")} ${result.overrides.join(", ")}`);
   if (result.plugins && result.plugins.length > 0)
     console.log(`  ${colors.dim("Plugins:")} ${result.plugins.join(", ")}`);
+  if (result.composition) printComposition(result.composition);
   console.log(`  ${colors.dim("Files copied:")} ${result.filesCopied}`);
   printTimingSummary(result.timings);
   console.log();
