@@ -142,6 +142,13 @@ export default App({
     votes: Plugin("votes").path("plugins/votes", {
       secrets: ["VOTES_DATABASE_URL"],
     }),
+    deployments: Plugin("deployments").path("plugins/deployments", {
+      name: "@everything-dev/deployments-plugin",
+      variables: {
+        substrate: "docker",
+      },
+      ui: { name: "deployments-ui", path: "plugins/deployments/ui" },
+    }),
     ai: Plugin("ai").path("plugins/ai", {
       name: "@everything-dev/ai-plugin",
       variables: {

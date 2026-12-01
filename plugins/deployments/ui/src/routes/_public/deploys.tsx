@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { requireSession } from "everything-dev/ui/auth";
 import { useState } from "react";
 import { toast } from "sonner";
-import { getAccount, getGatewayId, useApiClient } from "@/app";
 import {
   Badge,
   Button,
@@ -11,12 +11,14 @@ import {
   Input,
   Label,
   LocalDate,
+  PageContainer,
+  PageHeader,
+  SectionHeader,
   Skeleton,
 } from "@/components";
-import { PageContainer, PageHeader, SectionHeader } from "@/components/app-components";
-import { pageTitle } from "@/lib/page-title";
-import { deployQueryKeys, deploysQueryOptions } from "@/lib/queries/deploys";
 import {
+  deployQueryKeys,
+  deploysQueryOptions,
   nodeQueryKeys,
   nodesListQueryOptions,
   secretQueryKeys,
@@ -24,10 +26,19 @@ import {
   stageQueryKeys,
   stageStatusQueryOptions,
   stagesListQueryOptions,
-} from "@/lib/queries/stages";
+} from "@/lib/queries";
+import { getAccount, getGatewayId, pageTitle, useApiClient } from "@/lib/runtime";
 import { useNearAccount } from "@/lib/use-near-account";
+import "../../styles.css";
 
-export const Route = createFileRoute("/_authenticated/deploys")({
+export const Route = createFileRoute("/_public/deploys")({
+  staticData: {
+    nav: {
+      label: "Deploys",
+      icon: "boxes",
+    },
+  },
+  beforeLoad: requireSession,
   validateSearch: (search: Record<string, unknown>) => ({
     account: typeof search.account === "string" && search.account ? search.account : undefined,
     gateway: typeof search.gateway === "string" && search.gateway ? search.gateway : undefined,

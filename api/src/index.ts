@@ -2,11 +2,10 @@ import { randomBytes } from "node:crypto";
 import * as dnsPromises from "node:dns/promises";
 import process from "node:process";
 import { ORPCError } from "@orpc/server";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { Effect, Layer, Result } from "effect";
 import { createPlugin } from "every-plugin";
 import { createAuthMiddleware } from "everything-dev/api";
-import { HostingAdapter, StageTeardown } from "everything-dev/hosting";
 import { withSecrets } from "everything-dev/hosting/secrets";
 import { z } from "zod";
 import { contract } from "./contract";
@@ -30,43 +29,6 @@ import {
   type SecretsStoreError,
   SecretsStoreLive,
 } from "./lib/secrets-store";
-
-/** biome-ignore-all lint: the stage route results are plain unions by contract */
-
-/** biome-ignore-all lint: the stage route results are plain unions by contract */
-
-const namespaceAllowed = (
-  db: Database,
-  account: string,
-  principal: {
-    own: boolean;
-    linked: boolean;
-    keyScope: { account: string; gateway: string } | null | undefined;
-    hasKey: boolean;
-  },
-  gateway: string,
-) =>
-  Effect.gen(function* () {
-    if (principal.own) return true;
-    if (principal.linked) return true;
-    if (
-      principal.hasKey &&
-      principal.keyScope?.account === account &&
-      principal.keyScope?.gateway === gateway
-    ) {
-      return true;
-    }
-    const hosted = yield* Effect.tryPromise({
-      try: () =>
-        db
-          .select({ hostname: nodes.hostname })
-          .from(nodes)
-          .where(and(eq(nodes.tenantAccountId, account), eq(nodes.status, "active")))
-          .limit(1),
-      catch: () => null,
-    }).pipe(Effect.orElseSucceed(() => []));
-    return hosted.length > 0;
-  });
 
 const parseNamespaceScope = (metadata: unknown): { account: string; gateway: string } | null => {
   const candidate = typeof metadata === "string" ? parseJsonOrUndefined(metadata) : metadata;
@@ -420,7 +382,6 @@ export default createPlugin.withPlugins<PluginsClient>()({
               ),
             )
             .effect(function* ({ input, errors }) {
-              const adapter = yield* HostingAdapter;
               const history = yield* DeployHistoryService;
               const store = yield* SecretsStore;
               const latest = yield* history
@@ -491,7 +452,23 @@ export default createPlugin.withPlugins<PluginsClient>()({
                 },
                 stored,
               );
-              const deployed = yield* Effect.result(adapter.deploy(descriptor));
+              const orchestration = plugins.deployments?.client();
+              if (!orchestration) {
+                return yield* Effect.fail(
+                  errors.BAD_REQUEST({
+                    message:
+                      "The deployments plugin is not composed — add it to the runtime config",
+                    data: {},
+                  }),
+                );
+              }
+              const deployed = yield* Effect.result(
+                Effect.tryPromise({
+                  try: () => orchestration.deploy(descriptor),
+                  catch: (cause) =>
+                    new Error(cause instanceof Error ? cause.message : String(cause)),
+                }),
+              );
               if (Result.isFailure(deployed)) {
                 return {
                   status: "error" as const,
@@ -511,8 +488,20 @@ export default createPlugin.withPlugins<PluginsClient>()({
           status: builder.hosting.stages.status.use(requireAuthOrApiKey).effect(function* ({
             input,
           }) {
-            const adapter = yield* HostingAdapter;
-            const snapshot = yield* Effect.result(adapter.current(input.stage));
+            const orchestration = plugins.deployments?.client();
+            if (!orchestration) {
+              return {
+                status: "error" as const,
+                stage: input.stage,
+                error: "The deployments plugin is not composed",
+              };
+            }
+            const snapshot = yield* Effect.result(
+              Effect.tryPromise({
+                try: () => orchestration.status({ stage: input.stage }),
+                catch: (cause) => new Error(cause instanceof Error ? cause.message : String(cause)),
+              }),
+            );
             if (Result.isFailure(snapshot)) {
               return {
                 status: "error" as const,
@@ -521,7 +510,8 @@ export default createPlugin.withPlugins<PluginsClient>()({
               };
             }
             return {
-              status: snapshot.success.running ? ("running" as const) : ("stopped" as const),
+              status:
+                snapshot.success.status === "running" ? ("running" as const) : ("stopped" as const),
               stage: input.stage,
               url: snapshot.success.url,
               image: snapshot.success.image,
@@ -532,18 +522,30 @@ export default createPlugin.withPlugins<PluginsClient>()({
             input,
             context,
           }) {
-            const teardown = yield* StageTeardown;
+            const orchestration = plugins.deployments?.client();
+            if (!orchestration) {
+              return {
+                status: "error" as const,
+                stage: input.stage,
+                error: "The deployments plugin is not composed",
+              };
+            }
             const actor = context.user?.id ?? context.apiKey?.id ?? null;
-            const destroyed = yield* Effect.result(teardown.destroy(input.stage));
+            const destroyed = yield* Effect.result(
+              Effect.tryPromise({
+                try: () => orchestration.destroy({ stage: input.stage }),
+                catch: (cause) => new Error(cause instanceof Error ? cause.message : String(cause)),
+              }),
+            );
             if (Result.isFailure(destroyed)) {
-              if (destroyed.failure._tag === "InstanceNotFound") {
-                return { status: "not-found" as const, stage: input.stage };
-              }
               return {
                 status: "error" as const,
                 stage: input.stage,
                 error: describeStageError(destroyed.failure),
               };
+            }
+            if (destroyed.success.status === "not-found") {
+              return { status: "not-found" as const, stage: input.stage };
             }
             const db: Database = yield* DatabaseTag;
             yield* recordStage(db, input.stage, "", "", {

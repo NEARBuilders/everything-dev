@@ -220,9 +220,8 @@ export const STARTER_PRODUCT_EXCLUSIONS = [
   "_public/$accountId.tsx",
   "_public/$accountId/**",
   // Parent-coupled surfaces: routes whose api/plugin dependencies no child
-  // composes (deploys → the parent's hosting api; things → the parent's
-  // votes/proposals plugins). The born-healthy typecheck gate caught them.
-  "_authenticated/deploys.tsx",
+  // composes (things → the parent's votes/proposals plugins). The
+  // born-healthy typecheck gate caught them.
   "_authenticated/_dashboard/things/**",
 ] as const;
 
