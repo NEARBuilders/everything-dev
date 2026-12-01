@@ -75,6 +75,7 @@ const construct = vi.fn(
     return {
       rootRoute: { id: "composed-tree" },
       routeTree: { id: "composed-tree" },
+      declined: [],
       nav: { items: [] },
       manifests: [],
       digest: await digestOf({
