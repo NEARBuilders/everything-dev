@@ -65,4 +65,36 @@ describe("createPluginBaseConfig", () => {
       }
     });
   });
+
+  describe("persistent cache identity", () => {
+    const setEnv = (key: string, value: string | undefined) => {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    };
+
+    afterEach(() => {
+      setEnv("DEPLOY", undefined);
+    });
+
+    it("anchors the persistent cache on the lockfile, catalog, package manifest, and bos config", () => {
+      const config = createPluginBaseConfig();
+      expect(config.cache).toMatchObject({ type: "persistent" });
+      const { buildDependencies } = config.cache as { buildDependencies: string[] };
+      const has = (pattern: RegExp) => buildDependencies.some((file) => pattern.test(file));
+      expect(has(/pnpm-lock\.yaml$/)).toBe(true);
+      expect(has(/pnpm-workspace\.yaml$/)).toBe(true);
+      expect(has(/package\.json$/)).toBe(true);
+      expect(has(/bos\.(app\.ts|config\.json)$/)).toBe(true);
+    });
+
+    it("keeps deploy builds cacheless — their correctness lives in the train, not a local cache", () => {
+      setEnv("DEPLOY", "true");
+      expect(createPluginBaseConfig().cache).toBe(false);
+    });
+
+    it("lets an explicit cache override win", () => {
+      const override = { type: "memory" } as const;
+      expect(createPluginBaseConfig({ rspack: { cache: override } }).cache).toBe(override);
+    });
+  });
 });
