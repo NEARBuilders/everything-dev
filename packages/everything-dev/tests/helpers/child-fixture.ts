@@ -123,7 +123,7 @@ export const scaffoldChild = (opts: {
       parentConfig: {
         ...fixture,
         plugins: {
-          ...(fixture.plugins ?? {}),
+          ...fixture.plugins,
           template: { development: "local:plugins/_template" },
         },
       } as InitOptions["parentConfig"],
