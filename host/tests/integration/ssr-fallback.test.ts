@@ -132,6 +132,7 @@ const composeEngine = () => ({
     return {
       rootRoute: { id: "composed-tree" },
       routeTree: { id: "composed-tree" },
+      declined: [],
       nav: { items: [] },
       manifests: [CORE_MANIFEST],
       digest: await digestOf({

@@ -14,7 +14,12 @@ import { RuntimeControl } from "./runtime-control";
 
 const mapState = vi.hoisted(() => ({
   unresolved: [] as Array<{ key: string; kind: string; reason: string }>,
-  shadowed: [] as Array<{ id: string; owner: string; kind: string; reason: string }>,
+  declined: [] as Array<{
+    owner: string;
+    id: string;
+    cause: string;
+    detail: string;
+  }>,
 }));
 
 vi.mock("@/lib/runtime-map.gen", () => ({
@@ -85,8 +90,8 @@ vi.mock("@/lib/runtime-map.gen", () => ({
       type: "route",
     },
   ],
-  get SHADOWED_ROUTES() {
-    return mapState.shadowed;
+  get DECLINED_CLAIMS() {
+    return mapState.declined;
   },
   get UNRESOLVED_SOURCES() {
     return mapState.unresolved;
@@ -138,7 +143,7 @@ describe("RuntimeControl", () => {
     cleanup();
     vi.unstubAllGlobals();
     mapState.unresolved = [];
-    mapState.shadowed = [];
+    mapState.declined = [];
   });
 
   it("renders exactly one trigger with an accessible label", async () => {
@@ -218,6 +223,23 @@ describe("RuntimeControl", () => {
     fireEvent.click(screen.getByTestId("runtime-control"));
     expect(screen.getByTestId("runtime-control-unresolved").textContent).toContain("nostr");
     expect(screen.getByTestId("runtime-control-unresolved").textContent).toContain("HTTP 404");
+  });
+
+  it("shows declined claims with their cause", async () => {
+    mapState.declined = [
+      {
+        owner: "proposals",
+        id: "_authenticated",
+        cause: "core-wins",
+        detail: 'mount "authenticated" is declared by core ui',
+      },
+    ];
+    stubMatchMedia(false);
+    await renderInRouter(<RuntimeControl runtimeConfig={runtimeConfig} />);
+    fireEvent.click(screen.getByTestId("runtime-control"));
+    expect(screen.getByTestId("runtime-control-declined").textContent).toContain(
+      "proposals/_authenticated — core-wins",
+    );
   });
 
   it("renders the full compose digest and raw serving digest nowhere", async () => {
