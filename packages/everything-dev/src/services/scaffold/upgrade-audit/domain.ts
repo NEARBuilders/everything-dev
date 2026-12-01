@@ -128,6 +128,7 @@ export const KNOWN_PLUGIN_KEYS = [
   "proxy",
   "sidebar",
   "shared",
+  "content",
 ] as const;
 
 export const MOUNT_ALIASES: Readonly<Record<string, string>> = {

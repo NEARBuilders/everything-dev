@@ -120,6 +120,32 @@ describe("descriptor constructors", () => {
     });
     expect("contract" in (stripped.auth ?? {})).toBe(false);
   });
+
+  it("keeps content: repository through the authored↔config round-trip", () => {
+    const app = App({
+      name: "consumer",
+      plugins: {
+        docs: {
+          extends: "bos://dev.everything.near/everything.dev#plugins.docs",
+          content: "repository",
+        },
+      },
+    });
+    const input = toConfigInput(app);
+    expect(input.plugins?.docs).toEqual({
+      extends: "bos://dev.everything.near/everything.dev#plugins.docs",
+      content: "repository",
+    });
+    expect(configInputToDescriptor(input).plugins?.docs?.content).toBe("repository");
+  });
+
+  it("content is a plugins-only field — foreign slots strip it", () => {
+    const stripped = App({
+      name: "consumer",
+      auth: { content: "repository" } as never,
+    });
+    expect("content" in (stripped.auth ?? {})).toBe(false);
+  });
 });
 
 describe("resolveApp", () => {

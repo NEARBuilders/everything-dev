@@ -43,6 +43,16 @@ export class DocNotFoundError extends Data.TaggedError("DocNotFoundError")<{
   }
 }
 
+export class ContentSourceError extends Data.TaggedError("ContentSourceError")<{
+  readonly source: string;
+  readonly url: string;
+  readonly reason: string;
+}> {
+  override get message() {
+    return `content source ${this.source} (${this.url}): ${this.reason}`;
+  }
+}
+
 export interface ListDocsInput {
   readonly q?: string;
   readonly tag?: string;

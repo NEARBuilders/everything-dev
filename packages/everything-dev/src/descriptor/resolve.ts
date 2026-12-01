@@ -56,7 +56,7 @@ export const ATTACHMENT_FIELDS = [
  * fills the strict host/ui/api slots (that is why this is a separate list
  * from ATTACHMENT_FIELDS, not a member of it).
  */
-export const PLUGIN_ATTACHMENT_FIELDS = ["contract"] as const;
+export const PLUGIN_ATTACHMENT_FIELDS = ["contract", "content"] as const;
 
 /** Fields the attachment slots carry beyond the shared attachment set. */
 export const SLOT_INPUT_FIELDS = ["development", "extends", "integrity"] as const;

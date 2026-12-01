@@ -17,6 +17,7 @@ export type TrainErrorKind =
   | "build"
   | "reload"
   | "config-state"
+  | "content"
   | "upload"
   | typeof MISSING_MANIFEST
   | "memory-backend"
