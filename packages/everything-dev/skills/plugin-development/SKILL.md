@@ -98,7 +98,7 @@ Key rules:
 Services are plain classes or functions, optionally using Effect:
 
 ```ts
-import { Effect } from "effect";
+import { Effect, type Cause } from "effect";
 
 export class TemplateService {
   constructor(
@@ -111,7 +111,7 @@ export class TemplateService {
     return Effect.succeed({ status: "ok", timestamp: new Date().toISOString() });
   }
 
-  getById(id: string): Effect.Effect<{ id: string; title: string; createdAt: string }> {
+  getById(id: string): Effect.Effect<{ id: string; title: string; createdAt: string }, Cause.UnknownError> {
     return Effect.tryPromise(async () => {
       const res = await fetch(`${this.baseUrl}/items/${id}`, {
         headers: { Authorization: `Bearer ${this.apiKey}` },
@@ -129,13 +129,30 @@ Use `Effect.runPromise(service.method())` to bridge Effect and async handlers in
 ## Step 4: Wire with `createPlugin` (`src/index.ts`)
 
 ```ts
+import { MemoryPublisher } from "@orpc/publisher/memory";
 import { ORPCError } from "@orpc/server";
-import { Effect } from "effect";
+import { Context, Effect, Layer, type Cause } from "effect";
 import { createPlugin } from "every-plugin";
 import { z } from "zod";
 import { contract } from "./contract";
 import type { PluginsClient } from "./plugins-client.gen";
 import { TemplateService } from "./service";
+
+type Item = { id: string; title: string; createdAt: string };
+
+type TemplateServiceApi = {
+  ping(): Effect.Effect<{ status: string; timestamp: string }>;
+  getById(id: string): Effect.Effect<Item, Cause.UnknownError>;
+  search(query: string, limit: number): AsyncGenerator<{ item: Item; score: number }>;
+};
+
+class TemplateServiceTag extends Context.Service<TemplateServiceTag, TemplateServiceApi>()("template/TemplateService") {}
+
+type TemplateEvents = {
+  "item-updates": { id: string; timestamp: number };
+};
+
+class TemplatePublisherTag extends Context.Service<TemplatePublisherTag, MemoryPublisher<TemplateEvents>>()("template/TemplatePublisher") {}
 
 export default createPlugin.withPlugins<PluginsClient>()({
   variables: z.object({
@@ -155,46 +172,42 @@ export default createPlugin.withPlugins<PluginsClient>()({
       email: z.string().optional(),
       name: z.string().optional(),
     }).optional(),
-    reqHeaders: z.custom<Headers>().optional(),
-    getRawBody: z.custom<() => Promise<string>>().optional(),
   }),
 
   contract,
 
-  initialize: (config, _plugins, tools) =>
+  initialize: (config) =>
     Effect.gen(function* () {
-      const service = new TemplateService(config.variables.baseUrl, config.secrets.apiKey, config.variables.timeout);
+      const service: TemplateServiceApi = new TemplateService(config.variables.baseUrl, config.secrets.apiKey, config.variables.timeout);
       yield* service.ping(); // health check on startup
 
-      const publisher = new MemoryPublisher({ resumeRetentionSeconds: 120 });
+      const publisher = new MemoryPublisher<TemplateEvents>({ resume: { enabled: true, ttl: 120_000 } });
 
-      // For scoped resources (DB pools, caches, repositories):
-      // const repo = yield* buildScoped(MyRepoTag, MyRepoLive.pipe(...))
-
-      return { service, publisher };
+      return Layer.mergeAll(
+        Layer.succeed(TemplateServiceTag, service),
+        Layer.succeed(TemplatePublisherTag, publisher),
+      );
     }),
 
-  shutdown: () => Effect.void,
-
-  createRouter: (deps, builder) => {
-    const { service, publisher } = deps;
-    const requireAuth = builder.middleware(async ({ context, next }) => {
-      if (!context.userId) throw new ORPCError("UNAUTHORIZED", { message: "User ID required" });
-      return next({ context: { ...context, userId: context.userId } });
-    });
-
+  createRouter: (builder) => {
     return {
-      getById: builder.getById.use(requireAuth).handler(async ({ input, context }) => {
-        const item = await Effect.runPromise(service.getById(input.id));
+      getById: builder.getById.effect(function* ({ input, context, errors }) {
+        if (!context.userId) return yield* Effect.fail(errors.UNAUTHORIZED({ message: "User ID required" }));
+        const service = yield* TemplateServiceTag;
+        const item = yield* service.getById(input.id).pipe(
+          Effect.mapError((error) => new ORPCError("INTERNAL_SERVER_ERROR", { message: error.message })),
+        );
         return { item, userId: context.userId };
       }),
 
-      ping: builder.ping.handler(async () => {
-        return await Effect.runPromise(service.ping());
+      ping: builder.ping.effect(function* () {
+        const service = yield* TemplateServiceTag;
+        return yield* service.ping();
       }),
 
-      search: builder.search.handler(async function* ({ input }) {
-        const generator = await Effect.runPromise(service.search(input.query, input.limit));
+      search: builder.search.handler(async function* ({ input, context }) {
+        const service = Context.get(context["effect/context"], TemplateServiceTag);
+        const generator = service.search(input.query, input.limit);
         for await (const result of generator) yield result;
       }),
     };
@@ -206,7 +219,7 @@ export default createPlugin.withPlugins<PluginsClient>()({
 
 When the API owns the registry but the plugin owns the payload, add a small provider surface to your contract:
 
-```ts
+```ts no-check
 createThing: oc
   .route({ method: "POST", path: "/things" })
   .input(z.object({ thingId: z.string(), payload: z.unknown() }))
@@ -220,7 +233,7 @@ getThing: oc
 
 In `service.ts`, keep the plugin-specific type derivation close to the data source:
 
-```ts
+```ts no-check
 createThing(thingId: string, payload: unknown) {
   return Effect.sync(() => {
     const type = this.resolveThingType(payload);
