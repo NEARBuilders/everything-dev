@@ -1,12 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { ftruncateSync, openSync, writeSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import { hostname } from "node:os";
 import { join } from "node:path";
-
-// fd-lock ships no type declarations (holepunchto package, CJS)
-// @ts-expect-error untyped dependency
-import FDLock from "fd-lock";
 
 export const LOCK_FILE_NAME = ".pglite-lock";
 
@@ -32,14 +29,26 @@ interface LockHolder {
 // KEEP: the lock is the kernel's exclusive flock on the lock file's open
 // file description, not a hand-rolled protocol. A second exclusive flock
 // fails loudly while any holder lives, and the kernel releases the lock
-// when the holder dies — there is no pid liveness check, no boot id, and
-// no steal step, because those were exactly what admitted a double-hold
-// (the rename-steal's vacate-and-verify window; the model at
-// docs/plans/formal-verification finds it, issue #1180). The lock file is
-// a stable rendezvous inode and is never removed while locks may exist —
-// removing it re-opens the two-inodes-both-believe-they-hold-the-dir
-// race; the JSON record on it is diagnostics for the refusal message
-// only. Replaces the previous create/pid-check/rename-steal design.
+// when the holder dies — no pid liveness check, no boot id, no steal step,
+// because those admitted a double-hold (the rename-steal's
+// vacate-and-verify window; the model at docs/plans/formal-verification
+// finds it, issue #1180). The lock file is a permanent rendezvous inode —
+// removing it re-opens the two-inodes race; the JSON record is refusal
+// diagnostics only. fd-lock resolves lazily via createRequire: native
+// addons must stay out of bundler graphs, and location-relative
+// resolution is correct in every layout (src, dist, child node_modules).
+
+type FDLockCtor = new (fd: number, opts?: { wait?: boolean }) => FileLock;
+
+let fdLockCtor: FDLockCtor | undefined;
+
+function loadFdLock(): FDLockCtor {
+  if (!fdLockCtor) {
+    const require2 = createRequire(import.meta.url);
+    fdLockCtor = require2("fd-lock") as FDLockCtor;
+  }
+  return fdLockCtor;
+}
 
 function pgliteLockedByOtherProcessError(
   dataDir: string,
@@ -78,7 +87,8 @@ export async function takeDataDirLock(dataDir: string): Promise<DataDirLockHandl
   const lockPath = join(dataDir, LOCK_FILE_NAME);
   const token = randomUUID();
   const fd = openSync(lockPath, "a+");
-  const fdLock = new FDLock(fd) as FileLock;
+  const FDLock = loadFdLock();
+  const fdLock = new FDLock(fd);
   try {
     await fdLock.ready();
   } catch {

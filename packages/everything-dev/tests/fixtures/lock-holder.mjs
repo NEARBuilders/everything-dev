@@ -2,11 +2,6 @@ import { ftruncateSync, openSync, writeSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 
-// usage: node lock-holder.mjs <data-dir> <lock-file-name>
-// Takes the cross-process lock on <data-dir>/<lock-file-name> and holds it
-// until killed — a real second flock holder for the parent's refusal and
-// kernel-release-on-death assertions. Writes the same diagnostics record
-// the real take does.
 const require2 = createRequire(import.meta.url);
 const FDLock = require2("fd-lock");
 
