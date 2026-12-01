@@ -9,6 +9,7 @@ packages:
 catalog:
   "@alchemy.run/docker": 2.0.0-beta.87
   "@alchemy.run/fly": 2.0.0-beta.87
+  "@distilled.cloud/fly-io": 1.0.0-rc.20
   "@better-auth/api-key": 1.7.28
   "@better-auth/core": 1.7.28
   "@better-auth/passkey": 1.7.28

@@ -33,6 +33,8 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@alchemy.run/fly": "catalog:",
+    "@distilled.cloud/fly-io": "catalog:",
     "@module-federation/node": "catalog:",
     "@module-federation/runtime-tools": "catalog:",
     "@proj-airi/unplugin-drizzle-orm-migrations": "^0.1.4",

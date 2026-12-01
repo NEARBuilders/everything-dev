@@ -473,7 +473,8 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "sonner": ">=2.0.0",
-    "zod": "catalog:"
+    "zod": "catalog:",
+    "@distilled.cloud/fly-io": ">=1.0.0-rc.20 <2.0.0"
   },
   "peerDependenciesMeta": {
     "@alchemy.run/docker": {
@@ -520,6 +521,9 @@
     },
     "@alchemy.run/fly": {
       "optional": true
+    },
+    "@distilled.cloud/fly-io": {
+      "optional": true
     }
   },
   "devDependencies": {
@@ -553,6 +557,7 @@
     "tsdown": "^0.22.0",
     "typescript": "^7.0.2",
     "vite-tsconfig-paths": "^5.1.4",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "@distilled.cloud/fly-io": "catalog:"
   }
 }
