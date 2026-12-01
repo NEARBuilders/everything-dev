@@ -103,7 +103,9 @@ const v1Train = Effect.fn("upgrade.v1Train")(function* (
         } satisfies UpgradeResult)
       : ({ status: "audit", packages: [], audit: auditResult } satisfies UpgradeResult);
   }
-  const outcome = yield* v1Leg(() => applyV1Tree(projectDir, input.dryRun));
+  const outcome = yield* v1Leg(() =>
+    applyV1Tree(projectDir, input.dryRun, { uiSeamShim: input.uiSeamShim }),
+  );
   if (!outcome.ok) {
     return {
       status: "gate-blocked",

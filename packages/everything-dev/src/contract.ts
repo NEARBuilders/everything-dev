@@ -834,6 +834,13 @@ export const UpgradeOptionsSchema = z.object({
     .default(false)
     .describe("With --from v1: audit only — emit .bos/v2-upgrade-manifest.json, write nothing"),
 
+  uiSeamShim: z
+    .boolean()
+    .default(false)
+    .describe(
+      "With --from v1: scaffold the local ui/src/router-client.ts shim (stand-in for everything-dev/ui/router-client on framework versions that don't publish it). Default off — the authored router imports the framework module directly; re-run with the flag only if typecheck cannot resolve it.",
+    ),
+
   maintain: z
     .array(z.enum(["port-route-guards", "db-topology", "i18n-seam", "compose-seam"]))
     .optional()

@@ -57,6 +57,25 @@ describe("portRouteGuards", () => {
     expect(source).not.toContain("sessionQueryOptions");
   });
 
+  it("skips and flags a custom mount body instead of replacing it", async () => {
+    const custom = [
+      'import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";',
+      "",
+      "export const Route = createFileRoute('/_authenticated')({",
+      "  beforeLoad: async () => {",
+      "    await ensureOrgMembership();",
+      "  },",
+      "  component: () => <Outlet />",
+      "});",
+      "",
+    ].join("\n");
+    await writeFile(join(projectDir, "ui/src/routes/_admin.tsx"), custom);
+    const result = await run(false);
+    expect(result.writes).not.toContain("ui/src/routes/_admin.tsx");
+    expect(result.notes.join("\n")).toMatch(/_admin\.tsx: custom route body/);
+    expect(await readRoute("_admin.tsx")).toBe(custom);
+  });
+
   it("does not write on dry-run", async () => {
     const before = await readRoute("_authenticated.tsx");
     await run(true);

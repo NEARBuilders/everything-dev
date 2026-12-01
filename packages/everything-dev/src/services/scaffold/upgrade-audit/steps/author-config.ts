@@ -15,7 +15,11 @@ interface BosConfig {
   readonly ci?: unknown;
   readonly app?: {
     readonly ui?: { readonly development?: string };
-    readonly api?: { readonly development?: string; readonly secrets?: string[] };
+    readonly api?: {
+      readonly development?: string;
+      readonly secrets?: string[];
+      readonly variables?: Record<string, unknown>;
+    };
   };
   readonly plugins?: Record<
     string,
@@ -81,6 +85,7 @@ const descriptorBody = (config: BosConfig, _inventory: readonly PluginInventory[
       ? {
           api: {
             path: "api",
+            ...(config.app?.api?.variables ? { variables: config.app?.api?.variables } : {}),
             secrets: config.app?.api?.secrets ?? [],
           },
         }
