@@ -1,11 +1,41 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import {
+  type AnyPgColumn,
+  boolean,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from "drizzle-orm/pg-core";
 
 export const examples = pgTable("examples", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().default(sql`now()`),
 });
+
+export const nodes = pgTable(
+  "nodes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    hostname: text("hostname").notNull(),
+    zone: text("zone").notNull(),
+    tenantAccountId: text("tenant_account_id").notNull(),
+    gateway: text("gateway").notNull(),
+    parentId: uuid("parent_id").references((): AnyPgColumn => nodes.id),
+    hostMode: text("host_mode").notNull().default("shared"),
+    status: text("status").notNull().default("active"),
+    siloApp: text("silo_app"),
+    siloUrl: text("silo_url"),
+    allowUiOverrides: boolean("allow_ui_overrides").notNull().default(true),
+    allowBackendOverrides: boolean("allow_backend_overrides").notNull().default(false),
+    allowSsr: boolean("allow_ssr").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().default(sql`now()`),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().default(sql`now()`),
+  },
+  (t) => [unique("nodes_hostname_key").on(t.hostname)],
+);
 
 /**
  * Secrets vault: sealed values keyed by runtime identity

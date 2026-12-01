@@ -885,4 +885,37 @@ describe("resolveRequestRuntime", () => {
     expect(result.config.ui.url).toBe(baseConfig.ui.url);
     expect(fetchVerifiedMock).not.toHaveBeenCalled();
   });
+
+  it("short-circuits silo bindings into a substrate routing directive", async () => {
+    const baseConfig = createBaseRuntimeConfig();
+    const siloResolver: BindingResolver = {
+      resolve: async () => ({
+        hostname: "app.acme.linktree.com",
+        tenantId: "node-1",
+        accountId: "acme.linktree.near",
+        allowUiOverrides: true,
+        allowBackendOverrides: true,
+        allowSsr: true,
+        status: "active",
+        hostMode: "silo",
+        siloApp: "bos-silo-acme",
+        siloUrl: "https://bos-silo-acme.fly.dev",
+      }),
+      clear: () => {},
+    };
+
+    const result = await resolveRequestRuntime(
+      baseConfig,
+      new Request("https://app.acme.linktree.com/some/path?x=1"),
+      { bindingResolver: siloResolver, io: createInMemoryIo() },
+    );
+
+    expect(result.siloRouting).toEqual({
+      mode: "redirect",
+      app: "bos-silo-acme",
+      url: "https://bos-silo-acme.fly.dev",
+    });
+    expect(result.tenantAccountId).toBe("acme.linktree.near");
+    expect(fetchBosConfigMock).not.toHaveBeenCalled();
+  });
 });

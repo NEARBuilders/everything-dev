@@ -83,3 +83,11 @@ export class HostingAdapter extends Context.Service<
 >()("hosting/HostingAdapter") {}
 
 export type HostingAdapterService = HostingAdapter["Service"];
+
+export interface SiloTeardownShape {
+  destroy(instance: string): Effect.Effect<void, InstanceNotFound | HostingOperationFailed>;
+}
+
+export class SiloTeardown extends Context.Service<SiloTeardown, SiloTeardownShape>()(
+  "hosting/SiloTeardown",
+) {}

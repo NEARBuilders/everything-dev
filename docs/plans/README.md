@@ -44,7 +44,8 @@ Execute in this order unless a plan's dependencies say otherwise.
 | [069](./069-single-runtime-dev-implementation.md) | Single-runtime dev implementation — shells (phase 1) → host paths (phase 2) | P1 | #1086 merged, #1087 | DONE — phase 1 merged (#1101: `BOS_DEV_SHELL` shells, serve-side initialize 0); phase 2 merged (#1110: `BOS_DEV_HOST_PATHS` host paths, builder units, dev topology = production topology). #1087 carries the concurrent-spawn re-attempt design |
 | [066](./066-effect-sql-db-layer-migration.md) | Migrate the DB connection layer to `effect/unstable/sql` — go/no-go spike owed | P3 | — | TODO |
 | [065](./065-prototype-redact.md) | TanStack Redact on the CSR default path (spike) | P3 | — | TODO |
-| [032](./032-sandbox-orchestrator-spike.md) | Sandbox orchestrator + gateway (spike) | P2 | — | DEFERRED (#922 — re-enters when a tenant needs its own instances) |
+| [032](./032-sandbox-orchestrator-spike.md) | Sandbox orchestrator + gateway (spike) | P2 | — | DEFERRED (#922 — re-entered as [078](./078-silo-fly-spike.md) with alchemy vocabulary) |
+| [078](./078-silo-fly-spike.md) | Silo fly spike — tenant stages on Fly Machines + the #1046 binding slice | P1 | — | IN PROGRESS (code landed; measurements + verdict pending the morning run) |
 | [063](./063-prototype-import-map-plane.md) | Import-map browser composition plane (prototype) | P2 | — | DEFERRED (#922 — rides 064's eventual call) |
 | [064](./064-prototype-tanstack-start-host.md) | TanStack Start as host (prototype) | P2 | — | DEFERRED (#922 — re-enters when a real host limitation bites) |
 
@@ -55,8 +56,9 @@ Dependency notes:
   timings are the measurement surface for 062's before/after.)
 - **016 before 067** — 067's fixture consumes the helper convention 016 defines.
 - **004 before 009** — both reshape the same contract-edge code.
-- **032 needs a provisioner that does not exist** — its own prerequisite STOP fires
-  (see the plan's re-base note).
+- **032's provisioner premise is gone** — its own prerequisite STOP fired; the
+  re-entry is [078](./078-silo-fly-spike.md), which uses the hosting-adapter
+  seam instead.
 - **069/070/075 before 071/072** — the spikes implement ADR 0059's contract on top of
   the accepted ADR and the aligned composed route IDs.
 - **071 and 072 may run in parallel** — they prove independent halves of ADR 0059;

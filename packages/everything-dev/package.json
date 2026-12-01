@@ -90,6 +90,15 @@
       "import": "./dist/services/hosting/docker.mjs",
       "require": "./dist/services/hosting/docker.cjs"
     },
+    "./hosting/fly": {
+      "development": {
+        "types": "./src/services/hosting/fly.ts",
+        "import": "./src/services/hosting/fly.ts"
+      },
+      "types": "./dist/services/hosting/fly.d.mts",
+      "import": "./dist/services/hosting/fly.mjs",
+      "require": "./dist/services/hosting/fly.cjs"
+    },
     "./hosting/secrets": {
       "development": {
         "types": "./src/services/hosting/secrets.ts",

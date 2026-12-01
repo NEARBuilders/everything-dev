@@ -17,6 +17,7 @@ import {
   clearBindingResolverCache,
   createBindingResolver,
 } from "./binding-resolver";
+import { type SiloRoutingDirective, siloDirectiveFromBinding } from "./silo-routing";
 
 const REMOTE_CONFIG_TTL_MS = 30_000;
 const VERIFICATION_TTL_MS = 5 * 60_000;
@@ -54,6 +55,7 @@ export interface RequestRuntimeResolution {
   tenantAccountId: string | null;
   gatewayId: string;
   ssrAllowed: boolean;
+  siloRouting?: SiloRoutingDirective | undefined;
 }
 
 export class TenantRuntimeError extends Data.TaggedError("TenantRuntimeError")<{
@@ -405,6 +407,16 @@ export async function resolveRequestRuntime(
       tenantAccountId: null,
       gatewayId,
       ssrAllowed: Boolean(baseConfig.ui.ssrUrl),
+    };
+  }
+
+  if (binding.hostMode === "silo") {
+    return {
+      config: baseConfig,
+      tenantAccountId: binding.accountId,
+      gatewayId,
+      ssrAllowed: false,
+      siloRouting: siloDirectiveFromBinding(binding),
     };
   }
 

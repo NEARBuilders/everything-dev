@@ -164,3 +164,78 @@ describe("binding resolver failure handling", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("longest-suffix node lookup", () => {
+  beforeEach(() => clearBindingResolverCache());
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("resolves a node hostname to the nearest bound ancestor suffix", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response(JSON.stringify([binding("chicago")]))),
+    );
+    const resolver = createBindingResolver(config);
+
+    expect(await resolver.resolve("app.chicago.everything.dev")).toMatchObject({
+      hostname: "chicago",
+    });
+    expect(await resolver.resolve("deep.app.chicago.everything.dev")).toMatchObject({
+      hostname: "chicago",
+    });
+  });
+
+  it("prefers the most specific (longest) suffix", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValue(
+          new Response(
+            JSON.stringify([binding("zone.example.com"), binding("app.zone.example.com")]),
+          ),
+        ),
+    );
+    const resolver = createBindingResolver(config);
+
+    expect(await resolver.resolve("x.app.zone.example.com")).toMatchObject({
+      hostname: "app.zone.example.com",
+    });
+    expect(await resolver.resolve("other.zone.example.com")).toMatchObject({
+      hostname: "zone.example.com",
+    });
+  });
+
+  it("still refuses a hostname that shares no bound suffix", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response(JSON.stringify([binding("chicago")]))),
+    );
+    const resolver = createBindingResolver(config);
+
+    expect(await resolver.resolve("unbound.everything.dev")).toBeNull();
+  });
+
+  it("carries silo fields through to the resolved binding", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify([
+            {
+              ...binding("acme"),
+              hostMode: "silo",
+              siloApp: "bos-silo-acme",
+              siloUrl: "https://bos-silo-acme.fly.dev",
+            },
+          ]),
+        ),
+      ),
+    );
+    const resolver = createBindingResolver(config);
+
+    expect(await resolver.resolve("acme.everything.dev")).toMatchObject({
+      hostMode: "silo",
+      siloApp: "bos-silo-acme",
+    });
+  });
+});

@@ -741,6 +741,14 @@ exports[`public-surface guard > symbol list per entry matches the snapshot (upda
     "kind": "interface",
     "name": "RuntimeDescriptor",
   },
+  {
+    "kind": "class",
+    "name": "SiloTeardown",
+  },
+  {
+    "kind": "interface",
+    "name": "SiloTeardownShape",
+  },
 ]
 `;
 
@@ -749,6 +757,47 @@ exports[`public-surface guard > symbol list per entry matches the snapshot (upda
   {
     "kind": "const",
     "name": "dockerHostingAdapterLayer",
+  },
+  {
+    "kind": "const",
+    "name": "dockerHostingLayers",
+  },
+  {
+    "kind": "const",
+    "name": "dockerSiloTeardownLayer",
+  },
+]
+`;
+
+exports[`public-surface guard > symbol list per entry matches the snapshot (update it in the same PR as the export change) > ./hosting/fly 1`] = `
+[
+  {
+    "kind": "const",
+    "name": "flyAppName",
+  },
+  {
+    "kind": "const",
+    "name": "flyDepsFromOptions",
+  },
+  {
+    "kind": "const",
+    "name": "flyHostingAdapterLayer",
+  },
+  {
+    "kind": "const",
+    "name": "flyHostingLayers",
+  },
+  {
+    "kind": "interface",
+    "name": "FlyHostingOptions",
+  },
+  {
+    "kind": "const",
+    "name": "flyPublicUrl",
+  },
+  {
+    "kind": "const",
+    "name": "flyTeardownLayer",
   },
 ]
 `;

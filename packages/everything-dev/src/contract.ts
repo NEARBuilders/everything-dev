@@ -1368,6 +1368,76 @@ export const SecretsRemoveResultSchema = z.object({
   error: z.string().optional(),
 });
 
+const SiloSubstrateSchema = z
+  .enum(["docker", "fly"])
+  .describe("Hosting substrate (default: BOS_HOSTING_SUBSTRATE, else docker)");
+
+const SiloInstanceSchema = z.string().min(1).describe("Stable logical instance name");
+
+const SiloInstanceRefSchema = z.object({
+  instance: SiloInstanceSchema,
+  substrate: SiloSubstrateSchema.default("docker"),
+});
+
+export const SiloSpawnOptionsSchema = z.object({
+  instance: SiloInstanceSchema.describe(
+    "Instance name — a silo is one alchemy stage of the tenant stack (one Fly app, one container)",
+  ),
+  account: z.string().min(1).describe("Runtime account (BOS_ACCOUNT)"),
+  gateway: z.string().min(1).describe("Runtime gateway (BOS_GATEWAY)"),
+  image: z
+    .string()
+    .min(1)
+    .describe("OCI image ref, digest-pinned in production (e.g. ghcr.io/<repo>@sha256:...)"),
+  substrate: SiloSubstrateSchema.default("docker"),
+  org: z.string().optional().describe("Fly org slug (default: FLY_ORG) — fly substrate only"),
+  region: z.string().optional().describe("Fly region (default: FLY_REGION, else iad)"),
+  env: z.array(z.string()).default([]).describe("Extra identity env K=V entries (comma-separated)"),
+  secret: z
+    .string()
+    .optional()
+    .describe("BETTER_AUTH_SECRET for the silo (generated and printed when absent)"),
+});
+
+export const SiloSpawnResultSchema = z.object({
+  status: z.enum(["spawned", "error"]),
+  instance: z.string().optional(),
+  url: z.string().optional(),
+  app: z.string().optional(),
+  generatedSecret: z.string().optional(),
+  warning: z.string().optional(),
+  error: z.string().optional(),
+});
+
+export const SiloStatusOptionsSchema = SiloInstanceRefSchema;
+
+export const SiloStatusResultSchema = z.object({
+  status: z.enum(["running", "stopped", "unknown", "error"]),
+  instance: z.string().optional(),
+  url: z.string().optional(),
+  image: z.string().optional(),
+  error: z.string().optional(),
+});
+
+export const SiloStopOptionsSchema = SiloInstanceRefSchema;
+
+export const SiloStopResultSchema = z.object({
+  status: z.enum(["stopped", "error"]),
+  instance: z.string().optional(),
+  error: z.string().optional(),
+});
+
+export const SiloDestroyOptionsSchema = SiloInstanceRefSchema.extend({
+  yes: z.boolean().default(false).describe("Skip the confirmation prompt"),
+});
+
+export const SiloDestroyResultSchema = z.object({
+  status: z.enum(["destroyed", "not-found", "error"]),
+  instance: z.string().optional(),
+  warning: z.string().optional(),
+  error: z.string().optional(),
+});
+
 export const commandOptionSchemas = {
   dev: DevOptionsSchema,
   start: StartOptionsSchema,
@@ -1403,6 +1473,10 @@ export const commandOptionSchemas = {
   dbRepair: DbRepairOptionsSchema,
   logs: LogsOptionsSchema,
   kill: KillOptionsSchema,
+  siloSpawn: SiloSpawnOptionsSchema,
+  siloStatus: SiloStatusOptionsSchema,
+  siloStop: SiloStopOptionsSchema,
+  siloDestroy: SiloDestroyOptionsSchema,
 } satisfies Partial<Record<keyof typeof bosContract, z.ZodType>>;
 
 export const bosContract = oc.router({
@@ -1514,6 +1588,22 @@ export const bosContract = oc.router({
     .route({ method: "POST", path: "/kill" })
     .input(KillOptionsSchema)
     .output(KillResultSchema),
+  siloSpawn: oc
+    .route({ method: "POST", path: "/silo/spawn" })
+    .input(SiloSpawnOptionsSchema)
+    .output(SiloSpawnResultSchema),
+  siloStatus: oc
+    .route({ method: "GET", path: "/silo/status" })
+    .input(SiloStatusOptionsSchema)
+    .output(SiloStatusResultSchema),
+  siloStop: oc
+    .route({ method: "POST", path: "/silo/stop" })
+    .input(SiloStopOptionsSchema)
+    .output(SiloStopResultSchema),
+  siloDestroy: oc
+    .route({ method: "POST", path: "/silo/destroy" })
+    .input(SiloDestroyOptionsSchema)
+    .output(SiloDestroyResultSchema),
   typecheck: oc
     .route({ method: "POST", path: "/typecheck" })
     .input(TypecheckOptionsSchema)
@@ -1612,6 +1702,15 @@ export type LogsOptions = z.infer<typeof LogsOptionsSchema>;
 export type LogsResult = z.infer<typeof LogsResultSchema>;
 export type KillOptions = z.infer<typeof KillOptionsSchema>;
 export type KillResult = z.infer<typeof KillResultSchema>;
+
+export type SiloSpawnOptions = z.infer<typeof SiloSpawnOptionsSchema>;
+export type SiloSpawnResult = z.infer<typeof SiloSpawnResultSchema>;
+export type SiloStatusOptions = z.infer<typeof SiloStatusOptionsSchema>;
+export type SiloStatusResult = z.infer<typeof SiloStatusResultSchema>;
+export type SiloStopOptions = z.infer<typeof SiloStopOptionsSchema>;
+export type SiloStopResult = z.infer<typeof SiloStopResultSchema>;
+export type SiloDestroyOptions = z.infer<typeof SiloDestroyOptionsSchema>;
+export type SiloDestroyResult = z.infer<typeof SiloDestroyResultSchema>;
 export type TypecheckOptions = z.infer<typeof TypecheckOptionsSchema>;
 export type TypecheckResult = z.infer<typeof TypecheckResultSchema>;
 export type TypecheckWorkspaceResult = z.infer<typeof TypecheckWorkspaceResultSchema>;
@@ -1868,5 +1967,29 @@ export const cliCommandMeta = {
     commandPath: ["kill"],
     summary: "Stop tracked development processes",
     interactive: false,
+  },
+  siloSpawn: {
+    commandPath: ["silo", "spawn"],
+    summary:
+      "Spawn a tenant silo — one alchemy stage on the hosting substrate (fly machines or a local docker container), env-only boot of the universal image",
+    interactive: false,
+  },
+  siloStatus: {
+    commandPath: ["silo", "status"],
+    summary: "Observe a spawned silo (running state, URL, image)",
+    interactive: false,
+  },
+  siloStop: {
+    commandPath: ["silo", "stop"],
+    summary: "Stop a spawned silo (start it again with `silo spawn` — the descriptor reconverges)",
+    interactive: false,
+  },
+  siloDestroy: {
+    commandPath: ["silo", "destroy"],
+    summary: "Release a silo — delete its fly machines and app (docker: remove the container)",
+    interactive: false,
+    fields: {
+      instance: { positional: true },
+    },
   },
 } as const satisfies Record<string, CliCommandMeta>;

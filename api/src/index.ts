@@ -1,9 +1,12 @@
+import process from "node:process";
 import { ORPCError } from "@orpc/server";
+import { eq } from "drizzle-orm";
 import { Effect, Layer } from "effect";
 import { createPlugin } from "every-plugin";
 import { z } from "zod";
 import { contract } from "./contract";
-import { DatabaseLive } from "./db/layer";
+import { type Database, DatabaseLive, DatabaseTag } from "./db/layer";
+import { nodes } from "./db/schema";
 import { ContextSchema } from "./lib/context";
 import { DeployHistoryService } from "./lib/deploy-history";
 import type { PluginsClient } from "./lib/plugins-types.gen";
@@ -55,10 +58,23 @@ export default createPlugin.withPlugins<PluginsClient>()({
               .max(600000)
               .default(15000)
               .describe("Bounded poll cadence for digest checks"),
+            substrate: z
+              .enum(["docker", "fly"])
+              .default("docker")
+              .describe(
+                "Hosting substrate the reconciler converges on — docker (dev/CI) or fly (silos on Fly Machines)",
+              ),
+            fly: z
+              .object({
+                org: z.string().min(1).describe("Fly organization slug"),
+                region: z.string().default("iad").describe("Fly region for new machines"),
+              })
+              .optional()
+              .describe("Fly wiring — requires the FLY_API_TOKEN secret"),
           })
           .optional()
           .describe(
-            "Reconciler: converges hosted instances to each namespace's latest published pointer digest via the hosting adapter. Requires the alchemy optional peer for the docker adapter.",
+            "Reconciler: converges hosted instances to each namespace's latest published pointer digest via the hosting adapter.",
           ),
         rollback: z
           .object({
@@ -91,6 +107,10 @@ export default createPlugin.withPlugins<PluginsClient>()({
       .describe(
         "NEAR private key (ed25519:/secp256k1:) signing this runtime's rollback republishes. Generate with `bos login --key`. Absent — the rollback route refuses.",
       ),
+    FLY_API_TOKEN: z
+      .string()
+      .optional()
+      .describe("Fly machine API token — required when hosting.reconciler.substrate is fly"),
   }),
 
   context: ContextSchema,
@@ -115,13 +135,34 @@ export default createPlugin.withPlugins<PluginsClient>()({
       if (watch.length === 0) {
         return Layer.mergeAll(base, ReconcilerDisabled, rollbackLayer);
       }
+      const substrate = reconciler?.substrate ?? "docker";
+      if (substrate === "fly") {
+        const fly = yield* Effect.tryPromise({
+          try: () => import("everything-dev/hosting/fly"),
+          catch: () =>
+            new Error(
+              "The fly hosting adapter failed to load — it ships with the framework package",
+            ),
+        });
+        return ReconcilerLive(
+          { watch, pollIntervalMs: reconciler?.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS },
+          config.secrets.API_DATABASE_URL,
+        ).pipe(
+          Layer.provideMerge(
+            fly.flyHostingAdapterLayer({
+              apiToken: config.secrets.FLY_API_TOKEN,
+              orgSlug: reconciler?.fly?.org,
+              region: reconciler?.fly?.region,
+            }),
+          ),
+          Layer.provideMerge(base),
+          Layer.provideMerge(rollbackLayer),
+        );
+      }
       // eslint-disable-next-line effecttsgo/global-error-in-effect-catch -- initialize contract's error channel is plain Error
       const docker = yield* Effect.tryPromise({
         try: () => import("everything-dev/hosting/docker"),
         catch: () =>
-          // KEEP: the initialize contract's error channel is the plain Error
-          // type; a tagged error does not fit it here.
-          // eslint-disable-next-line effecttsgo/global-error-in-effect-failure
           new Error(
             "The reconciler watch list is configured but the docker hosting adapter's optional peer is missing — install alchemy in the api workspace",
           ),
@@ -203,6 +244,131 @@ export default createPlugin.withPlugins<PluginsClient>()({
         rollback: builder.hosting.rollback.use(requireAuthOrApiKey).effect(function* ({ input }) {
           const rollback = yield* RollbackService;
           return yield* rollback.rollback(input);
+        }),
+      },
+
+      tenants: {
+        bindings: builder.tenants.bindings.effect(function* ({ context, errors }) {
+          const expected = process.env.BOS_TENANTS_TOKEN;
+          if (expected) {
+            const headers = (context as { reqHeaders?: Record<string, string> }).reqHeaders;
+            if (headers?.["x-bos-tenants-token"] !== expected) {
+              return yield* Effect.fail(
+                errors.UNAUTHORIZED({
+                  message: "Missing or invalid x-bos-tenants-token",
+                  data: { apiKeyProvided: false },
+                }),
+              );
+            }
+          }
+          const db = yield* DatabaseTag;
+          const rows = yield* Effect.tryPromise({
+            try: () => db.select().from(nodes),
+            catch: (cause) =>
+              new Error(
+                `Failed to read node bindings: ${cause instanceof Error ? cause.message : String(cause)}`,
+              ),
+          }).pipe(
+            Effect.mapError((error) =>
+              errors.CONNECTION_ERROR({
+                message: error.message,
+                data: { errorCode: "nodes_read_failed" },
+              }),
+            ),
+          );
+          return rows.map((row) => ({
+            hostname: row.hostname,
+            tenantId: row.id,
+            accountId: row.tenantAccountId,
+            allowUiOverrides: row.allowUiOverrides,
+            allowBackendOverrides: row.allowBackendOverrides,
+            allowSsr: row.allowSsr,
+            status: row.status as "active" | "pending" | "suspended" | "pending_deletion",
+            parentId: row.parentId ?? null,
+            hostMode: row.hostMode as "shared" | "silo",
+            siloApp: row.siloApp ?? null,
+            siloUrl: row.siloUrl ?? null,
+          }));
+        }),
+      },
+
+      nodes: {
+        create: builder.nodes.create.use(requireAuthOrApiKey).effect(function* ({ input, errors }) {
+          const db: Database = yield* DatabaseTag;
+          const inserted = yield* Effect.tryPromise({
+            try: () =>
+              db
+                .insert(nodes)
+                .values({
+                  hostname: input.hostname.toLowerCase(),
+                  zone: input.zone.toLowerCase(),
+                  tenantAccountId: input.tenantAccountId,
+                  gateway: input.gateway,
+                  parentId: input.parentId ?? null,
+                  hostMode: input.hostMode,
+                  status: input.status,
+                  siloApp: input.siloApp ?? null,
+                  siloUrl: input.siloUrl ?? null,
+                  allowUiOverrides: input.allowUiOverrides,
+                  allowBackendOverrides: input.allowBackendOverrides,
+                  allowSsr: input.allowSsr,
+                })
+                .onConflictDoNothing({ target: nodes.hostname })
+                .returning(),
+            catch: (cause) =>
+              new Error(
+                `Failed to create node binding: ${cause instanceof Error ? cause.message : String(cause)}`,
+              ),
+          }).pipe(
+            Effect.mapError((error) =>
+              errors.CONNECTION_ERROR({
+                message: error.message,
+                data: { errorCode: "nodes_write_failed" },
+              }),
+            ),
+          );
+          const row = inserted[0];
+          if (!row) {
+            return yield* Effect.fail(
+              errors.BAD_REQUEST({
+                message: `A binding for ${input.hostname} already exists`,
+                data: {},
+              }),
+            );
+          }
+          return {
+            hostname: row.hostname,
+            tenantId: row.id,
+            accountId: row.tenantAccountId,
+            allowUiOverrides: row.allowUiOverrides,
+            allowBackendOverrides: row.allowBackendOverrides,
+            allowSsr: row.allowSsr,
+            status: row.status as "active" | "pending" | "suspended" | "pending_deletion",
+            parentId: row.parentId ?? null,
+            hostMode: row.hostMode as "shared" | "silo",
+            siloApp: row.siloApp ?? null,
+            siloUrl: row.siloUrl ?? null,
+          };
+        }),
+
+        remove: builder.nodes.remove.use(requireAuthOrApiKey).effect(function* ({ input, errors }) {
+          const db: Database = yield* DatabaseTag;
+          const deleted = yield* Effect.tryPromise({
+            try: () =>
+              db.delete(nodes).where(eq(nodes.hostname, input.hostname.toLowerCase())).returning(),
+            catch: (cause) =>
+              new Error(
+                `Failed to remove node binding: ${cause instanceof Error ? cause.message : String(cause)}`,
+              ),
+          }).pipe(
+            Effect.mapError((error) =>
+              errors.CONNECTION_ERROR({
+                message: error.message,
+                data: { errorCode: "nodes_write_failed" },
+              }),
+            ),
+          );
+          return { removed: deleted.length > 0 };
         }),
       },
 

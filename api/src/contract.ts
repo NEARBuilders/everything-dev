@@ -20,6 +20,25 @@ const ErrorTestKindSchema = z.enum([
   "internal",
 ]);
 
+const NodeBindingSchema = z.object({
+  hostname: z
+    .string()
+    .min(1)
+    .describe(
+      "Full node hostname (a bare slug is completed against the gateway domain by the host resolver)",
+    ),
+  tenantId: z.string().describe("The binding row id"),
+  accountId: z.string().describe("The node's runtime account"),
+  allowUiOverrides: z.boolean(),
+  allowBackendOverrides: z.boolean(),
+  allowSsr: z.boolean(),
+  status: z.enum(["active", "pending", "suspended", "pending_deletion"]),
+  parentId: z.string().uuid().nullish().describe("Nearest bound ancestor node"),
+  hostMode: z.enum(["shared", "silo"]),
+  siloApp: z.string().nullish().describe("Fly app hosting the silo (hostMode: silo)"),
+  siloUrl: z.string().nullish().describe("Public silo URL (hostMode: silo)"),
+});
+
 export const contract = oc.router({
   ping: oc.route({ method: "GET", path: "/ping" }).output(
     z.object({
@@ -110,6 +129,61 @@ export const contract = oc.router({
         }),
       )
       .errors({ UNAUTHORIZED }),
+  }),
+
+  tenants: oc.router({
+    bindings: oc
+      .route({
+        method: "GET",
+        path: "/tenants/bindings",
+        summary: "Tenant bindings",
+        description:
+          "The framework-owned binding contract (#1046): the array the host's BindingResolver consumes per request. Self-gated — when BOS_TENANTS_TOKEN is set, the fetch must carry it as x-bos-tenants-token; unset serves (local dev posture, #665's resolution).",
+        tags: ["Tenants"],
+      })
+      .output(z.array(NodeBindingSchema))
+      .errors({ UNAUTHORIZED, CONNECTION_ERROR }),
+  }),
+
+  nodes: oc.router({
+    create: oc
+      .route({
+        method: "POST",
+        path: "/nodes",
+        summary: "Create a node binding",
+        description:
+          "One binding row plus a published config is a node (#1046). Spawn authorization (organization role) rides on this route's gate; namespace ownership hardening is #1120's surface.",
+        tags: ["Tenants"],
+      })
+      .input(
+        z.object({
+          hostname: z.string().min(1).describe("Node hostname (e.g. my-app.zone.example)"),
+          zone: z.string().min(1).describe("The parent zone hostname"),
+          tenantAccountId: z.string().min(1).describe("The node's runtime account"),
+          gateway: z.string().min(1).describe("The node's config gateway"),
+          parentId: z.string().uuid().optional().describe("Nearest bound ancestor node id"),
+          hostMode: z.enum(["shared", "silo"]).default("shared"),
+          status: z.enum(["active", "pending", "suspended", "pending_deletion"]).default("active"),
+          siloApp: z.string().optional(),
+          siloUrl: z.string().optional(),
+          allowUiOverrides: z.boolean().default(true),
+          allowBackendOverrides: z.boolean().default(false),
+          allowSsr: z.boolean().default(false),
+        }),
+      )
+      .output(NodeBindingSchema)
+      .errors({ UNAUTHORIZED, BAD_REQUEST, CONNECTION_ERROR }),
+
+    remove: oc
+      .route({
+        method: "POST",
+        path: "/nodes/remove",
+        summary: "Remove a node binding",
+        tags: ["Tenants"],
+      })
+      .input(z.object({ hostname: z.string().min(1) }))
+      .output(z.object({ removed: z.boolean() }))
+      .errors({ UNAUTHORIZED, BAD_REQUEST, CONNECTION_ERROR }),
   }),
 
   secrets: oc.router({

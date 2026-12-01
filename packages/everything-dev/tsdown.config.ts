@@ -164,6 +164,7 @@ export default defineConfig({
     "src/ui/manifest-generator.ts",
     "src/services/hosting/adapter.ts",
     "src/services/hosting/docker.ts",
+    "src/services/hosting/fly.ts",
     "src/services/hosting/secrets.ts",
   ],
   format: ["cjs", "esm"],

@@ -12,6 +12,10 @@ export interface TenantBinding {
   allowBackendOverrides: boolean;
   allowSsr: boolean;
   status: TenantBindingStatus;
+  parentId?: string | null;
+  hostMode?: "shared" | "silo";
+  siloApp?: string | null;
+  siloUrl?: string | null;
 }
 
 const BINDINGS_TTL_MS = 30_000;
@@ -55,16 +59,17 @@ function devLocalhostLabel(hostname: string): string | null {
 
 async function fetchBindingsFromApi(apiUrl: string): Promise<TenantBinding[]> {
   // The consumer of this endpoint treats its payload as tenant authorization
-  // data (allowUiOverrides / allowBackendOverrides / allowSsr / status). When a
-  // runtime ships /api/tenants/bindings, the route MUST self-gate to trusted
-  // internal callers (loopback bind or a shared internal token that this fetch
-  // sends) — the resolver currently sends no credential by design of the local
-  // dev path, so the future route's own gate is the trust boundary. (Private
+  // data (allowUiOverrides / allowBackendOverrides / allowSsr / status). The
+  // route self-gates: when BOS_TENANTS_TOKEN is set, this fetch sends it as
+  // x-bos-tenants-token and the route requires it; unset stays the local dev
+  // posture where the route's own gate is the trust boundary. (Private
   // audit finding, 2026-11-27.)
   const endpoint = `${apiUrl.replace(/\/$/, "")}/api/tenants/bindings`;
+  const token = process.env.BOS_TENANTS_TOKEN;
+  const headers = token ? { "x-bos-tenants-token": token } : undefined;
   let response: Response;
   try {
-    response = await fetch(endpoint);
+    response = await fetch(endpoint, { headers });
   } catch (cause) {
     throw new Error(`Failed to reach API at ${endpoint}: ${String(cause)}`, { cause });
   }
@@ -199,8 +204,12 @@ export function createBindingResolver(config: RuntimeConfig): BindingResolver {
       }
 
       const entries = await ensureBindingsLoaded(config);
-      const direct = entries.get(normalized);
-      if (direct) return direct;
+      const labels = normalized.split(".");
+      for (let start = 0; start < labels.length - 1; start += 1) {
+        const suffix = labels.slice(start).join(".");
+        const hit = entries.get(suffix);
+        if (hit) return hit;
+      }
 
       const devLabel = devLocalhostLabel(normalized);
       return devLabel ? (entries.get(`${devLabel}.${gatewayId}`) ?? null) : null;

@@ -44,6 +44,7 @@ import {
   InstanceNotFound,
   type InstanceSnapshot,
   type RuntimeDescriptor,
+  SiloTeardown,
 } from "./adapter";
 
 interface DockerHostingOptions {
@@ -338,3 +339,41 @@ export const dockerHostingAdapterLayer = (options: DockerHostingOptions = {}) =>
     Layer.provide(dockerServiceLayer(options)),
     Layer.provide(runtimeLayer(options)),
   ) as Layer.Layer<HostingAdapter>;
+
+export const dockerHostingLayers = (
+  options: DockerHostingOptions = {},
+): Layer.Layer<HostingAdapter | SiloTeardown> =>
+  Layer.mergeAll(
+    dockerHostingAdapterLayer(options) as Layer.Layer<HostingAdapter>,
+    dockerSiloTeardownLayer().pipe(
+      Layer.provide(dockerServiceLayer(options)),
+      Layer.provide(runtimeLayer(options)),
+    ) as Layer.Layer<SiloTeardown>,
+  );
+
+export const dockerSiloTeardownLayer = () =>
+  Layer.effect(
+    SiloTeardown,
+    Effect.gen(function* () {
+      const docker = yield* Docker.Docker;
+      return SiloTeardown.of({
+        destroy: (instance) =>
+          docker.container.remove(containerName(instance), true).pipe(
+            Effect.asVoid,
+            Effect.catchTag(
+              "PlatformError",
+              (error): Effect.Effect<void, InstanceNotFound | HostingOperationFailed> =>
+                isNotFound(error)
+                  ? Effect.fail(new InstanceNotFound({ instance }))
+                  : Effect.fail(
+                      new HostingOperationFailed({
+                        instance,
+                        operation: "destroy",
+                        reason: describeHostError(error),
+                      }),
+                    ),
+            ),
+          ),
+      });
+    }),
+  );

@@ -20,6 +20,7 @@ import {
   cachedClientConfig,
   createClientConfigCacheState,
 } from "./serving-caches";
+import { siloRoutingResponse } from "./silo-routing";
 import { getTenantRuntimeErrorResponse, resolveRequestRuntime } from "./tenant-runtime";
 import {
   type ComposedUi,
@@ -173,6 +174,9 @@ export function createSsrRender(deps: SsrRenderDeps) {
     }
 
     const effectiveConfig = resolved.config;
+
+    const siloResponse = siloRoutingResponse(resolved, request);
+    if (siloResponse) return siloResponse;
 
     if (!isSsrAvailable(effectiveConfig)) {
       const activeRuntime = resolveActiveRuntime(effectiveConfig, request);
