@@ -50,32 +50,32 @@ beforeEach(() => {
 afterEach(() => {
   process.chdir(originalCwd);
   rmSync(tmpRoot, { recursive: true, force: true });
-  delete process.env.BOS_DEV_SHELL;
+  delete process.env.BOS_DEV_STATIC;
 });
 
-describe("BOS_DEV_SHELL slot gating (plan 069 phase 1)", () => {
+describe("BOS_DEV_STATIC slot gating (plan 069 phase 1)", () => {
   it("off by default — backend slots keep their pnpm/dev chain", () => {
     const map = buildServiceDescriptorMap(runtimeConfig);
     expect(map.get("api")!.command).toBe("pnpm");
     expect(map.get("plugin:votes")!.args).toEqual(["run", "dev"]);
-    expect(map.get("api")!.env?.BOS_DEV_SHELL).toBeUndefined();
+    expect(map.get("api")!.env?.BOS_DEV_STATIC).toBeUndefined();
   });
 
-  it('BOS_DEV_SHELL="*" reshapes local backend slots to the direct tsx serve spawn', () => {
-    process.env.BOS_DEV_SHELL = "*";
+  it('BOS_DEV_STATIC="*" reshapes local backend slots to the direct tsx serve spawn', () => {
+    process.env.BOS_DEV_STATIC = "*";
     const map = buildServiceDescriptorMap(runtimeConfig);
     for (const key of ["api", "auth", "plugin:votes"]) {
       const descriptor = map.get(key)!;
       expect(descriptor.command).toBe(process.execPath);
       expect(descriptor.args![0]).toBe("--import");
       expect(descriptor.args![2]).toContain("every-plugin-serve.mjs");
-      expect(descriptor.env?.BOS_DEV_SHELL).toBe("1");
+      expect(descriptor.env?.BOS_DEV_STATIC).toBe("1");
       expect(descriptor.env?.PATH).toContain(join(descriptor.localPath!, "node_modules", ".bin"));
     }
   });
 
   it("the child serve handshake value is not an all-slots synonym", () => {
-    process.env.BOS_DEV_SHELL = "1";
+    process.env.BOS_DEV_STATIC = "1";
     const map = buildServiceDescriptorMap(runtimeConfig);
     for (const key of ["api", "auth", "plugin:votes"]) {
       expect(map.get(key)!.command).toBe("pnpm");
@@ -83,15 +83,15 @@ describe("BOS_DEV_SHELL slot gating (plan 069 phase 1)", () => {
   });
 
   it("a comma-separated key list flips only the listed slots", () => {
-    process.env.BOS_DEV_SHELL = "votes";
+    process.env.BOS_DEV_STATIC = "votes";
     const map = buildServiceDescriptorMap(runtimeConfig);
     expect(map.get("plugin:votes")!.command).toBe(process.execPath);
     expect(map.get("api")!.command).toBe("pnpm");
     expect(map.get("auth")!.command).toBe("pnpm");
   });
 
-  it("never shells remote slots or call-only attachments", () => {
-    process.env.BOS_DEV_SHELL = "*";
+  it("never statically serves remote slots or call-only attachments", () => {
+    process.env.BOS_DEV_STATIC = "*";
     const map = buildServiceDescriptorMap(runtimeConfig);
     for (const key of ["plugin:remoteWidget", "plugin:callOnly"]) {
       const descriptor = map.get(key)!;

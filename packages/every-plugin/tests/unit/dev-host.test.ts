@@ -90,48 +90,48 @@ describe("direct module host", () => {
   });
 });
 
-describe("direct module host — shell mode", () => {
-  let shellHost: Awaited<ReturnType<typeof startDirectModuleHost>> | null = null;
-  let shellBaseUrl = "";
+describe("direct module host — static mode", () => {
+  let staticHost: Awaited<ReturnType<typeof startDirectModuleHost>> | null = null;
+  let staticBaseUrl = "";
 
   beforeAll(async () => {
-    shellHost = await startDirectModuleHost({
-      name: "shell-plugin",
+    staticHost = await startDirectModuleHost({
+      name: "static-plugin",
       version: "1.0.0",
       port: 0,
-      shell: true,
+      static: true,
       handlers: { rpc: null, api: null },
     });
-    shellBaseUrl = `http://127.0.0.1:${shellHost.port}`;
+    staticBaseUrl = `http://127.0.0.1:${staticHost.port}`;
   });
 
   afterAll(async () => {
-    if (shellHost) {
-      await shellHost.close();
+    if (staticHost) {
+      await staticHost.close();
     }
   });
 
-  it("reports status shell — never a permanent loading", async () => {
-    const status = (await (await fetch(`${shellBaseUrl}/`)).json()) as {
+  it("reports status static — never a permanent loading", async () => {
+    const status = (await (await fetch(`${staticBaseUrl}/`)).json()) as {
       ok: boolean;
       module: string;
       status: string;
     };
-    expect(status).toMatchObject({ ok: true, module: "shell-plugin", status: "shell" });
+    expect(status).toMatchObject({ ok: true, module: "static-plugin", status: "static" });
   });
 
   it("answers rpc and api paths with a truthful 501, not an eternal loading 503", async () => {
     for (const path of ["/api/rpc/ping", "/api", "/api/ping"]) {
-      const res = await fetch(`${shellBaseUrl}${path}`, { method: "POST" });
+      const res = await fetch(`${staticBaseUrl}${path}`, { method: "POST" });
       expect(res.status).toBe(501);
       const body = (await res.json()) as { error: string };
-      expect(body.error).toContain("shell slot");
+      expect(body.error).toContain("static slot");
     }
   });
 
   it("still serves health and static content", async () => {
-    expect(await (await fetch(`${shellBaseUrl}/health`)).text()).toBe("OK");
-    const notFound = await fetch(`${shellBaseUrl}/nope.js`);
+    expect(await (await fetch(`${staticBaseUrl}/health`)).text()).toBe("OK");
+    const notFound = await fetch(`${staticBaseUrl}/nope.js`);
     expect(notFound.status).toBe(404);
   });
 });

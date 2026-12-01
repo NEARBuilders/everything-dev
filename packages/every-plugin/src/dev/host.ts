@@ -117,7 +117,7 @@ export interface DirectModuleHostOptions {
   version?: string;
   rpcPrefix?: `/${string}`;
   apiPrefix?: `/${string}`;
-  shell?: boolean;
+  static?: boolean;
   staticHandler?:
     | ((req: http.IncomingMessage, res: http.ServerResponse, next: () => void) => void)
     | null;
@@ -136,7 +136,7 @@ export async function startDirectModuleHost(
   const rpcPrefix = options.rpcPrefix ?? "/api/rpc";
   const apiPrefix = options.apiPrefix ?? "/api";
   const staticHandler = options.staticHandler ?? null;
-  const shell = options.shell === true;
+  const staticMode = options.static === true;
   const resolveEffectContext: () => unknown =
     typeof options.effectContext === "function"
       ? (options.effectContext as () => unknown)
@@ -156,7 +156,7 @@ export async function startDirectModuleHost(
         ok: true,
         module: options.name,
         version: options.version,
-        status: shell ? "shell" : options.handlers.rpc ? "ready" : "loading",
+        status: staticMode ? "static" : options.handlers.rpc ? "ready" : "loading",
         endpoints: {
           health: "/health",
           docs: apiPrefix,
@@ -172,13 +172,13 @@ export async function startDirectModuleHost(
     }
 
     if (
-      shell &&
+      staticMode &&
       (pathname.startsWith(`${rpcPrefix}/`) ||
         pathname === apiPrefix ||
         pathname.startsWith(`${apiPrefix}/`))
     ) {
       sendJson(res, 501, {
-        error: "shell slot: static dist + health only — the host executes this backend in-process",
+        error: "static slot: dist + health only — the host executes this backend in-process",
       });
       return;
     }

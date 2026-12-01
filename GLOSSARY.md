@@ -162,6 +162,12 @@ _Avoid_: mode (reserved for `production`/`staging` env), project
 The Playwright reporter that fails the suite after minutes of zero test progress, printing a runner snapshot so a freeze produces evidence instead of eating the job timeout.
 _Avoid_: timeout (the job-level kill; the watchdog exists because that kill loses artifacts)
 
+## Dev stacks
+
+**Static slot**:
+A local backend slot whose dev process serves the built dist + `/health` and nothing else — no plugin runtime, database, or `initialize` (plan 069 phase 1). The host federation-loads the backend and executes it in-process; a slot that also initialized would double-init — two runtimes, two databases. Opt-in per dev session via `BOS_DEV_STATIC` (`*` = every local backend slot, else a comma-separated key list; the child serve process receives the value `1` as the handshake, not an all-slots synonym). The phase-2 alternative is the host-paths topology (`BOS_DEV_HOST_PATHS`), where the host serves the backend dists itself and the slot process is only a builder.
+_Avoid_: shell slot (the retired plan-069 name — "shell" already means the CSR shell, the api shell, and the CLI shell), dev shell
+
 ## Gasless transactions
 
 **Gas Key**:
