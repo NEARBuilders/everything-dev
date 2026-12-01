@@ -328,6 +328,30 @@ export const inspectRenderers: Record<string, ResultRenderer> = {
         );
       }
     }
+    if (result.capabilities) {
+      const { ok, reachable, web, node, reason } = result.capabilities;
+      const rows: Array<{ env: string; name: string; present: boolean }> = [
+        ...web.map((expose: { name: string; present: boolean }) => ({
+          env: "web",
+          ...expose,
+        })),
+        ...node.map((expose: { name: string; present: boolean }) => ({
+          env: "node",
+          ...expose,
+        })),
+      ];
+      for (const row of rows) {
+        const tag = row.present ? colors.green("OK  ") : colors.error("MISS");
+        console.log(`  ${colors.dim(`cap:${row.env}`.padEnd(10))} ${tag} ${row.name}`);
+      }
+      if (!ok) {
+        console.log(
+          `  ${colors.dim("capabilities")} ${colors.error("FAIL")}  ${
+            reachable ? "missing exposes" : "provider manifests unreachable"
+          }${reason ? `  ↳ ${reason}` : ""}`,
+        );
+      }
+    }
     if (result.manifest) {
       for (const v of result.manifest.violations) {
         console.log(`  ${colors.dim("manifest".padEnd(10))} ${colors.error("FAIL")} ${v.message}`);
