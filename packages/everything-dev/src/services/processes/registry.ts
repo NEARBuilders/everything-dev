@@ -1,6 +1,16 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import {
+  closeSync,
+  existsSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { access } from "node:fs/promises";
+import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { Effect } from "effect";
@@ -139,49 +149,111 @@ export function writeRegistry(entries: PidEntry[]): void {
   renameSync(tmpPath, path);
 }
 
+type RegistryFileLock = { tryLock(fd: number): boolean; unlock(fd: number): void };
+
+let registryLockApi: RegistryFileLock | undefined;
+
+function loadRegistryLockApi(): RegistryFileLock {
+  if (!registryLockApi) {
+    const require2 = createRequire(import.meta.url);
+    registryLockApi = require2("fs-native-extensions") as RegistryFileLock;
+  }
+  return registryLockApi;
+}
+
+function sleepSync(ms: number): void {
+  try {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+  } catch {
+    const end = Date.now() + ms;
+    while (Date.now() < end);
+  }
+}
+
+const REGISTRY_LOCK_SPIN_MS = 250;
+
+function withRegistryLock<T>(fn: () => T): T {
+  const lockPath = `${getRegistryPath()}.lock`;
+  ensureRegistryDir();
+  const fd = openSync(lockPath, "a+");
+  const { tryLock, unlock } = loadRegistryLockApi();
+  let locked = tryLock(fd);
+  const deadline = Date.now() + REGISTRY_LOCK_SPIN_MS;
+  while (!locked && Date.now() < deadline) {
+    sleepSync(10);
+    locked = tryLock(fd);
+  }
+  if (!locked) {
+    closeSync(fd);
+    console.warn(
+      `[processes] registry lock still held after ${REGISTRY_LOCK_SPIN_MS}ms — writing ${getRegistryPath()} unlocked (concurrent sessions may race)`,
+    );
+    return fn();
+  }
+  try {
+    return fn();
+  } finally {
+    try {
+      unlock(fd);
+    } finally {
+      closeSync(fd);
+    }
+  }
+}
+
 export function registerStandalone(entry: Omit<PidEntry, "role">): PidEntry {
-  const live = pruneDead(readRegistry());
-  const full: PidEntry = {
-    ...entry,
-    role: "standalone",
-    processStart: processStartTime(entry.pid) ?? entry.processStart,
-  };
-  const withoutSelf = live.filter((existing) => existing.pid !== entry.pid);
-  withoutSelf.push(full);
-  writeRegistry(withoutSelf);
-  return full;
+  return withRegistryLock(() => {
+    const live = pruneDead(readRegistry());
+    const full: PidEntry = {
+      ...entry,
+      role: "standalone",
+      processStart: processStartTime(entry.pid) ?? entry.processStart,
+    };
+    const withoutSelf = live.filter((existing) => existing.pid !== entry.pid);
+    withoutSelf.push(full);
+    writeRegistry(withoutSelf);
+    return full;
+  });
 }
 
 export function registerEntry(entry: PidEntry): void {
-  const live = pruneDead(readRegistry());
-  const withoutSelf = live.filter((existing) => existing.pid !== entry.pid);
-  withoutSelf.push({
-    ...entry,
-    processStart: processStartTime(entry.pid) ?? entry.processStart,
+  withRegistryLock(() => {
+    const live = pruneDead(readRegistry());
+    const withoutSelf = live.filter((existing) => existing.pid !== entry.pid);
+    withoutSelf.push({
+      ...entry,
+      processStart: processStartTime(entry.pid) ?? entry.processStart,
+    });
+    writeRegistry(withoutSelf);
   });
-  writeRegistry(withoutSelf);
 }
 
 export function updateChildPids(pid: number, childPids: number[]): void {
-  const live = pruneDead(readRegistry());
-  const entry = live.find((existing) => existing.pid === pid);
-  if (!entry) return;
-  entry.childPids = childPids;
-  writeRegistry(live);
+  withRegistryLock(() => {
+    const live = pruneDead(readRegistry());
+    const entry = live.find((existing) => existing.pid === pid);
+    if (!entry) return;
+    entry.childPids = childPids;
+    writeRegistry(live);
+  });
 }
 
 export function unregisterPid(pid: number): void {
-  const entries = readRegistry();
-  const next = pruneDead(entries).filter((entry) => entry.pid !== pid);
-  if (next.length === entries.length) return;
-  writeRegistry(next);
+  withRegistryLock(() => {
+    const entries = readRegistry();
+    const next = pruneDead(entries).filter((entry) => entry.pid !== pid);
+    if (next.length === entries.length) return;
+    writeRegistry(next);
+  });
 }
 
 export function removeRegistryFile(): void {
-  const path = getRegistryPath();
-  if (existsSync(path)) {
-    rmSync(path, { force: true });
-  }
+  withRegistryLock(() => {
+    const path = getRegistryPath();
+    if (existsSync(path)) {
+      rmSync(path, { force: true });
+    }
+  });
 }
 
 export function getRegistryPath(): string {

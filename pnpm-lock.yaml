@@ -952,6 +952,9 @@ importers:
       fd-lock:
         specifier: ^2.2.0
         version: 2.2.0(bare-buffer@3.7.4)(bare-url@2.5.8)
+      fs-native-extensions:
+        specifier: ^1.6.0
+        version: 1.6.0(bare-url@2.5.8)
       glob:
         specifier: ^13.0.6
         version: 13.0.6
