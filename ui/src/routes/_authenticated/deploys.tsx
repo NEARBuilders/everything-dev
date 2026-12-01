@@ -21,6 +21,7 @@ import {
   nodesListQueryOptions,
   stageQueryKeys,
   stageStatusQueryOptions,
+  stagesListQueryOptions,
 } from "@/lib/queries/stages";
 
 export const Route = createFileRoute("/_authenticated/deploys")({
@@ -271,6 +272,8 @@ function StagesSection({
 
   const nodes = useQuery(nodesListQueryOptions(apiClient, gateway));
   const nodeRows = nodes.data?.nodes ?? [];
+  const fleet = useQuery(stagesListQueryOptions(apiClient));
+  const fleetRows = fleet.data?.stages ?? [];
 
   const status = useQuery({
     ...stageStatusQueryOptions(apiClient, activeStage ?? ""),
@@ -462,6 +465,35 @@ function StagesSection({
                 </Button>
               </div>
             </div>
+          ))}
+        </div>
+      )}
+
+      {fleet.isPending ? null : fleetRows.length === 0 ? null : (
+        <div className="flex flex-col gap-3">
+          <SectionHeader title="Deployed stages" sectionTestId="deploys.section.fleet" />
+          {fleetRows.map((row) => (
+            <button
+              key={row.stage}
+              type="button"
+              className="flex flex-wrap items-center gap-3 rounded-2xl border border-border p-4 text-left"
+              data-testid={`deploys-fleet-${row.stage}`}
+              onClick={() => setActiveStage(row.stage)}
+            >
+              <span className="font-mono text-foreground">{row.stage}</span>
+              <Badge variant={row.lastStatus === "deployed" ? "default" : "outline"}>
+                {row.lastStatus}
+              </Badge>
+              <Badge variant="outline">{row.data}</Badge>
+              <span className="text-sm text-muted-foreground">
+                {row.account}/{row.gateway}
+              </span>
+              {row.lastDeployedAt && (
+                <span className="ml-auto text-sm text-muted-foreground">
+                  <LocalDate value={row.lastDeployedAt} format="datetime" />
+                </span>
+              )}
+            </button>
           ))}
         </div>
       )}

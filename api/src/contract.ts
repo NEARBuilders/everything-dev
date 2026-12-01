@@ -96,6 +96,33 @@ export const contract = oc.router({
       .errors({ UNAUTHORIZED }),
 
     stages: oc.router({
+      list: oc
+        .route({
+          method: "GET",
+          path: "/hosting/stages",
+          summary: "List deployed stages",
+          description:
+            "The fleet inventory: every stage this runtime has deployed, with its namespace, last URL, image pin, data mode, and last status. The console renders this — stages are discovered, not remembered.",
+          tags: ["Hosting"],
+        })
+        .output(
+          z.object({
+            stages: z.array(
+              z.object({
+                stage: z.string(),
+                account: z.string(),
+                gateway: z.string(),
+                url: z.string().nullish(),
+                image: z.string().nullish(),
+                data: z.enum(["pglite", "neon"]),
+                lastStatus: z.string(),
+                lastDeployedAt: z.string(),
+              }),
+            ),
+          }),
+        )
+        .errors({ UNAUTHORIZED, CONNECTION_ERROR }),
+
       deploy: oc
         .route({
           method: "POST",

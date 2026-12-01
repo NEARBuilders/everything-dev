@@ -9,7 +9,7 @@ import { withSecrets } from "everything-dev/hosting/secrets";
 import { z } from "zod";
 import { contract } from "./contract";
 import { type Database, DatabaseLive, DatabaseTag } from "./db/layer";
-import { nodes } from "./db/schema";
+import { nodes, stageDeployments } from "./db/schema";
 import { ContextSchema } from "./lib/context";
 import { DeployHistoryService } from "./lib/deploy-history";
 import { hostingLayers } from "./lib/hosting-adapter";
@@ -46,6 +46,50 @@ const toNodeBinding = (row: typeof nodes.$inferSelect) => ({
   hostingApp: row.hostingApp ?? null,
   hostingUrl: row.hostingUrl ?? null,
 });
+
+const recordStage = (
+  db: Database,
+  stage: string,
+  account: string,
+  gateway: string,
+  patch: {
+    url?: string | undefined;
+    image?: string | undefined;
+    data?: string | undefined;
+    lastStatus: string;
+  },
+) =>
+  Effect.tryPromise({
+    try: () =>
+      db
+        .insert(stageDeployments)
+        .values({
+          stage,
+          account,
+          gateway,
+          url: patch.url ?? null,
+          image: patch.image ?? null,
+          data: patch.data ?? "pglite",
+          lastStatus: patch.lastStatus,
+          lastDeployedAt: new Date(),
+        })
+        .onConflictDoUpdate({
+          target: stageDeployments.stage,
+          set: {
+            ...(account ? { account } : {}),
+            ...(gateway ? { gateway } : {}),
+            url: patch.url ?? null,
+            image: patch.image ?? null,
+            ...(patch.data ? { data: patch.data } : {}),
+            lastStatus: patch.lastStatus,
+            lastDeployedAt: new Date(),
+          },
+        }),
+    catch: (cause) =>
+      new Error(
+        `Failed to record the stage deployment: ${cause instanceof Error ? cause.message : String(cause)}`,
+      ),
+  });
 
 const describeStageError = (error: unknown): string => {
   const record = error as { message?: unknown; reason?: unknown } | null;
@@ -264,6 +308,36 @@ export default createPlugin.withPlugins<PluginsClient>()({
           }),
 
         stages: {
+          list: builder.hosting.stages.list.use(requireAuthOrApiKey).effect(function* ({ errors }) {
+            const db: Database = yield* DatabaseTag;
+            const rows = yield* Effect.tryPromise({
+              try: () => db.select().from(stageDeployments).orderBy(stageDeployments.stage),
+              catch: (cause) =>
+                new Error(
+                  `Failed to list stages: ${cause instanceof Error ? cause.message : String(cause)}`,
+                ),
+            }).pipe(
+              Effect.mapError((error) =>
+                errors.CONNECTION_ERROR({
+                  message: error.message,
+                  data: { errorCode: "stages_read_failed" },
+                }),
+              ),
+            );
+            return {
+              stages: rows.map((row) => ({
+                stage: row.stage,
+                account: row.account,
+                gateway: row.gateway,
+                url: row.url,
+                image: row.image,
+                data: row.data as "pglite" | "neon",
+                lastStatus: row.lastStatus,
+                lastDeployedAt: row.lastDeployedAt.toISOString(),
+              })),
+            };
+          }),
+
           deploy: builder.hosting.stages.deploy
             .use(requireAuthOrApiKey)
             .use(requireNamespace({ account: (i) => i.account, gateway: (i) => i.gateway }))
@@ -364,6 +438,10 @@ export default createPlugin.withPlugins<PluginsClient>()({
                 error: describeStageError(destroyed.failure),
               };
             }
+            const db: Database = yield* DatabaseTag;
+            yield* recordStage(db, input.stage, "", "", {
+              lastStatus: "destroyed",
+            }).pipe(Effect.ignore);
             return { status: "destroyed" as const, stage: input.stage };
           }),
         },

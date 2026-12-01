@@ -6,8 +6,17 @@ const NODES_STALE_TIME = 30 * 1000;
 
 export const stageQueryKeys = {
   all: ["stages"] as const,
+  list: ["stages", "list"] as const,
   status: (stage: string) => ["stages", "status", stage] as const,
 };
+
+export function stagesListQueryOptions(apiClient: ApiClient) {
+  return queryOptions({
+    queryKey: stageQueryKeys.list,
+    queryFn: () => apiClient.hosting.stages.list(),
+    staleTime: STAGE_STALE_TIME,
+  });
+}
 
 export const nodeQueryKeys = {
   all: ["nodes"] as const,

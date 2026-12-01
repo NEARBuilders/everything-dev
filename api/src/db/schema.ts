@@ -57,3 +57,16 @@ export const runtimeSecrets = pgTable(
   },
   (t) => [unique("runtime_secrets_runtime_name_key").on(t.account, t.gateway, t.name)],
 );
+
+export const stageDeployments = pgTable("stage_deployments", {
+  stage: text("stage").primaryKey(),
+  account: text("account").notNull(),
+  gateway: text("gateway").notNull(),
+  url: text("url"),
+  image: text("image"),
+  data: text("data").notNull().default("pglite"),
+  lastStatus: text("last_status").notNull().default("deployed"),
+  lastDeployedAt: timestamp("last_deployed_at", { withTimezone: true })
+    .notNull()
+    .default(sql`now()`),
+});

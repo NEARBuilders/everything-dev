@@ -17,4 +17,15 @@ CREATE TABLE "nodes" (
 	CONSTRAINT "nodes_hostname_key" UNIQUE("hostname")
 );
 --> statement-breakpoint
+CREATE TABLE "stage_deployments" (
+	"stage" text PRIMARY KEY NOT NULL,
+	"account" text NOT NULL,
+	"gateway" text NOT NULL,
+	"url" text,
+	"image" text,
+	"data" text DEFAULT 'pglite' NOT NULL,
+	"last_status" text DEFAULT 'deployed' NOT NULL,
+	"last_deployed_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
 ALTER TABLE "nodes" ADD CONSTRAINT "nodes_parent_id_nodes_id_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."nodes"("id") ON DELETE no action ON UPDATE no action;
