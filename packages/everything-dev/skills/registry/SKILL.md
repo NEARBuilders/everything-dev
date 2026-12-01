@@ -28,6 +28,8 @@ apps/<account>/<gateway>/deploys/<ts>.json         # per-deploy audit trail (cro
 nostr/<account>                                    # (contextual.near) NEAR↔nostr identity binding
 ```
 
+There is no delete primitive: writing `null` for a key is the tombstone that removes it (a failed first-release rollback deletes the pointer this way, #1031). A tombstone survives in the key's history as a `null` value entry — readers restore/rollback logic skips them.
+
 Read URL (plain HTTP, no auth):
 
 ```

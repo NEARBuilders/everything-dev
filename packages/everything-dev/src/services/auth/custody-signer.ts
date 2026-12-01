@@ -14,7 +14,7 @@ const OUTLAYER_HOSTS: Record<NetworkId, string> = {
 
 export interface CustodySubmitOptions {
   contract: string;
-  args: Record<string, string>;
+  args: Record<string, string | null>;
   custodyWallet: CustodyWalletRecord;
   idempotencyKey?: string;
 }

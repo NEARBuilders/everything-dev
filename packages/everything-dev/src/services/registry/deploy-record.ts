@@ -8,9 +8,8 @@
 import { z } from "zod";
 
 /** The release pointer a deploy put in force — `manifest.json`'s thin tag
- * home, its integrity, and the immutable `versions/<v>.json` record home
- * with its integrity. Absent on non-release deploys: only a release leg
- * writes manifest keys. */
+ * home, its integrity, and the immutable `versions/<v>.json` record home.
+ * Absent on non-release deploys: only a release leg writes manifest keys. */
 export const PlatformManifestPinSchema = z.object({
   version: z.string().min(1),
   tag: z.string().min(1),
@@ -36,6 +35,8 @@ export const DeployRecordSchema = z.object({
   registryUrl: z.string().min(1),
   lockfile: DeployRecordLockfileSchema.optional(),
   platformManifest: PlatformManifestPinSchema.optional(),
+  /** #1031: a first-release rollback deleted the pointer — no release preceded the failed one to restore. */
+  firstReleaseRollback: z.boolean().optional(),
 });
 export type DeployRecord = z.infer<typeof DeployRecordSchema>;
 

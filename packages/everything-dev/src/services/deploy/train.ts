@@ -188,10 +188,10 @@ export interface DeployTrainInput {
    * snapshot, already assembled. */
   exactPayload?: boolean;
   /** Rollback-only pointer restore (#573): a smoke-failed release rolls the
-   * config AND the platform pointer back in the same atomic write. Ignored
-   * unless `exactPayload` — normal deploys cannot smuggle manifest writes
-   * past the release gate. */
-  restorePlatformPointer?: { key: string; value: string };
+   * config AND the platform pointer back in the same atomic write; `value:
+   * null` is the FastKV tombstone — a first-release rollback deletes the
+   * failed release's activation (#1031). Ignored unless exactPayload. */
+  restorePlatformPointer?: { key: string; value: string | null };
 }
 
 /**
@@ -893,7 +893,7 @@ export async function runPublishTrain(
   } catch {
     diff = undefined;
   }
-  const registryEntries: Record<string, string> = {
+  const registryEntries: Record<string, string | null> = {
     [registryKey]: JSON.stringify(publishPayload),
   };
   // The composition lockfile producer leg (ADR 0042): the train
@@ -1109,6 +1109,9 @@ export async function runPublishTrain(
               integrity: platformManifest.record.integrity,
             },
           }
+        : {}),
+      ...(input.exactPayload && input.restorePlatformPointer?.value === null
+        ? { firstReleaseRollback: true }
         : {}),
     }),
   );
