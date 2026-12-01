@@ -41,22 +41,30 @@ Secret            (namespace, name) → sealed value — stays with the api
                   shell's vault (the reconciler consumes it in-process)
 ```
 
-## Freshness rule (no migrations in the plugin)
+## Freshness rule (no database in the plugin)
 
-The plugin declares **no database**. Durable state lives where it already
-does; the plugin's process state is a cache, rebuilt per boot:
+**Verified against the composition code** (2026-12-01): every plugin owns its
+own database — its own `DatabaseTag` and URL from its own secrets (ADR 0033/0044,
+one PGlite per data dir). The injected `effect/context` carries the plugin's OWN
+services; `PluginsClient` reaches other *plugins*; the api shell is the
+composition root and is not reachable as a service. A plugin therefore **cannot
+yield the api shell's `DatabaseTag`** — an earlier draft of this plan assumed it
+could; struck.
 
-| State | Lives in | Plugin access |
+The corrected rule: the plugin has **no database at all**. Durable state stays in
+the api shell's data plane (shipped in #1206, migrations untouched); the plugin is
+the orchestration plane and holds nothing durable:
+
+| State | Lives in | Fleet plugin access |
 |---|---|---|
-| Vault secrets | api shell DB (`runtime_secrets`), consumed in-process by the reconciler | injected `SecretsStore` via the effect context |
-| Node bindings | api shell DB (`nodes`) — the host routing plane's source of truth | injected `DatabaseTag` (read) + write routes stay in the api shell OR move with the plugin (decision below) |
-| Deploy history / audit | the FastKV registry's per-deploy manifests (+ `stage_deployments` ledger rows in the api shell DB until the audit surface absorbs them) | injected `DeployHistoryService` / `DatabaseTag` |
-| Stage inventory | **the substrate itself** — fly apps/machines, docker containers — fresh per query; the in-memory ledger is a projection with lastStatus/actor | `HostingAdapter` / `StageProvisioner` port |
+| Node bindings (domains, verification) | api shell `nodes` table | loopback to the api's contract routes, authenticated by the shared internal token (`BOS_TENANTS_TOKEN` — the established self-gate pattern) |
+| Deployment ledger (actor, status) | api shell `stage_deployments` table | loopback, same auth |
+| Vault secrets | api shell vault — the reconciler consumes values in-process; unsealed values never cross an ownership boundary | not accessed by the fleet plugin: stage-generated secrets are `Alchemy.Random` + `Fly.Secret` (secrets-as-resources); operator secrets ride the reconciler path |
+| Stage inventory | **the substrate itself** (fly apps/machines, docker containers) — fresh per query | the adapter |
 
-Consequence: the plugin boots with **zero migrations**, is stateless across
-restarts (its truth is the substrate + the api shell's tables + the registry),
-and can be swapped/removed without data loss. The api shell keeps its
-migrations exactly as shipped in #1206.
+Consequence: the plugin boots with **zero migrations and zero durable state**,
+is stateless across restarts, and can be swapped/removed without data loss.
+The api shell keeps its migrations exactly as shipped in #1206.
 
 ## The ports (Effect services, one per dependency direction)
 
