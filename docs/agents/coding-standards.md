@@ -2,7 +2,7 @@
 
 Review-time rules. Each earns its place by a class of failure it closes; whatever a deterministic
 check already catches is not restated here (`pnpm run lint`, `pnpm run lint:comments`). The short
-version is in [the book](../book/12-contributing.md); an app's own standards (a CI gate-flip policy,
+version is in [the book](../book/13-contributing.md); an app's own standards (a CI gate-flip policy,
 for example) live in that app.
 
 ## Write code once

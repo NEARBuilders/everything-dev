@@ -432,7 +432,7 @@ Use these helpers from `@/app`:
 - `getRuntimeConfig()` — full client config
 
 Tenant model and the fixed-core host rules (the detail lives in
-[the book](docs/book/11-tenancy-and-direction.md)):
+[the book](docs/book/12-tenancy-and-direction.md)):
 
 - `extends` is the lineage edge between runtimes; `account` is the tenant namespace
   root for the active runtime; `domain` is the public ingress. A runtime can extend

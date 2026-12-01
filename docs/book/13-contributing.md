@@ -1,12 +1,12 @@
 ---
-title: "12 · Contributing"
+title: "13 · Contributing"
 description: How work lands here — where a change belongs, the contribution flow, the standards code is held to, when to write a test and when to write a decision, and where new writing goes.
-order: 120
+order: 130
 tags:
   - book
 ---
 
-# 12 · Contributing
+# 13 · Contributing
 
 This repository is the framework's home. A change here reaches every app built on the
 platform, through a package version or a template sync — so the first question about
@@ -106,4 +106,4 @@ book for its number. [The documentation map](../README.md) is the full version.
 - [`CONTRIBUTING.md`](../../CONTRIBUTING.md) — setup, branch naming, semantic commits, the PR process.
 - The [`everything-dev#code-style`](../../packages/everything-dev/skills/code-style/SKILL.md) skill, and [`everything-dev#add-a-route`](../../packages/everything-dev/skills/add-a-route/SKILL.md) for a complete change end to end.
 - ADRs [0032](../adr/0032-framework-owned-files.md) (ownership and the upstream protocol) and [0055](../adr/0055-the-book.md) (how the documentation is layered).
-- Next: [13 · Reference](13-reference.md).
+- Next: [14 · Reference](14-reference.md).

@@ -64,7 +64,7 @@ rewritten into prose. When the two disagree, the ADR wins and the chapter has a 
 | Learning the platform | [The book](book/), front to back — it is short |
 | Building an app | [The model](book/01-the-model.md), then [Configuration](book/03-configuration.md) and [Publishing](book/09-publishing.md) |
 | Building a plugin | [Plugins](book/05-plugins.md), then the `everything-dev#plugin-development` skill |
-| Changing the platform | [Contributing](book/12-contributing.md), then `AGENTS.md` |
+| Changing the platform | [Contributing](book/13-contributing.md), then `AGENTS.md` |
 | An agent with a task | `/skill.md` picks the one skill for the task; the book is the background it assumes |
 
 ## Where new writing goes

@@ -379,7 +379,7 @@ tenant-specific application data, resolved server-side and never trusted from cl
 same discipline the `tenants` table itself uses for `orgId` scoping. See
 `plugins/_template/src/db/schema.ts` for a commented example table.
 
-**Forward path**: the target architecture (see `docs/book/11-tenancy-and-direction.md`) is per-tenant-per-plugin
+**Forward path**: the target architecture (see `docs/book/12-tenancy-and-direction.md`) is per-tenant-per-plugin
 Postgres schema isolation (`tenant_<id>_plugin_<name>`, `search_path` injected per request). That
 requires request-scoped DB access instead of the current initialize-time singleton pattern — a
 larger change, only worth it once there's a real multi-tenant plugin ecosystem to isolate. The

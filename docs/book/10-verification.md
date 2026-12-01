@@ -124,4 +124,4 @@ checked. A bounded, fail-loud fetch mitigates it.
 - [`SECURITY.md`](../../SECURITY.md) — the policy and the incident-response plan.
 - [GLOSSARY.md](../../GLOSSARY.md) — *attestation*, *`Verified<T>`*, *attribution*, *drift*, *digest identity*.
 - ADRs [0036](../adr/0036-three-pin-planes.md), [0041](../adr/0041-boot-snapshot.md), [0042](../adr/0042-composition-lockfile.md), [0043](../adr/0043-two-plane-boot.md), and [0056](../adr/0056-manifest-attribution.md).
-- Next: [11 · Tenancy and direction](11-tenancy-and-direction.md).
+- Next: [11 · The boot chain](11-boot-chain.md).
