@@ -1,4 +1,4 @@
-import { FingerprintIcon, WalletIcon } from "@phosphor-icons/react";
+import { FingerprintIcon } from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { isPasskeyWalletAvailable, type PasskeyWalletNetwork } from "better-near-auth/client";
 import {
@@ -8,8 +8,9 @@ import {
   signInWithPasskey,
   useAuthClient,
 } from "everything-dev/ui/auth";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
+import { NearDetectedAccount } from "@/components/near-detected-account";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { markAddEmailPromptPending } from "@/lib/add-email-prompt";
@@ -29,14 +30,7 @@ export function OnboardSignUp({
   const [pending, setPending] = useState<"create" | "passkey" | "near" | null>(null);
   const [unsupported, setUnsupported] = useState(false);
   const [passkeyMissing, setPasskeyMissing] = useState(false);
-  const [detectedAccount, setDetectedAccount] = useState<string | null>(null);
   const walletAvailable = isPasskeyWalletAvailable(networkId);
-
-  useEffect(() => {
-    void auth.near.detectNearAccount().then((result: { accountId?: string | null } | null) => {
-      if (result?.accountId) setDetectedAccount(result.accountId);
-    });
-  }, [auth.near]);
 
   const handleCreate = async () => {
     setPending("create");
@@ -92,37 +86,12 @@ export function OnboardSignUp({
   };
 
   const nearButtons = (
-    <div className="flex flex-col items-center gap-1">
-      <Button
-        type="button"
-        variant="outline"
-        size="lg"
-        onClick={() => void handleNear()}
-        disabled={pending !== null}
-        className="w-full"
-        data-testid="onboard.signin-button"
-      >
-        {pending === "near" ? (
-          <Spinner data-icon="inline-start" />
-        ) : (
-          <WalletIcon data-icon="inline-start" />
-        )}
-        <span className="min-w-0 truncate">
-          {detectedAccount ? `Continue as ${detectedAccount}` : "Continue with NEAR"}
-        </span>
-      </Button>
-      {detectedAccount ? (
-        <Button
-          type="button"
-          variant="link"
-          size="sm"
-          onClick={() => void handleNear(true)}
-          disabled={pending !== null}
-        >
-          Use another wallet
-        </Button>
-      ) : null}
-    </div>
+    <NearDetectedAccount
+      pending={pending}
+      onContinue={() => void handleNear()}
+      onSwitchWallet={() => void handleNear(true)}
+      signInTestId="onboard.signin-button"
+    />
   );
 
   if (mode === "existing") {
