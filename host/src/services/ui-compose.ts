@@ -99,8 +99,16 @@ export interface UiSource {
  * no dedicated SSR servers). Off by default in dev; loud when requested.
  */
 export function isSsrAvailable(config: RuntimeConfig): boolean {
+  return ssrEntryResolvable(config);
+}
+
+export function ssrEntryResolvable(config: RuntimeConfig): boolean {
   if (config.ui.ssrUrl) return true;
-  return config.ui.source === "local" && process.env.BOS_SSR === "1";
+  return config.ui.source === "local" && sessionMaterializesSsrEntry();
+}
+
+function sessionMaterializesSsrEntry(): boolean {
+  return process.env.BOS_SSR === "1";
 }
 
 export function uiSources(config: RuntimeConfig): UiSource[] {
