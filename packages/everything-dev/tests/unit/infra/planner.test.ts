@@ -58,7 +58,6 @@ function stubResolvedPorts(overrides?: Partial<ResolvedPorts>): ResolvedPorts {
     api: 3001,
     auth: 3002,
     ui: 3003,
-    uiSsr: 3004,
     plugins: {},
     ...overrides,
   };

@@ -734,7 +734,7 @@ export const runDevSession = (
       void writeBootMetrics(configDir, {
         mode: runtimeConfig.env,
         startedAt: DateTime.formatIso(DateTime.makeUnsafe(bootStartedAtMs)),
-        ssr: getProcessEnv("BOS_SSR") === "1",
+        ssr: services.get("ui")?.ssr === true,
         totalToReadyMs: readyAtMs - bootStartedAtMs,
         phases: [...(bootstrapTimings ?? []), ...startupPhases],
         services: bootServices,

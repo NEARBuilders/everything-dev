@@ -211,6 +211,7 @@ export function buildServiceDescriptorMap(
     integrity: runtimeConfig.host.integrity,
     secrets: runtimeConfig.host.secrets,
     ...SERVICE_CONFIGS.host,
+    env: { ...SERVICE_CONFIGS.host.env, BOS_DEV_SSR_INTENT: ssr ? "1" : "0" },
   });
 
   map.set("ui", {
@@ -225,7 +226,7 @@ export function buildServiceDescriptorMap(
     integrity: runtimeConfig.ui.integrity,
     ssr,
     ...SERVICE_CONFIGS.ui,
-    env: { BOS_DEV_SERVER: "1" },
+    env: { BOS_DEV_SERVER: "1", BOS_UI_SSR_BUILD: ssr ? "1" : "0" },
     // BOS_NO_WATCH stacks (regression/CI) build once and serve the built dist
     // via rsbuild preview — no watcher, no HMR.
     args: process.env.BOS_NO_WATCH === "1" ? ["run", "dev:built"] : SERVICE_CONFIGS.ui.args,
@@ -301,7 +302,9 @@ export function buildServiceDescriptorMap(
           secrets: pluginConfig.secrets,
           command: callOnly ? undefined : "pnpm",
           args: callOnly ? undefined : ["run", "dev"],
-          env: isFolderFormUi ? { BOS_UI_PORT: String(folderUiPort) } : undefined,
+          env: isFolderFormUi
+            ? { BOS_UI_PORT: String(folderUiPort), BOS_UI_SSR_BUILD: ssr ? "1" : "0" }
+            : undefined,
           uiPort: isFolderFormUi ? folderUiPort : undefined,
           defaultPort: resolvedPort,
           readinessPath: callOnly ? "/" : "/remoteEntry.js",
@@ -328,7 +331,11 @@ export function buildServiceDescriptorMap(
             // KEEP: merge, not replace — applyDevStaticSlot already seeded this
             // env; a wholesale set would drop BOS_DEV_STATIC and respawn a full
             // runtime, recreating the double-init the static slots exist to kill.
-            env: { ...authDescriptor.env, BOS_UI_PORT: String(folderUiPort) },
+            env: {
+              ...authDescriptor.env,
+              BOS_UI_PORT: String(folderUiPort),
+              BOS_UI_SSR_BUILD: ssr ? "1" : "0",
+            },
             uiPort: folderUiPort,
           });
         }
@@ -350,6 +357,7 @@ export function buildServiceDescriptorMap(
           integrity: pluginConfig.ui.integrity,
           command: "pnpm",
           args: ["run", "dev"],
+          env: { BOS_UI_SSR_BUILD: ssr ? "1" : "0" },
           defaultPort: uiPort,
           readinessPath: "/remoteEntry.js",
         });
@@ -392,7 +400,7 @@ export const DevRuntimeConfigLive = (config: RuntimeConfig) =>
 export function buildServiceDescriptorMapFromPlan(
   plan: {
     runtimeConfig: RuntimeConfig;
-    resolvedPorts: { host?: number; api?: number; auth?: number; ui?: number; uiSsr?: number };
+    resolvedPorts: { host?: number; api?: number; auth?: number; ui?: number };
   },
   options?: { ssr?: boolean; proxy?: boolean },
 ): Map<string, ServiceDescriptor> {

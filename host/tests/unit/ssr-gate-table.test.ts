@@ -71,8 +71,8 @@ const ROWS: Record<RowName, GateRow> = {
   },
 };
 
-const LEGACY_GATE = (ui: { source: string; ssrUrl?: string }, bosSsr: string | undefined) =>
-  Boolean(ui.ssrUrl) || (ui.source === "local" && bosSsr === "1");
+const LEGACY_GATE = (ui: { source: string; ssrUrl?: string }, devSsrIntent: string | undefined) =>
+  Boolean(ui.ssrUrl) || (ui.source === "local" && devSsrIntent === "1");
 
 function gateConfig(row: GateRow): RuntimeConfig {
   const uiLocal = row.ui.source === "local";
@@ -104,41 +104,51 @@ function gateConfig(row: GateRow): RuntimeConfig {
   } as unknown as RuntimeConfig;
 }
 
-function withBosSsr<T>(bosSsr: string | undefined, run: () => T): T {
-  const previous = process.env.BOS_SSR;
-  if (bosSsr === undefined) {
-    delete process.env.BOS_SSR;
+function withEnv<T>(key: string, value: string | undefined, run: () => T): T {
+  const previous = process.env[key];
+  if (value === undefined) {
+    delete process.env[key];
   } else {
-    process.env.BOS_SSR = bosSsr;
+    process.env[key] = value;
   }
   try {
     return run();
   } finally {
     if (previous === undefined) {
-      delete process.env.BOS_SSR;
+      delete process.env[key];
     } else {
-      process.env.BOS_SSR = previous;
+      process.env[key] = previous;
     }
   }
 }
 
-function gateAt(name: RowName, bosSsr: string | undefined): boolean {
-  return withBosSsr(bosSsr, () => isSsrAvailable(gateConfig(ROWS[name])));
+function gateAt(name: RowName, devSsrIntent: string | undefined): boolean {
+  return withEnv("BOS_DEV_SSR_INTENT", devSsrIntent, () => isSsrAvailable(gateConfig(ROWS[name])));
 }
 
-function predicateAt(name: RowName, bosSsr: string | undefined): boolean {
-  return withBosSsr(bosSsr, () => ssrEntryResolvable(gateConfig(ROWS[name])));
+function predicateAt(name: RowName, devSsrIntent: string | undefined): boolean {
+  return withEnv("BOS_DEV_SSR_INTENT", devSsrIntent, () =>
+    ssrEntryResolvable(gateConfig(ROWS[name])),
+  );
 }
 
 describe("ssr gate table", () => {
+  let savedIntent: string | undefined;
   let savedBosSsr: string | undefined;
 
   beforeEach(() => {
+    savedIntent = process.env.BOS_DEV_SSR_INTENT;
+    delete process.env.BOS_DEV_SSR_INTENT;
     savedBosSsr = process.env.BOS_SSR;
     delete process.env.BOS_SSR;
   });
 
   afterEach(() => {
+    if (savedIntent === undefined) {
+      delete process.env.BOS_DEV_SSR_INTENT;
+    } else {
+      process.env.BOS_DEV_SSR_INTENT = savedIntent;
+    }
     if (savedBosSsr === undefined) {
       delete process.env.BOS_SSR;
     } else {
@@ -178,12 +188,24 @@ describe("ssr gate table", () => {
     expect(gateAt("digestMismatch", undefined)).toBe(gateAt("prodPinned", undefined));
   });
 
-  it("answers identically to the legacy ternary with BOS_SSR set and unset — arm drift fails here", () => {
+  it("answers identically to the legacy ternary with the intent wire set and unset — arm drift fails here", () => {
     for (const name of Object.keys(ROWS) as RowName[]) {
-      for (const bosSsr of [undefined, "1"]) {
-        expect(gateAt(name, bosSsr)).toBe(LEGACY_GATE(ROWS[name].ui, bosSsr));
-        expect(predicateAt(name, bosSsr)).toBe(gateAt(name, bosSsr));
+      for (const intent of [undefined, "1"]) {
+        expect(gateAt(name, intent)).toBe(LEGACY_GATE(ROWS[name].ui, intent));
+        expect(predicateAt(name, intent)).toBe(gateAt(name, intent));
       }
     }
+  });
+
+  it("ambient shell BOS_SSR no longer counts — the retired env var without the supervisor wire CSRs (plan 078 phase 2)", () => {
+    withEnv("BOS_SSR", "1", () => {
+      expect(gateAt("devFullLocal", undefined)).toBe(false);
+      expect(gateAt("devUiLocalRemoteBackend", undefined)).toBe(false);
+      expect(gateAt("containerMissing", undefined)).toBe(false);
+    });
+  });
+
+  it('an intent wire value other than "1" is off — only the supervisor\'s explicit stamp opens the dev arm', () => {
+    expect(gateAt("devFullLocal", "0")).toBe(false);
   });
 });

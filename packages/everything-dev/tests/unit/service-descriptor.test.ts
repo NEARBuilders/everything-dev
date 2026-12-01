@@ -101,7 +101,7 @@ describe("buildServiceDescriptorMap folder-form ui", () => {
     expect(map.has("plugin-ui:auth")).toBe(false);
 
     const authDescriptor = map.get("auth");
-    expect(authDescriptor?.env).toEqual({ BOS_UI_PORT: "3011" });
+    expect(authDescriptor?.env).toEqual({ BOS_UI_PORT: "3011", BOS_UI_SSR_BUILD: "0" });
   });
 
   it("keeps the legacy plugin-ui service for workspace-form ui sources", async () => {
@@ -129,6 +129,6 @@ describe("buildServiceDescriptorMap folder-form ui", () => {
 
     expect(map.has("plugin-ui:votes")).toBe(false);
     const pluginDescriptor = map.get("plugin:votes");
-    expect(pluginDescriptor?.env).toEqual({ BOS_UI_PORT: "3012" });
+    expect(pluginDescriptor?.env).toEqual({ BOS_UI_PORT: "3012", BOS_UI_SSR_BUILD: "0" });
   });
 });
