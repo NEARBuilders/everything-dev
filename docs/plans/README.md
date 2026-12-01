@@ -50,6 +50,7 @@ Execute in this order unless a plan's dependencies say otherwise.
 | [ssr-pin](./ssr-composition-pin-design.md) | SSR as a composition pin — collapse the four-plane SSR gate into pin presence (design-first; #472 rides it) | P2 | — | DONE — design ratified 2026-12-01; successor = [078](./078-ssr-composition-pin-implementation.md) |
 | [078](./078-ssr-composition-pin-implementation.md) | SSR composition pin implementation — measure → pin gate → always-emit → the flip (#472) → tenant collapse | P1 | ssr-pin (ratified), #1087 | TODO |
 | [079](./079-manifest-resolution-v2.md) | Manifest resolution v2 — caret-tolerant pins + per-dep compat windows (#586) | P2 | #585 (landed) | TODO |
+| [080](./080-tenant-loop.md) | The tenant loop — one prompt: init → compose → change → deploy → share (extends 068; north star for the composition sprint) | P1 | 068, ADR 0057/0058 | IN PROGRESS (composition sprint #1019–#1026 is the first turn) |
 
 Dependency notes:
 
