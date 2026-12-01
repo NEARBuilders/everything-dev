@@ -16,6 +16,7 @@
 - **Category**: architecture / dx
 - **Planned at**: 2026-12-01 (commit `34dc42ab`)
 - **Issue**: https://github.com/NEARBuilders/everything-dev/issues/586
+- **Landed**: phases 1–2 via #1199/#1202; phases 3–4 (the drift alarm + the records) complete the plan.
 
 ## Why this matters
 
@@ -89,22 +90,22 @@ asserted.
 **Gates**: host + framework suites green; a manifest with windows and one without
 both resolve in the smoke-gate fixture.
 
-## Phase 3 — drift alarm semantics for ranges
+## Phase 3 — drift alarm semantics for ranges — DONE 2026-12-01
 
-1. `bos upgrade --check` defines "behind" for a range pin as: a published release
+1. ✅ `bos upgrade --check` defines "behind" for a range pin as: a published release
    exists that satisfies the range, clears `compat.minChild`, and is **newer** than
    the currently resolved one → exit 1 with the upgrade target named. Resolution
    already-latest → clean.
-2. Exact pins keep today's semantics unchanged.
+2. ✅ Exact pins keep today's semantics unchanged.
 
 **Gates**: CI drift-gate fixtures for both pin shapes; the check exits clean on a
 fresh checkout of a freshly released line.
 
-## Phase 4 — records
+## Phase 4 — records — DONE 2026-12-01
 
-1. ADR 0034 amendment: the no-ranges invariant is superseded; record the grammar,
+1. ✅ ADR 0034 amendment: the no-ranges invariant is superseded; record the grammar,
    precedence, never-downgrade rule, and the window fallback order.
-2. Book publishing chapter: children track release lines; when a bump is owed.
+2. ✅ Book publishing chapter: children track release lines; when a bump is owed.
 
 **Gates**: `pnpm run docs:check` green.
 

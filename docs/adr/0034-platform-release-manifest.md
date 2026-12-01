@@ -1,7 +1,7 @@
 # ADR 0034: The platform release manifest — one pin, everything derived
 
 Date: 2026-10-20
-Status: Accepted (amended 2026-10-23, #546; 2026-10-24, #573/#574; 2026-10-28; 2026-11-11, #874; 2026-11-30, #1069)
+Status: Accepted (amended 2026-10-23, #546; 2026-10-24, #573/#574; 2026-10-28; 2026-11-11, #874; 2026-11-30, #1069; 2026-12-01, #586)
 
 Depends on: ADR 0001 (FastKV registry — namespace=signer, action-indexed writes), ADR 0020/0021 (universal runtime image, identity-driven boot), ADR 0031 (package shape), ADR 0032 (framework-owned files inventory), ADR 0033 (database seam), ADR 0040 (the registry wire cutover — the thin tag + immutable version records this decision now publishes through).
 
@@ -37,7 +37,7 @@ Considered and rejected: **full runtime shared-scope** (children stop bundling s
 
 2. **The digest derives — it is never embedded.** The manifest carries `ref` + tags; deploy preflight resolves `ref@digest` from the registry by the version tag (the image/bundles same-SHA invariant makes this sound, and the tags derive from the version alone — no git fact an image build cannot see). One writer, one write; `ci.image` is removed entirely (amended 2026-10-21, #493 — a deploy fails fast when an authored config sets it). The one publisher-side divergence between the homes is the compat floor: the FastKV copy's floor is the previous release (amended 2026-10-24, #573 — the pointer read that names it is a hard gate: a registry failure throws and nothing publishes, the old "a fetch failure skips the manifest for this deploy" path is deleted; an absent pointer — a first release — floors at the release's own version), while the in-image copy — which cannot read the registry inside the build — stamps its own version, a floor that only ever fails closed.
 
-3. **Children record one exact pin** — `release: "2.0.0-rc.14"` in `bos.app.ts` (the original `platform` authored key was renamed at the RC-path consolidation; `bos upgrade` rewrites it surgically and the old key still parses). Default (field absent): latest via extends, resolved explicitly inside upgrade (it reads the authored config; defu inheritance alone cannot surface it). Offline dev caches the resolved manifest at `.bos/manifest.json` (relocated from the original `.bos/platform-manifest.json` by the registry-primitive sprint) — gitignored local memo; trust lives in the authored pin plus the published manifest. Everything derives from the resolved manifest: catalog entries, the deploy-time image ref `ref@v<version>` + registry digest (the `ci.image` slot is gone — amended 2026-10-21, #493), and the release-scoped template-sync delta. Invariant, recorded: **the pin is exact in v1 — no ranges; resolution picks one manifest.**
+3. **Children record one exact pin** — `release: "2.0.0-rc.14"` in `bos.app.ts` (the original `platform` authored key was renamed at the RC-path consolidation; `bos upgrade` rewrites it surgically and the old key still parses). Default (field absent): latest via extends, resolved explicitly inside upgrade (it reads the authored config; defu inheritance alone cannot surface it). Offline dev caches the resolved manifest at `.bos/manifest.json` (relocated from the original `.bos/platform-manifest.json` by the registry-primitive sprint) — gitignored local memo; trust lives in the authored pin plus the published manifest. Everything derives from the resolved manifest: catalog entries, the deploy-time image ref `ref@v<version>` + registry digest (the `ci.image` slot is gone — amended 2026-10-21, #493), and the release-scoped template-sync delta. Invariant, recorded: **the pin is exact in v1 — no ranges; resolution picks one manifest.** (Superseded 2026-12-01, #586 — the pin gained a range grammar; see the amendment below.)
 
 4. **Template sync pulls the release, not `main`.** The manifest names the release; sync threads the release tag through the existing tarball resolver (it already accepts a `ref` and returns the resolved sha), compares local file hashes against `templateInventory`, and touches only changed files. The sync snapshot gains a release-provenance field beside `parentRef`. Child workflow wrappers' reusable-workflow refs (`consumer-deploy.yml@main`) rewrite to `@v<version>` under the same rule. Authority shift, recorded: **at sync time the file-list authority is the release manifest's `templateInventory`; the installed package's inventory remains the fallback when no manifest resolves.** `bos sync` keeps its explicit-drift-pull role, now release-scoped too.
 
@@ -174,7 +174,7 @@ release-scoping effective.
 - The citynode correlator-commit class of error is caught at deploy time by the platform check instead of at runtime by a federation failure.
 - With release-scoped extends inheritance, a root publish can no longer skew or break an un-upgraded platform-pinned child's runtime; child deploys stay green between `bos upgrade`s.
 - Shipped since the #546 stale-pin lesson (moved up from the seams below): the **versioned manifest history** — each release lands once at the immutable `versions/<v>.json` record beside the pointer slot (ADR 0040; one derivation per wire key in `services/registry/pointer.ts`), which is what makes old pins resolvable forever, what the release-scoped `remotes` map hangs from, and what the deploy-record audit trail references.
-- Future seams, recorded not built: caret-tolerant release pins (auto-minor within compat) once range resolution proves out; per-dep compat granularity; boot-time release scoping for children pinned to pre-`slots` releases that cannot redeploy.
+- Future seams, recorded not built: boot-time release scoping for children pinned to pre-`slots` releases that cannot redeploy. (Built since: caret-tolerant release pins and per-dep compat granularity — the 2026-12-01 amendment above.)
 
 ## Amendment (2026-11-11 — the booted host rides the pin (#874))
 
@@ -259,3 +259,62 @@ posture of point 4, not drift). Drift surfaces in the dry-run report's notes and
 `workflowRefDrift` field and exits `--check` nonzero; the fix stays what point 3
 recorded — the migration phase re-stamps on the release move, with
 conflict-resolution taking the template. The check is read-only.
+
+## Amendment (2026-12-01 — caret-tolerant pins and per-dep compat windows (#586))
+
+Decision pt 3's invariant — "the pin is exact in v1 — no ranges" — is
+**superseded**. Plan 079 shipped a range pin grammar and per-dep compat
+windows; this amendment records what a pin now is.
+
+**Grammar.** The authored `release:` value parses as exactly one of: an exact
+release (`2.0.0-rc.14`), a caret range (`^2.0.0-rc.14`), or a tilde range
+(`~2.0.0-rc.14`). Anything else fails loud at resolution — never
+interpret-or-ignore.
+
+**Precedence.** An exact pin wins over everything, unchanged: slot-first
+resolution over the immutable `versions/<v>.json` records, so an old pin
+resolves forever. A range pin resolves over the chain's published records and
+picks the **highest release whose version satisfies the range and clears the
+release's own compat floor** — deterministically (sorted by semver,
+chain-scan-order-independent; a same-version ambiguity refuses to pick).
+**Never a silent downgrade**, and **the offline cache never satisfies a range
+miss**: it stands in only where it already did (a record *read failure*,
+offline dev), never to fill an empty window — an empty window fails loud
+citing the range and the releases seen.
+
+**Per-dep compat windows.** A release may scope `sharedDeps.<name>.compat:
+{ minChild, maxChild? }` (optional; absence = today's behavior). The compat
+check enforces the window **where present**, falling back to the global
+`compat.minChild` floor otherwise; the strict/non-strict singleton split rides
+untouched above it. The three gates — `bos platform manifest`, the deploy
+smoke's in-image read, `bos mf check` — share the one implementation.
+
+**Drift alarm.** `bos upgrade --check` is range-shaped: a range pin is behind
+only when a published release satisfies the window, clears the floors, and is
+**newer than the installed framework version** (upgrade is what moves the
+install); latest-in-window is clean, and the exit names the resolved target.
+Exact pins keep the authored-release-vs-chain-head alarm. The expected
+workflow-wrapper pin derives from the resolved target, never the raw range (a
+`v^x` ref matches nothing and would cry drift on a healthy tree).
+
+### What this does and does not flex (the operator clarification, #1191)
+
+- **The release axis is what flexes — nothing else.** A range lets a child
+  track a release line. The strict singletons, the `SharedIdentity` boot skew
+  gate, and `mf check`'s exact federation `pluginVersion` equality are
+  untouched: a range pin composes exactly the bytes its resolved release
+  records, and a range resolution is judged by the same compat machinery an
+  exact pin is.
+- **Upgrade is rebuild, not reconfig.** Moving to a newer in-window release is
+  an act of `bos upgrade` — install the new framework packages, sync the
+  release's template, redeploy. There is no serving window in which a child
+  mixes release generations: everyday resolution picks the target, and the
+  tree runs it only once the rebuild lands. This is also why the drift alarm
+  compares against the *installed* framework version, not the authored string.
+- **Dep-level singleton flexibility is a separate future decision.** The
+  per-dep windows record what a release tolerates; they do not relax
+  singleton exactness at the federation layer. Loosening a strict singleton
+  the way [ADR 0037](0037-sonner-shared-singleton.md) tolerates sonner stays
+  gated on a separate ADR and on ecosystem stability — ADR 0037's posture
+  (tolerant entries degrade, strict entries fail) is the model to extend, not
+  a license this amendment grants.

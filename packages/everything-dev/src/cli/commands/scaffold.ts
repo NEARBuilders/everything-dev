@@ -208,6 +208,14 @@ export const scaffoldRenderers: Record<string, ResultRenderer> = {
     // after the drift details are printed, never silently.
     if (result.status === "dry-run" && (input as any).check) {
       const driftedWrappers = result.workflowRefDrift?.length ?? 0;
+      const range = result.release?.authoredRange;
+      if (range) {
+        console.log(
+          colors.dim(
+            `  Release pin ${range.range} resolves to ${range.resolvesTo}${range.installed ? ` (installed ${range.installed})` : ""}`,
+          ),
+        );
+      }
       if (result.updatesAvailable || driftedWrappers > 0) {
         if (result.updatesAvailable) {
           console.log(colors.yellow(`${icons.err} Updates available — run \`bos upgrade\``));
