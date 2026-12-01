@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { readdir, readFile, stat } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { Data } from "effect";
+import { globSync, hasMagic } from "glob";
 import { parse } from "yaml";
 import { BUILD_REPORT_FILENAME } from "../../infra/filenames";
 import { run } from "../../utils/run";
@@ -377,6 +378,222 @@ function statsManifestEquals(recorded: FileStatsManifest, current: FileStatsMani
   return true;
 }
 
+const INPUT_FORCED_EXCLUDE_DIRS = new Set([
+  "node_modules",
+  "dist",
+  ".git",
+  ".bos",
+  ".turbo",
+  ".next",
+]);
+
+const BUILD_CONFIG_GLOBS = [
+  "tsdown.config.ts",
+  "tsup.config.ts",
+  "rsbuild.config.*",
+  "rspack.config.*",
+  ".every-plugin/rspack.config.generated.mjs",
+  "build.config.ts",
+  "drizzle.config.ts",
+  "velite.config.ts",
+];
+
+const FALLBACK_INPUT_GLOB = "src/**/*";
+const MAX_TSCONFIG_CHAIN_DEPTH = 32;
+
+interface TsconfigLevel {
+  dir: string;
+  path: string;
+  config: {
+    extends?: string | string[];
+    files?: unknown;
+    include?: unknown;
+    exclude?: unknown;
+  };
+}
+
+interface InputSpec {
+  baseDir: string;
+  patterns: string[];
+}
+
+function isInputDirectory(path: string): boolean {
+  try {
+    return statSync(path).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+function expandInputPattern(pattern: string, baseDir: string, memberDir: string): string[] {
+  const matchable =
+    !hasMagic(pattern) && isInputDirectory(join(baseDir, pattern))
+      ? join(pattern, "**", "*")
+      : pattern;
+  let matches: string[];
+  try {
+    matches = globSync(matchable, { cwd: baseDir, nodir: true, dot: true });
+  } catch {
+    return [];
+  }
+  return matches.map((match) => relative(memberDir, resolve(baseDir, match)));
+}
+
+function isForcedExcludedInput(input: string): boolean {
+  const segments = input.split("/");
+  const basename = segments[segments.length - 1] ?? "";
+  if (basename.endsWith(".tsbuildinfo")) return true;
+  for (const segment of segments) {
+    if (INPUT_FORCED_EXCLUDE_DIRS.has(segment)) return true;
+  }
+  return input.startsWith("src/") && input.endsWith(".d.ts");
+}
+
+function readTsconfigLevel(path: string): TsconfigLevel | null {
+  try {
+    const config = JSON.parse(readFileSync(path, "utf8")) as TsconfigLevel["config"];
+    if (!config || typeof config !== "object" || Array.isArray(config)) return null;
+    return { dir: dirname(path), path, config };
+  } catch {
+    return null;
+  }
+}
+
+function stringArrayField(value: unknown): string[] | null | undefined {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value)) return null;
+  const entries: string[] = [];
+  for (const entry of value) {
+    if (typeof entry !== "string") return null;
+    entries.push(entry);
+  }
+  return entries;
+}
+
+function extendsEntriesOf(config: TsconfigLevel["config"]): string[] | null {
+  if (config.extends === undefined) return [];
+  if (typeof config.extends === "string") return [config.extends];
+  if (Array.isArray(config.extends) && config.extends.every((e) => typeof e === "string")) {
+    return [...config.extends];
+  }
+  return null;
+}
+
+function resolveExtendsTarget(baseDir: string, entry: string): string | null {
+  if (entry.startsWith("./") || entry.startsWith("../") || isAbsolute(entry)) {
+    const direct = resolve(baseDir, entry);
+    if (existsSync(direct)) return direct;
+    return direct.endsWith(".json") ? null : existsSync(`${direct}.json`) ? `${direct}.json` : null;
+  }
+  const jsonEntry = entry.endsWith(".json") ? entry : `${entry}.json`;
+  const candidates = [
+    join(baseDir, "node_modules", jsonEntry),
+    join(baseDir, "node_modules", entry, "tsconfig.json"),
+    join(baseDir, entry),
+    join(baseDir, jsonEntry),
+  ];
+  return candidates.find((candidate) => existsSync(candidate)) ?? null;
+}
+
+function collectTsconfigLevels(
+  entryPath: string,
+  visited: ReadonlySet<string>,
+): TsconfigLevel[] | null {
+  if (visited.has(entryPath) || visited.size >= MAX_TSCONFIG_CHAIN_DEPTH) return null;
+  const branchVisited = new Set(visited);
+  branchVisited.add(entryPath);
+  const level = readTsconfigLevel(entryPath);
+  if (!level) return null;
+  const parentEntries = extendsEntriesOf(level.config);
+  if (!parentEntries) return null;
+  const chain: TsconfigLevel[] = [];
+  for (const entry of parentEntries) {
+    const target = resolveExtendsTarget(level.dir, entry);
+    if (!target) return null;
+    const parentChain = collectTsconfigLevels(target, branchVisited);
+    if (!parentChain) return null;
+    chain.push(...parentChain);
+  }
+  chain.push(level);
+  return chain;
+}
+
+function mergeTsconfigInputSpecs(
+  levels: TsconfigLevel[],
+): { files: InputSpec | null; include: InputSpec | null; exclude: InputSpec | null } | null {
+  let files: InputSpec | null = null;
+  let include: InputSpec | null = null;
+  let exclude: InputSpec | null = null;
+  for (const level of levels) {
+    const nextFiles = stringArrayField(level.config.files);
+    const nextInclude = stringArrayField(level.config.include);
+    const nextExclude = stringArrayField(level.config.exclude);
+    if (nextFiles === null || nextInclude === null || nextExclude === null) return null;
+    if (nextFiles) files = { baseDir: level.dir, patterns: nextFiles };
+    if (nextInclude) include = { baseDir: level.dir, patterns: nextInclude };
+    if (nextExclude) exclude = { baseDir: level.dir, patterns: nextExclude };
+  }
+  return { files, include, exclude };
+}
+
+function resolveTsconfigSourceInputs(levels: TsconfigLevel[], memberDir: string): string[] | null {
+  const specs = mergeTsconfigInputSpecs(levels);
+  if (!specs) return null;
+  if (!specs.files && !specs.include) return null;
+  const inputs = new Set<string>();
+  for (const spec of [specs.files, specs.include]) {
+    if (!spec) continue;
+    for (const pattern of spec.patterns) {
+      for (const match of expandInputPattern(pattern, spec.baseDir, memberDir)) inputs.add(match);
+    }
+  }
+  if (specs.exclude) {
+    const excluded = new Set<string>();
+    for (const pattern of specs.exclude.patterns) {
+      for (const match of expandInputPattern(pattern, specs.exclude.baseDir, memberDir)) {
+        excluded.add(match);
+      }
+    }
+    for (const match of excluded) inputs.delete(match);
+  }
+  return [...inputs];
+}
+
+function addFallbackSourceInputs(inputs: Set<string>, memberDir: string): void {
+  for (const match of expandInputPattern(FALLBACK_INPUT_GLOB, memberDir, memberDir)) {
+    if (!isForcedExcludedInput(match)) inputs.add(match);
+  }
+}
+
+export function resolveMemberInputs(member: WorkspaceMember): string[] {
+  return resolveInputManifest(member.dir);
+}
+
+function resolveInputManifest(memberDir: string): string[] {
+  const inputs = new Set<string>();
+  if (existsSync(join(memberDir, "package.json"))) inputs.add("package.json");
+  for (const pattern of BUILD_CONFIG_GLOBS) {
+    for (const match of expandInputPattern(pattern, memberDir, memberDir)) inputs.add(match);
+  }
+  const tsconfigPath = join(memberDir, "tsconfig.json");
+  if (existsSync(tsconfigPath)) {
+    inputs.add("tsconfig.json");
+    const levels = collectTsconfigLevels(tsconfigPath, new Set());
+    const resolved = levels === null ? null : resolveTsconfigSourceInputs(levels, memberDir);
+    if (levels && resolved) {
+      for (const level of levels) inputs.add(relative(memberDir, level.path));
+      for (const match of resolved) {
+        if (!isForcedExcludedInput(match)) inputs.add(match);
+      }
+    } else {
+      addFallbackSourceInputs(inputs, memberDir);
+    }
+  } else {
+    addFallbackSourceInputs(inputs, memberDir);
+  }
+  return [...inputs].sort();
+}
+
 async function hashWorkspaceTree(
   dir: string,
   hash: ReturnType<typeof createHash>,
@@ -409,9 +626,24 @@ interface SelfHashResult {
 async function computeSelfHash(member: WorkspaceMember, envKey: string): Promise<SelfHashResult> {
   const hash = createHash("sha256");
   const files: FileStatsManifest = {};
-  await hashWorkspaceTree(member.dir, hash, "", files);
+  for (const input of resolveInputManifest(member.dir)) {
+    const path = join(member.dir, input);
+    hash.update(input);
+    hash.update(await readFile(path));
+    const stats = await stat(path);
+    files[input] = [stats.mtimeMs, stats.size];
+  }
   hash.update(envKey);
   return { selfHash: hash.digest("hex"), files };
+}
+
+async function inputStatsManifest(memberDir: string): Promise<FileStatsManifest> {
+  const files: FileStatsManifest = {};
+  for (const input of resolveInputManifest(memberDir)) {
+    const stats = await stat(join(memberDir, input));
+    files[input] = [stats.mtimeMs, stats.size];
+  }
+  return files;
 }
 
 function composeInputHash(selfHash: string, depEntries: readonly [string, string][]): string {
@@ -494,10 +726,10 @@ interface BuildCacheFile {
 }
 
 /**
- * Content-hash oracle (#430): fresh when the recorded input hash (tree +
- * transitive dep hashes + env) matches and the dist bytes (#482) still
- * match; unknown errs toward building. #481: stats manifests skip content
- * reads; the cache lives at <workspaceRoot>/.bos/build-cache.json.
+ * Content-hash oracle (#430): fresh when the recorded input hash (declared
+ * inputs + transitive dep hashes + env) matches and the dist bytes (#482)
+ * still match; unknown errs toward building. #481: stats manifests skip
+ * content reads; the cache lives at <workspaceRoot>/.bos/build-cache.json.
  */
 export function contentHashStalenessOracle(
   rootDir: string,
@@ -546,7 +778,7 @@ export function contentHashStalenessOracle(
       entry: BuildCacheEntry | undefined,
     ): Promise<string> => {
       if (entry?.selfHash && entry.envKey === envKey && entry.files) {
-        if (statsManifestEquals(entry.files, await walkFileStats(member.dir))) {
+        if (statsManifestEquals(entry.files, await inputStatsManifest(member.dir))) {
           return entry.selfHash;
         }
       }
