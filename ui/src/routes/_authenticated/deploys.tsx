@@ -281,6 +281,7 @@ function StagesSection({
   const status = useQuery({
     ...stageStatusQueryOptions(apiClient, activeStage ?? ""),
     enabled: activeStage !== null,
+    refetchInterval: activeStage !== null ? 10_000 : false,
   });
 
   const invalidateNodes = () =>
@@ -331,7 +332,12 @@ function StagesSection({
     onSuccess: (result) => {
       if (result.status === "deployed") {
         setActiveStage(result.stage ?? null);
-        toast.success(`Stage ${result.stage} deployed — ${result.url ?? ""}`);
+        toast.success(
+          result.domain
+            ? `Stage ${result.stage} deployed — ${result.url ?? ""} · DNS record + certificate are provisioning for ${result.domain}; the domain may take a few minutes`
+            : `Stage ${result.stage} deployed — ${result.url ?? ""}`,
+        );
+        void queryClient.invalidateQueries({ queryKey: stageQueryKeys.list });
         void queryClient.invalidateQueries({
           queryKey: stageQueryKeys.status(result.stage ?? ""),
         });
@@ -438,7 +444,14 @@ function StagesSection({
                 {node.status}
               </Badge>
               {node.hostingUrl && (
-                <span className="text-sm text-muted-foreground">→ {node.hostingUrl}</span>
+                <a
+                  href={node.hostingUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-sm text-muted-foreground underline-offset-2 hover:underline"
+                >
+                  → {node.hostingUrl}
+                </a>
               )}
               <div className="ml-auto flex gap-2">
                 <Button
@@ -578,9 +591,33 @@ function StagesSection({
           {status.data?.url && (
             <div className="flex gap-2 text-sm text-muted-foreground">
               <span className="shrink-0">url</span>
-              <span className="font-mono break-all text-foreground">{status.data.url}</span>
+              <a
+                href={status.data.url}
+                target="_blank"
+                rel="noreferrer"
+                className="font-mono break-all text-foreground underline-offset-2 hover:underline"
+              >
+                {status.data.url}
+              </a>
             </div>
           )}
+          {(() => {
+            const fleetRow = fleetRows.find((row) => row.stage === activeStage);
+            if (!fleetRow?.domain) return null;
+            return (
+              <div className="flex gap-2 text-sm text-muted-foreground">
+                <span className="shrink-0">domain</span>
+                <a
+                  href={`https://${fleetRow.domain}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-mono break-all text-foreground underline-offset-2 hover:underline"
+                >
+                  {fleetRow.domain}
+                </a>
+              </div>
+            );
+          })()}
           {status.data?.image && (
             <div className="flex gap-2 text-sm text-muted-foreground">
               <span className="shrink-0">image</span>

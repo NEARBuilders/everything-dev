@@ -2,7 +2,11 @@ import { randomBytes } from "node:crypto";
 import process from "node:process";
 import * as p from "@clack/prompts";
 import { Effect, Result } from "effect";
+import type { StageListResult } from "../contract";
+import { SessionStore } from "../services/auth/session-store";
+import { parseSiteErrorDetail, SiteClient } from "../services/auth/site-client";
 import { HostingAdapter, StageTeardown } from "../services/hosting/adapter";
+import { ResolutionSessionService } from "../services/resolution/session";
 import type { BosBuilder } from "./shared";
 
 type StageSubstrate = "docker" | "fly";
@@ -110,6 +114,37 @@ export function registerStage(builder: BosBuilder) {
             }
           : {}),
       };
+    }),
+
+    stageList: builder.stageList.effect(function* (_opts, input) {
+      const session = yield* ResolutionSessionService;
+      const sessions = yield* SessionStore;
+      const siteClient = yield* SiteClient;
+
+      const configDir = session?.root ?? process.cwd();
+      const credential = sessions.read(configDir)?.credential;
+      if (!credential?.apiKey) {
+        return { status: "error" as const, error: "No CLI credential — run `bos login` first" };
+      }
+      const siteUrl = credential.siteUrl;
+      if (!siteUrl) {
+        return { status: "error" as const, error: "No runtime site — re-run `bos login`" };
+      }
+
+      const response = yield* Effect.promise(() =>
+        siteClient.rpcPost(siteUrl, "/api/rpc/hosting/stages", {}, undefined, {
+          "x-api-key": credential.apiKey,
+        }),
+      );
+      if (response.status !== 200) {
+        const detail = parseSiteErrorDetail(response.status, response.json);
+        return {
+          status: "error" as const,
+          error: detail ?? `The runtime refused (${response.status})`,
+        };
+      }
+      const body = (response.json as { json?: { stages?: StageListResult["stages"] } }).json;
+      return { status: "listed" as const, stages: body?.stages ?? [] };
     }),
 
     stageStatus: builder.stageStatus.effect(function* (_opts, input) {

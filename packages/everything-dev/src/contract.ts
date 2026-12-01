@@ -1452,6 +1452,26 @@ export const StageDestroyResultSchema = z.object({
   error: z.string().optional(),
 });
 
+export const StageListResultSchema = z.object({
+  status: z.enum(["listed", "error"]),
+  stages: z
+    .array(
+      z.object({
+        stage: z.string(),
+        account: z.string(),
+        gateway: z.string(),
+        url: z.string().nullish(),
+        image: z.string().nullish(),
+        domain: z.string().nullish(),
+        data: z.enum(["pglite", "neon"]),
+        lastStatus: z.string(),
+        lastDeployedAt: z.string(),
+      }),
+    )
+    .optional(),
+  error: z.string().optional(),
+});
+
 export const commandOptionSchemas = {
   dev: DevOptionsSchema,
   start: StartOptionsSchema,
@@ -1489,6 +1509,7 @@ export const commandOptionSchemas = {
   kill: KillOptionsSchema,
   stageDeploy: StageDeployOptionsSchema,
   stageStatus: StageStatusOptionsSchema,
+  stageList: StageListResultSchema,
   stageStop: StageStopOptionsSchema,
   stageDestroy: StageDestroyOptionsSchema,
 } satisfies Partial<Record<keyof typeof bosContract, z.ZodType>>;
@@ -1610,6 +1631,7 @@ export const bosContract = oc.router({
     .route({ method: "GET", path: "/stage/status" })
     .input(StageStatusOptionsSchema)
     .output(StageStatusResultSchema),
+  stageList: oc.route({ method: "GET", path: "/stage/list" }).output(StageListResultSchema),
   stageStop: oc
     .route({ method: "POST", path: "/stage/stop" })
     .input(StageStopOptionsSchema)
@@ -1721,6 +1743,7 @@ export type StageDeployOptions = z.infer<typeof StageDeployOptionsSchema>;
 export type StageDeployResult = z.infer<typeof StageDeployResultSchema>;
 export type StageStatusOptions = z.infer<typeof StageStatusOptionsSchema>;
 export type StageStatusResult = z.infer<typeof StageStatusResultSchema>;
+export type StageListResult = z.infer<typeof StageListResultSchema>;
 export type StageStopOptions = z.infer<typeof StageStopOptionsSchema>;
 export type StageStopResult = z.infer<typeof StageStopResultSchema>;
 export type StageDestroyOptions = z.infer<typeof StageDestroyOptionsSchema>;
@@ -1998,6 +2021,11 @@ export const cliCommandMeta = {
     fields: {
       stage: { positional: true },
     },
+  },
+  stageList: {
+    commandPath: ["stage", "list"],
+    summary: "List the stages this runtime has deployed (the fleet inventory)",
+    interactive: false,
   },
   stageStop: {
     commandPath: ["stage", "stop"],

@@ -120,6 +120,7 @@ export const contract = oc.router({
                 gateway: z.string(),
                 url: z.string().nullish(),
                 image: z.string().nullish(),
+                domain: z.string().nullish(),
                 data: z.enum(["pglite", "neon"]),
                 lastStatus: z.string(),
                 lastDeployedAt: z.string(),
@@ -162,6 +163,7 @@ export const contract = oc.router({
             stage: z.string().optional(),
             url: z.string().optional(),
             image: z.string().optional(),
+            domain: z.string().optional(),
             error: z.string().optional(),
           }),
         )

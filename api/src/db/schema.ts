@@ -65,6 +65,7 @@ export const stageDeployments = pgTable("stage_deployments", {
   gateway: text("gateway").notNull(),
   url: text("url"),
   image: text("image"),
+  domain: text("domain"),
   data: text("data").notNull().default("pglite"),
   lastStatus: text("last_status").notNull().default("deployed"),
   lastDeployedAt: timestamp("last_deployed_at", { withTimezone: true })

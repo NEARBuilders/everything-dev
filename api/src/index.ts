@@ -75,6 +75,7 @@ const recordStage = (
   patch: {
     url?: string | undefined;
     image?: string | undefined;
+    domain?: string | undefined;
     data?: string | undefined;
     lastStatus: string;
   },
@@ -89,6 +90,7 @@ const recordStage = (
           gateway,
           url: patch.url ?? null,
           image: patch.image ?? null,
+          domain: patch.domain ?? null,
           data: patch.data ?? "pglite",
           lastStatus: patch.lastStatus,
           lastDeployedAt: new Date(),
@@ -100,6 +102,7 @@ const recordStage = (
             ...(gateway ? { gateway } : {}),
             url: patch.url ?? null,
             image: patch.image ?? null,
+            domain: patch.domain ?? null,
             ...(patch.data ? { data: patch.data } : {}),
             lastStatus: patch.lastStatus,
             lastDeployedAt: new Date(),
@@ -351,6 +354,7 @@ export default createPlugin.withPlugins<PluginsClient>()({
                 gateway: row.gateway,
                 url: row.url,
                 image: row.image,
+                domain: row.domain,
                 data: row.data as "pglite" | "neon",
                 lastStatus: row.lastStatus,
                 lastDeployedAt: row.lastDeployedAt.toISOString(),
