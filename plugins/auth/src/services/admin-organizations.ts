@@ -3,7 +3,11 @@ import { Context, Effect } from "effect";
 import { attemptAuth, attemptDb } from "../attempts";
 import type { InferInput, InferOutput } from "../contract";
 import * as schema from "../db/schema";
-import { nearAccountUserId, resolveAddMemberTarget } from "../near-invitations";
+import {
+  type AddMemberTarget,
+  nearAccountUserId,
+  resolveAddMemberTarget,
+} from "../near-invitations";
 import type { OrganizationMembershipPolicy } from "../organization-membership-policy";
 import { toDate, toInvitation, toOrganizationInfo, toTeam } from "../serializers";
 import type { PermissionRegistry, PluginServices } from "../service-types";
@@ -386,10 +390,11 @@ export const buildAdminOrganizationsService = ({
     addMember: Effect.fn("AdminOrganizationsService.addMember")(function* (
       input: InferInput<"adminAddMember">,
     ) {
-      const target = yield* Effect.try({
-        try: () => resolveAddMemberTarget(input),
-        catch: (error) => error as AuthFailure,
-      });
+      const resolved = resolveAddMemberTarget(input);
+      if (!("kind" in resolved)) {
+        return yield* resolved;
+      }
+      const target: AddMemberTarget = resolved;
       const organization = yield* attemptDb(() =>
         db.query.organization.findFirst({
           where: eq(schema.organization.id, input.organizationId),

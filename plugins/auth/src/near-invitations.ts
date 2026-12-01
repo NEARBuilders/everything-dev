@@ -45,17 +45,17 @@ export function resolveAddMemberTarget(input: {
   userId?: string;
   nearAccountId?: string;
   nearNetwork?: string;
-}): AddMemberTarget {
+}): AddMemberTarget | InviteeAmbiguous | InvalidNearAccountId | NearNetworkRequired {
   if (!!input.userId === !!input.nearAccountId) {
-    throw new InviteeAmbiguous({ message: "Provide either a user id or a NEAR account id" });
+    return new InviteeAmbiguous({ message: "Provide either a user id or a NEAR account id" });
   }
   if (input.userId) return { kind: "userId", userId: input.userId };
   if (input.nearNetwork !== undefined && !isNearNetwork(input.nearNetwork)) {
-    throw new NearNetworkRequired({ message: "A NEAR network must be mainnet or testnet" });
+    return new NearNetworkRequired({ message: "A NEAR network must be mainnet or testnet" });
   }
   const accountId = normalizeNearAccountId(input.nearAccountId ?? "");
   if (!accountId) {
-    throw new InvalidNearAccountId({
+    return new InvalidNearAccountId({
       message: `"${input.nearAccountId}" is not a valid NEAR account id`,
     });
   }

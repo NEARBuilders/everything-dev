@@ -197,10 +197,11 @@ export const buildMembersService = ({ auth, db }: { auth: Auth; db: Db }) =>
       if (!organizationId) {
         return yield* new NoActiveOrganization({ message: "No active organization" });
       }
-      const target = yield* Effect.try({
-        try: () => resolveAddMemberTarget(input),
-        catch: (error) => error as AuthFailure,
-      });
+      const resolved = resolveAddMemberTarget(input);
+      if (!("kind" in resolved)) {
+        return yield* resolved;
+      }
+      const target: AddMemberTarget = resolved;
       if (context.user?.role !== "admin") {
         const { permitted, failure } = yield* Effect.promise(() =>
           hasOrgPermission(auth, context, organizationId, { member: ["create"] }),
