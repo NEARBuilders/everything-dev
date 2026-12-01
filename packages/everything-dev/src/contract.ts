@@ -681,6 +681,12 @@ export const InitOptionsSchema = z.object({
     .array(z.string())
     .optional()
     .describe("Comma-separated plugin keys to include (requires --overrides=plugins)"),
+  compose: z
+    .array(z.string())
+    .optional()
+    .describe(
+      "Comma-separated plugin keys the child composes, written as the declared plugins map (ADR 0057); omit to use the level default (simple: none, advanced: the starter set)",
+    ),
   overrides: z
     .array(OverrideSectionSchema)
     .optional()
@@ -692,6 +698,18 @@ export const InitOptionsSchema = z.object({
   noInteractive: z.boolean().default(false).describe("Skip prompts, use flags only"),
 
   noInstall: z.boolean().default(false).describe("Skip pnpm install"),
+});
+
+export const InitCompositionEntrySchema = z.object({
+  key: z.string(),
+  source: z.enum(["local", "extends"]),
+  mounts: z.array(z.string()),
+  secrets: z.array(z.string()),
+});
+
+export const InitCompositionSchema = z.object({
+  inherited: z.array(z.string()),
+  declared: z.array(InitCompositionEntrySchema),
 });
 
 export const InitResultSchema = z.object({
@@ -706,8 +724,12 @@ export const InitResultSchema = z.object({
   filesCopied: z.number(),
   timings: z.array(PhaseTimingSchema).optional(),
   targetDir: z.string().optional(),
+  composition: InitCompositionSchema.optional(),
   error: z.string().optional(),
 });
+
+export type InitCompositionEntry = z.infer<typeof InitCompositionEntrySchema>;
+export type InitComposition = z.infer<typeof InitCompositionSchema>;
 
 export const SyncResultSchema = z.object({
   status: z.enum(["synced", "dry-run", "conflicted", "error"]),

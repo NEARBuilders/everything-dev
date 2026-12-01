@@ -350,7 +350,7 @@ export function configInputToDescriptor(input: BosConfigInput): AppDescriptor {
       plugins[key] = entryToAttachment(key, raw as Record<string, unknown>);
     }
   }
-  if (Object.keys(plugins).length > 0) descriptor.plugins = plugins;
+  if (input.plugins !== undefined) descriptor.plugins = plugins;
 
   return AppDescriptorSchema.parse(descriptor);
 }

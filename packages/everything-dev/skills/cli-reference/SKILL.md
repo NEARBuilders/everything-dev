@@ -80,7 +80,7 @@ bos config --full # print fully resolved config (extends + deep merge)
 
 Scaffold a new project from a deployed app or template. Interactive by default.
 
-**Flags:** `--extends <ref>` `--directory <dir>` `--account <id>` `--domain <d>` `--source <dir>` `--plugins <list>` `--overrides <sections>` `--no-interactive` `--no-install`
+**Flags:** `--extends <ref>` `--directory <dir>` `--account <id>` `--domain <d>` `--source <dir>` `--plugins <list>` `--compose <list>` `--overrides <sections>` `--level <simple|advanced>` `--no-interactive` `--no-install`
 
 ```bash
 bos init                                       # interactive wizard
@@ -88,7 +88,16 @@ bos init mysite.everything.dev                 # quick scaffold from current con
 bos init --extends bos://account/gateway       # from a specific parent
 bos init --overrides ui,api,host,plugins       # customise local sections
 bos init --source ./my-app --no-interactive    # from local source, skip prompts
+bos init --level simple --compose docs         # declare the composed plugin set (ADR 0057)
 ```
+
+Init writes the child's declared `plugins` map per starter level — `simple` an
+empty map (pure static shell), `advanced` the parent's starter set (`ai`,
+`docs`) — and `--compose` names the exact set when given. Spawn output prints
+the composition: inherited app-level slots (core, host, ui, api, auth), the
+declared plugins, their mounts, and their declared secret names. See ADR 0057:
+plugin maps never inherit across `extends` — the declared map is the whole
+composition; delete lines to slim it.
 
 → [`init-upgrade`](.) skill for template download, file selection, snapshots, and conflict wiring.
 
