@@ -1,6 +1,6 @@
 # everything.dev
 
-> Open runtime for apps on NEAR — compose published plugins, own your runtime config, and extend the platform with your own deployments.
+> The open runtime for composable apps — every capability is an independently deployable micro-service: plugins with their own UI and API, composed live over Module Federation, extended without forks, and published as signed, verifiable config.
 
 ## Documentation
 
