@@ -842,7 +842,7 @@ export const UpgradeOptionsSchema = z.object({
     ),
 
   maintain: z
-    .array(z.enum(["port-route-guards", "db-topology", "i18n-seam", "compose-seam"]))
+    .array(z.enum(["route-mounts", "port-route-guards", "i18n-seam", "compose-seam"]))
     .optional()
     .describe(
       "With --from v1: re-run post-upgrade maintenance steps (regression guards after sync)",
