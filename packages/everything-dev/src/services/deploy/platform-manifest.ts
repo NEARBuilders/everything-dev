@@ -8,6 +8,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse as parseYaml } from "yaml";
 import { compareSemver, satisfiesConstraint } from "../../utils/semver";
+import { readInstalledFrameworkVersion } from "../framework-version";
 import {
   composePlatformManifest,
   computeTemplateInventory,
@@ -313,6 +314,7 @@ export async function deriveImageRefFromPlatformManifest(opts: {
   const resolved = await resolvePlatformManifest({
     configDir: opts.configDir,
     localConfig: opts.localConfig,
+    platformVersion: readInstalledFrameworkVersion(opts.configDir, "everything-dev"),
     ...(opts.fetchTag ? { fetchTag: opts.fetchTag } : {}),
     ...(opts.fetchRecord ? { fetchRecord: opts.fetchRecord } : {}),
     ...(opts.fetchParent ? { fetchParent: opts.fetchParent } : {}),

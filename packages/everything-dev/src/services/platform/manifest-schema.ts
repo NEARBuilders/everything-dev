@@ -14,6 +14,15 @@ import { z } from "zod";
  * instruction. */
 export const CUTOVER_RELEASE = "2.0.0-rc.37";
 
+const SEMVER_LITERAL_PATTERN = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
+
+const SharedDepCompatSchema = z
+  .object({
+    minChild: z.string().regex(SEMVER_LITERAL_PATTERN).optional(),
+    maxChild: z.string().regex(SEMVER_LITERAL_PATTERN).optional(),
+  })
+  .optional();
+
 export const ManifestSchema = z.object({
   schemaVersion: z.literal(1),
   kind: z.literal("everything-dev/platform-manifest"),
@@ -36,6 +45,7 @@ export const ManifestSchema = z.object({
       eager: z.boolean(),
       strictVersion: z.boolean(),
       shareScope: z.string(),
+      compat: SharedDepCompatSchema,
     }),
   ),
   templateInventory: z.array(

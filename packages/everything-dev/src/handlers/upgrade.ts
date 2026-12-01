@@ -438,6 +438,7 @@ export function registerUpgrade(builder: BosBuilder) {
             const resolved = await manifestService.resolvePlatformManifest({
               configDir: projectDir,
               localConfig: authored as Record<string, unknown>,
+              platformVersion: readInstalledFrameworkVersion(projectDir, "everything-dev"),
             });
             if (resolved) {
               const root = findWorkspaceRoot(projectDir)?.dir ?? projectDir;
@@ -510,6 +511,7 @@ export function registerUpgrade(builder: BosBuilder) {
             resolved = await manifestService.resolvePlatformManifest({
               configDir: projectDir,
               localConfig: authoredConfig,
+              platformVersion: readInstalledFrameworkVersion(projectDir, "everything-dev"),
             });
           } catch (pinError) {
             // The authored release names a release the chain no longer serves

@@ -263,9 +263,11 @@ export async function ensureFreshDeps(
       ),
     );
     const layerFailures = results.flatMap((result, index) => {
+      const member = layer[index];
+      if (!member) return [];
       const value = result.status === "fulfilled" ? result.value : undefined;
       if (value && value.exitCode === 0) {
-        builtOk.push(layer[index]);
+        builtOk.push(member);
         return [];
       }
       const output = value
@@ -275,7 +277,7 @@ export async function ensureFreshDeps(
           : "";
       return [
         {
-          member: layer[index],
+          member,
           exitCode: value ? (value.exitCode ?? 1) : 1,
           output,
         },

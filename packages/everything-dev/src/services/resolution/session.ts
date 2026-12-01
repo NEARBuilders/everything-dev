@@ -12,6 +12,7 @@ import type {
 } from "../../types";
 import { BosConfigSchema } from "../../types";
 import { parseBosRef } from "../../utils/bos-ref";
+import { readInstalledFrameworkVersion } from "../framework-version";
 import { type Manifest, resolvePlatformManifest } from "../platform/manifest";
 import { fetchBosConfigFromFastKv } from "../registry/fastkv";
 import { readWorkspaceCatalog, resolveSourceDir } from "./init-source";
@@ -470,6 +471,7 @@ export async function openResolution(
                 await resolvePlatformManifest({
                   configDir: dispatch.root,
                   localConfig: rawConfig as Record<string, unknown>,
+                  platformVersion: readInstalledFrameworkVersion(dispatch.root, "everything-dev"),
                 })
               )?.manifest ?? null)
             : null;

@@ -13,6 +13,7 @@ import { parse as parseYaml } from "yaml";
 import type { SyncResult } from "../../contract";
 import { materializeViaLayer } from "../../infra/materializer";
 import { computeSnapshotHash as computeHash } from "../../utils/snapshot-hash";
+import { readInstalledFrameworkVersion } from "../framework-version";
 import { type ResolvedPlatformManifest, resolvePlatformManifest } from "../platform/manifest";
 import { loadInProcessDescriptor } from "../resolution/load";
 import { isPlainObject as isPlainObjectFromMerge, resolveExtendsRef } from "../resolution/merge";
@@ -641,7 +642,11 @@ export async function syncTemplate(
   // authored config.
   const platform = options.resolvedRelease
     ? options.resolvedRelease
-    : await resolvePlatformManifest({ configDir: projectDir, localConfig });
+    : await resolvePlatformManifest({
+        configDir: projectDir,
+        localConfig,
+        platformVersion: readInstalledFrameworkVersion(projectDir, "everything-dev"),
+      });
   if (!platform) {
     return {
       status: "error",
