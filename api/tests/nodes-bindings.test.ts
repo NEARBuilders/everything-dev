@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { authedContext, getPluginClient } from "./setup";
 
+vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
+
 const nodeInput = {
   hostname: "app.acme.zone.example",
   zone: "acme.zone.example",

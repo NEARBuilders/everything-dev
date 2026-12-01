@@ -230,12 +230,16 @@ export const contract = oc.router({
         path: "/nodes",
         summary: "Create a node binding",
         description:
-          "One binding row plus a published config is a node (#1046). Spawn authorization (organization role) rides on this route's gate; namespace ownership hardening is #1120's surface.",
+          "One binding row plus a published config is a node (#1046). Omit hostname to auto-assign: the account's first label under the zone (efiz.near under everything.dev → efiz.everything.dev). A custom hostname maps a domain you control to the same stage. Spawn authorization (organization role) rides on this route's gate; namespace ownership hardening is #1120's surface.",
         tags: ["Tenants"],
       })
       .input(
         z.object({
-          hostname: z.string().min(1).describe("Node hostname (e.g. my-app.zone.example)"),
+          hostname: z
+            .string()
+            .min(1)
+            .optional()
+            .describe("Node hostname — omitted derives <account-first-label>.<zone>"),
           zone: z.string().min(1).describe("The parent zone hostname"),
           tenantAccountId: z.string().min(1).describe("The node's runtime account"),
           gateway: z.string().min(1).describe("The node's config gateway"),
@@ -251,6 +255,24 @@ export const contract = oc.router({
       )
       .output(NodeBindingSchema)
       .errors({ UNAUTHORIZED, BAD_REQUEST, CONNECTION_ERROR }),
+
+    list: oc
+      .route({
+        method: "GET",
+        path: "/nodes",
+        summary: "List node bindings",
+        description:
+          "The zone's (or tenant's) node rows — the domain inventory the console renders.",
+        tags: ["Tenants"],
+      })
+      .input(
+        z.object({
+          zone: z.string().optional(),
+          tenantAccountId: z.string().optional(),
+        }),
+      )
+      .output(z.object({ nodes: z.array(NodeBindingSchema) }))
+      .errors({ UNAUTHORIZED, CONNECTION_ERROR }),
 
     remove: oc
       .route({

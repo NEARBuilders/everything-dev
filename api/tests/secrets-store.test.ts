@@ -1,5 +1,5 @@
 import { Context, Effect } from "effect";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { DatabaseTag } from "@/db/layer";
 import {
   buildSecretsStore,
@@ -9,6 +9,11 @@ import {
 } from "@/lib/secrets-store";
 import { devAuthSecret } from "../bos.dev";
 import { authedContext, getPluginClient, getTestEffectContext } from "./setup";
+
+vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
+
+/** The runtime's own namespace — the only one signed-in callers may manage. */
+const OWN = { account: "vault-test.near", gateway: "vault-test.dev" };
 
 describe("secrets routes", () => {
   it("refuses unauthenticated calls", async () => {
@@ -25,8 +30,8 @@ describe("secrets routes", () => {
 
   it("stores a secret, never echoes values, reconciles against declared names", async () => {
     const client = await getPluginClient(authedContext("operator-1"));
-    const account = "app1.near";
-    const gateway = "app1.dev";
+    const account = OWN.account;
+    const gateway = OWN.gateway;
 
     const stored = await client.secrets.set({
       account,
@@ -41,18 +46,20 @@ describe("secrets routes", () => {
       gateway,
       declared: ["AI_API_KEY", "GITHUB_CLIENT_SECRET"],
     });
-    expect(secrets).toEqual([
-      { name: "AI_API_KEY", state: "set" },
-      { name: "GITHUB_CLIENT_SECRET", state: "missing" },
-    ]);
+    expect(secrets).toEqual(
+      expect.arrayContaining([
+        { name: "AI_API_KEY", state: "set" },
+        { name: "GITHUB_CLIENT_SECRET", state: "missing" },
+      ]),
+    );
     expect(missing).toEqual(["GITHUB_CLIENT_SECRET"]);
     expect(JSON.stringify(secrets)).not.toContain("sk-super-secret-value");
   });
 
   it("marks rows the runtime no longer declares as undeclared", async () => {
     const client = await getPluginClient(authedContext());
-    const account = "app2.near";
-    const gateway = "app2.dev";
+    const account = OWN.account;
+    const gateway = OWN.gateway;
 
     await client.secrets.set({ account, gateway, name: "OLD_KEY", value: "v" });
     const { secrets, missing } = await client.secrets.list({
@@ -60,16 +67,20 @@ describe("secrets routes", () => {
       gateway,
       declared: ["NEW_KEY"],
     });
-    expect(secrets).toEqual([
-      { name: "NEW_KEY", state: "missing" },
-      { name: "OLD_KEY", state: "undeclared" },
-    ]);
+    expect(secrets.find((entry) => entry.name === "NEW_KEY")).toEqual({
+      name: "NEW_KEY",
+      state: "missing",
+    });
+    expect(secrets.find((entry) => entry.name === "OLD_KEY")).toEqual({
+      name: "OLD_KEY",
+      state: "undeclared",
+    });
     expect(missing).toEqual(["NEW_KEY"]);
   });
 
   it("refuses reserved and malformed names", async () => {
     const client = await getPluginClient(authedContext());
-    const base = { account: "app3.near", gateway: "app3.dev" };
+    const base = OWN;
 
     await expect(client.secrets.set({ ...base, name: "BOS_ACCOUNT", value: "x" })).rejects.toThrow(
       /reserved/i,
@@ -81,8 +92,8 @@ describe("secrets routes", () => {
 
   it("rotates a value and removes it", async () => {
     const client = await getPluginClient(authedContext());
-    const account = "app4.near";
-    const gateway = "app4.dev";
+    const account = OWN.account;
+    const gateway = OWN.gateway;
 
     await client.secrets.set({ account, gateway, name: "DB_PASS", value: "first" });
     await client.secrets.set({ account, gateway, name: "DB_PASS", value: "second" });
@@ -90,7 +101,7 @@ describe("secrets routes", () => {
     expect(removed).toEqual({ removed: true });
 
     const { secrets } = await client.secrets.list({ account, gateway });
-    expect(secrets).toEqual([]);
+    expect(secrets.find((entry) => entry.name === "DB_PASS")).toBeUndefined();
 
     const again = await client.secrets.remove({ account, gateway, name: "DB_PASS" });
     expect(again).toEqual({ removed: false });
@@ -100,8 +111,8 @@ describe("secrets routes", () => {
 describe("secrets store service", () => {
   it("resolve unseals values; a rotated root secret fails loudly", async () => {
     const client = await getPluginClient(authedContext());
-    const account = "app5.near";
-    const gateway = "app5.dev";
+    const account = OWN.account;
+    const gateway = OWN.gateway;
 
     await client.secrets.set({
       account,

@@ -3,6 +3,7 @@ import { ORPCError } from "@orpc/server";
 import { eq } from "drizzle-orm";
 import { Effect, Layer, Result } from "effect";
 import { createPlugin } from "every-plugin";
+import { createAuthMiddleware } from "everything-dev/api";
 import { HostingAdapter, StageTeardown } from "everything-dev/hosting";
 import { withSecrets } from "everything-dev/hosting/secrets";
 import { z } from "zod";
@@ -29,6 +30,22 @@ import {
 } from "./lib/secrets-store";
 
 /** biome-ignore-all lint: the stage route results are plain unions by contract */
+
+/** biome-ignore-all lint: the stage route results are plain unions by contract */
+
+const toNodeBinding = (row: typeof nodes.$inferSelect) => ({
+  hostname: row.hostname,
+  tenantId: row.id,
+  accountId: row.tenantAccountId,
+  allowUiOverrides: row.allowUiOverrides,
+  allowBackendOverrides: row.allowBackendOverrides,
+  allowSsr: row.allowSsr,
+  status: row.status as "active" | "pending" | "suspended" | "pending_deletion",
+  parentId: row.parentId ?? null,
+  tenancy: row.tenancy as "shared" | "dedicated",
+  hostingApp: row.hostingApp ?? null,
+  hostingUrl: row.hostingUrl ?? null,
+});
 
 const describeStageError = (error: unknown): string => {
   const record = error as { message?: unknown; reason?: unknown } | null;
@@ -183,15 +200,7 @@ export default createPlugin.withPlugins<PluginsClient>()({
     }),
 
   createRouter: (builder, plugins) => {
-    const requireAuthOrApiKey = builder.middleware(async ({ context, next }) => {
-      if (!context.user && !context.userId && !context.apiKey) {
-        throw new ORPCError("UNAUTHORIZED", {
-          message: "Authentication required",
-          data: { apiKeyProvided: Boolean(context.apiKey) },
-        });
-      }
-      return next({ context });
-    });
+    const { requireAuthOrApiKey, requireNamespace } = createAuthMiddleware(builder);
 
     const router = {
       ping: builder.ping.handler(async () => ({
@@ -246,76 +255,79 @@ export default createPlugin.withPlugins<PluginsClient>()({
             return yield* reconciler.status();
           }),
 
-        rollback: builder.hosting.rollback.use(requireAuthOrApiKey).effect(function* ({ input }) {
-          const rollback = yield* RollbackService;
-          return yield* rollback.rollback(input);
-        }),
+        rollback: builder.hosting.rollback
+          .use(requireAuthOrApiKey)
+          .use(requireNamespace({ account: (i) => i.account, gateway: (i) => i.gateway }))
+          .effect(function* ({ input }) {
+            const rollback = yield* RollbackService;
+            return yield* rollback.rollback(input);
+          }),
 
         stages: {
-          deploy: builder.hosting.stages.deploy.use(requireAuthOrApiKey).effect(function* ({
-            input,
-            errors,
-          }) {
-            const adapter = yield* HostingAdapter;
-            const history = yield* DeployHistoryService;
-            const store = yield* SecretsStore;
-            const latest = yield* history
-              .listDeploys({ account: input.account, gateway: input.gateway, limit: 1 })
-              .pipe(
-                Effect.map((rows) => rows[0]),
-                Effect.mapError((error) =>
-                  errors.CONNECTION_ERROR({
-                    message: error.message,
-                    data: { errorCode: "fastkv_history_read_failed" },
+          deploy: builder.hosting.stages.deploy
+            .use(requireAuthOrApiKey)
+            .use(requireNamespace({ account: (i) => i.account, gateway: (i) => i.gateway }))
+            .effect(function* ({ input, errors }) {
+              const adapter = yield* HostingAdapter;
+              const history = yield* DeployHistoryService;
+              const store = yield* SecretsStore;
+              const latest = yield* history
+                .listDeploys({ account: input.account, gateway: input.gateway, limit: 1 })
+                .pipe(
+                  Effect.map((rows) => rows[0]),
+                  Effect.mapError((error) =>
+                    errors.CONNECTION_ERROR({
+                      message: error.message,
+                      data: { errorCode: "fastkv_history_read_failed" },
+                    }),
+                  ),
+                );
+              const image = input.image ?? latest?.imageRef;
+              if (!image) {
+                return yield* Effect.fail(
+                  errors.BAD_REQUEST({
+                    message: `No image pin in force for ${input.account}/${input.gateway} — publish the namespace or pass an image`,
+                    data: {},
                   }),
-                ),
-              );
-            const image = input.image ?? latest?.imageRef;
-            if (!image) {
-              return yield* Effect.fail(
-                errors.BAD_REQUEST({
-                  message: `No image pin in force for ${input.account}/${input.gateway} — publish the namespace or pass an image`,
-                  data: {},
-                }),
-              );
-            }
-            const provisioned = yield* provisionRuntimeDatabases({
-              account: input.account,
-              gateway: input.gateway,
-              platformUrl: process.env.PLATFORM_DATABASE_URL ?? "",
-            }).pipe(Effect.orElseSucceed(() => ({})));
-            const stored = yield* store
-              .resolve({ account: input.account, gateway: input.gateway })
-              .pipe(Effect.orElseSucceed(() => ({})));
-            const descriptor = withSecrets(
-              {
-                stage: input.stage,
-                image,
-                identityEnv: {
-                  BOS_ACCOUNT: input.account,
-                  BOS_GATEWAY: input.gateway,
-                  ...provisioned,
-                  ...(input.domain ? { BASE_URL: `https://${input.domain}` } : {}),
+                );
+              }
+              const provisioned = yield* provisionRuntimeDatabases({
+                account: input.account,
+                gateway: input.gateway,
+                platformUrl: process.env.PLATFORM_DATABASE_URL ?? "",
+              }).pipe(Effect.orElseSucceed(() => ({})));
+              const stored = yield* store
+                .resolve({ account: input.account, gateway: input.gateway })
+                .pipe(Effect.orElseSucceed(() => ({})));
+              const descriptor = withSecrets(
+                {
+                  stage: input.stage,
+                  image,
+                  identityEnv: {
+                    BOS_ACCOUNT: input.account,
+                    BOS_GATEWAY: input.gateway,
+                    ...provisioned,
+                    ...(input.domain ? { BASE_URL: `https://${input.domain}` } : {}),
+                  },
                 },
-              },
-              stored,
-            );
-            const deployed = yield* Effect.result(adapter.deploy(descriptor));
-            if (Result.isFailure(deployed)) {
+                stored,
+              );
+              const deployed = yield* Effect.result(adapter.deploy(descriptor));
+              if (Result.isFailure(deployed)) {
+                return {
+                  status: "error" as const,
+                  stage: input.stage,
+                  image,
+                  error: describeStageError(deployed.failure),
+                };
+              }
               return {
-                status: "error" as const,
-                stage: input.stage,
+                status: "deployed" as const,
+                stage: deployed.success.stage,
+                url: deployed.success.url,
                 image,
-                error: describeStageError(deployed.failure),
               };
-            }
-            return {
-              status: "deployed" as const,
-              stage: deployed.success.stage,
-              url: deployed.success.url,
-              image,
-            };
-          }),
+            }),
 
           status: builder.hosting.stages.status.use(requireAuthOrApiKey).effect(function* ({
             input,
@@ -405,12 +417,14 @@ export default createPlugin.withPlugins<PluginsClient>()({
       nodes: {
         create: builder.nodes.create.use(requireAuthOrApiKey).effect(function* ({ input, errors }) {
           const db: Database = yield* DatabaseTag;
+          const hostname =
+            input.hostname ?? `${input.tenantAccountId.split(".")[0]}.${input.zone}`.toLowerCase();
           const inserted = yield* Effect.tryPromise({
             try: () =>
               db
                 .insert(nodes)
                 .values({
-                  hostname: input.hostname.toLowerCase(),
+                  hostname,
                   zone: input.zone.toLowerCase(),
                   tenantAccountId: input.tenantAccountId,
                   gateway: input.gateway,
@@ -446,19 +460,36 @@ export default createPlugin.withPlugins<PluginsClient>()({
               }),
             );
           }
-          return {
-            hostname: row.hostname,
-            tenantId: row.id,
-            accountId: row.tenantAccountId,
-            allowUiOverrides: row.allowUiOverrides,
-            allowBackendOverrides: row.allowBackendOverrides,
-            allowSsr: row.allowSsr,
-            status: row.status as "active" | "pending" | "suspended" | "pending_deletion",
-            parentId: row.parentId ?? null,
-            tenancy: row.tenancy as "shared" | "dedicated",
-            hostingApp: row.hostingApp ?? null,
-            hostingUrl: row.hostingUrl ?? null,
-          };
+          return toNodeBinding(row);
+        }),
+
+        list: builder.nodes.list.use(requireAuthOrApiKey).effect(function* ({ input, errors }) {
+          const db: Database = yield* DatabaseTag;
+          const rows = yield* Effect.tryPromise({
+            try: () =>
+              db
+                .select()
+                .from(nodes)
+                .where(
+                  input.zone
+                    ? eq(nodes.zone, input.zone.toLowerCase())
+                    : input.tenantAccountId
+                      ? eq(nodes.tenantAccountId, input.tenantAccountId)
+                      : undefined,
+                ),
+            catch: (cause) =>
+              new Error(
+                `Failed to list node bindings: ${cause instanceof Error ? cause.message : String(cause)}`,
+              ),
+          }).pipe(
+            Effect.mapError((error) =>
+              errors.CONNECTION_ERROR({
+                message: error.message,
+                data: { errorCode: "nodes_read_failed" },
+              }),
+            ),
+          );
+          return { nodes: rows.map(toNodeBinding) };
         }),
 
         remove: builder.nodes.remove.use(requireAuthOrApiKey).effect(function* ({ input, errors }) {
@@ -483,70 +514,72 @@ export default createPlugin.withPlugins<PluginsClient>()({
       },
 
       secrets: {
-        set: builder.secrets.set.use(requireAuthOrApiKey).effect(function* ({
-          input,
-          errors,
-          context,
-        }) {
-          if (!isValidSecretName(input.name)) {
-            return yield* Effect.fail(
-              errors.BAD_REQUEST({
-                message:
-                  "Secret name must be UPPER_SNAKE_CASE; BOS_* and PORT are reserved (the platform composes them)",
-                data: {},
-              }),
-            );
-          }
-          const store = yield* SecretsStore;
-          const result = yield* store
-            .set({
-              account: input.account,
-              gateway: input.gateway,
-              name: input.name,
-              value: input.value,
-              setBy: context.user?.id ?? context.apiKey?.id ?? undefined,
-            })
-            .pipe(
-              Effect.mapError((error: SecretsStoreError) =>
-                errors.CONNECTION_ERROR({
-                  message: error.message,
-                  data: { errorCode: "secrets_store_failed" },
+        set: builder.secrets.set
+          .use(requireAuthOrApiKey)
+          .use(requireNamespace({ account: (i) => i.account, gateway: (i) => i.gateway }))
+          .effect(function* ({ input, errors, context }) {
+            if (!isValidSecretName(input.name)) {
+              return yield* Effect.fail(
+                errors.BAD_REQUEST({
+                  message:
+                    "Secret name must be UPPER_SNAKE_CASE; BOS_* and PORT are reserved (the platform composes them)",
+                  data: {},
                 }),
-              ),
-            );
-          return result;
-        }),
+              );
+            }
+            const store = yield* SecretsStore;
+            const result = yield* store
+              .set({
+                account: input.account,
+                gateway: input.gateway,
+                name: input.name,
+                value: input.value,
+                setBy: context.user?.id ?? context.apiKey?.id ?? undefined,
+              })
+              .pipe(
+                Effect.mapError((error: SecretsStoreError) =>
+                  errors.CONNECTION_ERROR({
+                    message: error.message,
+                    data: { errorCode: "secrets_store_failed" },
+                  }),
+                ),
+              );
+            return result;
+          }),
 
-        list: builder.secrets.list.use(requireAuthOrApiKey).effect(function* ({ input, errors }) {
-          const store = yield* SecretsStore;
-          return yield* store
-            .list({ account: input.account, gateway: input.gateway, declared: input.declared })
-            .pipe(
-              Effect.mapError((error: SecretsStoreError) =>
-                errors.CONNECTION_ERROR({
-                  message: error.message,
-                  data: { errorCode: "secrets_store_failed" },
-                }),
-              ),
-            );
-        }),
+        list: builder.secrets.list
+          .use(requireAuthOrApiKey)
+          .use(requireNamespace({ account: (i) => i.account, gateway: (i) => i.gateway }))
+          .effect(function* ({ input, errors }) {
+            const store = yield* SecretsStore;
+            return yield* store
+              .list({ account: input.account, gateway: input.gateway, declared: input.declared })
+              .pipe(
+                Effect.mapError((error: SecretsStoreError) =>
+                  errors.CONNECTION_ERROR({
+                    message: error.message,
+                    data: { errorCode: "secrets_store_failed" },
+                  }),
+                ),
+              );
+          }),
 
-        remove: builder.secrets.remove.use(requireAuthOrApiKey).effect(function* ({
-          input,
-          errors,
-        }) {
-          const store = yield* SecretsStore;
-          return yield* store
-            .remove({ account: input.account, gateway: input.gateway, name: input.name })
-            .pipe(
-              Effect.mapError((error: SecretsStoreError) =>
-                errors.CONNECTION_ERROR({
-                  message: error.message,
-                  data: { errorCode: "secrets_store_failed" },
-                }),
-              ),
-            );
-        }),
+        remove: builder.secrets.remove
+          .use(requireAuthOrApiKey)
+          .use(requireNamespace({ account: (i) => i.account, gateway: (i) => i.gateway }))
+          .effect(function* ({ input, errors }) {
+            const store = yield* SecretsStore;
+            return yield* store
+              .remove({ account: input.account, gateway: input.gateway, name: input.name })
+              .pipe(
+                Effect.mapError((error: SecretsStoreError) =>
+                  errors.CONNECTION_ERROR({
+                    message: error.message,
+                    data: { errorCode: "secrets_store_failed" },
+                  }),
+                ),
+              );
+          }),
       },
     };
 

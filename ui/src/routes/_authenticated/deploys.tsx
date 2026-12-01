@@ -16,7 +16,12 @@ import {
 import { PageContainer, PageHeader, SectionHeader } from "@/components/app-components";
 import { pageTitle } from "@/lib/page-title";
 import { deployQueryKeys, deploysQueryOptions } from "@/lib/queries/deploys";
-import { stageQueryKeys, stageStatusQueryOptions } from "@/lib/queries/stages";
+import {
+  nodeQueryKeys,
+  nodesListQueryOptions,
+  stageQueryKeys,
+  stageStatusQueryOptions,
+} from "@/lib/queries/stages";
 
 export const Route = createFileRoute("/_authenticated/deploys")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -264,18 +269,58 @@ function StagesSection({
   const [activeStage, setActiveStage] = useState<string | null>(null);
   const [destroyTarget, setDestroyTarget] = useState<string | null>(null);
 
+  const nodes = useQuery(nodesListQueryOptions(apiClient, gateway));
+  const nodeRows = nodes.data?.nodes ?? [];
+
   const status = useQuery({
     ...stageStatusQueryOptions(apiClient, activeStage ?? ""),
     enabled: activeStage !== null,
   });
 
+  const invalidateNodes = () =>
+    queryClient.invalidateQueries({ queryKey: nodeQueryKeys.byZone(gateway) });
+
+  const createNode = useMutation({
+    mutationFn: (input: { tenantAccountId: string; hostname?: string }) =>
+      apiClient.nodes.create({
+        zone: gateway,
+        gateway,
+        tenantAccountId: input.tenantAccountId,
+        tenancy: "dedicated",
+        ...(input.hostname ? { hostname: input.hostname } : {}),
+      }),
+    onSuccess: (result) => {
+      toast.success(`Domain mapped: ${result.hostname} → ${result.accountId}`);
+      void invalidateNodes();
+    },
+    onError: (error) => {
+      toast.error(error instanceof Error ? error.message : "Mapping the domain failed");
+    },
+  });
+
+  const removeNode = useMutation({
+    mutationFn: (hostname: string) => apiClient.nodes.remove({ hostname }),
+    onSuccess: (result) => {
+      if (result.removed) {
+        toast.success("Domain unmapped");
+      } else {
+        toast.error("No binding found");
+      }
+      void invalidateNodes();
+    },
+    onError: (error) => {
+      toast.error(error instanceof Error ? error.message : "Unmapping failed");
+    },
+  });
+
   const deploy = useMutation({
-    mutationFn: (input: { stage: string; data: "pglite" | "neon" }) =>
+    mutationFn: (input: { stage: string; data: "pglite" | "neon"; domain?: string }) =>
       apiClient.hosting.stages.deploy({
         stage: input.stage,
         account,
         gateway,
         data: input.data,
+        ...(input.domain ? { domain: input.domain } : {}),
       }),
     onSuccess: (result) => {
       if (result.status === "deployed") {
@@ -316,7 +361,111 @@ function StagesSection({
 
   return (
     <section className="flex flex-col gap-6">
-      <SectionHeader title="Stages" sectionTestId="deploys.section.stages" />
+      <SectionHeader title="Stages & domains" sectionTestId="deploys.section.stages" />
+
+      <form
+        className="flex flex-wrap items-end gap-3"
+        data-testid="deploys-domain-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const data = new FormData(event.currentTarget);
+          const field = (name: string) => {
+            const value = data.get(name);
+            return typeof value === "string" ? value.trim() : "";
+          };
+          const tenantAccount = field("tenant-account");
+          if (!tenantAccount) return;
+          const hostname = field("hostname");
+          createNode.mutate({
+            tenantAccountId: tenantAccount,
+            ...(hostname ? { hostname } : {}),
+          });
+        }}
+      >
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="deploys-domain-tenant">Tenant account</Label>
+          <Input
+            id="deploys-domain-tenant"
+            name="tenant-account"
+            required
+            placeholder="efiz.near"
+            className="w-52 font-mono"
+            data-testid="deploys-domain-tenant-input"
+          />
+        </div>
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="deploys-domain-hostname">Domain (optional)</Label>
+          <Input
+            id="deploys-domain-hostname"
+            name="hostname"
+            placeholder="efiz.everything.dev — auto when empty"
+            className="w-72 font-mono"
+            data-testid="deploys-domain-hostname-input"
+          />
+        </div>
+        <Button type="submit" disabled={createNode.isPending} data-testid="deploys-domain-map">
+          Map domain
+        </Button>
+      </form>
+
+      {nodes.isPending ? (
+        <Skeleton className="h-16 w-full rounded-2xl" />
+      ) : nodeRows.length === 0 ? (
+        <EmptyState
+          title="No domains mapped"
+          description={`Map a tenant account to auto-assign <tenant>.${gateway}, or bring a domain you control.`}
+        />
+      ) : (
+        <div className="flex flex-col gap-3">
+          {nodeRows.map((node) => (
+            <div
+              key={node.tenantId}
+              className="flex flex-wrap items-center gap-3 rounded-2xl border border-border p-4"
+              data-testid={`deploys-node-${node.hostname}`}
+            >
+              <span className="font-mono text-foreground">{node.hostname}</span>
+              <Badge variant="outline">{node.tenancy}</Badge>
+              <Badge
+                variant={node.status === "active" ? "default" : "warning"}
+                data-testid={`deploys-node-status-${node.hostname}`}
+              >
+                {node.status}
+              </Badge>
+              {node.hostingUrl && (
+                <span className="text-sm text-muted-foreground">→ {node.hostingUrl}</span>
+              )}
+              <div className="ml-auto flex gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={deploy.isPending || !latestImage}
+                  title={latestImage ? undefined : "No published pointer for this namespace yet"}
+                  data-testid={`deploys-node-deploy-${node.hostname}`}
+                  onClick={() =>
+                    deploy.mutate({
+                      stage: `stage-${node.hostname.replaceAll(".", "-")}`,
+                      data: "neon",
+                      domain: node.hostname,
+                    })
+                  }
+                >
+                  Deploy stage
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={removeNode.isPending}
+                  data-testid={`deploys-node-remove-${node.hostname}`}
+                  onClick={() => removeNode.mutate(node.hostname)}
+                >
+                  Unmap
+                </Button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
       <form
         className="flex flex-wrap items-end gap-3"
         data-testid="deploys-stage-form"

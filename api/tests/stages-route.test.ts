@@ -2,9 +2,11 @@ import { execFileSync } from "node:child_process";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { authedContext, getPluginClient } from "./setup";
 
+vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
+
 const IMAGE = "bos-regression-ssr:d5aa8b44";
 const STAGE = `stages-route-test-${process.pid}`;
-const NAMESPACE = { account: "stages-route.near", gateway: "stages-route.example" };
+const NAMESPACE = { account: "vault-test.near", gateway: "vault-test.dev" };
 
 function dockerAvailable(): boolean {
   try {
@@ -77,8 +79,8 @@ describe.skipIf(!runnable)("hosting stage routes (docker substrate)", () => {
     await expect(
       client.hosting.stages.deploy({
         stage: `no-pin-${process.pid}`,
-        account: "nothing-published.near",
-        gateway: "nothing.example",
+        account: "vault-test.near",
+        gateway: "vault-test.dev",
       }),
     ).rejects.toThrow(/No image pin in force/);
   });

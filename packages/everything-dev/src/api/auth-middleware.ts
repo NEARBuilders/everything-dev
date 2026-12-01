@@ -10,6 +10,7 @@
  *   const { requireAuth, requireAdmin, ... } = createAuthMiddleware<AuthContext>(builder);
  */
 
+import process from "node:process";
 import type { DecoratedMiddleware } from "@orpc/server";
 import { ORPCError } from "@orpc/server";
 import type { StandardSchemaV1 } from "@standard-schema/spec";
@@ -18,7 +19,10 @@ import type { StandardSchemaV1 } from "@standard-schema/spec";
 export interface AuthContextShape {
   user?: { id?: string; role?: string | null } | null;
   userId?: string | null;
-  apiKey?: { permissions?: Record<string, string[]> | null } | null;
+  apiKey?: {
+    permissions?: Record<string, string[]> | null;
+    metadata?: unknown;
+  } | null;
   permissions?: Record<string, string[]> | null;
   organization?: {
     activeOrganizationId?: string | null;
@@ -265,6 +269,53 @@ export function createAuthMiddleware<
       return next({ context });
     }) as DecoratedMiddleware<Ctx, Record<never, never>, any, any, any>;
 
+  type NamespaceTarget = {
+    account: (input: any) => string | undefined;
+    gateway: (input: any) => string | undefined;
+  };
+
+  const requireNamespace = (target: NamespaceTarget) =>
+    builder.middleware(async ({ context, next }: { context: Ctx; next: any }, input: any) => {
+      const account = target.account(input);
+      const gateway = target.gateway(input);
+      if (!account || !gateway) {
+        throw new ORPCError("BAD_REQUEST", {
+          message: "Namespace required — pass the account and gateway the action targets",
+        });
+      }
+      if (context.apiKey) {
+        const scope = parseNamespaceScope(context.apiKey.metadata);
+        if (!scope) {
+          throw new ORPCError("FORBIDDEN", {
+            message: "API key is missing namespace scope metadata",
+            data: { namespace: `${account}/${gateway}` },
+          });
+        }
+        if (scope.account !== account || scope.gateway !== gateway) {
+          throw new ORPCError("FORBIDDEN", {
+            message: `API key is not scoped to this namespace (${account}/${gateway})`,
+            data: { namespace: `${account}/${gateway}`, keyScope: scope },
+          });
+        }
+        return next({ context });
+      }
+      const ownAccount = process.env.BOS_ACCOUNT;
+      const ownGateway = process.env.BOS_GATEWAY;
+      if (!ownAccount || !ownGateway) {
+        throw new ORPCError("FORBIDDEN", {
+          message:
+            "This runtime's own namespace is unknown (BOS_ACCOUNT/BOS_GATEWAY unset) — namespace-scoped actions are refused",
+        });
+      }
+      if (account !== ownAccount || gateway !== ownGateway) {
+        throw new ORPCError("FORBIDDEN", {
+          message: `Signed-in callers manage this runtime's own namespace (${ownAccount}/${ownGateway}) only`,
+          data: { namespace: `${account}/${gateway}`, own: `${ownAccount}/${ownGateway}` },
+        });
+      }
+      return next({ context });
+    }) as DecoratedMiddleware<Ctx, Record<never, never>, any, any, any>;
+
   return {
     requireAuth,
     requireAuthOrApiKey,
@@ -274,7 +325,27 @@ export function createAuthMiddleware<
     requireOrgRole,
     requireApiKey,
     requirePermission,
+    requireNamespace,
   };
+}
+
+function parseNamespaceScope(metadata: unknown): { account: string; gateway: string } | null {
+  const candidate = typeof metadata === "string" ? tryParseJson(metadata) : metadata;
+  if (typeof candidate !== "object" || candidate === null) return null;
+  const record = candidate as Record<string, unknown>;
+  const account = record.account;
+  const gateway = record.gateway;
+  if (typeof account !== "string" || account.length === 0) return null;
+  if (typeof gateway !== "string" || gateway.length === 0) return null;
+  return { account, gateway };
+}
+
+function tryParseJson(value: string): unknown {
+  try {
+    return JSON.parse(value);
+  } catch {
+    return null;
+  }
 }
 
 async function parseOrgMetadata<TSchema extends StandardSchemaV1 | undefined>(
