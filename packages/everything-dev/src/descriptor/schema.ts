@@ -70,6 +70,7 @@ export type AttachmentInput = AttachmentRef;
  */
 export const PluginAttachmentRefSchema = AttachmentRefSchema.extend({
   contract: z.string().optional(),
+  content: z.enum(["repository"]).optional(),
 });
 export type PluginAttachmentRef = z.infer<typeof PluginAttachmentRefSchema>;
 

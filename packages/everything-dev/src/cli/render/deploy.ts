@@ -74,6 +74,15 @@ const TRAIN_FAILURE_GUIDE: Record<
       "Nothing was published — a config-only publish over an unreadable registry would wipe live bundle URLs.",
     todo: ["Retry when the registry is reachable, or run a full `bos deploy`"],
   },
+  content: {
+    where: "Content",
+    matters:
+      "Nothing was uploaded or published — a repository-content plugin could not compile or upload its corpus.",
+    todo: [
+      "Fix the flagged content problem (missing docs/ tree, missing velite, compile error)",
+      "Re-run `bos deploy`",
+    ],
+  },
   upload: {
     where: "Upload",
     matters: "The live config was not changed — the site still serves the previous deploy.",
