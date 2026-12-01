@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { getConnInfo } from "@hono/node-server/conninfo";
 import { Config, Context, Effect, Layer } from "effect";
 import type { Context as HonoContext, MiddlewareHandler } from "hono";
@@ -14,6 +15,7 @@ import { originMatches } from "../utils/origin-match";
 export const RATE_LIMIT_WINDOW_MS = Number(process.env.RATE_LIMIT_WINDOW_MS) || 900_000;
 export const RATE_LIMIT_MAX = Number(process.env.RATE_LIMIT_MAX) || 2000;
 export const RATE_LIMIT_MUTATION_MAX = Number(process.env.RATE_LIMIT_MUTATION_MAX) || 60;
+export const RATE_LIMIT_AGENT_MAX = Number(process.env.RATE_LIMIT_AGENT_MAX) || 600;
 export const RATE_LIMIT_STORE_MAX_ENTRIES =
   Number(process.env.RATE_LIMIT_STORE_MAX_ENTRIES) || 10_000;
 export const BODY_LIMIT_MAX = Number(process.env.BODY_LIMIT_MAX) || 10 * 1024 * 1024;
@@ -44,6 +46,25 @@ export const STATIC_ASSET_PATTERN =
  * production), and MCP (agents are legitimately chatty).
  */
 const SENSITIVE_MUTATION_EXEMPT_PREFIXES = ["/api/rpc/", "/api/auth/", "/api/mcp"];
+
+const AGENT_SURFACE_PREFIXES = ["/api/rpc", "/api/mcp"];
+
+export function isAgentSurface(c: HonoContext): boolean {
+  return AGENT_SURFACE_PREFIXES.some(
+    (prefix) => c.req.path === prefix || c.req.path.startsWith(`${prefix}/`),
+  );
+}
+
+export function agentKeyOf(
+  headers: Record<string, string | undefined>,
+  clientIdentity: string,
+): string {
+  const rawKey = headers["x-api-key"]?.trim();
+  const bearer = headers["authorization"]?.trim();
+  const apiKey = rawKey || (bearer?.startsWith("Bearer ") ? bearer.slice(7).trim() : "");
+  if (apiKey) return `key:${createHash("sha256").update(apiKey).digest("hex")}`;
+  return `ip:${clientIdentity}`;
+}
 
 let warnedSocketFallback = false;
 
@@ -316,6 +337,7 @@ export class SecurityMiddleware extends Context.Service<
     csrf: MiddlewareHandler;
     rateLimit: MiddlewareHandler;
     rateLimitMutation: MiddlewareHandler;
+    rateLimitAgent: MiddlewareHandler;
     csp: MiddlewareHandler;
   }
 >()("host/SecurityMiddleware") {
@@ -393,7 +415,8 @@ export class SecurityMiddleware extends Context.Service<
         windowMs: RATE_LIMIT_WINDOW_MS,
         limit: RATE_LIMIT_MAX,
         keyGenerator: (c) => clientKeyOf(c, trustedIpHeader),
-        skip: (c) => isProbeOrStatic(c) || isSensitiveMutation(c) || isSessionRead(c),
+        skip: (c) =>
+          isProbeOrStatic(c) || isSensitiveMutation(c) || isAgentSurface(c) || isSessionRead(c),
         handler: (c) => rateLimitExceededResponse(c),
         message: { error: "Too many requests, please try again later." },
         store: new CappedStore(RATE_LIMIT_STORE_MAX_ENTRIES),
@@ -404,6 +427,16 @@ export class SecurityMiddleware extends Context.Service<
         limit: RATE_LIMIT_MUTATION_MAX,
         keyGenerator: (c) => clientKeyOf(c, trustedIpHeader),
         skip: (c) => isProbeOrStatic(c) || !isSensitiveMutation(c),
+        handler: (c) => rateLimitExceededResponse(c),
+        message: { error: "Too many requests, please try again later." },
+        store: new CappedStore(RATE_LIMIT_STORE_MAX_ENTRIES),
+      });
+
+      const rateLimitAgent: MiddlewareHandler = rateLimiter({
+        windowMs: RATE_LIMIT_WINDOW_MS,
+        limit: RATE_LIMIT_AGENT_MAX,
+        keyGenerator: (c) => agentKeyOf(c.req.header(), clientKeyOf(c, trustedIpHeader)),
+        skip: (c) => isProbeOrStatic(c) || !isAgentSurface(c),
         handler: (c) => rateLimitExceededResponse(c),
         message: { error: "Too many requests, please try again later." },
         store: new CappedStore(RATE_LIMIT_STORE_MAX_ENTRIES),
@@ -488,7 +521,7 @@ export class SecurityMiddleware extends Context.Service<
         })(c, next);
       };
 
-      return { cors: corsHandler, csrf, rateLimit, rateLimitMutation, csp };
+      return { cors: corsHandler, csrf, rateLimit, rateLimitMutation, rateLimitAgent, csp };
     }),
   );
 }

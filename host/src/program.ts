@@ -143,6 +143,7 @@ export const createStartServer = (onReady?: () => void, platform?: PlatformBuild
     app.use("/*", security.csrf);
     app.use("/*", security.rateLimit);
     app.use("/*", security.rateLimitMutation);
+    app.use("/*", security.rateLimitAgent);
     app.use("*", security.csp);
 
     // Host paths (plan 069 phase 2, dev only): when BOS_DEV_HOST_PATHS=1,

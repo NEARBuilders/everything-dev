@@ -142,9 +142,6 @@ export const apiKeySchema = z.object({
   prefix: z.string().nullable(),
   start: z.string().nullable(),
   enabled: z.boolean(),
-  rateLimitEnabled: z.boolean(),
-  rateLimitMax: z.number().nullable(),
-  rateLimitTimeWindow: z.number().nullable(),
   remaining: z.number().nullable(),
   requestCount: z.number(),
   lastRequest: z.date().nullable(),
@@ -153,12 +150,6 @@ export const apiKeySchema = z.object({
   updatedAt: z.date(),
   metadata: z.unknown().nullable(),
   permissions: z.record(z.string(), z.array(z.string())).nullable(),
-});
-
-export const apiKeyRateLimitSchema = z.object({
-  enabled: z.boolean().optional(),
-  timeWindow: z.number().int().positive().optional(),
-  max: z.number().int().positive().optional(),
 });
 
 export const adminOrganizationSummarySchema = organizationInfoSchema.extend({
