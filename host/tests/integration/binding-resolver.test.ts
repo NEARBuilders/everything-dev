@@ -215,7 +215,7 @@ describe("longest-suffix node lookup", () => {
     expect(await resolver.resolve("unbound.everything.dev")).toBeNull();
   });
 
-  it("carries silo fields through to the resolved binding", async () => {
+  it("carries stage fields through to the resolved binding", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue(
@@ -223,9 +223,9 @@ describe("longest-suffix node lookup", () => {
           JSON.stringify([
             {
               ...binding("acme"),
-              hostMode: "silo",
-              siloApp: "bos-silo-acme",
-              siloUrl: "https://bos-silo-acme.fly.dev",
+              tenancy: "dedicated",
+              hostingApp: "bos-acme-abc123",
+              hostingUrl: "https://bos-acme-abc123.fly.dev",
             },
           ]),
         ),
@@ -234,8 +234,8 @@ describe("longest-suffix node lookup", () => {
     const resolver = createBindingResolver(config);
 
     expect(await resolver.resolve("acme.everything.dev")).toMatchObject({
-      hostMode: "silo",
-      siloApp: "bos-silo-acme",
+      tenancy: "dedicated",
+      hostingApp: "bos-acme-abc123",
     });
   });
 });

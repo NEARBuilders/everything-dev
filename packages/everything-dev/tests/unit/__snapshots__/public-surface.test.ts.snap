@@ -743,11 +743,11 @@ exports[`public-surface guard > symbol list per entry matches the snapshot (upda
   },
   {
     "kind": "class",
-    "name": "SiloTeardown",
+    "name": "StageTeardown",
   },
   {
     "kind": "interface",
-    "name": "SiloTeardownShape",
+    "name": "StageTeardownShape",
   },
 ]
 `;
@@ -764,7 +764,7 @@ exports[`public-surface guard > symbol list per entry matches the snapshot (upda
   },
   {
     "kind": "const",
-    "name": "dockerSiloTeardownLayer",
+    "name": "dockerStageTeardownLayer",
   },
 ]
 `;
@@ -774,10 +774,6 @@ exports[`public-surface guard > symbol list per entry matches the snapshot (upda
   {
     "kind": "const",
     "name": "flyAppName",
-  },
-  {
-    "kind": "const",
-    "name": "flyDepsFromOptions",
   },
   {
     "kind": "const",
@@ -793,11 +789,7 @@ exports[`public-surface guard > symbol list per entry matches the snapshot (upda
   },
   {
     "kind": "const",
-    "name": "flyPublicUrl",
-  },
-  {
-    "kind": "const",
-    "name": "flyTeardownLayer",
+    "name": "flyStageTeardownLayer",
   },
 ]
 `;

@@ -1,5 +1,5 @@
 {
-  "id": "b131149d-4422-49b5-978c-e149c2996502",
+  "id": "12be124d-fa97-4ad3-b44a-22e49afb13db",
   "prevId": "5e482e9c-3bdc-46eb-94e2-cc22f97b1879",
   "version": "7",
   "dialect": "postgresql",
@@ -78,8 +78,8 @@
           "primaryKey": false,
           "notNull": false
         },
-        "host_mode": {
-          "name": "host_mode",
+        "tenancy": {
+          "name": "tenancy",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
@@ -92,14 +92,14 @@
           "notNull": true,
           "default": "'active'"
         },
-        "silo_app": {
-          "name": "silo_app",
+        "hosting_app": {
+          "name": "hosting_app",
           "type": "text",
           "primaryKey": false,
           "notNull": false
         },
-        "silo_url": {
-          "name": "silo_url",
+        "hosting_url": {
+          "name": "hosting_url",
           "type": "text",
           "primaryKey": false,
           "notNull": false

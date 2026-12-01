@@ -1,20 +1,20 @@
 import type {
-  SiloDestroyResult,
-  SiloSpawnResult,
-  SiloStatusResult,
-  SiloStopResult,
+  StageDeployResult,
+  StageDestroyResult,
+  StageStatusResult,
+  StageStopResult,
 } from "../../contract";
 import { colors, icons } from "../../utils/theme";
 import type { ResultRenderer } from "./context";
 
-export const siloRenderers: Record<string, ResultRenderer> = {
-  siloSpawn: async (result: SiloSpawnResult, _ctx) => {
+export const stageRenderers: Record<string, ResultRenderer> = {
+  stageDeploy: async (result: StageDeployResult, _ctx) => {
     console.log();
     if (result.status === "error") {
-      console.log(colors.error(`${icons.err} Spawn failed: ${result.error}`));
+      console.log(colors.error(`${icons.err} Deploy failed: ${result.error}`));
       return;
     }
-    console.log(colors.green(`${icons.ok} Silo spawned: ${result.instance}`));
+    console.log(colors.green(`${icons.ok} Stage deployed: ${result.stage}`));
     if (result.url) console.log(`  ${colors.dim("URL:")} ${result.url}`);
     if (result.app && result.url?.includes(".fly.dev")) {
       console.log(`  ${colors.dim("Fly app:")} ${result.app}`);
@@ -27,42 +27,42 @@ export const siloRenderers: Record<string, ResultRenderer> = {
     return;
   },
 
-  siloStatus: async (result: SiloStatusResult, _ctx) => {
+  stageStatus: async (result: StageStatusResult, _ctx) => {
     console.log();
     if (result.status === "error") {
       console.log(colors.error(`${icons.err} Status failed: ${result.error}`));
       return;
     }
     const state = result.status === "running" ? colors.green("running") : colors.dim("stopped");
-    console.log(`${icons.ok} ${result.instance}: ${state}`);
+    console.log(`${icons.ok} ${result.stage}: ${state}`);
     if (result.url) console.log(`  ${colors.dim("URL:")} ${result.url}`);
     if (result.image) console.log(`  ${colors.dim("Image:")} ${result.image}`);
     console.log();
     return;
   },
 
-  siloStop: async (result: SiloStopResult, _ctx) => {
+  stageStop: async (result: StageStopResult, _ctx) => {
     console.log();
     if (result.status === "error") {
       console.log(colors.error(`${icons.err} Stop failed: ${result.error}`));
       return;
     }
-    console.log(colors.green(`${icons.ok} Stopped ${result.instance}`));
+    console.log(colors.green(`${icons.ok} Stopped ${result.stage}`));
     console.log();
     return;
   },
 
-  siloDestroy: async (result: SiloDestroyResult, _ctx) => {
+  stageDestroy: async (result: StageDestroyResult, _ctx) => {
     console.log();
     if (result.status === "not-found") {
-      console.log(colors.yellow(`${"⚠"} No silo found for ${result.instance}`));
+      console.log(colors.yellow(`⚠ No stage found for ${result.stage}`));
       return;
     }
     if (result.status === "error") {
       console.log(colors.error(`${icons.err} Destroy failed: ${result.error}`));
       return;
     }
-    console.log(colors.green(`${icons.ok} Destroyed ${result.instance}`));
+    console.log(colors.green(`${icons.ok} Destroyed ${result.stage}`));
     console.log();
     return;
   },

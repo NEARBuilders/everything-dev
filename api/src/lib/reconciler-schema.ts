@@ -7,7 +7,7 @@ export const ReconcilerStatusSchema = z.object({
     z.object({
       account: z.string(),
       gateway: z.string(),
-      instance: z.string(),
+      stage: z.string(),
       lastSeenDigest: z.string().optional(),
       convergedDigest: z.string().optional(),
       bootAssumed: z.boolean(),
@@ -17,7 +17,7 @@ export const ReconcilerStatusSchema = z.object({
           at: z.string(),
         })
         .optional(),
-      instanceUrl: z.string().optional(),
+      stageUrl: z.string().optional(),
       lastCheckedAt: z.string().optional(),
       lastConvergedAt: z.string().optional(),
     }),

@@ -44,7 +44,7 @@ import {
   InstanceNotFound,
   type InstanceSnapshot,
   type RuntimeDescriptor,
-  SiloTeardown,
+  StageTeardown,
 } from "./adapter";
 
 interface DockerHostingOptions {
@@ -81,10 +81,10 @@ interface ContainerInspect {
   };
 }
 
-const containerName = (instance: string): string =>
-  `bos-hosting-${instance.replaceAll(/[^a-zA-Z0-9_.-]/g, "-").toLowerCase()}`;
+const containerName = (stage: string): string =>
+  `bos-hosting-${stage.replaceAll(/[^a-zA-Z0-9_.-]/g, "-").toLowerCase()}`;
 
-const stackName = (instance: string): string => `BosHosting-${containerName(instance)}`;
+const stackName = (stage: string): string => `BosHosting-${containerName(stage)}`;
 
 const describeHostError = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
@@ -158,11 +158,10 @@ export const dockerHostingAdapterLayer = (options: DockerHostingOptions = {}) =>
 
       const hostUrl = (hostPort: number): string => `http://127.0.0.1:${hostPort}`;
 
-      const inspectInstance = (instance: string) =>
-        docker.container.inspect(containerName(instance));
+      const inspectStage = (stage: string) => docker.container.inspect(containerName(stage));
 
       const waitForHealth = Effect.fn("DockerHostingAdapter.waitForHealth")(function* (
-        instance: string,
+        stage: string,
         url: string,
       ) {
         const timeoutMs = Duration.toMillis(
@@ -181,17 +180,17 @@ export const dockerHostingAdapterLayer = (options: DockerHostingOptions = {}) =>
           );
           if (healthy) return url;
           if ((yield* Clock.currentTimeMillis) >= deadline) {
-            return yield* new HealthTimeout({ instance, url, attempts });
+            return yield* new HealthTimeout({ stage, url, attempts });
           }
           yield* Effect.sleep(interval);
         }
       });
 
-      const snapshotOf = (instance: string, info: ContainerInspect): InstanceSnapshot => {
+      const snapshotOf = (stage: string, info: ContainerInspect): InstanceSnapshot => {
         const running = info.State.Status === "running";
         const port = running ? hostPortOf(info) : undefined;
         return {
-          instance,
+          stage,
           running,
           url: port === undefined ? undefined : hostUrl(port),
           image: info.Config.Image,
@@ -204,9 +203,9 @@ export const dockerHostingAdapterLayer = (options: DockerHostingOptions = {}) =>
         // alchemy's Docker.providers types its layer R as any — the cast closes
         // the requirement seam the adapter contract demands (never).
         Effect.gen(function* () {
-          const name = containerName(descriptor.instance);
+          const name = containerName(descriptor.stage);
           const stack = Alchemy.Stack(
-            stackName(descriptor.instance),
+            stackName(descriptor.stage),
             {
               // eslint-disable-next-line effecttsgo/any-unknown-in-error-context -- alchemy's Docker.providers types its layer R as any
               providers: Docker.providers(),
@@ -217,7 +216,7 @@ export const dockerHostingAdapterLayer = (options: DockerHostingOptions = {}) =>
                 image: descriptor.image,
                 name,
                 environment: { ...descriptor.identityEnv },
-                labels: { "bos.hosting/instance": descriptor.instance },
+                labels: { "bos.hosting/stage": descriptor.stage },
                 ports: [{ external: 0, internal: containerPort }],
                 start: true,
                 restart: "no",
@@ -230,16 +229,16 @@ export const dockerHostingAdapterLayer = (options: DockerHostingOptions = {}) =>
             Effect.mapError(
               (error) =>
                 new DeployFailed({
-                  instance: descriptor.instance,
+                  stage: descriptor.stage,
                   reason: describeHostError(error),
                 }),
             ),
           );
-          const info = yield* inspectInstance(descriptor.instance).pipe(
+          const info = yield* inspectStage(descriptor.stage).pipe(
             Effect.mapError(
               (error) =>
                 new DeployFailed({
-                  instance: descriptor.instance,
+                  stage: descriptor.stage,
                   reason: describeHostError(error),
                 }),
             ),
@@ -247,26 +246,26 @@ export const dockerHostingAdapterLayer = (options: DockerHostingOptions = {}) =>
           const port = hostPortOf(info);
           if (port === undefined) {
             return yield* new DeployFailed({
-              instance: descriptor.instance,
+              stage: descriptor.stage,
               reason: `container published no host port for ${containerPort}/tcp`,
             });
           }
           const url = hostUrl(port);
-          yield* waitForHealth(descriptor.instance, url);
-          return { instance: descriptor.instance, url };
+          yield* waitForHealth(descriptor.stage, url);
+          return { stage: descriptor.stage, url };
         }) as Effect.Effect<DeployedInstance, DeployFailed | HealthTimeout, never>;
 
-      const current = (instance: string) =>
-        inspectInstance(instance).pipe(
-          Effect.map((info) => snapshotOf(instance, info)),
+      const current = (stage: string) =>
+        inspectStage(stage).pipe(
+          Effect.map((info) => snapshotOf(stage, info)),
           Effect.catchTag(
             "PlatformError",
             (error): Effect.Effect<InstanceSnapshot, HostingOperationFailed> =>
               isNotFound(error)
-                ? Effect.succeed({ instance, running: false, url: undefined, image: undefined })
+                ? Effect.succeed({ stage, running: false, url: undefined, image: undefined })
                 : Effect.fail(
                     new HostingOperationFailed({
-                      instance,
+                      stage,
                       operation: "current",
                       reason: describeHostError(error),
                     }),
@@ -275,38 +274,38 @@ export const dockerHostingAdapterLayer = (options: DockerHostingOptions = {}) =>
         );
 
       const restart = (
-        instance: string,
+        stage: string,
       ): Effect.Effect<
         DeployedInstance,
         InstanceNotFound | HealthTimeout | HostingOperationFailed
       > =>
         Effect.gen(function* () {
-          const info = yield* inspectInstance(instance);
+          const info = yield* inspectStage(stage);
           if (info.State.Status === "running") {
-            yield* docker.container.stop(containerName(instance));
+            yield* docker.container.stop(containerName(stage));
           }
-          yield* docker.container.start(containerName(instance));
-          const after = yield* inspectInstance(instance);
+          yield* docker.container.start(containerName(stage));
+          const after = yield* inspectStage(stage);
           const port = hostPortOf(after);
           if (port === undefined) {
             return yield* new HostingOperationFailed({
-              instance,
+              stage,
               operation: "restart",
               reason: `container published no host port for ${containerPort}/tcp`,
             });
           }
           const url = hostUrl(port);
-          yield* waitForHealth(instance, url);
-          return { instance, url };
+          yield* waitForHealth(stage, url);
+          return { stage, url };
         }).pipe(
           Effect.catchTag(
             "PlatformError",
             (error): Effect.Effect<DeployedInstance, InstanceNotFound | HostingOperationFailed> =>
               isNotFound(error)
-                ? Effect.fail(new InstanceNotFound({ instance }))
+                ? Effect.fail(new InstanceNotFound({ stage }))
                 : Effect.fail(
                     new HostingOperationFailed({
-                      instance,
+                      stage,
                       operation: "restart",
                       reason: describeHostError(error),
                     }),
@@ -314,17 +313,17 @@ export const dockerHostingAdapterLayer = (options: DockerHostingOptions = {}) =>
           ),
         );
 
-      const stop = (instance: string) =>
-        docker.container.stop(containerName(instance)).pipe(
+      const stop = (stage: string) =>
+        docker.container.stop(containerName(stage)).pipe(
           Effect.asVoid,
           Effect.catchTag(
             "PlatformError",
             (error): Effect.Effect<void, InstanceNotFound | HostingOperationFailed> =>
               isNotFound(error)
-                ? Effect.fail(new InstanceNotFound({ instance }))
+                ? Effect.fail(new InstanceNotFound({ stage }))
                 : Effect.fail(
                     new HostingOperationFailed({
-                      instance,
+                      stage,
                       operation: "stop",
                       reason: describeHostError(error),
                     }),
@@ -342,32 +341,32 @@ export const dockerHostingAdapterLayer = (options: DockerHostingOptions = {}) =>
 
 export const dockerHostingLayers = (
   options: DockerHostingOptions = {},
-): Layer.Layer<HostingAdapter | SiloTeardown> =>
+): Layer.Layer<HostingAdapter | StageTeardown> =>
   Layer.mergeAll(
     dockerHostingAdapterLayer(options) as Layer.Layer<HostingAdapter>,
-    dockerSiloTeardownLayer().pipe(
+    dockerStageTeardownLayer().pipe(
       Layer.provide(dockerServiceLayer(options)),
       Layer.provide(runtimeLayer(options)),
-    ) as Layer.Layer<SiloTeardown>,
+    ) as Layer.Layer<StageTeardown>,
   );
 
-export const dockerSiloTeardownLayer = () =>
+export const dockerStageTeardownLayer = () =>
   Layer.effect(
-    SiloTeardown,
+    StageTeardown,
     Effect.gen(function* () {
       const docker = yield* Docker.Docker;
-      return SiloTeardown.of({
-        destroy: (instance) =>
-          docker.container.remove(containerName(instance), true).pipe(
+      return StageTeardown.of({
+        destroy: (stage) =>
+          docker.container.remove(containerName(stage), true).pipe(
             Effect.asVoid,
             Effect.catchTag(
               "PlatformError",
               (error): Effect.Effect<void, InstanceNotFound | HostingOperationFailed> =>
                 isNotFound(error)
-                  ? Effect.fail(new InstanceNotFound({ instance }))
+                  ? Effect.fail(new InstanceNotFound({ stage }))
                   : Effect.fail(
                       new HostingOperationFailed({
-                        instance,
+                        stage,
                         operation: "destroy",
                         reason: describeHostError(error),
                       }),

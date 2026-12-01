@@ -7,7 +7,8 @@ packages:
   - apps/*
   - "!apps/ejlbraem.com"
 catalog:
-  "@alchemy.run/docker": 2.0.0-beta.85
+  "@alchemy.run/docker": 2.0.0-beta.87
+  "@alchemy.run/fly": 2.0.0-beta.87
   "@better-auth/api-key": 1.7.28
   "@better-auth/core": 1.7.28
   "@better-auth/passkey": 1.7.28
@@ -67,7 +68,7 @@ catalog:
   "@types/pg": ^8.11.6
   "@types/react": ^19.3.0
   "@types/react-dom": ^19.3.0
-  alchemy: 2.0.0-beta.85
+  alchemy: 2.0.0-beta.87
   aws4fetch: ^1.0.20
   better-auth: 1.7.28
   better-near-auth: ^2.0.0-rc.9

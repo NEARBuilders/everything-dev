@@ -20,7 +20,7 @@ import { lockRenderers } from "./commands/lock";
 import { publishRenderers, rollbackPreCall } from "./commands/publish";
 import { scaffoldRenderers } from "./commands/scaffold";
 import { seedPreCall, seedRenderers } from "./commands/seed";
-import { siloRenderers } from "./commands/silo";
+import { stageRenderers } from "./commands/stage";
 import { resolveFrameworkPackage } from "./framework-version";
 import { printCommandHelp, printHelp } from "./help";
 import { parseCommandInput } from "./parse";
@@ -49,7 +49,7 @@ const renderers = {
   ...publishRenderers,
   ...scaffoldRenderers,
   ...seedRenderers,
-  ...siloRenderers,
+  ...stageRenderers,
   ...secretsRenderers,
 };
 

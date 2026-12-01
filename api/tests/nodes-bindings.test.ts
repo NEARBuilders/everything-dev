@@ -6,9 +6,9 @@ const nodeInput = {
   zone: "acme.zone.example",
   tenantAccountId: "acme.near",
   gateway: "acme.zone.example",
-  hostMode: "silo" as const,
-  siloApp: "bos-silo-acme-abc123",
-  siloUrl: "https://bos-silo-acme-abc123.fly.dev",
+  tenancy: "dedicated" as const,
+  hostingApp: "bos-acme-abc123",
+  hostingUrl: "https://bos-acme-abc123.fly.dev",
 };
 
 async function clearNode(hostname: string) {
@@ -32,17 +32,17 @@ describe("node bindings", () => {
     expect(created).toMatchObject({
       hostname: nodeInput.hostname,
       accountId: nodeInput.tenantAccountId,
-      hostMode: "silo",
-      siloApp: nodeInput.siloApp,
+      tenancy: "dedicated",
+      hostingApp: nodeInput.hostingApp,
       status: "active",
     });
 
     const bindings = await client.tenants.bindings();
     const row = bindings.find((binding) => binding.hostname === nodeInput.hostname);
     expect(row).toMatchObject({
-      hostMode: "silo",
+      tenancy: "dedicated",
       accountId: nodeInput.tenantAccountId,
-      siloUrl: nodeInput.siloUrl,
+      hostingUrl: nodeInput.hostingUrl,
     });
   });
 

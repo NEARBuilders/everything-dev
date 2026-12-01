@@ -13,9 +13,9 @@ export interface TenantBinding {
   allowSsr: boolean;
   status: TenantBindingStatus;
   parentId?: string | null;
-  hostMode?: "shared" | "silo";
-  siloApp?: string | null;
-  siloUrl?: string | null;
+  tenancy?: "shared" | "dedicated";
+  hostingApp?: string | null;
+  hostingUrl?: string | null;
 }
 
 const BINDINGS_TTL_MS = 30_000;

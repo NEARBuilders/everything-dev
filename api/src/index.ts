@@ -66,11 +66,12 @@ export default createPlugin.withPlugins<PluginsClient>()({
               ),
             fly: z
               .object({
-                org: z.string().min(1).describe("Fly organization slug"),
                 region: z.string().default("iad").describe("Fly region for new machines"),
               })
               .optional()
-              .describe("Fly wiring — requires the FLY_API_TOKEN secret"),
+              .describe(
+                "Fly wiring — credentials come from the FLY_API_TOKEN secret; the org resolves from the token",
+              ),
           })
           .optional()
           .describe(
@@ -107,10 +108,6 @@ export default createPlugin.withPlugins<PluginsClient>()({
       .describe(
         "NEAR private key (ed25519:/secp256k1:) signing this runtime's rollback republishes. Generate with `bos login --key`. Absent — the rollback route refuses.",
       ),
-    FLY_API_TOKEN: z
-      .string()
-      .optional()
-      .describe("Fly machine API token — required when hosting.reconciler.substrate is fly"),
   }),
 
   context: ContextSchema,
@@ -150,8 +147,6 @@ export default createPlugin.withPlugins<PluginsClient>()({
         ).pipe(
           Layer.provideMerge(
             fly.flyHostingAdapterLayer({
-              apiToken: config.secrets.FLY_API_TOKEN,
-              orgSlug: reconciler?.fly?.org,
               region: reconciler?.fly?.region,
             }),
           ),
@@ -285,9 +280,9 @@ export default createPlugin.withPlugins<PluginsClient>()({
             allowSsr: row.allowSsr,
             status: row.status as "active" | "pending" | "suspended" | "pending_deletion",
             parentId: row.parentId ?? null,
-            hostMode: row.hostMode as "shared" | "silo",
-            siloApp: row.siloApp ?? null,
-            siloUrl: row.siloUrl ?? null,
+            tenancy: row.tenancy as "shared" | "dedicated",
+            hostingApp: row.hostingApp ?? null,
+            hostingUrl: row.hostingUrl ?? null,
           }));
         }),
       },
@@ -305,10 +300,10 @@ export default createPlugin.withPlugins<PluginsClient>()({
                   tenantAccountId: input.tenantAccountId,
                   gateway: input.gateway,
                   parentId: input.parentId ?? null,
-                  hostMode: input.hostMode,
+                  tenancy: input.tenancy,
                   status: input.status,
-                  siloApp: input.siloApp ?? null,
-                  siloUrl: input.siloUrl ?? null,
+                  hostingApp: input.hostingApp ?? null,
+                  hostingUrl: input.hostingUrl ?? null,
                   allowUiOverrides: input.allowUiOverrides,
                   allowBackendOverrides: input.allowBackendOverrides,
                   allowSsr: input.allowSsr,
@@ -345,9 +340,9 @@ export default createPlugin.withPlugins<PluginsClient>()({
             allowSsr: row.allowSsr,
             status: row.status as "active" | "pending" | "suspended" | "pending_deletion",
             parentId: row.parentId ?? null,
-            hostMode: row.hostMode as "shared" | "silo",
-            siloApp: row.siloApp ?? null,
-            siloUrl: row.siloUrl ?? null,
+            tenancy: row.tenancy as "shared" | "dedicated",
+            hostingApp: row.hostingApp ?? null,
+            hostingUrl: row.hostingUrl ?? null,
           };
         }),
 

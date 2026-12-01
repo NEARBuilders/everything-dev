@@ -21,12 +21,12 @@ import {
   DeployHistoryService,
   type DeployHistorySource,
 } from "@/lib/deploy-history";
-import { buildReconciler, instanceNameFor, type ReconcilerStatusSnapshot } from "@/lib/reconciler";
+import { buildReconciler, type ReconcilerStatusSnapshot, stageNameFor } from "@/lib/reconciler";
 import { SecretsStore, SecretsStoreLive } from "@/lib/secrets-store";
 
 const ACCOUNT = "reconcile-e2e.near";
 const GATEWAY = "e2e.dev.everything.dev";
-const INSTANCE = instanceNameFor({ account: ACCOUNT, gateway: GATEWAY });
+const INSTANCE = stageNameFor({ account: ACCOUNT, gateway: GATEWAY });
 const CONTAINER = `bos-hosting-${INSTANCE}`;
 
 function dockerAvailable(): boolean {

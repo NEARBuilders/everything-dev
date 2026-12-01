@@ -455,7 +455,8 @@
     "zod": "catalog:"
   },
   "peerDependencies": {
-    "@alchemy.run/docker": ">=2.0.0-beta.85 <3.0.0",
+    "@alchemy.run/docker": ">=2.0.0-beta.87 <3.0.0",
+    "@alchemy.run/fly": ">=2.0.0-beta.87 <3.0.0",
     "@better-auth/api-key": "catalog:",
     "@better-auth/passkey": "catalog:",
     "@lingui/core": "catalog:",
@@ -516,10 +517,14 @@
     },
     "better-near-auth": {
       "optional": true
+    },
+    "@alchemy.run/fly": {
+      "optional": true
     }
   },
   "devDependencies": {
     "@alchemy.run/docker": "catalog:",
+    "@alchemy.run/fly": "catalog:",
     "@better-auth/api-key": "catalog:",
     "@better-auth/passkey": "catalog:",
     "@everything-dev/upload-app": "workspace:^",

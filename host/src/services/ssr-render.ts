@@ -20,7 +20,7 @@ import {
   cachedClientConfig,
   createClientConfigCacheState,
 } from "./serving-caches";
-import { siloRoutingResponse } from "./silo-routing";
+import { stageRoutingResponse } from "./stage-routing";
 import { getTenantRuntimeErrorResponse, resolveRequestRuntime } from "./tenant-runtime";
 import {
   type ComposedUi,
@@ -175,8 +175,8 @@ export function createSsrRender(deps: SsrRenderDeps) {
 
     const effectiveConfig = resolved.config;
 
-    const siloResponse = siloRoutingResponse(resolved, request);
-    if (siloResponse) return siloResponse;
+    const stageResponse = stageRoutingResponse(resolved, request);
+    if (stageResponse) return stageResponse;
 
     if (!isSsrAvailable(effectiveConfig)) {
       const activeRuntime = resolveActiveRuntime(effectiveConfig, request);

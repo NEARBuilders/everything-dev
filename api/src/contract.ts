@@ -34,9 +34,9 @@ const NodeBindingSchema = z.object({
   allowSsr: z.boolean(),
   status: z.enum(["active", "pending", "suspended", "pending_deletion"]),
   parentId: z.string().uuid().nullish().describe("Nearest bound ancestor node"),
-  hostMode: z.enum(["shared", "silo"]),
-  siloApp: z.string().nullish().describe("Fly app hosting the silo (hostMode: silo)"),
-  siloUrl: z.string().nullish().describe("Public silo URL (hostMode: silo)"),
+  tenancy: z.enum(["shared", "dedicated"]),
+  hostingApp: z.string().nullish().describe("Fly app hosting the dedicated stage"),
+  hostingUrl: z.string().nullish().describe("Public URL of the dedicated stage"),
 });
 
 export const contract = oc.router({
@@ -162,10 +162,10 @@ export const contract = oc.router({
           tenantAccountId: z.string().min(1).describe("The node's runtime account"),
           gateway: z.string().min(1).describe("The node's config gateway"),
           parentId: z.string().uuid().optional().describe("Nearest bound ancestor node id"),
-          hostMode: z.enum(["shared", "silo"]).default("shared"),
+          tenancy: z.enum(["shared", "dedicated"]).default("shared"),
           status: z.enum(["active", "pending", "suspended", "pending_deletion"]).default("active"),
-          siloApp: z.string().optional(),
-          siloUrl: z.string().optional(),
+          hostingApp: z.string().optional(),
+          hostingUrl: z.string().optional(),
           allowUiOverrides: z.boolean().default(true),
           allowBackendOverrides: z.boolean().default(false),
           allowSsr: z.boolean().default(false),

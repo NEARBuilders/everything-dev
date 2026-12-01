@@ -886,9 +886,9 @@ describe("resolveRequestRuntime", () => {
     expect(fetchVerifiedMock).not.toHaveBeenCalled();
   });
 
-  it("short-circuits silo bindings into a substrate routing directive", async () => {
+  it("short-circuits stage bindings into a substrate routing directive", async () => {
     const baseConfig = createBaseRuntimeConfig();
-    const siloResolver: BindingResolver = {
+    const stageResolver: BindingResolver = {
       resolve: async () => ({
         hostname: "app.acme.linktree.com",
         tenantId: "node-1",
@@ -897,9 +897,9 @@ describe("resolveRequestRuntime", () => {
         allowBackendOverrides: true,
         allowSsr: true,
         status: "active",
-        hostMode: "silo",
-        siloApp: "bos-silo-acme",
-        siloUrl: "https://bos-silo-acme.fly.dev",
+        tenancy: "dedicated",
+        hostingApp: "bos-acme-abc123",
+        hostingUrl: "https://bos-acme-abc123.fly.dev",
       }),
       clear: () => {},
     };
@@ -907,13 +907,13 @@ describe("resolveRequestRuntime", () => {
     const result = await resolveRequestRuntime(
       baseConfig,
       new Request("https://app.acme.linktree.com/some/path?x=1"),
-      { bindingResolver: siloResolver, io: createInMemoryIo() },
+      { bindingResolver: stageResolver, io: createInMemoryIo() },
     );
 
-    expect(result.siloRouting).toEqual({
+    expect(result.stageRouting).toEqual({
       mode: "redirect",
-      app: "bos-silo-acme",
-      url: "https://bos-silo-acme.fly.dev",
+      app: "bos-acme-abc123",
+      url: "https://bos-acme-abc123.fly.dev",
     });
     expect(result.tenantAccountId).toBe("acme.linktree.near");
     expect(fetchBosConfigMock).not.toHaveBeenCalled();

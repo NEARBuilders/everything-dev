@@ -2,10 +2,10 @@ import { randomBytes } from "node:crypto";
 import process from "node:process";
 import * as p from "@clack/prompts";
 import { Effect, Result } from "effect";
-import { HostingAdapter, SiloTeardown } from "../services/hosting/adapter";
+import { HostingAdapter, StageTeardown } from "../services/hosting/adapter";
 import type { BosBuilder } from "./shared";
 
-type SiloSubstrate = "docker" | "fly";
+type StageSubstrate = "docker" | "fly";
 
 const describeError = (error: unknown): string => {
   const record = error as { message?: unknown; reason?: unknown } | null;
@@ -33,12 +33,12 @@ const parseEnvEntries = (entries: readonly string[]) => {
   return { _tag: "right" as const, value: parsed };
 };
 
-const loadSubstrateLayers = (substrate: SiloSubstrate, fly: { org?: string; region?: string }) =>
+const loadSubstrateLayers = (substrate: StageSubstrate, fly: { region?: string }) =>
   Effect.tryPromise({
     try: async () => {
       if (substrate === "fly") {
         const mod = await import("../services/hosting/fly");
-        return mod.flyHostingLayers({ orgSlug: fly.org, region: fly.region });
+        return mod.flyHostingLayers({ region: fly.region });
       }
       const mod = await import("../services/hosting/docker");
       return mod.dockerHostingLayers({ adopt: true });
@@ -49,17 +49,17 @@ const loadSubstrateLayers = (substrate: SiloSubstrate, fly: { org?: string; regi
       ),
   });
 
-const confirmDestroy = (instance: string) =>
+const confirmDestroy = (stage: string) =>
   Effect.promise(() =>
     p.confirm({
-      message: `Destroy silo ${instance}? This deletes its machines and app.`,
+      message: `Destroy stage ${stage}? This releases its machines and app.`,
       initialValue: false,
     }),
   );
 
-export function registerSilo(builder: BosBuilder) {
+export function registerStage(builder: BosBuilder) {
   return {
-    siloSpawn: builder.siloSpawn.effect(function* (_opts, input) {
+    stageDeploy: builder.stageDeploy.effect(function* (_opts, input) {
       const env = parseEnvEntries(input.env ?? []);
       if (env._tag === "left") {
         return { status: "error" as const, error: env.error };
@@ -68,7 +68,7 @@ export function registerSilo(builder: BosBuilder) {
       const generatedSecret = input.secret ? undefined : secret;
 
       const layers = yield* Effect.result(
-        loadSubstrateLayers(input.substrate, { org: input.org, region: input.region }),
+        loadSubstrateLayers(input.substrate, { region: input.region }),
       );
       if (Result.isFailure(layers)) {
         return { status: "error" as const, error: describeError(layers.failure) };
@@ -77,7 +77,7 @@ export function registerSilo(builder: BosBuilder) {
       const adapter = yield* Effect.provide(HostingAdapter, layers.success);
       const deployed = yield* Effect.result(
         adapter.deploy({
-          instance: input.instance,
+          stage: input.stage,
           image: input.image,
           identityEnv: {
             BOS_ACCOUNT: input.account,
@@ -94,54 +94,54 @@ export function registerSilo(builder: BosBuilder) {
         ? new URL(deployed.success.url).hostname.replace(/\.fly\.dev$/, "") || undefined
         : undefined;
       return {
-        status: "spawned" as const,
-        instance: deployed.success.instance,
+        status: "deployed" as const,
+        stage: deployed.success.stage,
         url: deployed.success.url,
         app,
         ...(generatedSecret
           ? {
               generatedSecret,
               warning:
-                "Generated BETTER_AUTH_SECRET printed once — store it with `bos secrets set` before relying on it across spawns",
+                "Generated BETTER_AUTH_SECRET printed once — store it with `bos secrets set` before relying on it across deploys",
             }
           : {}),
       };
     }),
 
-    siloStatus: builder.siloStatus.effect(function* (_opts, input) {
+    stageStatus: builder.stageStatus.effect(function* (_opts, input) {
       const layers = yield* Effect.result(loadSubstrateLayers(input.substrate, {}));
       if (Result.isFailure(layers)) {
         return { status: "error" as const, error: describeError(layers.failure) };
       }
       const adapter = yield* Effect.provide(HostingAdapter, layers.success);
-      const snapshot = yield* Effect.result(adapter.current(input.instance));
+      const snapshot = yield* Effect.result(adapter.current(input.stage));
       if (Result.isFailure(snapshot)) {
         return { status: "error" as const, error: describeError(snapshot.failure) };
       }
       return {
         status: snapshot.success.running ? ("running" as const) : ("stopped" as const),
-        instance: snapshot.success.instance,
+        stage: snapshot.success.stage,
         url: snapshot.success.url,
         image: snapshot.success.image,
       };
     }),
 
-    siloStop: builder.siloStop.effect(function* (_opts, input) {
+    stageStop: builder.stageStop.effect(function* (_opts, input) {
       const layers = yield* Effect.result(loadSubstrateLayers(input.substrate, {}));
       if (Result.isFailure(layers)) {
         return { status: "error" as const, error: describeError(layers.failure) };
       }
       const adapter = yield* Effect.provide(HostingAdapter, layers.success);
-      const stopped = yield* Effect.result(adapter.stop(input.instance));
+      const stopped = yield* Effect.result(adapter.stop(input.stage));
       if (Result.isFailure(stopped)) {
         return { status: "error" as const, error: describeError(stopped.failure) };
       }
-      return { status: "stopped" as const, instance: input.instance };
+      return { status: "stopped" as const, stage: input.stage };
     }),
 
-    siloDestroy: builder.siloDestroy.effect(function* (_opts, input) {
+    stageDestroy: builder.stageDestroy.effect(function* (_opts, input) {
       if (!input.yes && process.stdin.isTTY) {
-        const confirmed = yield* confirmDestroy(input.instance);
+        const confirmed = yield* confirmDestroy(input.stage);
         if (p.isCancel(confirmed) || !confirmed) {
           return { status: "error" as const, error: "Cancelled" };
         }
@@ -150,15 +150,15 @@ export function registerSilo(builder: BosBuilder) {
       if (Result.isFailure(layers)) {
         return { status: "error" as const, error: describeError(layers.failure) };
       }
-      const teardown = yield* Effect.provide(SiloTeardown, layers.success);
-      const destroyed = yield* Effect.result(teardown.destroy(input.instance));
+      const teardown = yield* Effect.provide(StageTeardown, layers.success);
+      const destroyed = yield* Effect.result(teardown.destroy(input.stage));
       if (Result.isFailure(destroyed)) {
         if (destroyed.failure._tag === "InstanceNotFound") {
-          return { status: "not-found" as const, instance: input.instance };
+          return { status: "not-found" as const, stage: input.stage };
         }
         return { status: "error" as const, error: describeError(destroyed.failure) };
       }
-      return { status: "destroyed" as const, instance: input.instance };
+      return { status: "destroyed" as const, stage: input.stage };
     }),
   };
 }

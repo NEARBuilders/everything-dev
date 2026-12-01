@@ -1368,20 +1368,23 @@ export const SecretsRemoveResultSchema = z.object({
   error: z.string().optional(),
 });
 
-const SiloSubstrateSchema = z
+const StageSubstrateSchema = z
   .enum(["docker", "fly"])
   .describe("Hosting substrate (default: BOS_HOSTING_SUBSTRATE, else docker)");
 
-const SiloInstanceSchema = z.string().min(1).describe("Stable logical instance name");
+const StageNameSchema = z
+  .string()
+  .min(1)
+  .describe("Stage name — one stage of the runtime's stack (a dedicated tenant stage here)");
 
-const SiloInstanceRefSchema = z.object({
-  instance: SiloInstanceSchema,
-  substrate: SiloSubstrateSchema.default("docker"),
+const StageRefSchema = z.object({
+  stage: StageNameSchema,
+  substrate: StageSubstrateSchema.default("docker"),
 });
 
-export const SiloSpawnOptionsSchema = z.object({
-  instance: SiloInstanceSchema.describe(
-    "Instance name — a silo is one alchemy stage of the tenant stack (one Fly app, one container)",
+export const StageDeployOptionsSchema = z.object({
+  stage: StageNameSchema.describe(
+    "Stage name — the alchemy stage that materializes this runtime deployment (one Fly app, one container)",
   ),
   account: z.string().min(1).describe("Runtime account (BOS_ACCOUNT)"),
   gateway: z.string().min(1).describe("Runtime gateway (BOS_GATEWAY)"),
@@ -1389,19 +1392,18 @@ export const SiloSpawnOptionsSchema = z.object({
     .string()
     .min(1)
     .describe("OCI image ref, digest-pinned in production (e.g. ghcr.io/<repo>@sha256:...)"),
-  substrate: SiloSubstrateSchema.default("docker"),
-  org: z.string().optional().describe("Fly org slug (default: FLY_ORG) — fly substrate only"),
+  substrate: StageSubstrateSchema.default("docker"),
   region: z.string().optional().describe("Fly region (default: FLY_REGION, else iad)"),
   env: z.array(z.string()).default([]).describe("Extra identity env K=V entries (comma-separated)"),
   secret: z
     .string()
     .optional()
-    .describe("BETTER_AUTH_SECRET for the silo (generated and printed when absent)"),
+    .describe("BETTER_AUTH_SECRET for the stage (generated and printed when absent)"),
 });
 
-export const SiloSpawnResultSchema = z.object({
-  status: z.enum(["spawned", "error"]),
-  instance: z.string().optional(),
+export const StageDeployResultSchema = z.object({
+  status: z.enum(["deployed", "error"]),
+  stage: z.string().optional(),
   url: z.string().optional(),
   app: z.string().optional(),
   generatedSecret: z.string().optional(),
@@ -1409,31 +1411,31 @@ export const SiloSpawnResultSchema = z.object({
   error: z.string().optional(),
 });
 
-export const SiloStatusOptionsSchema = SiloInstanceRefSchema;
+export const StageStatusOptionsSchema = StageRefSchema;
 
-export const SiloStatusResultSchema = z.object({
+export const StageStatusResultSchema = z.object({
   status: z.enum(["running", "stopped", "unknown", "error"]),
-  instance: z.string().optional(),
+  stage: z.string().optional(),
   url: z.string().optional(),
   image: z.string().optional(),
   error: z.string().optional(),
 });
 
-export const SiloStopOptionsSchema = SiloInstanceRefSchema;
+export const StageStopOptionsSchema = StageRefSchema;
 
-export const SiloStopResultSchema = z.object({
+export const StageStopResultSchema = z.object({
   status: z.enum(["stopped", "error"]),
-  instance: z.string().optional(),
+  stage: z.string().optional(),
   error: z.string().optional(),
 });
 
-export const SiloDestroyOptionsSchema = SiloInstanceRefSchema.extend({
+export const StageDestroyOptionsSchema = StageRefSchema.extend({
   yes: z.boolean().default(false).describe("Skip the confirmation prompt"),
 });
 
-export const SiloDestroyResultSchema = z.object({
+export const StageDestroyResultSchema = z.object({
   status: z.enum(["destroyed", "not-found", "error"]),
-  instance: z.string().optional(),
+  stage: z.string().optional(),
   warning: z.string().optional(),
   error: z.string().optional(),
 });
@@ -1473,10 +1475,10 @@ export const commandOptionSchemas = {
   dbRepair: DbRepairOptionsSchema,
   logs: LogsOptionsSchema,
   kill: KillOptionsSchema,
-  siloSpawn: SiloSpawnOptionsSchema,
-  siloStatus: SiloStatusOptionsSchema,
-  siloStop: SiloStopOptionsSchema,
-  siloDestroy: SiloDestroyOptionsSchema,
+  stageDeploy: StageDeployOptionsSchema,
+  stageStatus: StageStatusOptionsSchema,
+  stageStop: StageStopOptionsSchema,
+  stageDestroy: StageDestroyOptionsSchema,
 } satisfies Partial<Record<keyof typeof bosContract, z.ZodType>>;
 
 export const bosContract = oc.router({
@@ -1588,22 +1590,22 @@ export const bosContract = oc.router({
     .route({ method: "POST", path: "/kill" })
     .input(KillOptionsSchema)
     .output(KillResultSchema),
-  siloSpawn: oc
-    .route({ method: "POST", path: "/silo/spawn" })
-    .input(SiloSpawnOptionsSchema)
-    .output(SiloSpawnResultSchema),
-  siloStatus: oc
-    .route({ method: "GET", path: "/silo/status" })
-    .input(SiloStatusOptionsSchema)
-    .output(SiloStatusResultSchema),
-  siloStop: oc
-    .route({ method: "POST", path: "/silo/stop" })
-    .input(SiloStopOptionsSchema)
-    .output(SiloStopResultSchema),
-  siloDestroy: oc
-    .route({ method: "POST", path: "/silo/destroy" })
-    .input(SiloDestroyOptionsSchema)
-    .output(SiloDestroyResultSchema),
+  stageDeploy: oc
+    .route({ method: "POST", path: "/stage/deploy" })
+    .input(StageDeployOptionsSchema)
+    .output(StageDeployResultSchema),
+  stageStatus: oc
+    .route({ method: "GET", path: "/stage/status" })
+    .input(StageStatusOptionsSchema)
+    .output(StageStatusResultSchema),
+  stageStop: oc
+    .route({ method: "POST", path: "/stage/stop" })
+    .input(StageStopOptionsSchema)
+    .output(StageStopResultSchema),
+  stageDestroy: oc
+    .route({ method: "POST", path: "/stage/destroy" })
+    .input(StageDestroyOptionsSchema)
+    .output(StageDestroyResultSchema),
   typecheck: oc
     .route({ method: "POST", path: "/typecheck" })
     .input(TypecheckOptionsSchema)
@@ -1703,14 +1705,14 @@ export type LogsResult = z.infer<typeof LogsResultSchema>;
 export type KillOptions = z.infer<typeof KillOptionsSchema>;
 export type KillResult = z.infer<typeof KillResultSchema>;
 
-export type SiloSpawnOptions = z.infer<typeof SiloSpawnOptionsSchema>;
-export type SiloSpawnResult = z.infer<typeof SiloSpawnResultSchema>;
-export type SiloStatusOptions = z.infer<typeof SiloStatusOptionsSchema>;
-export type SiloStatusResult = z.infer<typeof SiloStatusResultSchema>;
-export type SiloStopOptions = z.infer<typeof SiloStopOptionsSchema>;
-export type SiloStopResult = z.infer<typeof SiloStopResultSchema>;
-export type SiloDestroyOptions = z.infer<typeof SiloDestroyOptionsSchema>;
-export type SiloDestroyResult = z.infer<typeof SiloDestroyResultSchema>;
+export type StageDeployOptions = z.infer<typeof StageDeployOptionsSchema>;
+export type StageDeployResult = z.infer<typeof StageDeployResultSchema>;
+export type StageStatusOptions = z.infer<typeof StageStatusOptionsSchema>;
+export type StageStatusResult = z.infer<typeof StageStatusResultSchema>;
+export type StageStopOptions = z.infer<typeof StageStopOptionsSchema>;
+export type StageStopResult = z.infer<typeof StageStopResultSchema>;
+export type StageDestroyOptions = z.infer<typeof StageDestroyOptionsSchema>;
+export type StageDestroyResult = z.infer<typeof StageDestroyResultSchema>;
 export type TypecheckOptions = z.infer<typeof TypecheckOptionsSchema>;
 export type TypecheckResult = z.infer<typeof TypecheckResultSchema>;
 export type TypecheckWorkspaceResult = z.infer<typeof TypecheckWorkspaceResultSchema>;
@@ -1968,28 +1970,37 @@ export const cliCommandMeta = {
     summary: "Stop tracked development processes",
     interactive: false,
   },
-  siloSpawn: {
-    commandPath: ["silo", "spawn"],
+  stageDeploy: {
+    commandPath: ["stage", "deploy"],
     summary:
-      "Spawn a tenant silo — one alchemy stage on the hosting substrate (fly machines or a local docker container), env-only boot of the universal image",
-    interactive: false,
-  },
-  siloStatus: {
-    commandPath: ["silo", "status"],
-    summary: "Observe a spawned silo (running state, URL, image)",
-    interactive: false,
-  },
-  siloStop: {
-    commandPath: ["silo", "stop"],
-    summary: "Stop a spawned silo (start it again with `silo spawn` — the descriptor reconverges)",
-    interactive: false,
-  },
-  siloDestroy: {
-    commandPath: ["silo", "destroy"],
-    summary: "Release a silo — delete its fly machines and app (docker: remove the container)",
+      "Deploy a runtime stage — one alchemy stage on the hosting substrate (fly machines or a local docker container), env-only boot of the universal image",
     interactive: false,
     fields: {
-      instance: { positional: true },
+      stage: { positional: true },
+    },
+  },
+  stageStatus: {
+    commandPath: ["stage", "status"],
+    summary: "Observe a deployed stage (running state, URL, image)",
+    interactive: false,
+    fields: {
+      stage: { positional: true },
+    },
+  },
+  stageStop: {
+    commandPath: ["stage", "stop"],
+    summary: "Park a stage (redeploy it with `stage deploy` — the descriptor reconverges)",
+    interactive: false,
+    fields: {
+      stage: { positional: true },
+    },
+  },
+  stageDestroy: {
+    commandPath: ["stage", "destroy"],
+    summary: "Destroy a stage — release its fly machines and app (docker: remove the container)",
+    interactive: false,
+    fields: {
+      stage: { positional: true },
     },
   },
 } as const satisfies Record<string, CliCommandMeta>;
