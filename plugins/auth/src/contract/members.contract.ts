@@ -66,8 +66,8 @@ export const memberRoutes = {
       path: "/v1/auth/members",
       summary: "Add a member to an organization",
       description:
-        "Requires the org member:create permission. Pass userId or nearAccountId (with nearNetwork, " +
-        "default mainnet). A NEAR account that has never signed in returns NOT_FOUND.",
+        "Requires the org member:create permission. Pass userId or nearAccountId (with nearNetwork; " +
+        "defaults to testnet for .testnet accounts, mainnet otherwise). A NEAR account that has never signed in returns NOT_FOUND.",
     })
     .input(
       z.object({

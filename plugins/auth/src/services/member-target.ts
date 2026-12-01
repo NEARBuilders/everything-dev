@@ -39,18 +39,19 @@ export const resolveMemberUserId = Effect.fn("resolveMemberUserId")(function* (
       message: `"${target.nearAccountId}" is not a valid NEAR account id`,
     });
   }
+  const network = target.nearNetwork ?? (accountId.endsWith(".testnet") ? "testnet" : "mainnet");
   const linked = yield* attemptDb(() =>
     db.query.nearAccount.findFirst({
       columns: { userId: true },
       where: and(
         eq(schema.nearAccount.accountId, accountId),
-        eq(schema.nearAccount.network, target.nearNetwork ?? "mainnet"),
+        eq(schema.nearAccount.network, network),
       ),
     }),
   );
   if (!linked) {
     return yield* new NearAccountNotSignedIn({
-      message: `${accountId} has never signed in. Ask them to sign in once, or send an invite instead.`,
+      message: `${accountId} has never signed in on ${network}. Ask them to sign in once, or send an invite instead.`,
       accountId,
     });
   }

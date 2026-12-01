@@ -691,6 +691,34 @@ describe("admin organizations", () => {
         input: { organizationId: org.id, role: "member" },
         context: { reqHeaders: admin.reqHeaders },
       }),
-    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    ).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+      message: "Provide either a user id or a NEAR account id",
+    });
+
+    await expect(
+      handlers.adminAddMember({
+        input: { organizationId: org.id, nearAccountId: "not a wallet!", role: "member" },
+        context: { reqHeaders: admin.reqHeaders },
+      }),
+    ).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+      message: '"not a wallet!" is not a valid NEAR account id',
+    });
+
+    await expect(
+      handlers.adminAddMember({
+        input: {
+          organizationId: org.id,
+          userId: member.userId,
+          nearNetwork: "testnet",
+          role: "member",
+        },
+        context: { reqHeaders: admin.reqHeaders },
+      }),
+    ).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+      message: "A NEAR network can only be supplied with a NEAR account id",
+    });
   });
 });

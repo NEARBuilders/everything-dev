@@ -367,7 +367,7 @@ describe("member handlers", () => {
         }),
       ).rejects.toMatchObject({
         code: "NOT_FOUND",
-        message: `${stranger} has never signed in. Ask them to sign in once, or send an invite instead.`,
+        message: `${stranger} has never signed in on mainnet. Ask them to sign in once, or send an invite instead.`,
         data: { resource: "nearAccount", resourceId: stranger },
       });
     });
@@ -430,13 +430,106 @@ describe("member handlers", () => {
       await addTestMember(services.services, org.id, admin.userId, "admin");
 
       const handlers = createTestHandlers(services.services);
+      for (const nearAccountId of [wallet, walletId()]) {
+        await expect(
+          handlers.members.addMember({
+            input: { nearAccountId, role: "owner", organizationId: org.id },
+            context: { reqHeaders: admin.reqHeaders },
+          }),
+        ).rejects.toMatchObject({ code: "FORBIDDEN" });
+      }
+      await assertNoMember(org.id, holder.userId);
+    });
+
+    it("reads the network from a .testnet account when none is given", async () => {
+      const owner = await createTestUser(services.services);
+      const holder = await createTestUser(services.services, {
+        email: `near-testnet-${crypto.randomUUID()}@example.com`,
+      });
+      const wallet = `wallet-${crypto.randomUUID().slice(0, 8)}.testnet`;
+      await linkWallet(holder.userId, wallet, "testnet");
+      const org = await createTestOrg(services.services, owner.userId);
+
+      const handlers = createTestHandlers(services.services);
+      const added = await handlers.members.addMember({
+        input: { nearAccountId: wallet, role: "member", organizationId: org.id },
+        context: { reqHeaders: owner.reqHeaders },
+      });
+      expect(added).toMatchObject({ userId: holder.userId, role: "member" });
+    });
+
+    it("refuses to add the same account twice", async () => {
+      const owner = await createTestUser(services.services);
+      const holder = await createTestUser(services.services, {
+        email: `near-twice-${crypto.randomUUID()}@example.com`,
+      });
+      const wallet = walletId();
+      await linkWallet(holder.userId, wallet, "mainnet");
+      const org = await createTestOrg(services.services, owner.userId);
+
+      const handlers = createTestHandlers(services.services);
+      await handlers.members.addMember({
+        input: { nearAccountId: wallet, role: "member", organizationId: org.id },
+        context: { reqHeaders: owner.reqHeaders },
+      });
       await expect(
         handlers.members.addMember({
-          input: { nearAccountId: wallet, role: "owner", organizationId: org.id },
-          context: { reqHeaders: admin.reqHeaders },
+          input: { nearAccountId: wallet, role: "admin", organizationId: org.id },
+          context: { reqHeaders: owner.reqHeaders },
         }),
-      ).rejects.toMatchObject({ code: "FORBIDDEN" });
-      await assertNoMember(org.id, holder.userId);
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      const rows = await services.services.db.query.member.findMany({
+        where: and(
+          eq(schema.member.organizationId, org.id),
+          eq(schema.member.userId, holder.userId),
+        ),
+      });
+      expect(rows.map((row) => row.role)).toEqual(["member"]);
+    });
+
+    it("lets platform admins add by NEAR account to organizations they don't belong to", async () => {
+      const owner = await createTestUser(services.services);
+      const platformAdmin = await createTestUser(services.services, {
+        email: `near-platform-${crypto.randomUUID()}@example.com`,
+      });
+      const holder = await createTestUser(services.services, {
+        email: `near-platform-holder-${crypto.randomUUID()}@example.com`,
+      });
+      const wallet = walletId();
+      await linkWallet(holder.userId, wallet, "mainnet");
+      const org = await createTestOrg(services.services, owner.userId);
+      await services.services.db
+        .update(schema.user)
+        .set({ role: "admin" })
+        .where(eq(schema.user.id, platformAdmin.userId));
+
+      const handlers = createTestHandlers(services.services);
+      const added = await handlers.members.addMember({
+        input: { nearAccountId: wallet, role: "owner", organizationId: org.id },
+        context: { reqHeaders: platformAdmin.reqHeaders },
+      });
+      expect(added).toMatchObject({ userId: holder.userId, role: "owner" });
+    });
+
+    it("adds to the active organization when none is named", async () => {
+      const owner = await createTestUser(services.services);
+      const holder = await createTestUser(services.services, {
+        email: `near-active-${crypto.randomUUID()}@example.com`,
+      });
+      const wallet = walletId();
+      await linkWallet(holder.userId, wallet, "mainnet");
+      const org = await createTestOrg(services.services, owner.userId);
+
+      const handlers = createTestHandlers(services.services);
+      await handlers.organizations.setActiveOrganization({
+        input: { organizationId: org.id },
+        context: { reqHeaders: owner.reqHeaders },
+      });
+      const added = await handlers.members.addMember({
+        input: { nearAccountId: wallet, role: "member" },
+        context: { reqHeaders: owner.reqHeaders },
+      });
+      expect(added).toMatchObject({ userId: holder.userId, organizationId: org.id });
     });
 
     it("requires exactly one of userId and nearAccountId, and a valid account", async () => {
@@ -447,18 +540,24 @@ describe("member handlers", () => {
       const org = await createTestOrg(services.services, owner.userId);
 
       const handlers = createTestHandlers(services.services);
-      for (const input of [
-        { userId: other.userId, nearAccountId: walletId() },
-        {},
-        { userId: other.userId, nearNetwork: "testnet" as const },
-        { nearAccountId: "not a wallet!" },
-      ]) {
+      for (const [input, message] of [
+        [
+          { userId: other.userId, nearAccountId: walletId() },
+          "Provide either a user id or a NEAR account id",
+        ],
+        [{}, "Provide either a user id or a NEAR account id"],
+        [
+          { userId: other.userId, nearNetwork: "testnet" as const },
+          "A NEAR network can only be supplied with a NEAR account id",
+        ],
+        [{ nearAccountId: "not a wallet!" }, '"not a wallet!" is not a valid NEAR account id'],
+      ] as const) {
         await expect(
           handlers.members.addMember({
             input: { ...input, role: "member", organizationId: org.id },
             context: { reqHeaders: owner.reqHeaders },
           }),
-        ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+        ).rejects.toMatchObject({ code: "BAD_REQUEST", message });
       }
       await assertNoMember(org.id, other.userId);
     });

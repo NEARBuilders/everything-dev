@@ -126,7 +126,8 @@ export const adminOrganizationRoutes = {
       summary: "Add a member to any organization",
       description:
         "Requires the platform admin role. Enforces the organization membership limit policy. " +
-        "Pass userId or nearAccountId (with nearNetwork, default mainnet); a NEAR account that " +
+        "Pass userId or nearAccountId (with nearNetwork; defaults to testnet for .testnet accounts, " +
+        "mainnet otherwise); a NEAR account that " +
         "has never signed in returns NOT_FOUND.",
     })
     .input(
