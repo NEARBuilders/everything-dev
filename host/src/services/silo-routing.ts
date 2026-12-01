@@ -30,13 +30,6 @@ export function siloDirectiveFromBinding(
   };
 }
 
-/**
- * The response that hands the request to the silo, or null when the request is
- * the shared host's to serve. The host never proxies request bodies (the
- * #1010 amendment): on Fly the handoff is substrate-level replay
- * (`fly-replay: app=…`, edge-terminated TLS, original Host preserved); off
- * substrate it is a 302 to the silo's public URL.
- */
 export function siloRoutingResponse(
   resolved: ResolvedSiloRouting,
   request: Request,

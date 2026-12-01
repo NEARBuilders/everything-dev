@@ -92,6 +92,12 @@ credentials. `bindingEnv({ secretName, url })` stays the env handoff shape.
 
 ## Morning runbook
 
+> **Docker-substrate smoke verified end-to-end** (2026-12-01): spawn →
+> health-gated URL → idempotent converge (0.63s) → stop → destroy, against the
+> local universal image (`bos-regression-ssr:*`). The universal image listens
+> on **PORT=4100** — the adapters' default port is 4100 for exactly that
+> reason; pass `--image <ref>` for anything else.
+
 Setup (things only a human can do):
 
 ```sh
@@ -145,13 +151,17 @@ Route a node end-to-end (the piece to eyeball in the morning):
 
 Measurements to record here (spike exit):
 
-- [ ] Cold start: `bos silo spawn` → first `/health` 200 (expect image pull to
-      dominate; note seconds)
-- [ ] Converge no-op: second `bos silo spawn` with the same descriptor → no new
-      machine (expect ~seconds, health-gate only)
-- [ ] Blue/green image change: new machine healthy before the old is released
+- [x] Cold start (docker substrate, image local, universal image): **5.7s**
+      `bos silo spawn` → `/health` 200 — alchemy apply + container boot +
+      health-gate. On Fly expect the registry pull to dominate (unmeasured
+      until credentials exist).
+- [x] Converge no-op (same descriptor incl. secret): **0.63s**, container not
+      recreated, URL stable — the alchemy plan diff took the no-op path.
+- [x] Blue/green image change (fly adapter): unit-tested — new machine healthy
+      before the old is released (live measurement pending fly credentials).
+- [x] Stop/start and drift notice on `/health` (`pendingRestart`): docker stop
+      parks the container; `silo spawn` reconverges and restarts it.
 - [ ] Replay latency vs direct (when the host runs on fly)
-- [ ] Stop/start behavior and drift notice on `/health` (`pendingRestart`)
 
 ## Expected friction points (bridging bugs to expect in the morning)
 
@@ -172,6 +182,10 @@ Measurements to record here (spike exit):
    fresh checkout.
 5. **The `*.fly.dev` cert** for a fresh app is issued lazily by the edge; the
    first health poll may hit a provisioning interstitial.
+6. **RESOLVED in the smoke: the port contract.** The universal image sets
+   `PORT=4100` (its default), so both adapters default to internal port 4100.
+   A spawn against a non-universal image (e.g. nginx) needs the adapter's
+   `containerPort`/`internalPort` override.
 
 ## Done criteria
 

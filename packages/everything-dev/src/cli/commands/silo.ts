@@ -16,7 +16,9 @@ export const siloRenderers: Record<string, ResultRenderer> = {
     }
     console.log(colors.green(`${icons.ok} Silo spawned: ${result.instance}`));
     if (result.url) console.log(`  ${colors.dim("URL:")} ${result.url}`);
-    if (result.app) console.log(`  ${colors.dim("Fly app:")} ${result.app}`);
+    if (result.app && result.url?.includes(".fly.dev")) {
+      console.log(`  ${colors.dim("Fly app:")} ${result.app}`);
+    }
     if (result.generatedSecret) {
       console.log(`  ${colors.dim("BETTER_AUTH_SECRET:")} ${result.generatedSecret}`);
       if (result.warning) console.log(colors.yellow(`  ⚠ ${result.warning}`));

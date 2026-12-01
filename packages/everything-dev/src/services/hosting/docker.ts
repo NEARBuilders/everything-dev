@@ -64,7 +64,7 @@ interface DockerHostingOptions {
   readonly stage?: string | undefined;
 }
 
-const DEFAULT_CONTAINER_PORT = 3000;
+const DEFAULT_CONTAINER_PORT = 4100;
 const DEFAULT_HEALTH_PATH = "/health";
 const DEFAULT_HEALTH_TIMEOUT: Duration.Input = "90 seconds";
 const DEFAULT_HEALTH_INTERVAL: Duration.Input = "500 millis";

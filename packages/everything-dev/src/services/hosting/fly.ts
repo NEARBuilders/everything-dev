@@ -28,7 +28,7 @@ export interface FlyHostingOptions {
   readonly graphqlBaseUrl?: string | undefined;
 }
 
-const DEFAULT_INTERNAL_PORT = 3000;
+const DEFAULT_INTERNAL_PORT = 4100;
 const DEFAULT_HEALTH_PATH = "/health";
 const DEFAULT_HEALTH_TIMEOUT: Duration.Input = "180 seconds";
 const DEFAULT_HEALTH_INTERVAL: Duration.Input = "2 seconds";
