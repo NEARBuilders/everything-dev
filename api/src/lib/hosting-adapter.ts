@@ -1,11 +1,46 @@
-import { Effect, type Layer } from "effect";
-import type { HostingAdapter, StageTeardown } from "everything-dev/hosting";
+import { Effect, Layer } from "effect";
+import {
+  DeployFailed,
+  HostingAdapter,
+  HostingOperationFailed,
+  StageTeardown,
+} from "everything-dev/hosting";
 
 export type HostingSubstrate = "docker" | "fly";
 
 export interface FlyStageOptions {
   readonly region?: string | undefined;
   readonly data?: "pglite" | "neon" | undefined;
+}
+
+export const unavailableHostingLayers = (
+  reason: string,
+): Layer.Layer<HostingAdapter | StageTeardown> =>
+  Layer.mergeAll(
+    Layer.succeed(
+      HostingAdapter,
+      HostingAdapter.of({
+        deploy: (descriptor: RuntimeDescriptorLike) =>
+          Effect.fail(new DeployFailed({ stage: descriptor.stage, reason })),
+        current: (stage: string) =>
+          Effect.fail(new HostingOperationFailed({ stage, operation: "current", reason })),
+        restart: (stage: string) =>
+          Effect.fail(new HostingOperationFailed({ stage, operation: "restart", reason })),
+        stop: (stage: string) =>
+          Effect.fail(new HostingOperationFailed({ stage, operation: "stop", reason })),
+      }),
+    ),
+    Layer.succeed(
+      StageTeardown,
+      StageTeardown.of({
+        destroy: (stage: string) =>
+          Effect.fail(new HostingOperationFailed({ stage, operation: "destroy", reason })),
+      }),
+    ),
+  );
+
+interface RuntimeDescriptorLike {
+  readonly stage: string;
 }
 
 export const hostingLayers = (

@@ -14,7 +14,7 @@ import { type Database, DatabaseLive, DatabaseTag } from "./db/layer";
 import { nodes, stageDeployments } from "./db/schema";
 import { ContextSchema } from "./lib/context";
 import { DeployHistoryService } from "./lib/deploy-history";
-import { hostingLayers } from "./lib/hosting-adapter";
+import { hostingLayers, unavailableHostingLayers } from "./lib/hosting-adapter";
 import type { PluginsClient } from "./lib/plugins-types.gen";
 import {
   DEFAULT_POLL_INTERVAL_MS,
@@ -286,10 +286,15 @@ export default createPlugin.withPlugins<PluginsClient>()({
         config.secrets.ROLLBACK_PRIVATE_KEY,
       );
       const substrate = reconciler?.substrate ?? "docker";
-      const adapterLayer = yield* hostingLayers(substrate, {
-        region: reconciler?.fly?.region,
-        data: reconciler?.fly?.data,
-      });
+      const loaded = yield* Effect.result(
+        hostingLayers(substrate, {
+          region: reconciler?.fly?.region,
+          data: reconciler?.fly?.data,
+        }),
+      );
+      const adapterLayer = Result.isSuccess(loaded)
+        ? loaded.success
+        : unavailableHostingLayers(describeStageError(loaded.failure));
       const reconcilerLayer =
         watch.length === 0
           ? ReconcilerDisabled
