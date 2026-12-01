@@ -40,7 +40,8 @@ import { createAuthClient } from "better-auth/react";
 import { siwnClient } from "better-near-auth/client";
 
 export const authClient = createAuthClient({
-  baseURL: import.meta.env.VITE_SERVER_URL || "http://localhost:3000",
+  baseURL: (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_SERVER_URL
+    || "http://localhost:3000",
   plugins: [
     siwnClient({ recipient: "myapp.near", networkId: "mainnet" }),
   ],
@@ -101,7 +102,7 @@ const { router } = createRouter({
 });
 
 // router.server.tsx — server, MUST pass runtimeConfig
-context: {
+const serverContext = {
   authClient: createAuthClient({ runtimeConfig: renderOptions.runtimeConfig }),
 }
 ```
@@ -142,15 +143,17 @@ export function sessionQueryOptions(
 In `beforeLoad`/`loader` (not components), use `context.authClient`:
 
 ```typescript
-beforeLoad: async ({ context }) => {
-  const session = await context.queryClient.ensureQueryData(
-    sessionQueryOptions(context.authClient, context.session),
-  );
-  if (!session?.user) {
-    throw redirect({ to: "/login" });
-  }
-  return { session };
-},
+const routeOptions = {
+  beforeLoad: async ({ context }) => {
+    const session = await context.queryClient.ensureQueryData(
+      sessionQueryOptions(context.authClient, context.session),
+    );
+    if (!session?.user) {
+      throw redirect({ to: "/login" });
+    }
+    return { session };
+  },
+}
 ```
 
 In components, use `useAuthClient()`:
@@ -179,13 +182,13 @@ export interface RouterContext extends BaseRouterContext {
 Both `router.tsx` (client) and `router.server.tsx` (server) must include `authClient` in context:
 
 ```typescript
-context: {
+const context = {
   queryClient,
   authClient: opts.context.authClient,
   apiClient: opts.context.apiClient,
   runtimeConfig: opts.context.runtimeConfig,
   session: opts.context.session,
-},
+}
 ```
 
 ### Remove runtimeConfig from component props
@@ -202,7 +205,10 @@ Wallet extensions (Meteor, HERE) may disconnect after the initial sign-in popup.
 
 ```typescript
 // Relay mode — automatic (buildSignedDelegateAction calls ensureConnected internally)
-const payload = await authClient.near.buildSignedDelegateAction(...);
+const payload = await authClient.near.buildSignedDelegateAction(
+  "myapp.near",
+  (builder, receiverId) => builder.functionCall(receiverId, "method", args, { gas: Gas.Tgas(30) }),
+);
 
 // Direct mode — manual
 await authClient.near.ensureConnected();
@@ -325,7 +331,7 @@ See also: client/SKILL.md — CRITICAL singleton requirement
 
 Wrong:
 
-```typescript
+```tsx
 // session.ts
 export const sessionQueryOptions = (initialSession, runtimeConfig) => ({
   queryFn: () => getAuthClient(runtimeConfig).getSession(),
@@ -411,14 +417,18 @@ Wrong:
 
 ```typescript
 // router.server.tsx — throws "Runtime config is only available in the browser"
-authClient: createAuthClient(),
+const context = {
+  authClient: createAuthClient(),
+}
 ```
 
 Correct:
 
 ```typescript
 // router.server.tsx — pass runtimeConfig from renderOptions
-authClient: createAuthClient({ runtimeConfig: renderOptions.runtimeConfig }),
+const context = {
+  authClient: createAuthClient({ runtimeConfig: renderOptions.runtimeConfig }),
+}
 ```
 
 `getHostUrl()`, `getAccount()`, and `getNetworkId()` read `window.__RUNTIME_CONFIG__` by default. On the server, `window` is undefined, so they throw. Always pass `{ runtimeConfig }` when calling `createAuthClient()` in `router.server.tsx` or `getRouteHead()`.

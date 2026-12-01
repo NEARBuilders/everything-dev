@@ -229,8 +229,10 @@ Correct:
 
 ```typescript
 // Provide a config object — even an empty one enables ephemeral mode
-relayer: {
-  whitelistedContracts: ["myapp.near"],
+const siwnConfig = {
+  relayer: {
+    whitelistedContracts: ["myapp.near"],
+  },
 }
 ```
 

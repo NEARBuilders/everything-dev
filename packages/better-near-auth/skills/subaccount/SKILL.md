@@ -199,7 +199,7 @@ siwn({
 `init.args` accepts a function that receives the transaction context:
 
 ```typescript
-init: {
+const init = {
   methodName: "init",
   args: (ctx) => ({
     owner: ctx.userAccountId,
@@ -304,21 +304,23 @@ Complete event: `SubAccountLifecycleCtx` includes `near: Near` for additional on
 ```typescript
 import { authClient } from "./auth-client";
 
-// 1. Check availability
-const { data: avail } = await authClient.near.checkSubAccountAvailability({
-  subAccountName: "myapp",
-});
-if (!avail.available) {
-  console.log("Not available:", avail.reason);
-  return;
-}
+async function createNamedSubAccount() {
+  // 1. Check availability
+  const { data: avail } = await authClient.near.checkSubAccountAvailability({
+    subAccountName: "myapp",
+  });
+  if (!avail.available) {
+    console.log("Not available:", avail.reason);
+    return;
+  }
 
-// 2. Create the sub-account
-const result = await authClient.near.createSubAccount({
-  subAccountName: "myapp",
-  publicKey: "ed25519:...", // user's public key
-});
-console.log(result.data.accountId); // myapp.parent.near
+  // 2. Create the sub-account
+  const result = await authClient.near.createSubAccount({
+    subAccountName: "myapp",
+    publicKey: "ed25519:...", // user's public key
+  });
+  console.log(result.data.accountId); // myapp.parent.near
+}
 ```
 
 ## Plugin Config (everything.dev)
@@ -413,11 +415,13 @@ Always check availability before attempting creation:
 await authClient.near.createSubAccount({ subAccountName: "myapp", publicKey });
 
 // Correct: check first
-const { data } = await authClient.near.checkSubAccountAvailability({
-  subAccountName: "myapp",
-});
-if (!data.available) return;
-await authClient.near.createSubAccount({ subAccountName: "myapp", publicKey });
+async function createNamedSubAccount() {
+  const { data } = await authClient.near.checkSubAccountAvailability({
+    subAccountName: "myapp",
+  });
+  if (!data.available) return;
+  await authClient.near.createSubAccount({ subAccountName: "myapp", publicKey });
+}
 ```
 
 ### MEDIUM Using relayer ephemeral mode without parentAccount
@@ -429,13 +433,15 @@ Ephemeral mode generates an implicit hex account that cannot own sub-accounts. E
 If `onCreated` writes to your own database and throws, the plugin automatically deletes the on-chain account and its internal DB records. Your `onRollback` should clean up your own side effects:
 
 ```typescript
-onCreated: async (ctx) => {
-  await myDb.create({ id: ctx.newAccountId });
-},
-onRollback: async (ctx) => {
-  await myDb.delete({ id: ctx.newAccountId }).catch(() => {});
-  // on-chain deleteAccount happens automatically
-},
+const lifecycleHooks = {
+  onCreated: async (ctx) => {
+    await myDb.create({ id: ctx.newAccountId });
+  },
+  onRollback: async (ctx) => {
+    await myDb.delete({ id: ctx.newAccountId }).catch(() => {});
+    // on-chain deleteAccount happens automatically
+  },
+}
 ```
 
 ### MEDIUM Assuming onRollback replaces on-chain cleanup

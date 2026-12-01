@@ -188,7 +188,10 @@ Always pass `authClient` directly to `sessionQueryOptions` — never thread `run
 After sign-in or sign-out, refresh the cache so `ensureQueryData` resolves the new session. In `1.8.2+` the SIWN client already notifies the session atom on completion, so explicit `setQueryData` + `invalidateQueries` is no longer required for the NEAR sign-in/sign-out flows. Still required for non-NEAR flows (passkey, social, email/password):
 
 ```typescript
-await authClient.signIn.near({ ... });
+await authClient.signIn.near({
+  onSuccess: () => {},
+  onError: (error) => console.error(error),
+});
 queryClient.setQueryData(["session"], await authClient.getSession().then(r => r.data));
 queryClient.invalidateQueries({ queryKey: ["session"] });
 ```
@@ -238,7 +241,7 @@ Another plugin receives the auth client via `createPlugin.withPlugins<PluginsCli
 
 ```typescript
 // initialize — capture the factory
-initialize: (config, plugins) => Effect.succeed({ authClient: plugins.auth.client, ... });
+initialize: (config, plugins) => Effect.succeed({ authClient: plugins.auth.client });
 
 // in a route handler or middleware — derive from the caller's context
 const auth = plugins.auth.client({ reqHeaders: context.reqHeaders, user: context.user, session: context.session });
@@ -255,7 +258,7 @@ myRoute: builder.myRoute
   .use(requireAuth)
   .handler(async ({ context }) => {
     // context.userId, context.user, context.near, context.organization, context.apiKey
-  }),
+  })
 ```
 
 ## The Auth Context (getContext)
