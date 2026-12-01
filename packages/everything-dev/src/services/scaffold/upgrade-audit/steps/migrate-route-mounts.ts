@@ -1,5 +1,6 @@
 import { Lang, parse } from "@ast-grep/napi";
 import { Effect } from "effect";
+import { bySpanStart } from "../ast";
 import { KNOWN_MOUNTS, MOUNT_ALIASES } from "../domain";
 import { fileExists, listFiles, readText, removePath, writeText } from "../fs";
 import { applySpanEdits } from "../span-edit";
@@ -17,10 +18,7 @@ const routePathSpanOf = (
   source: string,
   expected: string,
 ): { start: number; end: number } | null => {
-  const calls = parse(Lang.Tsx, source)
-    .root()
-    .findAll(ROUTE_CALL_MATCHER)
-    .sort((a, b) => a.range().start.index - b.range().start.index);
+  const calls = parse(Lang.Tsx, source).root().findAll(ROUTE_CALL_MATCHER).sort(bySpanStart);
   const call = calls[0];
   if (!call) return null;
   const argument = call.field("arguments")?.namedChildren()[0];

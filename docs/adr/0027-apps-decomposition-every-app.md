@@ -51,7 +51,7 @@ Port inventory (two-adapter rule enforced):
 | `SessionVerifier` — `verify(headers) → session \| apiKey \| null`, never throws | in-process (host, from the auth plugin's services) + remote-HTTP (absorbing the upload app's `verifyApiKey` call); fixture for tests | **Keep** — two production adapters already exist in the tree with duplicated error taxonomies |
 | `StorageClient` — put/get/list, SRI metadata | S3 (R2 via aws4fetch) + in-memory (dev/test) | **Keep** — promoted from the upload app; model port |
 | `SidecarTransport` — request/subscribe for the CLI ↔ dev-sidecar seam | stdio NDJSON (production) + in-memory loopback (tests) | **Keep** — makes the thin CLI testable |
-| `ConfigSource` at the app boundary | — | **Cut** — one adapter; the real two-adapter seam is `ResolutionIo` inside `everything-dev/resolution` |
+| `ConfigSource` at the app boundary | — | **Cut** — one adapter; the real two-adapter seam is `ResolutionIo` inside `everything-dev/resolution/session` |
 | DB, NEAR signing, MCP/OpenAPI | — | **Cut** — no second adapter; projections or CLI-internal |
 
 ### 4. `apps/auth` — dual-purpose deployment

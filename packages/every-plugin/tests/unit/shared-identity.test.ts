@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { MF_CORE_SHARED_DEPS } from "../../src/runtime/mf-config";
 import {
   compareSharedIdentity,
@@ -63,6 +63,35 @@ describe("describeSharedIdentityMismatch", () => {
     expect(message).toContain("effect: expected 4.0.0-rc.112");
     expect(message).toContain("bos mf check");
     expect(message).toContain("redeploy");
+  });
+
+  describe("dev stale-cache hint", () => {
+    const setDevServer = (value: string | undefined) => {
+      if (value === undefined) delete process.env.BOS_DEV_SERVER;
+      else process.env.BOS_DEV_SERVER = value;
+    };
+
+    afterEach(() => setDevServer(undefined));
+
+    it("points at the rspack persistent cache when serving under the dev server", () => {
+      setDevServer("1");
+      const message = describeSharedIdentityMismatch(
+        "api",
+        [{ name: "effect", expected: "4.0.0-rc.117", actual: "3.21.0" }],
+        "this runtime",
+      );
+      expect(message).toContain("node_modules/.cache");
+      expect(message).toContain("bos dev");
+    });
+
+    it("keeps the production message free of the dev hint", () => {
+      const message = describeSharedIdentityMismatch(
+        "api",
+        [{ name: "effect", expected: "4.0.0-rc.117", actual: "3.21.0" }],
+        "this runtime",
+      );
+      expect(message).not.toContain("node_modules/.cache");
+    });
   });
 });
 

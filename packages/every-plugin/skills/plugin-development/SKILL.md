@@ -112,8 +112,7 @@ export default createPlugin({
   initialize: (config, _plugins) =>
     Effect.gen(function* () {
       const service = new MyService(config.variables.baseUrl, config.secrets.apiKey);
-      yield* service.ping();
-
+      yield* (service.ping() as Effect.Effect<{ status: string }>);
       return Layer.succeed(MyServiceTag, service);
     }),
 
@@ -171,22 +170,33 @@ For database pools, caches, publisher channels, or any resource that should live
 
 ```typescript
 import { Effect, Layer } from "effect";
+import { oc } from "@orpc/contract";
 import { buildScoped, createPlugin } from "every-plugin";
+import { z } from "zod";
 
 export default createPlugin({
-  // ...
+  variables: z.object({}),
+  secrets: z.object({}),
+  contract: oc.router({}),
   initialize: (config, _plugins) =>
     Effect.gen(function* () {
       const repo = yield* buildScoped(
         MyRepoTag,
-        MyRepoLive.pipe(Layer.provide(DatabaseLive(config.secrets.MY_DATABASE_URL))),
+        (MyRepoLive.pipe(
+          Layer.provide(DatabaseLive(config.secrets.MY_DATABASE_URL)),
+        ) as Layer.Layer<any>),
       );
 
       const publisher = new MemoryPublisher({ resumeRetentionSeconds: 120 });
 
-      return { repo, publisher };
+      return Layer.mergeAll(
+        Layer.succeed(MyRepoTag, repo),
+        Layer.succeed(PublisherTag, publisher),
+      );
     }),
-  // ...
+  createRouter: (builder) => ({
+    // ...
+  }),
 });
 ```
 
@@ -196,21 +206,31 @@ Resources persist until the plugin shuts down and are automatically cleaned up d
 For layers that provide several services at once, use `buildScopedContext` and resolve each tag:
 
 ```typescript
-const services = yield* buildScopedContext(
-  Layer.mergeAll(TenantsLive, NodesLive).pipe(Layer.provide(database)),
-);
+Effect.gen(function* () {
+  const services = yield* buildScopedContext(
+    Layer.mergeAll(TenantsLive, NodesLive).pipe(Layer.provide(database)),
+  );
 
-const tenants = Context.get(services, TenantsTag);
+  const tenants = Context.get(services, TenantsTag);
+});
 ```
 
 **Bad — creates a transient scope that closes immediately:**
 ```typescript
-const svc = yield* Effect.provide(MyTag, MyLive.pipe(Layer.provide(DatabaseLive(url))))
+class MyTag extends Context.Service<MyTag, MyService>()("MyTag") {}
+
+Effect.gen(function* () {
+  const svc = yield* Effect.provide(MyTag, MyLive.pipe(Layer.provide(DatabaseLive(url))));
+});
 ```
 
 **Good — resources persist for the plugin's lifetime:**
 ```typescript
-const svc = yield* buildScoped(MyTag, MyLive.pipe(Layer.provide(DatabaseLive(url))))
+class MyTag extends Context.Service<MyTag, MyService>()("MyTag") {}
+
+Effect.gen(function* () {
+  const svc = yield* buildScoped(MyTag, MyLive.pipe(Layer.provide(DatabaseLive(url))));
+});
 ```
 
 Key rules:
@@ -244,27 +264,19 @@ reads one from this file.
 
 Port assignments: host=3000, api=3001, auth=3002, ui=3003, ui-ssr=3004, plugins=3010+.
 
-## Build Config (rspack.config.js)
+## Build Config
 
-every-plugin provides rspack helpers as plugins:
+Most plugins ship no bundler config at all — `every-plugin build` / `every-plugin dev` compose the standard rspack stack (contract types, manifest emission, Module Federation build, MF data-URI fix, drizzle migrations) from `createPluginBaseConfig`. For real customization, ship an `rspack.config.js` that starts from the factory:
 
 ```javascript
-import {
-  EmitPluginManifest,
-  EveryPluginDevServer,
-  FixMfDataUriPlugin,
-} from "every-plugin/build/rspack";
+import { createPluginBaseConfig } from "every-plugin/build/rspack";
 
-export default {
-  plugins: [
-    new EmitPluginManifest(),
-    new EveryPluginDevServer({ dts: false }),
-    new FixMfDataUriPlugin(),
-  ],
-};
+export default createPluginBaseConfig({
+  externals: ["pg", "@electric-sql/pglite"],
+});
 ```
 
-`EveryPluginDevServer` configures the Module Federation dev server defaults. Add the manifest/fix plugins the same way the package templates do.
+`createPluginBaseConfig` composes `EmitPluginManifest` → `EveryPluginBuild` → `FixMfDataUriPlugin` in order (the composed stack appears as `EveryPluginComposedBuild` in rspack diagnostics). A partial override can also ship as `build.config.ts`, which the CLI merges over the base config.
 
 ## Common Mistakes
 

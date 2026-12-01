@@ -11,9 +11,9 @@
 #   nightly -- the full matrix: unit + dev + start + backcompat + framework.
 #   release -- the publish gate: unit + start only. The dev
 #     dev and framework planes pin the 'bos dev' machinery (source-mode
-#     dev server, process death), and backcompat needs the root app's
-#     unstamped production URLs -- dev-plane concerns app-code changes
-#     cannot break. The gate proves the production artifact (start); the
+#     dev server, process death), and backcompat consumes the registry (the
+#     published chain) -- a registry-side outage must not gate a publish.
+#     The gate proves the production artifact (start); the
 #     published-chain contract (backcompat); the nightly canaries the dev
 #     plane. ci.yml keeps workflow_dispatch triage jobs for every plane.
 #
@@ -157,11 +157,11 @@ jobs:
         run: pnpm run test:regression:unit
 
       - name: Install Playwright chromium
-        # Backcompat rides the nightly tier only: the mode points
-        # --remote-plugins at the ROOT app's authored config, which stamps no
-        # production URLs — boot dies in artifact generation (Nov-08..12
-        # nightlies, identical two log lines). Fixing the mode is separate
-        # work; meanwhile it must not gate publishes.
+        # Backcompat rides the nightly tier only: the mode proves the
+        # published-chain contract — the source-tip host and auth consume the
+        # published UI, API, and plugin bundles with the test data plane —
+        # without gating publishes on the registry's availability. Release
+        # tiers prove the production artifact (start) instead.
         if: inputs.tier == 'nightly'
         run: pnpm run test:regression:browser:install
 

@@ -152,11 +152,6 @@ export class UserNotFound extends Schema.TaggedError<UserNotFound>()("UserNotFou
   userId: Schema.String,
 }) {}
 
-export class NearAccountNotFound extends Schema.TaggedError<NearAccountNotFound>()(
-  "NearAccountNotFound",
-  { message: Schema.String },
-) {}
-
 export class MemberNotFound extends Schema.TaggedError<MemberNotFound>()("MemberNotFound", {
   message: Schema.String,
   memberId: Schema.optional(Schema.String),
@@ -210,7 +205,6 @@ const FAILURE_TAGS = new Set([
   "ApiKeyNotFound",
   "UnknownTeamRole",
   "UserNotFound",
-  "NearAccountNotFound",
   "MemberNotFound",
   "TeamMemberNotFound",
   "RateLimitExceeded",
@@ -254,7 +248,6 @@ export type AuthFailure =
   | ApiKeyNotFound
   | UnknownTeamRole
   | UserNotFound
-  | NearAccountNotFound
   | MemberNotFound
   | TeamMemberNotFound
   | RateLimitExceeded
@@ -373,8 +366,6 @@ export function toTransportError(error: AuthFailure): ORPCError<string, unknown>
         message: error.message,
         data: { resource: "user", resourceId: error.userId },
       });
-    case "NearAccountNotFound":
-      return new ORPCError("NOT_FOUND", { message: error.message, data: {} });
     case "MemberNotFound":
       return new ORPCError("NOT_FOUND", {
         message: error.message,

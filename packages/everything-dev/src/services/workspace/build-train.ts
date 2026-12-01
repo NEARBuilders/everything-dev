@@ -8,6 +8,7 @@ import type { WorkspaceDeployResult } from "../../contract";
 import type { BosConfig, BosPluginRef, RuntimeConfig } from "../../types";
 import { run } from "../../utils/run";
 import { readInstalledFrameworkVersion } from "../framework-version";
+import { type RemoteBuildCache, remoteBuildCacheFromEnv } from "./remote-build-cache";
 import { syncResolvedSharedDeps } from "./shared-deps";
 import {
   contentHashStalenessOracle,
@@ -153,7 +154,7 @@ export interface BuildTargetsInput {
   verbose?: boolean;
   /** Parallel-build cap (#430); defaults to ~os.cpus(). */
   concurrency?: number;
-  /** Force every prerequisite rebuild (the pre-#430 deploy behavior). */
+  /** Force every prerequisite rebuild, skipping the staleness oracle. */
   forceBuild?: boolean;
   /** Report staleness verdicts without building (#483); built stays empty. */
   dryRun?: boolean;
@@ -166,6 +167,7 @@ export interface BuildTargetsDeps {
   render?: WorkspaceBuildRender;
   /** Fired as each workspace's build succeeds (#430) for pipelined uploads. */
   onWorkspaceBuilt?: (key: string) => void;
+  remoteBuildCache?: RemoteBuildCache | null;
 }
 
 export interface BuildTargetsResult {
@@ -298,14 +300,21 @@ export async function buildWorkspaceTargets(
   }
 
   const root = findWorkspaceRoot(input.configDir);
-  const force = input.deploy && (input.forceBuild === true || process.env.BOS_FORCE_BUILD === "1");
+  const force = input.forceBuild === true || process.env.BOS_FORCE_BUILD === "1";
+  const remote = input.dryRun
+    ? null
+    : "remoteBuildCache" in deps
+      ? (deps.remoteBuildCache ?? null)
+      : remoteBuildCacheFromEnv({
+          account: input.bosConfig?.account ?? null,
+          gateway: input.bosConfig?.domain ?? null,
+        });
 
   // Dry run (#483): judge the closure, render rows, run nothing, exit 0.
-  // Oracle matches a real run: hash for deploy trains, mtime otherwise.
+  // Oracle matches the real run: content-hash where a root with members resolves.
   if (input.dryRun) {
-    const useHashOracle = input.deploy && !force;
     const oracle =
-      useHashOracle && root
+      root && root.members.length > 0
         ? contentHashStalenessOracle(root.dir, root.members)
         : mtimeStalenessOracle;
     if (root) {
@@ -326,7 +335,7 @@ export async function buildWorkspaceTargets(
               member: member.name,
               verdict: "forced",
               reason: null,
-              oracle: input.deploy ? "content-hash" : "mtime",
+              oracle: "content-hash",
             };
           }
           const judged = await judgeStaleness(oracle, member);
@@ -359,16 +368,17 @@ export async function buildWorkspaceTargets(
   // before targets build; fresh members no-op, failures are loud, one env.
   const env = trainBuildEnv({ configDir: input.configDir, deploy: input.deploy }, process.env);
 
-  // Deploy freshness (#430): the content-hash oracle replaces blanket
-  // force-rebuild; --force/BOS_FORCE_BUILD=1 keeps a never-judging build.
+  // Freshness (#430, #1176): the content-hash oracle judges prerequisites on
+  // every train; --force/BOS_FORCE_BUILD=1 keeps a never-judging build.
   const depsReport = await (deps.freshDeps ?? ensureFreshDeps)(
     input.configDir,
     existing.map((entry) => entry.path),
     {
       force,
       env,
-      ...(input.deploy && root && !force
-        ? { oracle: contentHashStalenessOracle(root.dir, root.members) }
+      remote,
+      ...(root && root.members.length > 0 && !force
+        ? { oracle: contentHashStalenessOracle(root.dir, root.members, { remote }) }
         : {}),
     },
   );

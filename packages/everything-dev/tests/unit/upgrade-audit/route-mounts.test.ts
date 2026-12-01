@@ -88,6 +88,23 @@ describe("migrateRouteMounts", () => {
     ).rejects.toThrow();
   });
 
+  it("rehomes backtick-quoted route paths — the string_fragment lookup is quote-agnostic", async () => {
+    await writeNested(
+      "_layout/dashboard.tsx",
+      [
+        'import { createFileRoute } from "@tanstack/react-router";',
+        "export const Route = createFileRoute(`/_layout/dashboard`)({ component: () => null });",
+      ].join("\n"),
+    );
+
+    const result = await run(false);
+
+    expect(result.deletes).toContain("ui/src/routes/_layout/dashboard.tsx");
+    const moved = await readRoute("_public/dashboard.tsx");
+    expect(moved).toContain("createFileRoute(`/_public/dashboard`");
+    expect(result.notes.join("\n")).not.toContain("could not parse route path");
+  });
+
   it("rehomes _layout/_authenticated children to _authenticated/", async () => {
     await writeNested(
       "_layout/_authenticated.tsx",

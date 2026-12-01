@@ -36,15 +36,6 @@
       "import": "./dist/config.mjs",
       "require": "./dist/config.cjs"
     },
-    "./dag": {
-      "development": {
-        "types": "./src/services/registry/dag.ts",
-        "import": "./src/services/registry/dag.ts"
-      },
-      "types": "./dist/services/registry/dag.d.mts",
-      "import": "./dist/services/registry/dag.mjs",
-      "require": "./dist/services/registry/dag.cjs"
-    },
     "./db": {
       "development": {
         "types": "./src/db/index.ts",
@@ -53,6 +44,15 @@
       "types": "./dist/db/index.d.mts",
       "import": "./dist/db/index.mjs",
       "require": "./dist/db/index.cjs"
+    },
+    "./deploy/integrity": {
+      "development": {
+        "types": "./src/services/deploy/integrity.ts",
+        "import": "./src/services/deploy/integrity.ts"
+      },
+      "types": "./dist/services/deploy/integrity.d.mts",
+      "import": "./dist/services/deploy/integrity.mjs",
+      "require": "./dist/services/deploy/integrity.cjs"
     },
     "./deploy/rollback": {
       "development": {
@@ -63,6 +63,15 @@
       "import": "./dist/services/deploy/rollback.mjs",
       "require": "./dist/services/deploy/rollback.cjs"
     },
+    "./deploy/version-manifest": {
+      "development": {
+        "types": "./src/services/deploy/version-manifest.ts",
+        "import": "./src/services/deploy/version-manifest.ts"
+      },
+      "types": "./dist/services/deploy/version-manifest.d.mts",
+      "import": "./dist/services/deploy/version-manifest.mjs",
+      "require": "./dist/services/deploy/version-manifest.cjs"
+    },
     "./descriptor": {
       "development": {
         "types": "./src/descriptor/index.ts",
@@ -72,7 +81,7 @@
       "import": "./dist/descriptor/index.mjs",
       "require": "./dist/descriptor/index.cjs"
     },
-    "./dev-adopt": {
+    "./dev/adopt": {
       "development": {
         "types": "./src/services/dev/adopt.ts",
         "import": "./src/services/dev/adopt.ts"
@@ -81,7 +90,7 @@
       "import": "./dist/services/dev/adopt.mjs",
       "require": "./dist/services/dev/adopt.cjs"
     },
-    "./dev-log-pipeline": {
+    "./dev/logs": {
       "development": {
         "types": "./src/services/dev/logs.ts",
         "import": "./src/services/dev/logs.ts"
@@ -135,24 +144,6 @@
       "import": "./dist/services/hosting/secrets.mjs",
       "require": "./dist/services/hosting/secrets.cjs"
     },
-    "./integrity": {
-      "development": {
-        "types": "./src/services/deploy/integrity.ts",
-        "import": "./src/services/deploy/integrity.ts"
-      },
-      "types": "./dist/services/deploy/integrity.d.mts",
-      "import": "./dist/services/deploy/integrity.mjs",
-      "require": "./dist/services/deploy/integrity.cjs"
-    },
-    "./lockfile": {
-      "development": {
-        "types": "./src/services/lockfile/schema.ts",
-        "import": "./src/services/lockfile/schema.ts"
-      },
-      "types": "./dist/services/lockfile/schema.d.mts",
-      "import": "./dist/services/lockfile/schema.mjs",
-      "require": "./dist/services/lockfile/schema.cjs"
-    },
     "./package.json": "./package.json",
     "./registry": {
       "development": {
@@ -163,6 +154,15 @@
       "import": "./dist/services/registry/index.mjs",
       "require": "./dist/services/registry/index.cjs"
     },
+    "./registry/dag": {
+      "development": {
+        "types": "./src/services/registry/dag.ts",
+        "import": "./src/services/registry/dag.ts"
+      },
+      "types": "./dist/services/registry/dag.d.mts",
+      "import": "./dist/services/registry/dag.mjs",
+      "require": "./dist/services/registry/dag.cjs"
+    },
     "./registry/fastkv": {
       "development": {
         "types": "./src/services/registry/fastkv.ts",
@@ -172,16 +172,7 @@
       "import": "./dist/services/registry/fastkv.mjs",
       "require": "./dist/services/registry/fastkv.cjs"
     },
-    "./resolution": {
-      "development": {
-        "types": "./src/services/resolution/session.ts",
-        "import": "./src/services/resolution/session.ts"
-      },
-      "types": "./dist/services/resolution/session.d.mts",
-      "import": "./dist/services/resolution/session.mjs",
-      "require": "./dist/services/resolution/session.cjs"
-    },
-    "./resolver": {
+    "./resolution/resolver": {
       "development": {
         "types": "./src/services/resolution/resolver.ts",
         "import": "./src/services/resolution/resolver.ts"
@@ -189,6 +180,15 @@
       "types": "./dist/services/resolution/resolver.d.mts",
       "import": "./dist/services/resolution/resolver.mjs",
       "require": "./dist/services/resolution/resolver.cjs"
+    },
+    "./resolution/session": {
+      "development": {
+        "types": "./src/services/resolution/session.ts",
+        "import": "./src/services/resolution/session.ts"
+      },
+      "types": "./dist/services/resolution/session.d.mts",
+      "import": "./dist/services/resolution/session.mjs",
+      "require": "./dist/services/resolution/session.cjs"
     },
     "./snapshot": {
       "development": {
@@ -379,15 +379,6 @@
       "types": "./dist/services/verify/index.d.mts",
       "import": "./dist/services/verify/index.mjs",
       "require": "./dist/services/verify/index.cjs"
-    },
-    "./version-manifest-resolve": {
-      "development": {
-        "types": "./src/services/deploy/version-manifest.ts",
-        "import": "./src/services/deploy/version-manifest.ts"
-      },
-      "types": "./dist/services/deploy/version-manifest.d.mts",
-      "import": "./dist/services/deploy/version-manifest.mjs",
-      "require": "./dist/services/deploy/version-manifest.cjs"
     }
   },
   "files": [
@@ -421,7 +412,7 @@
     "test:full": "CI=true vitest run tests/integration/init.full.test.ts --testTimeout=120000"
   },
   "dependencies": {
-    "@ast-grep/napi": "0.51.3",
+    "@ast-grep/napi": "catalog:",
     "@clack/prompts": "^0.10.1",
     "@effect/platform-node": "4.1.4",
     "@effect/platform-node-shared": "4.1.4",
@@ -429,8 +420,8 @@
     "@module-federation/node": "catalog:",
     "@module-federation/runtime-core": "catalog:",
     "@outlayer/sdk": "catalog:",
-    "@standard-schema/spec": "catalog:",
     "@simplewebauthn/browser": "catalog:",
+    "@standard-schema/spec": "catalog:",
     "better-near-auth": "workspace:^",
     "chalk": "^5.6.2",
     "defu": "^6.1.7",
@@ -439,6 +430,7 @@
     "effect": "4.1.4",
     "every-plugin": "workspace:^",
     "execa": "^9.5.2",
+    "fd-lock": "^2.2.0",
     "glob": "^13.0.6",
     "near-kit": "catalog:",
     "oxc-parser": "0.148.0",

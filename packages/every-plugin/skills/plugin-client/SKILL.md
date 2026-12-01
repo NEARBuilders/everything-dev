@@ -19,7 +19,7 @@ Every everything.dev host exposes two surfaces:
 The host injects a `ClientRuntimeConfig` into `window.__RUNTIME_CONFIG__` via an inline script during SSR. The key fields for client connection:
 
 ```ts
-{
+const runtimeConfig = {
   hostUrl: "https://everything.dev",  // the host server origin
   apiBase: "/api",
   rpcBase: "/api/rpc",
@@ -141,13 +141,17 @@ The host's session middleware resolves auth on every `/api/*` request by calling
 Within the everything.dev UI, use `createApiClient` from `@/app`:
 
 ```ts
-import { createApiClient, useApiClient, useOrpc } from "@/app";
+import { createApiClient } from "@/app";
 
 // In hydration (once):
 const apiClient = createApiClient({
   hostUrl: runtimeConfig.hostUrl,
   rpcBase: runtimeConfig.rpcBase,
 });
+```
+
+```ts
+import { useApiClient, useOrpc } from "@/app";
 
 // In route components:
 const apiClient = useApiClient();
@@ -165,10 +169,14 @@ const { data } = orpc.apps.listRegistryApps.useQuery({ limit: 24 });
 The auth client uses Better-Auth with SIWN (NEAR wallet sign-in). The framework owns the construction (`everything-dev/ui/auth`) — one canonical instance, `authClient()` from `@/app`, also carried on the router context. Components read `useAuthClient()` from `@/app`:
 
 ```ts
-import { authClient, sessionQueryOptions, useAuthClient } from "@/app";
+import { authClient } from "@/app";
 
 // Anywhere outside a component (helpers, plain modules):
 const authClientInstance = authClient();
+```
+
+```ts
+import { useAuthClient } from "@/app";
 
 // In route components:
 const authClient = useAuthClient();
@@ -180,7 +188,7 @@ The auth client reads NEAR recipient config from `runtimeConfig.auth.variables.s
 
 ```ts
 // runtimeConfig.auth.variables.siwn:
-{
+const siwnConfig = {
   recipient: "dev.everything.near",           // single network
   // OR:
   recipients: {
@@ -222,7 +230,7 @@ const session = await queryClient.ensureQueryData(
 );
 
 // In a component:
-const { data: session } = useQuery(sessionQueryOptions(authClient));
+const { data: currentSession } = useQuery(sessionQueryOptions(authClient));
 ```
 
 Session query key is `["session"]` with 1-min stale time and 10-min GC time.

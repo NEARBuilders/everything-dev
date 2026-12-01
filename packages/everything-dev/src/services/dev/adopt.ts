@@ -8,8 +8,8 @@ import { DEV_GENERATION_FILENAME, parseDevGeneration } from "every-plugin/dev-ge
  * The backend dev-generation plane's shared primitives (issue #942, stack/2b
  * on the reconciler — ADR 0049's plane split): both dev adopters — the dev
  * session's supervisor (child replacement) and the dev host's serving plane
- * (in-process plugin reload) — key adoption on the same built-dist
- * fingerprint and the same settle state machine.
+ * (in-process plugin reload) — key adoption on the same built-dist digest
+ * and the same settle state machine.
  *
  * The generation identity is the CONTENT of the whole built dist, not
  * mtimes: a handler churn rewrites only the expose chunk
@@ -23,7 +23,7 @@ import { DEV_GENERATION_FILENAME, parseDevGeneration } from "every-plugin/dev-ge
  * generation, so there is nothing to adopt.
  */
 /** The dev generation identity is the whole dist's JS content — see
- * `everything-dev/dev-adopt`. */
+ * `everything-dev/dev/adopt`. */
 
 /** How often an adopter samples the watched workspaces. */
 export const DEV_ADOPT_POLL_MS = 1_000;
@@ -38,7 +38,7 @@ export const DEV_ADOPT_POLL_MS = 1_000;
  */
 export const DEV_ADOPT_SETTLE_MS = 3_000;
 
-interface BuiltArtifactFingerprint {
+interface BuiltArtifactSample {
   readonly mtimeMs: number;
   readonly content: string;
 }
@@ -46,10 +46,10 @@ interface BuiltArtifactFingerprint {
 /** A sampled dist: every watched file's content hash plus the dist-wide
  * content digest (the generation identity). Null when the workspace has no
  * built container (mid-build wipe, not built yet). */
-export interface BackendDistFingerprint {
+export interface BackendDistSample {
   readonly digest: string;
   readonly newestMtimeMs: number;
-  readonly files: ReadonlyMap<string, BuiltArtifactFingerprint>;
+  readonly files: ReadonlyMap<string, BuiltArtifactSample>;
 }
 
 /** The dist files that carry a serving generation: top-level JS chunks and
@@ -60,8 +60,8 @@ const SERVING_FILE = (name: string): boolean =>
 const hashContent = (bytes: Buffer): string =>
   createHash("sha256").update(bytes).digest("hex").slice(0, 16);
 
-export const fingerprintContentOf = (fingerprint: BackendDistFingerprint | null): string =>
-  fingerprint?.digest ?? "missing";
+export const distDigestOf = (sample: BackendDistSample | null): string =>
+  sample?.digest ?? "missing";
 
 /**
  * The dev freshness coordinate for a backend workspace, sampled with a
@@ -69,9 +69,9 @@ export const fingerprintContentOf = (fingerprint: BackendDistFingerprint | null)
  * file, so steady-state polling costs one directory read + N stats per
  * workspace. Returns null when the workspace has no built container.
  */
-export const createBackendFingerprintSampler = (localPath: string) => {
+export const createBackendDistSampler = (localPath: string) => {
   const memo = new Map<string, { statKey: string; content: string }>();
-  return async (): Promise<BackendDistFingerprint | null> => {
+  return async (): Promise<BackendDistSample | null> => {
     const distDir = path.join(localPath, "dist");
     let names: string[];
     try {
@@ -83,7 +83,7 @@ export const createBackendFingerprintSampler = (localPath: string) => {
 
     let newestMtimeMs = 0;
     const digest = createHash("sha256");
-    const files = new Map<string, BuiltArtifactFingerprint>();
+    const files = new Map<string, BuiltArtifactSample>();
     const seen = new Set<string>();
     for (const name of names) {
       seen.add(name);
@@ -142,7 +142,7 @@ interface AdoptMove {
 
 interface AdoptServed {
   readonly content: string;
-  readonly fingerprint: BackendDistFingerprint;
+  readonly sample: BackendDistSample;
   readonly generation: number;
 }
 
@@ -163,7 +163,7 @@ export const initialAdoptState: AdoptState = {
 
 export interface AdoptObservation {
   readonly key: string;
-  readonly fingerprint: BackendDistFingerprint | null;
+  readonly sample: BackendDistSample | null;
   /** The `DevBuildSignal` at sample time. */
   readonly buildReady?: boolean;
 }
@@ -196,16 +196,16 @@ export const advanceAdopt = (
   const moves: AdoptMove[] = [];
 
   for (const observation of input.observations) {
-    const { key, fingerprint, buildReady } = observation;
-    const content = fingerprintContentOf(fingerprint);
+    const { key, sample, buildReady } = observation;
+    const content = distDigestOf(sample);
     const current = served.get(key);
 
-    if (!fingerprint || !current) {
+    if (!sample || !current) {
       pending.delete(key);
-      if (fingerprint && !current) {
+      if (sample && !current) {
         served.set(key, {
           content,
-          fingerprint,
+          sample,
           generation: 0,
         });
       }
@@ -214,7 +214,7 @@ export const advanceAdopt = (
 
     if (current.content === content) {
       pending.delete(key);
-      served.set(key, { ...current, fingerprint });
+      served.set(key, { ...current, sample });
       continue;
     }
 
@@ -226,7 +226,7 @@ export const advanceAdopt = (
     if (buildReady === true) {
       pending.delete(key);
       const generation = current.generation + 1;
-      served.set(key, { content, fingerprint, generation });
+      served.set(key, { content, sample, generation });
       moves.push({ key, content, generation });
       continue;
     }
@@ -240,7 +240,7 @@ export const advanceAdopt = (
 
     pending.delete(key);
     const generation = current.generation + 1;
-    served.set(key, { content, fingerprint, generation });
+    served.set(key, { content, sample, generation });
     moves.push({ key, content, generation });
   }
 

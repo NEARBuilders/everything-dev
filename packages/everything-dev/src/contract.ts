@@ -919,6 +919,7 @@ export const UpgradeResultSchema = z.object({
        * target); pointer = the moving manifest.json thin tag (latest
        * resolution) — #574. */
       provenance: z.enum(["record", "pointer"]).optional(),
+      authoredRange: z.object({ range: z.string(), resolvesTo: z.string() }).optional(),
     })
     .optional(),
   /** Dry-run/check only: whether any update is available. */
@@ -1208,6 +1209,19 @@ export const MfCheckUiRemoteSchema = z.object({
   reason: z.string().optional(),
 });
 
+export const MfCheckCapabilitySchema = z.object({
+  name: z.string(),
+  present: z.boolean(),
+});
+
+export const MfCheckCapabilitiesSchema = z.object({
+  ok: z.boolean(),
+  reachable: z.boolean(),
+  web: z.array(MfCheckCapabilitySchema),
+  node: z.array(MfCheckCapabilitySchema),
+  reason: z.string().optional(),
+});
+
 export const MfCheckResultSchema = z.object({
   status: z.enum(["ok", "fail"]),
   hostVersion: z.string().nullable(),
@@ -1221,6 +1235,7 @@ export const MfCheckResultSchema = z.object({
       remotes: z.array(MfCheckUiRemoteSchema),
     })
     .optional(),
+  capabilities: MfCheckCapabilitiesSchema.optional(),
   /** The release compat gate (ADR 0034 pt 5) — present when a release manifest resolves. */
   manifest: z
     .object({

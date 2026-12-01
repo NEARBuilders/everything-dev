@@ -215,7 +215,7 @@ export function regressionStackOptions(config, mode, env = process.env) {
           "--auth",
           "local",
           "--remote-plugins",
-          "apps,template",
+          "template",
           "--port",
           String(basePort),
           "--api-port",

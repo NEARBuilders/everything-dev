@@ -6,10 +6,10 @@ const refOf = (bosUrl: string) => {
   return runtimeRefOf({ accountId: parsed.accountId, gatewayId: parsed.gatewayId });
 };
 
+import { resolveRemoteVersion } from "everything-dev/deploy/version-manifest";
 import { pointerDigest } from "everything-dev/digest";
 import type { BosConfig, RuntimeConfig } from "everything-dev/types";
 import { asDigest, fetchVerified } from "everything-dev/verify";
-import { resolveRemoteVersion } from "everything-dev/version-manifest-resolve";
 import { logger } from "../utils/logger";
 import { ConfigService } from "./config";
 import { RuntimeSnapshot } from "./runtime-snapshot";

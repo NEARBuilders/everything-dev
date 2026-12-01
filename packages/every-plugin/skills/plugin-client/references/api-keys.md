@@ -17,27 +17,33 @@ All routes are exposed via the Better-Auth `apiKeyClient()` plugin (not the oRPC
 const authClient = useAuthClient();
 
 // List keys for an organization
-const { data } = await authClient.apiKey.list({
-  query: { configId: "org-keys", organizationId: orgId },
-});
-const keys = data?.apiKeys ?? [];
+{
+  const { data } = await authClient.apiKey.list({
+    query: { configId: "org-keys", organizationId: orgId },
+  });
+  const keys = data?.apiKeys ?? [];
+}
 
 // Create a key
-const { data, error } = await authClient.apiKey.create({
-  configId: "org-keys",
-  organizationId: orgId,
-  name: "CI deploy key",
-  expiresIn: 60 * 60 * 24 * 30,  // 30 days
-});
-if (data) {
-  saveSecret(data.apiKey.key);  // "edk_xxxxx..." — only available here
+{
+  const { data, error } = await authClient.apiKey.create({
+    configId: "org-keys",
+    organizationId: orgId,
+    name: "CI deploy key",
+    expiresIn: 60 * 60 * 24 * 30,  // 30 days
+  });
+  if (data) {
+    saveSecret(data.apiKey.key);  // "edk_xxxxx..." — only available here
+  }
 }
 
 // Delete a key
-const { error } = await authClient.apiKey.delete({
-  keyId: "key_abc123",
-  configId: "org-keys",
-});
+{
+  const { error } = await authClient.apiKey.delete({
+    keyId: "key_abc123",
+    configId: "org-keys",
+  });
+}
 ```
 
 ## ApiKey Shape
@@ -61,7 +67,7 @@ type ApiKey = {
 Permissions are a map of resource name to allowed action arrays:
 
 ```ts
-{
+const requiredPermissions = {
   things: ["create", "read", "delete"],
   projects: ["read"],
   registry: ["publish", "relay"],
@@ -86,7 +92,7 @@ builder.deleteThing
 If any required action is missing, throws `FORBIDDEN` with:
 
 ```ts
-{
+const forbiddenError = {
   message: "API key lacks permission: things:delete",
   data: { requiredPermissions, keyPermissions },
 }
@@ -100,7 +106,9 @@ builder.deployApp
     registry: ["publish"],
     projects: ["update"],
   }))
-  .handler(...)
+  .handler(async ({ context }) => {
+    context.apiKey;
+  })
 ```
 
 All specified resources must be satisfied — partial matches are rejected.
@@ -131,12 +139,12 @@ Permissions, rate limits, and refill configuration are **server-only** — they 
 When an API key is validated, the host's `getContext()` populates:
 
 ```ts
-{
+const authContext = {
   authMethod: "apiKey",
   apiKey: {
     id: "key_abc123",
     name: "CI deploy key",
-    permissions: { things: ["create", "read"], ... },
+    permissions: { things: ["create", "read"], /* ... */ },
   },
   // user, organization, etc. are null unless the key is tied to a user/org
 }

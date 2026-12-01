@@ -46,9 +46,11 @@ jobs:
       # the published chain exactly as a fresh child does — the manifest tag
       # serves, the version record is byte-identical, the machine resolves
       # Latest + Pinned, and no extends ancestor is a dead-end (the
-      # gateway-incident detector).
+      # gateway-incident detector). The development condition keeps framework
+      # packages resolving src over a possibly stale dist (ADR 0018) — the
+      # sentinel imports the manifest schema from source and builds nothing.
       - name: Run the registry sentinel
-        run: node --import tsx scripts/registry-sentinel.mts
+        run: node --conditions=development --import tsx scripts/registry-sentinel.mts
 
   full-regression:
     name: Full regression (main tip — unit + dev + start + backcompat + framework)

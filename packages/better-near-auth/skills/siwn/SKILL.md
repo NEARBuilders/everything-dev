@@ -154,21 +154,23 @@ siwn({
 Client-side flow:
 
 ```typescript
-// 1. Check availability first
-const { data } = await authClient.near.checkSubAccountAvailability({
-  subAccountName: "myapp",
-});
-if (!data.available) {
-  console.log("Not available:", data.reason);
-  return;
-}
+async function createNamedSubAccount() {
+  // 1. Check availability first
+  const { data } = await authClient.near.checkSubAccountAvailability({
+    subAccountName: "myapp",
+  });
+  if (!data.available) {
+    console.log("Not available:", data.reason);
+    return;
+  }
 
-// 2. Create the sub-account with the user's public key
-const result = await authClient.near.createSubAccount({
-  subAccountName: "myapp",
-  publicKey: "ed25519:...", // user's public key
-});
-console.log(result.data.accountId); // myapp.parent.near
+  // 2. Create the sub-account with the user's public key
+  const result = await authClient.near.createSubAccount({
+    subAccountName: "myapp",
+    publicKey: "ed25519:...", // user's public key
+  });
+  console.log(result.data.accountId); // myapp.parent.near
+}
 ```
 
 To use parent ownership, contract deployment, init calls, transaction hooks, or lifecycle callbacks with automatic rollback, see the **[subaccount skill](../subaccount/SKILL.md)**.

@@ -27,6 +27,7 @@ import { generateCodeArtifacts } from "../codegen/artifacts";
 import { openResolution, type ResolutionSession } from "../resolution/session";
 import { runSeedPhase } from "../seed/runner";
 import { detectLocalPackages } from "../workspace/linked-packages";
+import { remoteBuildCacheFromEnv } from "../workspace/remote-build-cache";
 import { syncResolvedSharedDeps } from "../workspace/shared-deps";
 import { ensureFreshDeps, findWorkspaceRoot } from "../workspace/workspace";
 import { isDebug } from "./logs";
@@ -164,7 +165,12 @@ export const devBootstrap = (deps: BootstrapDeps, input: DevOptions, timings: Ph
     }
 
     yield* step(timings, "build", async () => {
-      const report = await ensureFreshDeps(session.root, localDirs);
+      const report = await ensureFreshDeps(session.root, localDirs, {
+        remote: remoteBuildCacheFromEnv({
+          account: session.config?.account ?? null,
+          gateway: session.config?.domain ?? null,
+        }),
+      });
       if (report.rebuilt.some((member) => member.name === "everything-dev")) {
         // Only the bos process itself runs the everything-dev dist (plugin
         // children spawn after this step and load the fresh build). A source

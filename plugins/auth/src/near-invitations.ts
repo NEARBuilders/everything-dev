@@ -9,11 +9,6 @@ import {
   createOrganizationMembershipPolicy,
   type OrganizationMembershipPolicy,
 } from "./organization-membership-policy";
-import {
-  InvalidNearAccountId,
-  InviteeAmbiguous,
-  NearNetworkRequired,
-} from "./services/domain-errors";
 
 const NEAR_INVITATION_EMAIL_DOMAIN = "near-wallet.invalid";
 const IMPLICIT_ACCOUNT = /^[0-9a-f]{64}$/;
@@ -35,45 +30,6 @@ export function normalizeNearAccountId(value: string): string | null {
 
 export function nearInvitationEmail(accountId: string, network: NearNetwork): string {
   return `${accountId}@${network}.${NEAR_INVITATION_EMAIL_DOMAIN}`;
-}
-
-export type AddMemberTarget =
-  | { kind: "userId"; userId: string }
-  | { kind: "nearAccount"; accountId: string; network: NearNetwork };
-
-export function resolveAddMemberTarget(input: {
-  userId?: string;
-  nearAccountId?: string;
-  nearNetwork?: string;
-}): AddMemberTarget | InviteeAmbiguous | InvalidNearAccountId | NearNetworkRequired {
-  if (!!input.userId === !!input.nearAccountId) {
-    return new InviteeAmbiguous({ message: "Provide either a user id or a NEAR account id" });
-  }
-  if (input.userId) return { kind: "userId", userId: input.userId };
-  if (input.nearNetwork !== undefined && !isNearNetwork(input.nearNetwork)) {
-    return new NearNetworkRequired({ message: "A NEAR network must be mainnet or testnet" });
-  }
-  const accountId = normalizeNearAccountId(input.nearAccountId ?? "");
-  if (!accountId) {
-    return new InvalidNearAccountId({
-      message: `"${input.nearAccountId}" is not a valid NEAR account id`,
-    });
-  }
-  return { kind: "nearAccount", accountId, network: input.nearNetwork ?? "mainnet" };
-}
-
-export async function nearAccountUserId(
-  db: Database,
-  target: Extract<AddMemberTarget, { kind: "nearAccount" }>,
-): Promise<string | null> {
-  const row = await db.query.nearAccount.findFirst({
-    where: and(
-      eq(schema.nearAccount.accountId, target.accountId),
-      eq(schema.nearAccount.network, target.network),
-    ),
-    columns: { userId: true },
-  });
-  return row?.userId ?? null;
 }
 
 export function isNearInvitation(invitation: unknown): boolean {

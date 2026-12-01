@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import type { AdoptState } from "everything-dev/dev-adopt";
+import type { AdoptState } from "everything-dev/dev/adopt";
 import type { RuntimeConfig } from "everything-dev/types";
 import { describe, expect, it, vi } from "vitest";
 import { PluginRpcServing } from "../../src/routes/api";
@@ -15,7 +15,7 @@ import {
   runDevAdoptTick,
 } from "../../src/services/dev-plugin-adopt";
 
-const fingerprint = (digest: string) => ({
+const dist = (digest: string) => ({
   digest,
   newestMtimeMs: 100,
   files: new Map(),
@@ -24,7 +24,7 @@ const fingerprint = (digest: string) => ({
 const sample = (key: string, container: string | null, label = key): DevAdoptSample => ({
   key,
   label,
-  fingerprint: container === null ? null : fingerprint(container),
+  sample: container === null ? null : dist(container),
 });
 
 const makeDeps = () => {

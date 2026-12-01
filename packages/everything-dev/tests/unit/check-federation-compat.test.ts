@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   checkFederationCompat,
+  checkUiCapabilities,
   checkUiCompositionCompat,
 } from "../../src/services/federation/service";
 import type { BosConfig } from "../../src/types";
@@ -404,5 +405,86 @@ describe("checkUiCompositionCompat", () => {
     const report = await checkUiCompositionCompat(bosConfig());
     expect(report.ok).toBe(true);
     expect(report.remotes).toEqual([]);
+  });
+});
+
+describe("checkUiCapabilities", () => {
+  const WEB_MF_MANIFEST = { exposes: [{ name: "Hydrate" }, { name: "components" }] };
+  const NODE_MF_MANIFEST = {
+    exposes: [{ name: "routeConfig" }, { name: "compose" }, { name: "Router" }],
+  };
+
+  function uiTarget(overrides?: { production?: string; ssr?: string }) {
+    const cfg = bosConfig();
+    const ssr =
+      overrides && "ssr" in overrides
+        ? overrides.ssr
+        : "https://ui-ssr.example/remoteEntry.server.js";
+    (cfg.app as any).ui = {
+      production: overrides?.production ?? "https://ui.example/remoteEntry.js",
+      ssr,
+    };
+    return cfg;
+  }
+
+  it("passes when the active provider exposes the required capabilities", async () => {
+    mockManifests([
+      [/ui\.example\/mf-manifest\.json/, WEB_MF_MANIFEST],
+      [/ui-ssr\.example\/mf-manifest\.json/, NODE_MF_MANIFEST],
+    ]);
+    const report = await checkUiCapabilities(uiTarget(), { timeoutMs: 5_000 });
+    expect(report?.ok).toBe(true);
+    expect(report?.web.every((expose) => expose.present)).toBe(true);
+    expect(report?.node.every((expose) => expose.present)).toBe(true);
+  });
+
+  it("names the missing capability when a core ui override forgets one (ADR 0059 §4)", async () => {
+    mockManifests([
+      [/ui\.example\/mf-manifest\.json/, { exposes: [{ name: "Hydrate" }] }],
+      [
+        /ui-ssr\.example\/mf-manifest\.json/,
+        { exposes: [{ name: "routeConfig" }, { name: "Router" }] },
+      ],
+    ]);
+    const report = await checkUiCapabilities(uiTarget(), { timeoutMs: 5_000 });
+    expect(report?.ok).toBe(false);
+    expect(report?.web.find((expose) => expose.name === "Hydrate")?.present).toBe(true);
+    expect(report?.node.find((expose) => expose.name === "compose")?.present).toBe(false);
+  });
+
+  it("matches expose ids with the ./ prefix", async () => {
+    mockManifests([
+      [
+        /ui\.example\/mf-manifest\.json/,
+        { exposes: [{ id: "./Hydrate" }, { id: "./components" }] },
+      ],
+      [
+        /ui-ssr\.example\/mf-manifest\.json/,
+        { exposes: [{ id: "./routeConfig" }, { id: "./compose" }, { id: "./Router" }] },
+      ],
+    ]);
+    const report = await checkUiCapabilities(uiTarget(), { timeoutMs: 5_000 });
+    expect(report?.ok).toBe(true);
+  });
+
+  it("fails with the unreachable reason when the provider manifest is down", async () => {
+    mockManifests([]);
+    const report = await checkUiCapabilities(uiTarget(), { timeoutMs: 5_000 });
+    expect(report?.ok).toBe(false);
+    expect(report?.reachable).toBe(false);
+    expect(report?.reason).toContain("web mf-manifest unreachable");
+  });
+
+  it("checks web only when the slot carries no ssr target", async () => {
+    mockManifests([[/ui\.example\/mf-manifest\.json/, WEB_MF_MANIFEST]]);
+    const report = await checkUiCapabilities(uiTarget({ ssr: undefined }), { timeoutMs: 5_000 });
+    expect(report?.ok).toBe(true);
+    expect(report?.node).toEqual([]);
+  });
+
+  it("is null when the authored config has no production ui target", async () => {
+    const cfg = bosConfig();
+    (cfg.app as any).ui = { development: "local:ui" };
+    expect(await checkUiCapabilities(cfg, { timeoutMs: 5_000 })).toBeNull();
   });
 });

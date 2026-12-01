@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
-import type { Compiler, RspackPluginInstance } from "@rspack/core";
+import type { CacheOptions, Compiler, RspackPluginInstance } from "@rspack/core";
 import { DevGenerationPlugin } from "./dev-generation-plugin";
 import { FixMfDataUriPlugin } from "./fix-mf-data-uri-plugin";
 import { EmitPluginManifest, EveryPluginBuild } from "./plugin";
@@ -71,6 +71,31 @@ export interface PluginBaseConfig {
   plugins: unknown[];
   infrastructureLogging: { level: "error" };
   stats: "errors-warnings";
+  cache?: CacheOptions;
+}
+
+const WORKSPACE_CACHE_ANCHORS = ["pnpm-lock.yaml", "pnpm-workspace.yaml"] as const;
+
+function sharedCacheAnchors(from: string): string[] {
+  const anchors: string[] = [];
+  let current = path.resolve(from);
+  while (true) {
+    for (const filename of WORKSPACE_CACHE_ANCHORS) {
+      const candidate = path.join(current, filename);
+      if (fs.existsSync(candidate)) anchors.push(candidate);
+    }
+    const parent = path.dirname(current);
+    if (parent === current) return anchors;
+    current = parent;
+  }
+}
+
+function persistentCacheConfig(workspace: string): CacheOptions {
+  if (process.env.DEPLOY === "true") return false;
+  const anchors = [...sharedCacheAnchors(workspace), path.join(workspace, "package.json")];
+  const bosConfig = findBosConfigPath(workspace);
+  if (bosConfig) anchors.push(bosConfig);
+  return { type: "persistent", buildDependencies: anchors };
 }
 
 export function createPluginBaseConfig(options: PluginBaseConfigOptions = {}): PluginBaseConfig {
@@ -110,5 +135,6 @@ export function createPluginBaseConfig(options: PluginBaseConfigOptions = {}): P
     plugins: [...plugins, ...(options.extraPlugins ?? [])],
     infrastructureLogging: options.rspack?.infrastructureLogging ?? { level: "error" },
     stats: options.rspack?.stats ?? "errors-warnings",
+    cache: options.rspack?.cache ?? persistentCacheConfig(workspace),
   };
 }

@@ -1,16 +1,16 @@
 import { Lang, parse, type SgNode } from "@ast-grep/napi";
 import { Effect } from "effect";
+import { bySpanStart, WITH_ZEPHYR_CALL, WITH_ZEPHYR_CALL_NESTED } from "../ast";
 import { fileExists, listFiles, readText, writeText } from "../fs";
 import { applySpanEdits, type SpanEdit } from "../span-edit";
 import type { StepResult } from "./author-config";
 
 /**
  * Strips ZephyrCloud deploy wiring from a v1 child tree. v2 deploys run
- * through the `bos deploy` train (build → bundle upload to the R2-backed
- * store → FastKV publish → image → Railway); the per-build Zephyr hooks
- * and their `reportDeployResult` writes into `bos.config.json` are v1-only
- * machinery. The production URLs currently in the authored descriptor come
- * from the last v1 Zephyr deploys and are replaced by the first v2 deploy.
+ * through the `bos deploy` train; the per-build Zephyr hooks and their
+ * `reportDeployResult` writes into `bos.config.json` are v1-only machinery,
+ * and the authored descriptor's production URLs are replaced by the first
+ * v2 deploy.
  *
  * Handles three shapes (matched structurally via ast-grep, so formatting
  * variations — multiline conditions, comments, indentation — transform):
@@ -47,8 +47,7 @@ const findZephyrIfBlocks = (source: string, lang: Lang): SgNode[] =>
         kind: "if_statement",
         has: {
           stopBy: "end",
-          kind: "call_expression",
-          has: { field: "function", regex: "^withZephyr$" },
+          ...WITH_ZEPHYR_CALL,
         },
       },
     })
@@ -57,22 +56,13 @@ const findZephyrIfBlocks = (source: string, lang: Lang): SgNode[] =>
       if (!condition.includes("shouldDeploy")) return false;
       if (node.field("alternative")) return false;
       const consequence = node.field("consequence");
-      return (
-        (consequence?.findAll({
-          rule: {
-            kind: "call_expression",
-            has: { stopBy: "end", field: "function", regex: "^withZephyr$" },
-          },
-        }).length ?? 0) > 0
-      );
+      return (consequence?.findAll({ rule: WITH_ZEPHYR_CALL_NESTED }).length ?? 0) > 0;
     });
 
 /** Excises matched if-blocks by exact node span; one trailing newline goes along. */
 const removeZephyrIfBlocks = (source: string, lang: Lang): { next: string; removed: number } => {
   const edits: SpanEdit[] = [];
-  const matches = findZephyrIfBlocks(source, lang).sort(
-    (a, b) => a.range().start.index - b.range().start.index,
-  );
+  const matches = findZephyrIfBlocks(source, lang).sort(bySpanStart);
   for (const node of matches) {
     const start = node.range().start.index;
     const end = node.range().end.index;
@@ -83,9 +73,10 @@ const removeZephyrIfBlocks = (source: string, lang: Lang): { next: string; remov
 };
 
 /**
- * Unwraps `export default shouldDeploy ? withZephyr({ ... }) : base;` to
- * `export default base;` — matched as an AST node, so the `:` operand is
- * the real alternative branch, never a `key:` pair inside the args.
+ * Unwraps the first ternary containing a `withZephyr(...)` call to its
+ * non-withZephyr alternative branch. NOT anchored to `export default`: the
+ * surviving branch is always the operand without a withZephyr call (both
+ * sides → untouched below), so deploy wiring rides out and base survives.
  */
 const unwrapZephyrTernary = (source: string, lang: Lang): { next: string; unwrapped: boolean } => {
   const ternary = parse(lang, source)
@@ -93,14 +84,10 @@ const unwrapZephyrTernary = (source: string, lang: Lang): { next: string; unwrap
     .findAll({
       rule: {
         kind: "ternary_expression",
-        has: {
-          stopBy: "end",
-          kind: "call_expression",
-          has: { field: "function", regex: "^withZephyr$" },
-        },
+        has: { stopBy: "end", ...WITH_ZEPHYR_CALL_NESTED },
       },
     })
-    .sort((a, b) => a.range().start.index - b.range().start.index)[0];
+    .sort(bySpanStart)[0];
   if (!ternary) return { next: source, unwrapped: false };
   const base = ternary.field("alternative")?.text().trim();
   if (!base || base.includes("withZephyr")) return { next: source, unwrapped: false };
@@ -123,7 +110,7 @@ const stripUnusedImports = (source: string, path: string, notes: string[]): stri
   }
 
   const integrityImport = next.match(
-    /import\s*\{([^}]*)\}\s*from\s*"everything-dev\/integrity";\n/,
+    /import\s*\{([^}]*)\}\s*from\s*"everything-dev\/(?:deploy\/)?integrity";\n/,
   );
   if (integrityImport) {
     const names = integrityImport[1]
@@ -134,7 +121,7 @@ const stripUnusedImports = (source: string, path: string, notes: string[]): stri
     const allUnused = names.every((name) => !withoutImport.includes(name));
     if (allUnused) {
       next = next.replace(integrityImport[0], "");
-      notes.push(`${path}: removed the unused everything-dev/integrity import`);
+      notes.push(`${path}: removed the unused integrity import`);
     }
   }
 

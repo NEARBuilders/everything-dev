@@ -8,6 +8,7 @@ import {
   type PluginRuntimeConfig,
 } from "every-plugin";
 import { isEffectCriticalSharedDep } from "every-plugin/build/rspack";
+import { CORE_UI_REQUIRED_CAPABILITIES } from "every-plugin/ui/manifest";
 import {
   isManifestDocumentUrl,
   MF_MANIFEST_FILENAME,
@@ -383,6 +384,99 @@ function readProductionUrl(entry: unknown): string | null {
 interface RemoteManifest {
   metaData?: { pluginVersion?: string };
   shared?: Array<{ name: string; version?: string; requiredVersion?: string | null }>;
+  exposes?: Array<{ name?: string; id?: string }>;
+}
+
+export interface UiCapabilityExpose {
+  name: string;
+  present: boolean;
+}
+
+export interface UiCapabilityReport {
+  ok: boolean;
+  reachable: boolean;
+  web: UiCapabilityExpose[];
+  node: UiCapabilityExpose[];
+  reason?: string;
+}
+
+const mfManifestUrlOf = (entryUrl: string): string | null => {
+  const slash = entryUrl.lastIndexOf("/");
+  return slash < 0 ? null : `${entryUrl.slice(0, slash + 1)}mf-manifest.json`;
+};
+
+export async function checkUiCapabilities(
+  bosConfig: BosConfig | null,
+  opts: { timeoutMs?: number } = {},
+): Promise<UiCapabilityReport | null> {
+  const timeoutMs = opts.timeoutMs ?? 15_000;
+  const entry = (bosConfig?.app as Record<string, unknown> | undefined)?.ui;
+  const production = readProductionUrl(entry);
+  if (!production) return null;
+
+  const ssrUrl =
+    entry && typeof entry === "object" && typeof (entry as { ssr?: unknown }).ssr === "string"
+      ? (entry as { ssr: string }).ssr
+      : null;
+
+  const webUrl = mfManifestUrlOf(production);
+  const nodeUrl = ssrUrl ? mfManifestUrlOf(ssrUrl) : null;
+
+  const exposesOf = (manifest: unknown): string[] =>
+    ((manifest as { exposes?: Array<{ name?: string; id?: string }> }).exposes ?? [])
+      .map((expose) => (expose.name ?? expose.id ?? "").replace(/^\.\//, ""))
+      .filter(Boolean);
+
+  const required = CORE_UI_REQUIRED_CAPABILITIES;
+  const exposeName = (name: string): string => name.replace(/^\.\//, "");
+  const report = (web: UiCapabilityExpose[], node: UiCapabilityExpose[]): UiCapabilityReport => ({
+    ok: [...web, ...node].every((expose) => expose.present),
+    reachable: true,
+    web,
+    node,
+  });
+
+  let webManifest: unknown;
+  try {
+    if (!webUrl) throw new Error(`cannot derive the mf-manifest URL from "${production}"`);
+    webManifest = await fetchManifest(webUrl, timeoutMs);
+  } catch (e) {
+    return {
+      ok: false,
+      reachable: false,
+      web: required.web.map((name) => ({ name, present: false })),
+      node: [],
+      reason: `web mf-manifest unreachable (${webUrl ?? production}): ${e instanceof Error ? e.message : String(e)}`,
+    };
+  }
+
+  const webNames = new Set(exposesOf(webManifest));
+  const web = required.web.map((name) => ({
+    name: exposeName(name),
+    present: webNames.has(exposeName(name)),
+  }));
+
+  let node: UiCapabilityExpose[] = [];
+  if (nodeUrl) {
+    try {
+      const nodeManifest = await fetchManifest(nodeUrl, timeoutMs);
+      const nodeNames = new Set(exposesOf(nodeManifest));
+      node = required.node.map((name) => ({
+        name: exposeName(name),
+        present: nodeNames.has(exposeName(name)),
+      }));
+    } catch (e) {
+      return {
+        ok: false,
+        reachable: false,
+        web,
+        node: required.node.map((name) => ({ name: exposeName(name), present: false })),
+        reason: `ssr mf-manifest unreachable (${nodeUrl}): ${e instanceof Error ? e.message : String(e)}`,
+      };
+    }
+  }
+
+  return report(web, node);
 }
 
 export async function checkFederationCompat(

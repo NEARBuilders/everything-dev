@@ -23,7 +23,7 @@ At every cold boot the host re-derives the composition: extends-merge over the l
 
 ## Decision
 
-1. **`bos.lock.json`, at the app root beside `bos.app.ts`, committed.** Derived, never hand-edited. `bos lock` resolves the authored config through the full extends chain + release stamping (today's producer machinery) and freezes the result; `bos lock --check` is the CI drift gate (lockfile vs re-resolution). The wire schema is the `everything-dev/lockfile` subpath.
+1. **`bos.lock.json`, at the app root beside `bos.app.ts`, committed.** Derived, never hand-edited. `bos lock` resolves the authored config through the full extends chain + release stamping (today's producer machinery) and freezes the result; `bos lock --check` is the CI drift gate (lockfile vs re-resolution). The wire schema lives at `src/services/lockfile/schema.ts`, consumed in-package — the `everything-dev/lockfile` subpath never found an importer and was removed in the 2026-12-01 subpath standardization.
 
 2. **The schema reuses the release manifest's remote-descriptor shape verbatim** (`{base, digest: {manifest, integrity}}` — ADR 0040's `remotes:` entry shape; a different shape would be a second vocabulary for the same bytes). Fields: schema version + kind, the runtime ref, the release the composition resolves to (absent = unpinned/channel — the lockfile still freezes what channel resolution *returned*), the per-remote digest map keyed by dotted config path, shared-singleton versions, per-remote contract hashes, the composition fingerprint, and `resolvedAt`. **The lockfile's fingerprint is THE composition identity**: `pointerFingerprint` semantics move here, the host's `deploymentFingerprint` unifies onto it (ticket 04) — one hash, computed by host and CLI alike.
 

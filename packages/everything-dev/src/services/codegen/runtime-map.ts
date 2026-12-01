@@ -38,6 +38,11 @@ const envBool = (name: string): boolean => process.env[name] === "1";
 
 const isoNow = (ms: number): string => new Date(ms).toISOString();
 
+const lineageOf = (chain: string[] | undefined): string | null => {
+  const parents = (chain ?? []).slice(1);
+  return parents.length > 0 ? parents.join(" → ") : null;
+};
+
 import {
   MANIFEST_VERSION,
   type PluginManifest,
@@ -89,7 +94,12 @@ export interface ComposedRoute {
 export interface ComposedRuntimeMap {
   mounts: Array<{ id: string; declaredBy: string; recordId: string }>;
   routes: ComposedRoute[];
-  shadowed: Array<{ id: string; owner: string; kind: "mount" | "route"; reason: string }>;
+  declined: Array<{
+    owner: string;
+    id: string;
+    cause: "core-wins" | "mount-not-declared" | "parent-declined";
+    detail: string;
+  }>;
 }
 
 function joinPath(a: string, b?: string): string {
@@ -194,7 +204,7 @@ export function composeRuntimeMap(
 
   const mounts = new Map<string, { key: string; recordId: string }>();
   const mountByLayoutId = new Map<string, string>();
-  const shadowed: ComposedRuntimeMap["shadowed"] = [];
+  const declined: ComposedRuntimeMap["declined"] = [];
 
   for (const source of ordered) {
     for (const record of source.manifest.routes) {
@@ -202,11 +212,11 @@ export function composeRuntimeMap(
       const existing = mounts.get(record.mount);
       if (existing) {
         if (existing.key === CORE_UI_KEY && source.key !== CORE_UI_KEY) {
-          shadowed.push({
-            id: record.id,
+          declined.push({
             owner: source.key,
-            kind: "mount",
-            reason: `mount "${record.mount}" is declared by core ui`,
+            id: record.id,
+            cause: "core-wins",
+            detail: `mount "${record.mount}" is declared by core ui`,
           });
           mountByLayoutId.set(record.id, record.mount);
           continue;
@@ -238,11 +248,11 @@ export function composeRuntimeMap(
         if (record.parentId) {
           if (shadowedIds.has(record.parentId)) {
             shadowedIds.add(record.id);
-            shadowed.push({
+            declined.push({
               id: record.id,
               owner: source.key,
-              kind: "route",
-              reason: `parent "${record.parentId}" is shadowed`,
+              cause: "parent-declined",
+              detail: `parent "${record.parentId}" is declined`,
             });
             pending.splice(index, 1);
             index -= 1;
@@ -282,11 +292,11 @@ export function composeRuntimeMap(
               // mount typo in the runtime's own ui is a genuine config
               // error. Mirrors the engine-side omit in construct.ts.
               shadowedIds.add(record.id);
-              shadowed.push({
+              declined.push({
                 id: record.id,
                 owner: source.key,
-                kind: "route",
-                reason: `mount "${mount}" is not declared by this runtime`,
+                cause: "mount-not-declared",
+                detail: `mount "${mount}" is not declared by this runtime`,
               });
               pending.splice(index, 1);
               index -= 1;
@@ -311,11 +321,11 @@ export function composeRuntimeMap(
           if (claimant) {
             if (source.key !== CORE_UI_KEY && claimant.startsWith(`${CORE_UI_KEY}:`)) {
               shadowedIds.add(record.id);
-              shadowed.push({
+              declined.push({
                 id: record.id,
                 owner: source.key,
-                kind: "route",
-                reason: `path "${record.path}" is claimed by "${claimant}"`,
+                cause: "core-wins",
+                detail: `path "${record.path}" is claimed by core ui`,
               });
               continue;
             }
@@ -356,7 +366,7 @@ export function composeRuntimeMap(
       recordId: value.recordId,
     })),
     routes,
-    shadowed,
+    declined,
   };
 }
 
@@ -537,27 +547,94 @@ function renderTypeScript(map: GeneratedRuntimeMap): string {
 export const RUNTIME_MAP_GENERATED_AT = ${JSON.stringify(map.generatedAt)};
 export const RUNTIME_MAP_ENV = ${JSON.stringify(map.env)};
 export const RUNTIME_RELEASE = ${JSON.stringify(map.release)};
+export const RUNTIME_EXTENDS = ${JSON.stringify(map.extends)};
 
-export const RUNTIME_SOURCES = ${json(map.sources)} as const;
+/** Frozen-composition provenance from a committed lockfile — the deploy
+ * digest, the locked release, and where serving drifts from frozen. Null
+ * without a lockfile. */
+export interface RuntimeLockfileProvenance {
+  pointerDigest: string;
+  release: string | null;
+  resolvedAt: string;
+  drift: Array<{ key: string; kind: string; serving: string | null; frozen: string | null }>;
+}
+export const RUNTIME_LOCKFILE: RuntimeLockfileProvenance | null = ${JSON.stringify(
+    map.lockfile ?? null,
+  )};
+
+/** Typed against the composition contract, not this runtime's local values —
+ * a composed child carries remote sources and backends this workspace may
+ * never see. */
+export interface RuntimeSourceEntry {
+  key: string;
+  kind: string;
+  source: "local" | "remote";
+  location: string;
+  manifestUrl: string | null;
+  digest: string | null;
+  note: string | null;
+}
+export interface RuntimeBackendEntry {
+  key: string;
+  kind: string;
+  name: string | null;
+  source: "local" | "remote";
+  location: string;
+  digest?: string;
+  pluginVersion?: string;
+  contractSha256?: string;
+}
+
+export const RUNTIME_SOURCES: readonly RuntimeSourceEntry[] = ${json(map.sources)};
 
 /** The serving side: host, api, the auth server, and every plugin backend —
  * source-level inventory; remote entries carry the composed plugin version
  * and contract hash. */
-export const RUNTIME_BACKENDS = ${json(map.backends)} as const;
-export type RuntimeBackend = (typeof RUNTIME_BACKENDS)[number];
+export const RUNTIME_BACKENDS: readonly RuntimeBackendEntry[] = ${json(map.backends)};
+export type RuntimeBackend = RuntimeBackendEntry;
 
-export const RUNTIME_CONTENT_SOURCES = ${json(map.content)} as const;
-export type RuntimeContentSource = (typeof RUNTIME_CONTENT_SOURCES)[number];
+export const RUNTIME_CONTENT_SOURCES: readonly RuntimeContentSourceEntry[] = ${json(map.content)};
+export type RuntimeContentSource = RuntimeContentSourceEntry;
 
 /** Routes owned by a plugin/remote ui source (not the core). */
-export const REMOTE_ROUTES = ${json(remoteRoutes)} as const;
-export type RemoteRoute = (typeof REMOTE_ROUTES)[number];
-export type RemotePath = RemoteRoute["path"];
+export interface RemoteRouteEntry {
+  id: string;
+  path: string;
+  mount: string;
+  owner: string;
+  type: string;
+}
+export interface RuntimeContentSourceEntry {
+  name: string;
+  mount: string;
+  source: "local" | "remote";
+  location: string;
+}
+export interface DeclinedClaimEntry {
+  owner: string;
+  id: string;
+  cause: "core-wins" | "mount-not-declared" | "parent-declined";
+  detail: string;
+}export interface UnresolvedSourceEntry {
+  key: string;
+  kind: string;
+  reason: string;
+}
 
-export const RUNTIME_MOUNTS = ${json(map.mounts)} as const;
-export const SHADOWED_ROUTES = ${json(map.shadowed)} as const;
+export const REMOTE_ROUTES: readonly RemoteRouteEntry[] = ${json(remoteRoutes)};
+export type RemoteRoute = RemoteRouteEntry;
+export type RemotePath = RemoteRouteEntry["path"];
 
-export const UNRESOLVED_SOURCES = ${json(map.unresolved)} as const;
+export interface RuntimeMountEntry {
+  id: string;
+  declaredBy: string;
+  recordId: string;
+}
+
+export const RUNTIME_MOUNTS: readonly RuntimeMountEntry[] = ${json(map.mounts)};
+export const DECLINED_CLAIMS: readonly DeclinedClaimEntry[] = ${json(map.declined)};
+
+export const UNRESOLVED_SOURCES: readonly UnresolvedSourceEntry[] = ${json(map.unresolved)};
 export type UnresolvedSource = (typeof UNRESOLVED_SOURCES)[number];
 `;
 }
@@ -581,7 +658,7 @@ interface GeneratedRuntimeMap {
   unresolved: UnresolvedSource[];
   mounts: ComposedRuntimeMap["mounts"];
   routes: ComposedRuntimeMap["routes"];
-  shadowed: ComposedRuntimeMap["shadowed"];
+  declined: ComposedRuntimeMap["declined"];
   lockfile?: {
     pointerDigest: string;
     release: string | null;
@@ -802,7 +879,7 @@ export const generateRuntimeMapEffect = Effect.fn("generateRuntimeMap")(function
     generatedAt: isoNow(yield* Clock.currentTimeMillis),
     env: opts?.env ?? "unknown",
     release: opts?.release ?? null,
-    extends: opts?.extendsChain?.join(" → ") ?? null,
+    extends: lineageOf(opts?.extendsChain),
     sources: sources.map((source) => ({
       key: source.key,
       kind: source.kind,
@@ -822,7 +899,7 @@ export const generateRuntimeMapEffect = Effect.fn("generateRuntimeMap")(function
     unresolved,
     mounts: composed.mounts,
     routes: composed.routes,
-    shadowed: composed.shadowed,
+    declined: composed.declined,
     lockfile: lockfileProvenance(opts?.lockfile, sources, backends),
   };
 

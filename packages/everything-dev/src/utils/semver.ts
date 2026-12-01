@@ -58,6 +58,22 @@ export function compareSemver(a: string | undefined, b: string | undefined): num
   return comparePrerelease(left.prerelease, right.prerelease);
 }
 
+export type ParsedPlatformPin =
+  | { readonly kind: "exact"; readonly release: string }
+  | { readonly kind: "range"; readonly range: string };
+
+const VERSION_WITH_BUILD = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[\w.-]+)?$/;
+const VERSION_NO_BUILD = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
+
+export function parsePlatformPin(value: string): ParsedPlatformPin | null {
+  const trimmed = value.trim();
+  if (trimmed.startsWith("^") || trimmed.startsWith("~")) {
+    const floor = trimmed.slice(1);
+    return VERSION_NO_BUILD.test(floor) ? { kind: "range", range: trimmed } : null;
+  }
+  return VERSION_WITH_BUILD.test(trimmed) ? { kind: "exact", release: trimmed } : null;
+}
+
 /**
  * Whether `version` satisfies `constraint`. Supported: exact (`=x.y.z` or bare
  * `x.y.z(-pre)`), caret, tilde, and `>` / `<` floors. A constraint with a

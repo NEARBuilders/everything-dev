@@ -55,18 +55,18 @@ describe("DevGenerationPlugin", () => {
     harness = makeHarness();
     expect(harness.marker()).toEqual({
       status: "building",
-      fingerprint: null,
+      digest: null,
       builtAt: null,
     });
 
     harness.finish(false, ["remoteEntry.js"]);
     const ready = harness.marker();
     expect(ready?.status).toBe("ready");
-    expect(ready?.fingerprint).toMatch(/^[a-f0-9]{32}$/);
+    expect(ready?.digest).toMatch(/^[a-f0-9]{32}$/);
     expect(ready?.builtAt).toBeTruthy();
   });
 
-  it("flips back to building while a rebuild is in flight, carrying the served fingerprint", () => {
+  it("flips back to building while a rebuild is in flight, carrying the served digest", () => {
     harness = makeHarness();
     harness.finish(false, ["remoteEntry.js"]);
     const ready = harness.marker();
@@ -75,7 +75,7 @@ describe("DevGenerationPlugin", () => {
     harness.rebuild();
     expect(harness.marker()).toEqual({
       status: "building",
-      fingerprint: ready?.fingerprint ?? null,
+      digest: ready?.digest ?? null,
       builtAt: ready?.builtAt ?? null,
     });
   });
@@ -95,12 +95,12 @@ describe("DevGenerationPlugin", () => {
     harness.finish(true, []);
     expect(harness.marker()).toEqual({
       status: "building",
-      fingerprint: null,
+      digest: null,
       builtAt: null,
     });
   });
 
-  it("changes the fingerprint when the served content changes", () => {
+  it("changes the digest when the served content changes", () => {
     harness = makeHarness();
     harness.finish(false, ["remoteEntry.js"]);
     const first = harness.marker();
@@ -110,6 +110,6 @@ describe("DevGenerationPlugin", () => {
     const second = harness.marker();
 
     expect(second?.status).toBe("ready");
-    expect(second?.fingerprint).not.toEqual(first?.fingerprint);
+    expect(second?.digest).not.toEqual(first?.digest);
   });
 });

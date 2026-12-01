@@ -4,7 +4,7 @@ import {
   type LogLevelEnv,
   resolveLogLevel,
   toEffectLogLevel,
-} from "everything-dev/dev-log-pipeline";
+} from "everything-dev/dev/logs";
 
 /** The host process's Effect log ceiling, from the shared CLI log-level flags
  * (`BOS_LOG_LEVEL` / `DEBUG`) — no new env vars. Effect-log debug marks in the

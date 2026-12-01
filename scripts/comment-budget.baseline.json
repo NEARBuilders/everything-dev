@@ -309,6 +309,7 @@
     "packages/everything-dev/src/services/resolution/init-source.ts": 17,
     "packages/everything-dev/src/services/resolution/load.ts": 90,
     "packages/everything-dev/src/services/resolution/merge.ts": 29,
+    "packages/everything-dev/src/services/resolution/published-config.ts": 24,
     "packages/everything-dev/src/services/resolution/release-composition.ts": 99,
     "packages/everything-dev/src/services/resolution/resolver.ts": 91,
     "packages/everything-dev/src/services/resolution/runtime.ts": 60,

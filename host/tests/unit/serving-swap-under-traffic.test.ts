@@ -180,6 +180,7 @@ const mockCompositionSucceeds = () => {
         return {
           rootRoute: { id: "composed-tree" },
           routeTree: { id: "composed-tree" },
+          declined: [],
           nav: { items: [], generation: composeCount.count },
           manifests: [CORE_MANIFEST],
           digest: await digestOf({

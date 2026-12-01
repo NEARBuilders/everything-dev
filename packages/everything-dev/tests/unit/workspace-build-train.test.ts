@@ -272,11 +272,12 @@ describe("buildWorkspaceTargets", () => {
     expect(rendered).toEqual([]);
   });
 
-  it("consults the content-hash oracle on deploy; forceBuild keeps the blanket force", async () => {
+  it("consults the content-hash oracle on every train; forceBuild keeps the blanket force", async () => {
     const wsRoot = mkdtempSync(join(tmpdir(), "bos-train-root-"));
     tmpRoots.push(wsRoot);
     writeFileSync(join(wsRoot, "pnpm-workspace.yaml"), "packages:\n  - ui\n");
     mkdirSync(join(wsRoot, "ui"), { recursive: true });
+    writeFileSync(join(wsRoot, "ui", "package.json"), `${JSON.stringify({ name: "ui" })}\n`);
 
     const calls: { force?: boolean; oracle?: boolean }[] = [];
     const probe = async (
@@ -305,11 +306,13 @@ describe("buildWorkspaceTargets", () => {
     await run(["ui"], true);
     await run(["ui"], true, true);
     await run(["ui"], false);
+    await run(["ui"], false, true);
 
     expect(calls).toEqual([
       { force: false, oracle: true },
       { force: true, oracle: false },
-      { force: false, oracle: false },
+      { force: false, oracle: true },
+      { force: true, oracle: false },
     ]);
   });
 
@@ -515,10 +518,8 @@ function makeStalenessFixture(): string {
 }
 
 describe("dry run (#483)", () => {
-  it("judges the closure through the mtime oracle on a dev build without building", async () => {
+  it("judges the closure through the content-hash oracle on a dev build without building", async () => {
     const root = makeStalenessFixture();
-    const future = new Date(Date.now() + 60_000);
-    utimesSync(join(root, "ui", "dist", "index.mjs"), future, future);
 
     const rows: WorkspaceStalenessRow[] = [];
     const buildCalls: string[] = [];
@@ -550,7 +551,9 @@ describe("dry run (#483)", () => {
     expect(built).toEqual([]);
     expect(buildCalls).toEqual([]);
     expect(freshDepsCalls).toEqual([]);
-    expect(rows).toEqual([{ member: "ui", verdict: "fresh", reason: null, oracle: "mtime" }]);
+    expect(rows).toEqual([
+      { member: "ui", verdict: "stale", reason: "no-cache-entry", oracle: "content-hash" },
+    ]);
   });
 
   it("deploy dry runs judge through the content-hash oracle", async () => {
@@ -616,6 +619,38 @@ describe("dry run (#483)", () => {
     ]);
   });
 
+  it("forceBuild forces every non-deploy dry-run row without consulting the oracle", async () => {
+    const root = makeStalenessFixture();
+
+    const rows: WorkspaceStalenessRow[] = [];
+    const buildCalls: string[] = [];
+
+    await buildWorkspaceTargets(
+      {
+        configDir: root,
+        bosConfig,
+        runtimeConfig: null,
+        targets: ["ui"],
+        deploy: false,
+        verbose: false,
+        dryRun: true,
+        forceBuild: true,
+      },
+      makeDeps({
+        run: async (_cmd, _args, opts) => {
+          buildCalls.push(opts.cwd ?? "?");
+          return { stdout: "", stderr: "", exitCode: 0 };
+        },
+        render: { verdicts: (rendered) => rows.push(...rendered) },
+      }),
+    );
+
+    expect(buildCalls).toEqual([]);
+    expect(rows).toEqual([
+      { member: "ui", verdict: "forced", reason: null, oracle: "content-hash" },
+    ]);
+  });
+
   it("reports dependency attribution in closure order without building", async () => {
     const root = mkdtempSync(join(tmpdir(), "bos-train-dry-dep-"));
     tmpRoots.push(root);
@@ -656,5 +691,119 @@ describe("dry run (#483)", () => {
     expect(rows.map((row) => row.member)).toEqual(["dep", "app"]);
     expect(rows.every((row) => row.reason === "no-cache-entry")).toBe(true);
     expect(rows.every((row) => row.oracle === "content-hash")).toBe(true);
+  });
+});
+
+function makeContentFixture(): { root: string; libDir: string } {
+  const root = mkdtempSync(join(tmpdir(), "bos-train-content-"));
+  tmpRoots.push(root);
+  writeFileSync(join(root, "pnpm-workspace.yaml"), "packages:\n  - lib\n  - app\n");
+  for (const [name, deps] of [
+    ["lib", {}],
+    ["app", { lib: "*" }],
+  ] as const) {
+    const dir = join(root, name);
+    mkdirSync(join(dir, "src"), { recursive: true });
+    writeFileSync(
+      join(dir, "package.json"),
+      `${JSON.stringify({
+        name,
+        module: "dist/index.mjs",
+        scripts: { build: "mkdir -p dist && printf 'built' > dist/index.mjs" },
+        ...(Object.keys(deps).length > 0 ? { dependencies: deps } : {}),
+      })}\n`,
+    );
+    writeFileSync(join(dir, "src", "index.ts"), "export {};\n");
+  }
+  return { root, libDir: join(root, "lib") };
+}
+
+describe("non-deploy prerequisite judgement (#1176)", () => {
+  it("rebuilds a prerequisite whose content changed under an old mtime", async () => {
+    const { root, libDir } = makeContentFixture();
+    const scopedConfig = {
+      ...bosConfig,
+      app: { ...bosConfig.app, ui: { development: "local:app" } },
+    } as unknown as BosConfig;
+
+    const prerequisites: string[][] = [];
+    const render: WorkspaceBuildRender = {
+      prerequisites: (names) => prerequisites.push(names),
+    };
+    const run = () =>
+      buildWorkspaceTargets(
+        {
+          configDir: root,
+          bosConfig: scopedConfig,
+          runtimeConfig: null,
+          targets: ["ui"],
+          deploy: false,
+          verbose: false,
+        },
+        {
+          runChild: async () => ({ stdout: "", stderr: "", exitCode: 0 }),
+          fileExists: async () => true,
+          render,
+        },
+      );
+
+    const first = await run();
+    const past = new Date(Date.now() - 120_000);
+    writeFileSync(join(libDir, "src", "index.ts"), "export const changed = true;\n");
+    utimesSync(join(libDir, "src", "index.ts"), past, past);
+    const second = await run();
+
+    expect(first.built).toEqual(["ui"]);
+    expect(second.built).toEqual(["ui"]);
+    expect(prerequisites).toEqual([["lib"], ["lib"]]);
+  });
+
+  it("skips a prerequisite whose content is unchanged even when its mtimes moved", async () => {
+    const { root, libDir } = makeContentFixture();
+    const scopedConfig = {
+      ...bosConfig,
+      app: { ...bosConfig.app, ui: { development: "local:app" } },
+    } as unknown as BosConfig;
+
+    const prerequisites: string[][] = [];
+    const render: WorkspaceBuildRender = {
+      prerequisites: (names) => prerequisites.push(names),
+    };
+
+    await buildWorkspaceTargets(
+      {
+        configDir: root,
+        bosConfig: scopedConfig,
+        runtimeConfig: null,
+        targets: ["ui"],
+        deploy: false,
+        verbose: false,
+      },
+      {
+        runChild: async () => ({ stdout: "", stderr: "", exitCode: 0 }),
+        fileExists: async () => true,
+        render,
+      },
+    );
+    const future = new Date(Date.now() + 60_000);
+    utimesSync(join(libDir, "src", "index.ts"), future, future);
+    const second = await buildWorkspaceTargets(
+      {
+        configDir: root,
+        bosConfig: scopedConfig,
+        runtimeConfig: null,
+        targets: ["ui"],
+        deploy: false,
+        verbose: false,
+      },
+      {
+        runChild: async () => ({ stdout: "", stderr: "", exitCode: 0 }),
+        fileExists: async () => true,
+        render,
+      },
+    );
+
+    expect(second.built).toEqual(["ui"]);
+    expect(prerequisites).toEqual([["lib"]]);
   });
 });

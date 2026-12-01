@@ -32,8 +32,8 @@ import {
 import {
   type AdoptState,
   advanceAdopt,
-  type BackendDistFingerprint,
-  createBackendFingerprintSampler,
+  type BackendDistSample,
+  createBackendDistSampler,
   DEV_ADOPT_POLL_MS,
   DEV_ADOPT_SETTLE_MS,
   initialAdoptState,
@@ -638,6 +638,19 @@ export const runDevSession = (
         }
       });
 
+    const syncChildPids = (): void => {
+      if (isWorkspaceChild) return;
+      const childPids = [...handles.values()]
+        .map((handle) => Number(handle.pid))
+        .filter((pid) => Number.isFinite(pid) && pid > 1 && pid !== process.pid);
+      if (childPids.length === 0) return;
+      try {
+        updateChildPids(process.pid, childPids);
+      } catch {
+        // best-effort; registry hygiene is non-critical for the running session
+      }
+    };
+
     const startUnit = (pkg: string): Effect.Effect<void, never, Scope.Scope> =>
       Effect.gen(function* () {
         const spec = unitSpecFor(pkg);
@@ -655,6 +668,7 @@ export const runDevSession = (
         );
         if (handle === null) return;
         handles.set(pkg, handle);
+        syncChildPids();
         yield* pumpUnitEvents(spec, handle);
         yield* awaitUnitReady(spec, startedAtMs);
       });
@@ -696,8 +710,6 @@ export const runDevSession = (
 
     if (startup === null) return;
 
-    const allHandles = [...handles.values()];
-
     // KEEP: production-like boots (start command — the runtime image's PID 1)
     // fail non-zero when any service failed to start or never became ready,
     // so the container itself is the boot verdict: the deploy smoke's exit
@@ -713,20 +725,6 @@ export const runDevSession = (
       const failure = new BootFailure({ failed: [...startFailures] });
       yield* Effect.logError(`[Dev] ${failure.message}`);
       return yield* failure;
-    }
-
-    const childPids = allHandles
-      .map((handle) => Number(handle.pid))
-      .filter((pid) => Number.isFinite(pid) && pid > 1 && pid !== process.pid);
-
-    if (!isWorkspaceChild && childPids.length > 0) {
-      yield* Effect.sync(() => {
-        try {
-          updateChildPids(process.pid, childPids);
-        } catch {
-          // best-effort; registry hygiene is non-critical for the running session
-        }
-      });
     }
 
     const readyAtMs = yield* Clock.currentTimeMillis;
@@ -772,7 +770,7 @@ export const runDevSession = (
  * through the spawn machinery (`replaceUnit` — the same path a crash restart
  * takes). The child replacement refreshes the child's own serving surface;
  * the host's dev adopt (host/src/services/dev-plugin-adopt.ts) is the plane
- * that moves host-mediated serving — the two watchers share the fingerprint
+ * that moves host-mediated serving — the two watchers share the dist-digest
  * and settle semantics from `./adopt`, and stay otherwise independent.
  * Development only: production stacks never adopt (a dead unit stays a loud
  * failure there, ADR 0048).
@@ -787,12 +785,12 @@ const forkBackendAdopt = (input: {
   Effect.gen(function* () {
     if (input.runtimeConfig.env !== "development") return;
 
-    const samplers = new Map<string, () => Promise<BackendDistFingerprint | null>>();
+    const samplers = new Map<string, () => Promise<BackendDistSample | null>>();
     const labels = new Map<string, string>();
     for (const [key, descriptor] of input.services.entries()) {
       if (descriptor.source !== "local" || !descriptor.localPath) continue;
       if (key !== "api" && key !== "auth" && !key.startsWith("plugin:")) continue;
-      samplers.set(key, createBackendFingerprintSampler(descriptor.localPath));
+      samplers.set(key, createBackendDistSampler(descriptor.localPath));
       const relative = path.relative(input.configDir, descriptor.localPath);
       labels.set(
         key,
@@ -809,7 +807,7 @@ const forkBackendAdopt = (input: {
           const outcome = yield* Effect.gen(function* () {
             const observations = [];
             for (const [key, sample] of samplers) {
-              observations.push({ key, fingerprint: yield* Effect.promise(sample) });
+              observations.push({ key, sample: yield* Effect.promise(sample) });
             }
             const advanced = advanceAdopt(state, {
               now: Date.now(),
@@ -853,6 +851,7 @@ const runApp = (
 
   process.on("SIGINT", () => trigger("graceful"));
   process.on("SIGTERM", () => trigger("graceful"));
+  process.on("SIGHUP", () => trigger("graceful"));
 
   const program = Effect.scoped(
     runDevSession(

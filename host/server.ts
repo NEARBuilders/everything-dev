@@ -1,5 +1,5 @@
 import "dotenv/config";
-import { installBundleFetchFromEnv } from "everything-dev/resolver";
+import { installBundleFetchFromEnv } from "everything-dev/resolution/resolver";
 import { runServerBlocking } from "./src/program";
 import type { RuntimeConfig } from "./src/services/config";
 import { installWarningFilter } from "./src/utils/warning-filter";
