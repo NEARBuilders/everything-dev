@@ -12,7 +12,7 @@ Companions: [`how-it-fits.md`](how-it-fits.md) — the drawn tour (authored → 
 
 | Artifact | What it is |
 |---|---|
-| `.bos/generated/runtime-map.json` | Full inventory: ui sources, **backends** (host, api, the auth server, plugin backends — remote ones carry the composed plugin version + contract hash; the host ships no manifest asset and is inventoried source-level only), mounts, every composed route with its owner and full path, declined claims, content sources, unresolved sources |
+| `.bos/generated/runtime-map.json` | Full inventory: ui sources, **backends** (host, api, the auth server, plugin backends — remote ones carry the composed plugin version + contract hash; the host ships no manifest asset and is inventoried source-level only), mounts, every composed route with its owner and full path, declined claims, content sources, unresolved sources. Plugin records carry their placement `origin` (ADR 0057): `app` — beside `host`/`ui`/`api` — or `declared` — the `plugins` map |
 | `ui/src/lib/runtime-map.gen.ts` | Typed view: `REMOTE_ROUTES`, `RemotePath`, `RUNTIME_SOURCES`, `RUNTIME_BACKENDS`, `RUNTIME_MOUNTS`, `SHADOWED_ROUTES`, `UNRESOLVED_SOURCES` |
 
 Both are gitignored. `bos types gen` regenerates them — the generator is
@@ -62,6 +62,16 @@ jq '.backends[] | select(.key == "auth")' .bos/generated/runtime-map.json
 
 In a generated app, a `pluginVersion` that disagrees with the `release:` pin is a drift alarm.
 
+**"Is this plugin app-level or declared?"** — plugin records carry their placement `origin` ([ADR 0057](../adr/0057-plugin-composition-policy.md) rule 1 — placement is the taxonomy, no marker flag):
+
+```sh
+jq '.sources[] | select(.origin != null) | {key, kind, origin}' .bos/generated/runtime-map.json
+# → { "key": "auth",   "kind": "auth-ui",   "origin": "app" }      — beside host/ui/api
+#   { "key": "votes",  "kind": "plugin-ui", "origin": "declared" } — the plugins map
+```
+
+`origin: "app"` is the app composition — entries beside `host`/`ui`/`api` (`auth` today), platform capabilities that flow to children through ordinary app-section inheritance, exactly as `app.ui`/`app.api` do. `origin: "declared"` is the declared composition — the `plugins` map, whose entries compose because the runtime declares them. Host, api, and the core ui are not plugins and carry no origin. The taxonomy is accepted policy; the merge enforcement — `extends` never contributing plugin entries across the map — lands with #1020.
+
 **"Where does this change land?"** — the map gives the owner; the owner gives the place:
 
 - owner is `ui` (core) or a **local** workspace → its source is in the repository you are standing in (`ui/src/`, or `plugins/<id>/` for a plugin)
@@ -73,7 +83,7 @@ In both remote cases, consuming apps take the change when they `bos upgrade` to 
 
 ## Sources, backends, content
 
-`sources` lists every **ui** source (`key`, `kind` — `core`, `auth-ui` or `plugin-ui` — local or remote, `location`). `backends` lists every **serving** slot: `host` (source-level only), `api`, `auth` and each plugin backend; remote entries add `pluginVersion` and `contractSha256` from the published `plugin.manifest.json`. `content` is the non-code inventory, by directory convention:
+`sources` lists every **ui** source (`key`, `kind` — `core`, `auth-ui` or `plugin-ui` — local or remote, `location`, and `origin` — `app` or `declared` for plugin sources, `null` for the core). `backends` lists every **serving** slot: `host` (source-level only), `api`, `auth` and each plugin backend; remote entries add `pluginVersion` and `contractSha256` from the published `plugin.manifest.json`, and plugin backends carry the same `origin`. `content` is the non-code inventory, by directory convention:
 
 - the composing app's `docs/` tree → `name: "app"`, `mount: "/"`
 - a local plugin workspace's `docs/` dir → `name: <pluginId>`, `mount: "plugins/<id>"`
