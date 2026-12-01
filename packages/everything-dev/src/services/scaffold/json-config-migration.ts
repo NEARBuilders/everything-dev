@@ -11,7 +11,13 @@ import {
   loadInProcessDescriptor,
 } from "../resolution/load";
 
-const PIPELINE_FIELDS = ["production", "integrity", "ssr", "ssrIntegrity", "digest"] as const;
+export const PIPELINE_FIELDS = [
+  "production",
+  "integrity",
+  "ssr",
+  "ssrIntegrity",
+  "digest",
+] as const;
 
 const TOP_LEVEL_FIELDS = new Set([
   "extends",

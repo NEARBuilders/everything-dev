@@ -208,7 +208,8 @@ export const scaffoldRenderers: Record<string, ResultRenderer> = {
     // after the drift details are printed, never silently.
     if (result.status === "dry-run" && (input as any).check) {
       const driftedWrappers = result.workflowRefDrift?.length ?? 0;
-      if (result.updatesAvailable || driftedWrappers > 0) {
+      const pendingComposition = result.pendingPluginComposition ?? [];
+      if (result.updatesAvailable || driftedWrappers > 0 || pendingComposition.length > 0) {
         if (result.updatesAvailable) {
           console.log(colors.yellow(`${icons.err} Updates available — run \`bos upgrade\``));
         }
@@ -216,6 +217,13 @@ export const scaffoldRenderers: Record<string, ResultRenderer> = {
           console.log(
             colors.yellow(
               `${icons.err} Workflow refs drifted from the release pin (${driftedWrappers} file(s)) — \`bos upgrade\` re-stamps them when the release moves`,
+            ),
+          );
+        }
+        if (pendingComposition.length > 0) {
+          console.log(
+            colors.yellow(
+              `${icons.err} Composition migration pending — the authored config declares no plugins map while the chain declares ${pendingComposition.length} (${pendingComposition.join(", ")}); \`bos upgrade\` writes the declared map first (ADR 0057)`,
             ),
           );
         }
