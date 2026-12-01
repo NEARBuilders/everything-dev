@@ -48,8 +48,11 @@ export interface PluginRpcCell {
   effectContext: unknown;
 }
 
-/** The composed `/api/rpc` + `/api/*` handlers and merged context, read per request (#1032). */
+/** The composed router + `/api/rpc` + `/api/*` handlers and merged context,
+ * read per request (#1032) — the router too, so the MCP registrar follows the
+ * serving generation (#1141). */
 export interface ApiSlotCell {
+  router: unknown;
   rpcHandler: RPCHandler<any>;
   apiHandler: OpenAPIHandler<any>;
   effectContext: unknown;
@@ -99,6 +102,7 @@ export class PluginRpcServing {
   swapApi(apiRouter: unknown, config: RuntimeConfig, effectContext: unknown): boolean {
     if (!this.api) return false;
     const cell = this.buildApiCell(apiRouter, config, effectContext);
+    this.api.router = cell.router;
     this.api.rpcHandler = cell.rpcHandler;
     this.api.apiHandler = cell.apiHandler;
     this.api.effectContext = cell.effectContext;
@@ -136,7 +140,7 @@ export class PluginRpcServing {
         }),
       ],
     });
-    return { rpcHandler, apiHandler, effectContext };
+    return { router: apiRouter, rpcHandler, apiHandler, effectContext };
   }
 }
 
@@ -385,8 +389,8 @@ export async function setupApiRoutes(
 
   try {
     await mountMcpRoute(app, {
-      apiRouter,
       config,
+      getApiRouter: () => serving.api!.router,
       getEffectContext: () => serving.api!.effectContext,
     });
   } catch (error) {
