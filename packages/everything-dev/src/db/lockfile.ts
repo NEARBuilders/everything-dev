@@ -1,16 +1,25 @@
-import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { readFileSync as readFileSyncSync } from "node:fs";
-import { type FileHandle, link, open, readFile, rename, rm } from "node:fs/promises";
+import { ftruncateSync, openSync, writeSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { hostname } from "node:os";
 import { join } from "node:path";
 
+// fd-lock ships no type declarations (holepunchto package, CJS)
+// @ts-expect-error untyped dependency
+import FDLock from "fd-lock";
+
 export const LOCK_FILE_NAME = ".pglite-lock";
+
+interface FileLock {
+  ready(): Promise<void>;
+  close(): Promise<void>;
+}
 
 export interface DataDirLockHandle {
   readonly dataDir: string;
   readonly lockPath: string;
   readonly token: string;
+  readonly fdLock: FileLock;
 }
 
 interface LockHolder {
@@ -18,58 +27,19 @@ interface LockHolder {
   token: string;
   host: string;
   acquiredAt: string;
-  bootId?: string;
 }
 
-// KEEP: liveness-by-pid false-negatives on pid reuse (dev-grade, ADR 0044). A
-// holder from a previous boot reads as dead — its pid may be recycled.
-let cachedBootId: string | undefined | null = null;
-
-export function currentBootId(): string | undefined {
-  if (cachedBootId !== null) return cachedBootId;
-  cachedBootId = readBootId();
-  return cachedBootId;
-}
-
-function pidIsAlive(pid: number): boolean {
-  if (!Number.isInteger(pid) || pid <= 0) return false;
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === "EPERM";
-  }
-}
-
-function readBootId(): string | undefined {
-  if (process.platform === "linux") {
-    try {
-      const raw = readFileSyncSync("/proc/sys/kernel/random/boot_id", "utf-8").trim();
-      return raw.length > 0 ? raw : undefined;
-    } catch {
-      return undefined;
-    }
-  }
-  if (process.platform === "darwin") {
-    try {
-      const raw = execFileSync("sysctl", ["-n", "kern.boottime"], { encoding: "utf-8" }).trim();
-      return raw.length > 0 ? raw : undefined;
-    } catch {
-      return undefined;
-    }
-  }
-  return undefined;
-}
-
-function bootDiffersFromThisBoot(holder: LockHolder): boolean {
-  const mine = currentBootId();
-  return holder.bootId !== undefined && mine !== undefined && holder.bootId !== mine;
-}
-
-function isForeignLiveHolder(holder: LockHolder): boolean {
-  if (bootDiffersFromThisBoot(holder)) return false;
-  return holder.pid !== process.pid && pidIsAlive(holder.pid);
-}
+// KEEP: the lock is the kernel's exclusive flock on the lock file's open
+// file description, not a hand-rolled protocol. A second exclusive flock
+// fails loudly while any holder lives, and the kernel releases the lock
+// when the holder dies — there is no pid liveness check, no boot id, and
+// no steal step, because those were exactly what admitted a double-hold
+// (the rename-steal's vacate-and-verify window; the model at
+// docs/plans/formal-verification finds it, issue #1180). The lock file is
+// a stable rendezvous inode and is never removed while locks may exist —
+// removing it re-opens the two-inodes-both-believe-they-hold-the-dir
+// race; the JSON record on it is diagnostics for the refusal message
+// only. Replaces the previous create/pid-check/rename-steal design.
 
 function pgliteLockedByOtherProcessError(
   dataDir: string,
@@ -80,49 +50,22 @@ function pgliteLockedByOtherProcessError(
     ? `pid ${holder.pid} on host "${holder.host}" since ${holder.acquiredAt}`
     : "a holder that could not be read";
   return new Error(
-    `[db] PGlite data dir "${dataDir}" is locked by another process — held by ${held}. ` +
+    `[db] PGlite data dir "${dataDir}" is locked by another process (${lockPath}) — held by ${held}. ` +
       "PGlite does not coordinate across processes: opening the same data dir concurrently " +
-      "corrupts committed data (ADR 0044). Stop the holding process (`bos ps` / `bos kill`), " +
-      `or remove the stale lock (${lockPath}) if you are certain that process is dead.`,
+      "corrupts committed data (ADR 0044). Stop the holding process (`bos ps` / `bos kill`) — " +
+      "a dead holder's lock is released automatically, so a live process holds this dir.",
   );
 }
 
-async function createLockFileExclusive(lockPath: string, token: string): Promise<boolean> {
-  const holder: LockHolder = {
-    pid: process.pid,
-    token,
-    host: hostname(),
-    acquiredAt: new Date().toISOString(),
-    bootId: currentBootId(),
-  };
-  let handle: FileHandle;
+async function readHolderRecord(lockPath: string): Promise<LockHolder | undefined> {
   try {
-    handle = await open(lockPath, "wx");
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "EEXIST") return false;
-    throw error;
-  }
-  try {
-    await handle.writeFile(`${JSON.stringify(holder)}\n`, "utf-8");
-  } catch (error) {
-    await rm(lockPath, { force: true }).catch(() => {});
-    throw error;
-  } finally {
-    await handle.close();
-  }
-  return true;
-}
-
-function parseHolder(raw: string): LockHolder | undefined {
-  try {
-    const parsed = JSON.parse(raw) as Partial<LockHolder> | null;
+    const parsed = JSON.parse(await readFile(lockPath, "utf-8")) as Partial<LockHolder> | null;
     if (typeof parsed?.pid === "number" && typeof parsed?.token === "string") {
       return {
         pid: parsed.pid,
         token: parsed.token,
         host: typeof parsed.host === "string" ? parsed.host : "",
         acquiredAt: typeof parsed.acquiredAt === "string" ? parsed.acquiredAt : "",
-        ...(typeof parsed.bootId === "string" ? { bootId: parsed.bootId } : {}),
       };
     }
     return undefined;
@@ -131,102 +74,32 @@ function parseHolder(raw: string): LockHolder | undefined {
   }
 }
 
-async function readHolder(lockPath: string): Promise<LockHolder | undefined> {
-  for (let attempt = 0; attempt < 5; attempt++) {
-    let raw: string;
-    try {
-      raw = await readFile(lockPath, "utf-8");
-    } catch {
-      return undefined;
-    }
-    const holder = parseHolder(raw);
-    if (holder) return holder;
-    await new Promise<void>((resolve) => setTimeout(resolve, 10));
-  }
-  return undefined;
-}
-
-function warnStaleSteal(lockPath: string, holder: LockHolder): void {
-  const held =
-    holder.pid === process.pid
-      ? `pid ${holder.pid} (this process — its registry owns same-process policy)`
-      : `dead holder pid ${holder.pid} on host "${holder.host}" since ${holder.acquiredAt}`;
-  console.warn(`[db] stealing stale PGlite lock ${lockPath} — ${held}`);
-}
-
-// KEEP: the steal is an atomic rename so only one contender can win it — two
-// processes that rm + re-create a stale lock would delete each other's LIVE
-// lock and both end up holding PGlite open on the same dir (PR 1088 review).
-async function stealStaleLock(lockPath: string, expected: LockHolder): Promise<"stolen" | "lost"> {
-  const stolenPath = `${lockPath}.${randomUUID()}.stale`;
-  try {
-    await rename(lockPath, stolenPath);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return "lost";
-    throw error;
-  }
-  const raw = await readFile(stolenPath, "utf-8").catch(() => "");
-  const holder = parseHolder(raw);
-  if (holder === undefined || holder.token !== expected.token || isForeignLiveHolder(holder)) {
-    // The rename raced a live holder (pid reuse, or the holder replaced its
-    // file between our read and the rename). Restore it when the slot is still
-    // empty — link refuses to overwrite a new holder's lock — then refuse.
-    await link(stolenPath, lockPath).catch(() => {});
-    await rm(stolenPath, { force: true }).catch(() => {});
-    return "lost";
-  }
-  await rm(stolenPath, { force: true }).catch(() => {});
-  return "stolen";
-}
-
 export async function takeDataDirLock(dataDir: string): Promise<DataDirLockHandle> {
   const lockPath = join(dataDir, LOCK_FILE_NAME);
   const token = randomUUID();
-  if (await createLockFileExclusive(lockPath, token)) return { dataDir, lockPath, token };
-
-  const holder = await readHolder(lockPath);
-  if (holder === undefined) {
-    // KEEP: the file either vanished (a concurrent stealer renamed it away) or
-    // is persistently unreadable (a holder died mid-write). The vanished case
-    // wins the free slot atomically here; the torn-file case falls through to
-    // the refusal below — stealing an unreadable file could race a live
-    // creator's write window and leave two processes holding PGlite open on
-    // the same dir (PR 1088 review).
-    if (await createLockFileExclusive(lockPath, token)) return { dataDir, lockPath, token };
-    throw pgliteLockedByOtherProcessError(dataDir, lockPath, await readHolder(lockPath));
+  const fd = openSync(lockPath, "a+");
+  const fdLock = new FDLock(fd) as FileLock;
+  try {
+    await fdLock.ready();
+  } catch {
+    throw pgliteLockedByOtherProcessError(dataDir, lockPath, await readHolderRecord(lockPath));
   }
-  if (isForeignLiveHolder(holder)) {
-    throw pgliteLockedByOtherProcessError(dataDir, lockPath, holder);
-  }
-
-  warnStaleSteal(lockPath, holder);
-  const stolen = await stealStaleLock(lockPath, holder);
-  if (stolen === "stolen" && (await createLockFileExclusive(lockPath, token))) {
-    return { dataDir, lockPath, token };
-  }
-  throw pgliteLockedByOtherProcessError(dataDir, lockPath, await readHolder(lockPath));
+  ftruncateSync(fd);
+  writeSync(
+    fd,
+    `${JSON.stringify({
+      pid: process.pid,
+      token,
+      host: hostname(),
+      acquiredAt: new Date().toISOString(),
+    })}\n`,
+  );
+  return { dataDir, lockPath, token, fdLock };
 }
 
 export async function releaseDataDirLock(handle: DataDirLockHandle): Promise<void> {
   try {
-    let raw: string;
-    try {
-      raw = await readFile(handle.lockPath, "utf-8");
-    } catch {
-      return;
-    }
-    const holder = parseHolder(raw);
-    if (holder === undefined) {
-      console.warn(`[db] PGlite lock ${handle.lockPath} has an unreadable holder — leaving it`);
-      return;
-    }
-    if (holder.token !== handle.token) {
-      console.warn(
-        `[db] PGlite lock ${handle.lockPath} was taken by a newer holder (pid ${holder.pid}) — leaving it`,
-      );
-      return;
-    }
-    await rm(handle.lockPath, { force: true });
+    await handle.fdLock.close();
   } catch (error) {
     console.warn(
       `[db] releasing PGlite lock ${handle.lockPath} failed (continuing):`,

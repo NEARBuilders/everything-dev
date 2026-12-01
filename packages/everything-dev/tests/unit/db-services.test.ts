@@ -11,6 +11,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { Effect } from "effect";
@@ -288,20 +289,31 @@ describe("DrizzleKit pglite data-dir lock (#1112)", () => {
   it("fails loud with the holder's identity when a live dev stack holds the dir", async () => {
     const dataDir = mkdtempSync(join(tmpdir(), "everything-dev-studio-lock-"));
     cleanups.push(() => rmSync(dataDir, { recursive: true, force: true }));
-    const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], {
-      stdio: "ignore",
-    });
-    cleanups.push(() => child.kill());
-    writeFileSync(
-      join(dataDir, LOCK_FILE_NAME),
-      `${JSON.stringify({ pid: child.pid, token: "foreign-token", host: "other-host", acquiredAt: "2026-01-01T00:00:00.000Z" })}\n`,
+    const holder = spawn(
+      process.execPath,
+      [
+        join(fileURLToPath(new URL("../fixtures/", import.meta.url)), "lock-holder.mjs"),
+        dataDir,
+        LOCK_FILE_NAME,
+      ],
+      { stdio: ["ignore", "pipe", "pipe"] },
     );
+    cleanups.push(() => holder.kill());
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("lock holder never reported")), 10_000);
+      holder.stdout?.on("data", (chunk: Buffer) => {
+        if (chunk.toString().includes("held")) {
+          clearTimeout(timer);
+          resolve();
+        }
+      });
+    });
 
     const service = buildDrizzleKit("/virtual/project");
     const error = await expectFailure(service.studio(pgliteBinding(`pglite:${dataDir}`)));
     expect(String(error)).toContain("locked by another process");
-    child.kill();
-    await new Promise<void>((resolve) => child.once("exit", () => resolve()));
+    holder.kill();
+    await new Promise<void>((resolve) => holder.once("exit", () => resolve()));
   });
 
   it("takes the lock for the child's lifetime and releases it after a failed run", async () => {
@@ -312,7 +324,7 @@ describe("DrizzleKit pglite data-dir lock (#1112)", () => {
     const service = buildDrizzleKit("/virtual/project");
     const error = await expectFailure(service.studio(binding));
     expect(String(error)).toContain("No drizzle.config.ts found");
-    expect(existsSync(join(dataDir, LOCK_FILE_NAME))).toBe(false);
+    expect(existsSync(join(dataDir, LOCK_FILE_NAME))).toBe(true);
   });
 
   it("needs no data-dir lock for a postgres URL", async () => {
