@@ -43,22 +43,23 @@ export class StageOrchestrator extends Context.Service<
   }
 >()("deployments/StageOrchestrator") {}
 
-export const StageOrchestratorLive = (
+const loadSubstrateLayer = async (
   variables: StageVariables,
-): Layer.Layer<StageOrchestrator, Error> =>
+): Promise<Layer.Layer<HostingAdapter | StageTeardown>> => {
+  if (variables.substrate === "fly") {
+    const mod = await import("everything-dev/hosting/fly");
+    return mod.flyHostingLayers({ region: variables.region });
+  }
+  const mod = await import("everything-dev/hosting/docker");
+  return mod.dockerHostingLayers({ adopt: true });
+};
+
+export const StageOrchestratorLive = (variables: StageVariables): Layer.Layer<StageOrchestrator> =>
+  // oxlint-disable-next-line effecttsgo/missing-layer-context -- everything-dev/hosting resolves as any under tsgo when its dist is unbuilt (CI lints pre-build); the requirement seam is closed by the provides below
   Layer.effect(
     StageOrchestrator,
     Effect.gen(function* () {
-      const layer =
-        variables.substrate === "fly"
-          ? yield* Effect.map(
-              Effect.promise(() => import("everything-dev/hosting/fly")),
-              (mod) => mod.flyHostingLayers({ region: variables.region }),
-            )
-          : yield* Effect.map(
-              Effect.promise(() => import("everything-dev/hosting/docker")),
-              (mod) => mod.dockerHostingLayers({ adopt: true }),
-            );
+      const layer = yield* Effect.promise(() => loadSubstrateLayer(variables));
       const adapter = yield* HostingAdapter.pipe(Effect.provide(layer));
       const teardown = yield* StageTeardown.pipe(Effect.provide(layer));
 
