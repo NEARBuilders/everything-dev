@@ -8,7 +8,10 @@ import {
   createBackendFingerprintSampler,
   DEV_ADOPT_POLL_MS,
   DEV_ADOPT_SETTLE_MS,
+  type DevBuildSignal,
+  fingerprintContentOf,
   initialAdoptState,
+  readDevBuildSignal,
 } from "everything-dev/dev-adopt";
 import type { RuntimeConfig } from "everything-dev/types";
 import type { PluginRpcServing } from "../routes/api";
@@ -58,11 +61,15 @@ export interface DevAdoptSample {
   readonly key: string;
   readonly label: string;
   readonly fingerprint: BackendDistFingerprint | null;
+  readonly buildReady?: boolean;
 }
 
 export interface DevAdoptTickDeps {
   /** Sample every watched workspace's built dist (one sampler per slot). */
   readonly samples: () => Promise<readonly DevAdoptSample[]>;
+  /** Re-sample ONE slot immediately before committing its move (#1103) —
+   * a rebuild that started since the tick's sample defers the move. */
+  readonly sampleOne?: (key: string) => Promise<DevAdoptSample | null>;
   /** Commit the adopt: reload the instance and swap the serving cell.
    * Failure keeps the old generation serving; the move re-ows next tick. */
   readonly reload: (key: string) => Promise<void>;
@@ -102,6 +109,7 @@ export const runDevAdoptTick = (deps: DevAdoptTickDeps, state: AdoptState) =>
       observations: samples.map((sample) => ({
         key: sample.key,
         fingerprint: sample.fingerprint,
+        buildReady: sample.buildReady,
       })),
     });
     if (advanced.moves.length === 0) return advanced.state;
@@ -112,6 +120,33 @@ export const runDevAdoptTick = (deps: DevAdoptTickDeps, state: AdoptState) =>
       const sample = samples.find((candidate) => candidate.key === move.key);
       const label = sample?.label ?? move.key;
       const previous = state.served.get(move.key);
+
+      // Pre-commit re-verify (#1103): a signal that went building — or
+      // content that moved on — since the tick's sample defers the move;
+      // the ready flip wakes the next tick and it re-arms.
+      if (deps.sampleOne && sample?.buildReady !== undefined) {
+        const still = yield* Effect.tryPromise(() => deps.sampleOne!(move.key)).pipe(
+          Effect.match({
+            onSuccess: (value) => value,
+            onFailure: () => null,
+          }),
+        );
+        if (
+          !still ||
+          still.buildReady !== true ||
+          fingerprintContentOf(still.fingerprint) !== move.content
+        ) {
+          deps.logFailure(
+            `[DevPluginAdopt] ${label} adopt deferred — a rebuild is in flight; the next ready signal re-arms it`,
+          );
+          const served = new Map(working.served);
+          if (previous) served.set(move.key, previous);
+          else served.delete(move.key);
+          working = { ...working, served };
+          continue;
+        }
+      }
+
       const committed = yield* Effect.tryPromise(() => deps.reload(move.key)).pipe(
         Effect.match({
           onSuccess: () => true,
@@ -242,12 +277,27 @@ export const forkDevPluginAdopt = (input: {
           : input.config.plugins?.[key]?.localPath;
 
     const samplers = new Map<string, () => Promise<BackendDistFingerprint | null>>();
+    const buildSignals = new Map<string, () => Promise<DevBuildSignal>>();
     for (const key of slots) {
       const localPath = localPathOf(key);
       if (!localPath) continue;
       samplers.set(key, createBackendFingerprintSampler(localPath));
+      buildSignals.set(key, () => readDevBuildSignal(localPath));
     }
     if (samplers.size === 0) return { generations: new Map() };
+
+    const sampleSlot = async (key: string): Promise<DevAdoptSample | null> => {
+      const sample = samplers.get(key);
+      const signal = buildSignals.get(key);
+      if (!sample) return null;
+      const status = signal ? await signal() : null;
+      return {
+        key,
+        label: labelOf(key),
+        fingerprint: await sample(),
+        buildReady: status === null ? undefined : status === "ready",
+      };
+    };
 
     const fallbackPollMs = devAdoptFallbackPollMs(input.intervalMs ?? DEV_ADOPT_POLL_MS);
     const scheduler = createAdoptTickScheduler({
@@ -375,13 +425,10 @@ export const forkDevPluginAdopt = (input: {
       const outcome = yield* runDevAdoptTick(
         {
           samples: async () =>
-            Promise.all(
-              [...samplers.entries()].map(async ([key, sample]) => ({
-                key,
-                label: labelOf(key),
-                fingerprint: await sample(),
-              })),
+            (await Promise.all([...samplers.keys()].map((key) => sampleSlot(key)))).filter(
+              (entry): entry is DevAdoptSample => entry !== null,
             ),
+          sampleOne: sampleSlot,
           reload,
           afterMoves,
           logMove: (line) => logger.info(line),
