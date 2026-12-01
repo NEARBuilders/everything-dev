@@ -143,7 +143,7 @@ const stageStack = (stage: string, descriptor: RuntimeDescriptor, options: FlyHo
         Fly.providers(),
         ...(options.data === "neon" ? [Neon.providers()] : []),
         Cloudflare.providers(),
-      ).pipe(Layer.provide(Layer.succeed(Stage, stage))) as any,
+      ).pipe(Layer.provide(Layer.succeed(Stage, stage))),
       state: State.localState(),
     },
     Effect.gen(function* () {
