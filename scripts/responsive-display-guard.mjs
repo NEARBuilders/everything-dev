@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
 const PATTERN =
-  /(^|[ "'`])(hidden|block|flex|inline-flex|inline) [a-z][a-z0-9]*:(hidden|block|flex|inline-flex|inline)(?=$|[ "'`])/;
+  /(^|[ "'`])(hidden|block|flex|inline-flex|inline) [a-z][a-z0-9-]*(\[[^\]]*\])?:(hidden|block|flex|inline-flex|inline)(?=$|[ "'`])/;
 const EXTENSIONS = new Set([".ts", ".tsx", ".css"]);
 
 const tracked = execFileSync("git", ["ls-files", "-z"], { encoding: "utf8" })
@@ -12,7 +12,9 @@ const tracked = execFileSync("git", ["ls-files", "-z"], { encoding: "utf8" })
   .filter(
     (file) =>
       EXTENSIONS.has(file.slice(file.lastIndexOf("."))) &&
-      (file.startsWith("ui/src/") || /^plugins\/[^/]+\/ui\/src\//.test(file)),
+      (file.startsWith("ui/src/") ||
+        /^plugins\/[^/]+\/ui\/src\//.test(file) ||
+        file.startsWith("packages/everything-dev/src/ui/")),
   );
 
 const violations = [];
