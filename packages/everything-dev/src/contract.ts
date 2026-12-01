@@ -835,7 +835,7 @@ export const UpgradeOptionsSchema = z.object({
     .describe("With --from v1: audit only — emit .bos/v2-upgrade-manifest.json, write nothing"),
 
   maintain: z
-    .array(z.enum(["port-route-guards", "db-topology", "i18n-seam", "compose-seam"]))
+    .array(z.enum(["route-mounts", "port-route-guards", "i18n-seam", "compose-seam"]))
     .optional()
     .describe(
       "With --from v1: re-run post-upgrade maintenance steps (regression guards after sync)",

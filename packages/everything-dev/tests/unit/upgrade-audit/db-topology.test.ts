@@ -8,10 +8,9 @@ import {
   detectDbTopology,
   readDbTopology,
 } from "../../../src/services/scaffold/upgrade-audit/checks/db-topology";
-import { patchDbTopology } from "../../../src/services/scaffold/upgrade-audit/steps/patch-db-topology";
 
-// The legacy (v1-era) template form — every workspace, the api included,
-// got an inlined `plugin_${slug}` schema derivation.
+// The v1-era template form — fresh scaffolds pass `namespace: false`; only
+// trees upgraded from v1 carry this inlined `plugin_${slug}` derivation.
 const TEMPLATE_LAYER = [
   'import { Context, Effect, Layer } from "effect";',
   'import { PluginIdTag } from "every-plugin";',
@@ -27,7 +26,7 @@ const TEMPLATE_LAYER = [
   "    Effect.gen(function* () {",
   "      const pluginId = yield* PluginIdTag;",
   "      const slug = pluginMigrationSlug(pluginId);",
-  // biome-ignore lint/suspicious/noTemplateCurlyInString: literal source text of the layer template / patch
+  // biome-ignore lint/suspicious/noTemplateCurlyInString: literal source text of the legacy template
   "      const schemaName = `plugin_${slug}`;",
   "",
   "      const driver = yield* Effect.acquireRelease(",
@@ -42,7 +41,7 @@ const TEMPLATE_LAYER = [
   "",
   "      const applied = yield* migrate(driver.db, migrations, storage, schemaName);",
   "      yield* Effect.logInfo(",
-  // biome-ignore lint/suspicious/noTemplateCurlyInString: literal source text of the layer template / patch
+  // biome-ignore lint/suspicious/noTemplateCurlyInString: literal source text of the legacy template
   "        `[Database] Applied ${applied}/${migrations.length} migration(s) (source: ${source}, journal: ${storage.schema}.${storage.table}, schema: ${schemaName})`,",
   "      );",
   "",
@@ -68,86 +67,53 @@ const writeLayer = async (source: string) => {
   await writeFile(join(projectDir, "api/src/db/layer.ts"), source);
 };
 
-const readLayer = () => readFile(join(projectDir, "api/src/db/layer.ts"), "utf-8");
-
-const run = async (dryRun: boolean) => Effect.runPromise(patchDbTopology(projectDir, dryRun));
-
 describe("detectDbTopology", () => {
-  it("classifies the legacy template as plugin-namespaced", () => {
+  it("classifies the v1-era template as plugin-namespaced", () => {
     expect(detectDbTopology(TEMPLATE_LAYER)).toBe("plugin-namespaced");
   });
 
-  it("classifies the api=public special case", () => {
-    expect(
-      // biome-ignore lint/suspicious/noTemplateCurlyInString: literal source text of the layer template / patch
-      detectDbTopology('const schemaName = slug === "api" ? undefined : `plugin_${slug}`;'),
-    ).toBe("public-topology");
-  });
-
-  it("classifies unrecognized derivations as unknown", () => {
+  it("classifies the current databaseLayer form as unknown-to-this-check", () => {
     expect(detectDbTopology("const schemaName = pluginSchemaName(pluginId);")).toBe("unknown");
   });
 });
 
 describe("checkDbTopology", () => {
-  it("warns with the drift-manual consequence on the template form", async () => {
+  it("warns with the drift-manual consequence and the real remediation on the legacy form", async () => {
     await writeLayer(TEMPLATE_LAYER);
     const findings = await Effect.runPromise(checkDbTopology(projectDir));
     expect(findings).toHaveLength(1);
     expect(findings[0].check).toBe("db-topology");
     expect(findings[0].severity).toBe("warn");
     expect(findings[0].message).toMatch(/drift-manual/);
-    expect(findings[0].message).toMatch(/pnpm db-topology/);
+    expect(findings[0].message).toMatch(/namespace: false/);
+    expect(findings[0].message).toMatch(/\.github\/templates\/api\/src\/db\/layer\.ts/);
+    expect(await Effect.runPromise(readDbTopology(projectDir))).toBe("plugin-namespaced");
   });
 
-  it("stays quiet once the api=public fix is in", async () => {
-    await writeLayer(TEMPLATE_LAYER);
-    await run(false);
+  it("stays quiet on the public topology", async () => {
+    await writeLayer(
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: literal source text of the legacy patch form
+      'const schemaName = slug === "api" ? undefined : `plugin_${slug}`;',
+    );
     const findings = await Effect.runPromise(checkDbTopology(projectDir));
     expect(findings).toEqual([]);
   });
-});
 
-describe("patchDbTopology", () => {
-  it("patches the template onto the public-schema topology", async () => {
-    await writeLayer(TEMPLATE_LAYER);
-    const result = await run(false);
-    expect(result.writes).toEqual(["api/src/db/layer.ts"]);
-
-    const after = await readLayer();
-    // biome-ignore lint/suspicious/noTemplateCurlyInString: literal source text of the layer template / patch
-    expect(after).toContain('const schemaName = slug === "api" ? undefined : `plugin_${slug}`;');
-    // biome-ignore lint/suspicious/noTemplateCurlyInString: literal source text of the layer template / patch
-    expect(after).toContain('schema: ${schemaName ?? "public"}');
-    expect(await Effect.runPromise(readDbTopology(projectDir))).toBe("public-topology");
+  it("stays quiet when the api has no db layer", async () => {
+    const findings = await Effect.runPromise(checkDbTopology(projectDir));
+    expect(findings).toEqual([]);
   });
 
-  it("does not write on dry-run", async () => {
-    await writeLayer(TEMPLATE_LAYER);
-    const before = await readLayer();
-    const result = await run(true);
-    expect(result.writes).toEqual(["api/src/db/layer.ts"]);
-    expect(await readLayer()).toBe(before);
-  });
-
-  it("is idempotent", async () => {
-    await writeLayer(TEMPLATE_LAYER);
-    await run(false);
-    const result = await run(false);
-    expect(result.writes).toEqual([]);
-    expect(result.notes.join("\n")).toMatch(/already keeps the api on public-schema topology/);
-  });
-
-  it("leaves unrecognized derivations alone", async () => {
+  it("flags unrecognized derivations for manual inspection", async () => {
     const custom = TEMPLATE_LAYER.replace(
-      // biome-ignore lint/suspicious/noTemplateCurlyInString: literal source text of the layer template / patch
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: literal source text of the legacy template
       "const schemaName = `plugin_${slug}`;",
       "const schemaName = pluginSchemaName(pluginId);",
     );
     await writeLayer(custom);
-    const result = await run(false);
-    expect(result.writes).toEqual([]);
-    expect(result.notes.join("\n")).toMatch(/not recognized/);
-    expect(await readLayer()).toBe(custom);
+    const findings = await Effect.runPromise(checkDbTopology(projectDir));
+    expect(findings).toHaveLength(1);
+    expect(findings[0].message).toMatch(/inspect manually/);
+    expect(await readFile(join(projectDir, "api/src/db/layer.ts"), "utf-8")).toBe(custom);
   });
 });
