@@ -1,25 +1,12 @@
 import { localConfigEntryPath } from "../../config";
-import { ATTACHMENT_FIELDS, PLUGIN_ATTACHMENT_FIELDS } from "../../descriptor/resolve";
 import type { BosConfigInput } from "../../types";
 import { parseBosRef } from "../../utils/bos-ref";
 import { saveBosConfig } from "../../utils/save-config";
+import { expressChainEntry, isPlainObject } from "../plugin-composition";
 import { fetchParentConfig } from "../resolution/init-source";
 import type { ResolutionIo, WalkLink } from "../resolution/session";
 import { walkExtendsChain } from "../resolution/session";
-import { PIPELINE_FIELDS, readAuthoredOrLegacyJsonConfig } from "./json-config-migration";
-
-const isPlainObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
-const ENTRY_FIELDS: ReadonlySet<string> = new Set([
-  ...ATTACHMENT_FIELDS,
-  ...PLUGIN_ATTACHMENT_FIELDS,
-  "development",
-  "extends",
-]);
-
-const targetedRef = (ref: string, key: string): string =>
-  ref.includes("#") ? ref : `${ref}#plugins.${key}`;
+import { readAuthoredOrLegacyJsonConfig } from "./json-config-migration";
 
 function cleanDeclaredPlugins(plugins: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
@@ -90,29 +77,8 @@ function expressInheritedEntry(
   entry: unknown,
   declaringRef: string | undefined,
 ): { expressed?: Record<string, unknown>; unexpressible?: string } {
-  if (typeof entry === "string") {
-    return { expressed: { extends: entry } };
-  }
-  if (!isPlainObject(entry)) {
-    return { unexpressible: `plugins.${key} (not an object or string ref)` };
-  }
-  const unmapped = Object.keys(entry).filter(
-    (field) => !ENTRY_FIELDS.has(field) && !(PIPELINE_FIELDS as readonly string[]).includes(field),
-  );
-  if (unmapped.length > 0) {
-    return { unexpressible: `plugins.${key}.${unmapped.join(", ")}` };
-  }
-  const expressed = { ...entry };
-  if (PIPELINE_FIELDS.some((field) => entry[field] !== undefined)) {
-    if (!declaringRef) {
-      return {
-        unexpressible: `plugins.${key} (deployed pipeline state with no bos:// runtime in the chain to target)`,
-      };
-    }
-    for (const field of PIPELINE_FIELDS) delete expressed[field];
-    expressed.extends = targetedRef(declaringRef, key);
-  }
-  return { expressed };
+  const result = expressChainEntry(`plugins.${key}`, entry, declaringRef ?? null);
+  return { expressed: result.entry, unexpressible: result.unexpressible };
 }
 
 export async function declareInheritedPlugins(

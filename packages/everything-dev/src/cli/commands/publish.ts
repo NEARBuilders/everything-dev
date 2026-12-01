@@ -1,4 +1,5 @@
 import * as p from "@clack/prompts";
+import { formatCompositionDelta } from "../../services/plugin-composition";
 import { colors, frames, gradients, icons } from "../../utils/theme";
 import { exitCodeFor } from "../exit-codes";
 import { failedDeployLegs, renderDeployLegs, renderTrainFailure } from "../render/deploy";
@@ -52,16 +53,26 @@ export const rollbackPreCall = async (ctx: CommandContext): Promise<void> => {
 export const publishRenderers: Record<string, ResultRenderer> = {
   pluginAdd: async (result, _ctx) => {
     console.log();
-    console.log(colors.green(`${icons.ok} Added plugin ${result.key}`));
-    if (result.development) console.log(`  ${colors.dim("Development:")} ${result.development}`);
-    if (result.production) console.log(`  ${colors.dim("Production:")} ${result.production}`);
+    if (result.status === "already-composed") {
+      console.log(colors.cyan(`${icons.ok} ${result.key} is already composed — nothing to do`));
+    } else {
+      console.log(colors.green(`${icons.ok} Added plugin ${result.key}`));
+      if (result.development) console.log(`  ${colors.dim("Development:")} ${result.development}`);
+      if (result.production) console.log(`  ${colors.dim("Production:")} ${result.production}`);
+    }
+    if (result.delta) console.log(colors.dim(formatCompositionDelta(result.delta)));
     console.log();
     return;
   },
 
   pluginRemove: async (result, _ctx) => {
     console.log();
-    console.log(colors.green(`${icons.ok} Removed plugin ${result.key}`));
+    if (result.status === "not-composed") {
+      console.log(colors.cyan(`${icons.ok} ${result.key} is not composed — nothing to do`));
+    } else {
+      console.log(colors.green(`${icons.ok} Removed plugin ${result.key}`));
+    }
+    if (result.delta) console.log(colors.dim(formatCompositionDelta(result.delta)));
     console.log();
     return;
   },
