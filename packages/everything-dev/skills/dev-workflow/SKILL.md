@@ -185,7 +185,7 @@ bos start --account foo.near --domain bar.com # Load specific config
 ## Process Management
 
 ```bash
-bos ps                       # List tracked development processes (cwd's entries, with role/ports)
+bos ps                       # List tracked development processes (cwd's entries, with ports)
 bos kill                     # SIGTERM processes owned by cwd
 bos kill --all               # SIGTERM across all config directories
 bos kill --signal SIGKILL    # Force kill (cwd)
@@ -193,11 +193,8 @@ bos kill --config-dir /path  # Target a specific project
 ```
 
 The registry lives at `~/.cache/everything-dev/pids.json`, keyed by `pid`. Each entry stores
-`configDir`, `role` (`standalone` today; `workspace-parent`/`workspace-child` reserved for the
-planned `bos dev --workspaces` orchestrator), `ports`, optional `budget`, `startedAt`, and
-`description`. `bos dev` registers on startup and unregisters on graceful shutdown; the
-`BOS_WORKSPACE_CHILD=1` env var suppresses standalone registration so a future parent
-orchestrator owns registry entries.
+`configDir`, `ports`, optional `budget`, `startedAt`, and `description`. `bos dev` registers
+on startup and unregisters on graceful shutdown.
 
 Process tracking uses `~/.cache/everything-dev/pids.json` (global, atomic writes).
 

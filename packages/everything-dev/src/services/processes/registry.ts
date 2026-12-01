@@ -15,13 +15,10 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { Effect } from "effect";
 
-export type ProcessRole = "standalone" | "workspace-parent" | "workspace-child";
-
 export interface PidEntry {
   pid: number;
   configDir: string;
   parentPid?: number;
-  role: ProcessRole;
   ports: Record<string, number>;
   childPids?: number[];
   budget?: { min: number; max: number };
@@ -61,8 +58,7 @@ export function readRegistry(): PidEntry[] {
         entry &&
         typeof entry === "object" &&
         typeof entry.pid === "number" &&
-        typeof entry.configDir === "string" &&
-        typeof entry.role === "string",
+        typeof entry.configDir === "string",
     );
   } catch {
     return [];
@@ -201,12 +197,11 @@ function withRegistryLock<T>(fn: () => T): T {
   }
 }
 
-export function registerStandalone(entry: Omit<PidEntry, "role">): PidEntry {
+export function registerStandalone(entry: PidEntry): PidEntry {
   return withRegistryLock(() => {
     const live = pruneDead(readRegistry());
     const full: PidEntry = {
       ...entry,
-      role: "standalone",
       processStart: processStartTime(entry.pid) ?? entry.processStart,
     };
     const withoutSelf = live.filter((existing) => existing.pid !== entry.pid);

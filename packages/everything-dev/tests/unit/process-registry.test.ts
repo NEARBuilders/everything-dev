@@ -53,14 +53,13 @@ describe("process-registry", () => {
         startedAt: 1234,
         description: "test",
       });
-      expect(entry.role).toBe("standalone");
+      expect(entry.description).toBe("test");
 
       const live = readRegistry();
       expect(live).toHaveLength(1);
       expect(live[0]).toMatchObject({
         pid: 999_999,
         configDir: projectDir,
-        role: "standalone",
         ports: { host: 3000, api: 3001 },
       });
     } finally {
@@ -101,7 +100,6 @@ describe("process-registry", () => {
         {
           pid: process.pid,
           configDir: aDir,
-          role: "standalone",
           ports: {},
           startedAt: 1,
           description: "a",
@@ -109,7 +107,6 @@ describe("process-registry", () => {
         {
           pid: process.ppid,
           configDir: bDir,
-          role: "standalone",
           ports: {},
           startedAt: 2,
           description: "b",
@@ -131,7 +128,6 @@ describe("process-registry", () => {
         {
           pid: 7,
           configDir: projectDir,
-          role: "standalone",
           ports: {},
           startedAt: 0,
           description: "c",
@@ -154,7 +150,6 @@ describe("process-registry", () => {
         {
           pid: 9_999_999,
           configDir: projectDir,
-          role: "standalone",
           ports: {},
           startedAt: 0,
           description: "y",
@@ -174,7 +169,6 @@ describe("process-registry", () => {
         {
           pid: 0,
           configDir: projectDir,
-          role: "standalone",
           ports: {},
           startedAt: 0,
           description: "kernel",
@@ -182,7 +176,6 @@ describe("process-registry", () => {
         {
           pid: 1,
           configDir: projectDir,
-          role: "standalone",
           ports: {},
           startedAt: 0,
           description: "init",
@@ -201,7 +194,6 @@ describe("process-registry", () => {
       {
         pid: process.pid,
         configDir: deadDir,
-        role: "standalone",
         ports: {},
         startedAt: 0,
         description: "gone",
@@ -217,7 +209,6 @@ describe("process-registry", () => {
       {
         pid: 1,
         configDir: "/alive-implies-other-process",
-        role: "standalone",
         ports: {},
         startedAt: 0,
         description: "x",
@@ -245,7 +236,6 @@ describe("process-registry", () => {
         {
           pid: process.pid,
           configDir: aDir,
-          role: "standalone",
           ports: { host: 3100, api: 3101, ui: 3103 },
           startedAt: 0,
           description: "a",
@@ -253,7 +243,6 @@ describe("process-registry", () => {
         {
           pid: process.ppid,
           configDir: bDir,
-          role: "standalone",
           ports: { host: 3200, auth: 3202 },
           startedAt: 0,
           description: "b",
@@ -280,7 +269,6 @@ describe("process-registry", () => {
         {
           pid: 9_999_999,
           configDir: dir,
-          role: "standalone",
           ports: { host: 9999 },
           startedAt: 0,
           description: "dead",
@@ -288,7 +276,6 @@ describe("process-registry", () => {
         {
           pid: process.pid,
           configDir: dir,
-          role: "standalone",
           ports: { host: 4000 },
           startedAt: 0,
           description: "alive",
@@ -311,7 +298,6 @@ describe("process-registry", () => {
         {
           pid: 0,
           configDir: liveDir,
-          role: "standalone",
           ports: {},
           startedAt: 0,
           description: "kernel",
@@ -319,7 +305,6 @@ describe("process-registry", () => {
         {
           pid: 9_999_999,
           configDir: liveDir,
-          role: "standalone",
           ports: {},
           startedAt: 0,
           description: "dead-pid",
@@ -327,7 +312,6 @@ describe("process-registry", () => {
         {
           pid: process.pid,
           configDir: deadDir,
-          role: "standalone",
           ports: {},
           startedAt: 0,
           description: "missing-dir",
@@ -335,7 +319,6 @@ describe("process-registry", () => {
         {
           pid: process.pid,
           configDir: liveDir,
-          role: "standalone",
           ports: {},
           startedAt: 0,
           description: "alive",
@@ -357,7 +340,6 @@ describe("process-registry", () => {
         {
           pid: process.pid,
           configDir: projectDir,
-          role: "standalone",
           ports: { host: 4100 },
           startedAt: 0,
           processStart: "proc:999999999",
@@ -399,13 +381,36 @@ describe("process-registry", () => {
         {
           pid: process.pid,
           configDir: projectDir,
-          role: "standalone",
           ports: { host: 4100 },
           startedAt: 0,
           description: "legacy",
         },
       ]);
       expect(pruneDead(readRegistry())).toHaveLength(1);
+    } finally {
+      rmSync(projectDir, { recursive: true, force: true });
+    }
+  });
+
+  it("readRegistry keeps pre-role entries that still carry a role field", () => {
+    const projectDir = mkdtempSync(join(tmpdir(), "bos-project-"));
+    try {
+      writeFileSync(
+        registryPath,
+        JSON.stringify([
+          {
+            pid: process.pid,
+            configDir: projectDir,
+            role: "standalone",
+            ports: { host: 4100 },
+            startedAt: 0,
+            description: "old format",
+          },
+        ]),
+      );
+      const live = readRegistry();
+      expect(live).toHaveLength(1);
+      expect(live[0]?.description).toBe("old format");
     } finally {
       rmSync(projectDir, { recursive: true, force: true });
     }

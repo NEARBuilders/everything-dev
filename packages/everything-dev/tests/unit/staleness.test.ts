@@ -273,7 +273,6 @@ describe("checkSiblingSessions — sibling-session typegen race", () => {
     const liveEntry = {
       pid: process.ppid,
       configDir: inside,
-      role: "standalone",
       ports: {},
       startedAt: 1,
       description: "bos dev",
