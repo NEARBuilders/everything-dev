@@ -45,7 +45,7 @@ Execute in this order unless a plan's dependencies say otherwise.
 | [066](./066-effect-sql-db-layer-migration.md) | Migrate the DB connection layer to `effect/unstable/sql` — go/no-go spike owed | P3 | — | TODO |
 | [065](./065-prototype-redact.md) | TanStack Redact on the CSR default path (spike) | P3 | — | TODO |
 | [032](./032-sandbox-orchestrator-spike.md) | Sandbox orchestrator + gateway (spike) | P2 | — | DEFERRED (#922 — re-entered as [078](./078-silo-fly-spike.md) with alchemy vocabulary) |
-| [078](./078-silo-fly-spike.md) | Silo fly spike — tenant stages on Fly Machines + the #1046 binding slice | P1 | — | IN PROGRESS (code landed; measurements + verdict pending the morning run) |
+| [078](./078-silo-fly-spike.md) | Silo fly spike — tenant stages on Fly Machines + the #1046 binding slice | P1 | — | IN PROGRESS (code + docker-substrate smoke landed, see the plan's measurements; fly-credentials run + verdict pending) |
 | [063](./063-prototype-import-map-plane.md) | Import-map browser composition plane (prototype) | P2 | — | DEFERRED (#922 — rides 064's eventual call) |
 | [064](./064-prototype-tanstack-start-host.md) | TanStack Start as host (prototype) | P2 | — | DEFERRED (#922 — re-enters when a real host limitation bites) |
 
