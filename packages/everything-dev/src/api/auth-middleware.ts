@@ -23,6 +23,12 @@ export interface AuthContextShape {
     permissions?: Record<string, string[]> | null;
     metadata?: unknown;
   } | null;
+  near?: {
+    primaryAccountId?: string | null;
+    linkedAccounts?:
+      | { accountId: string; network: string; publicKey: string; isPrimary: boolean }[]
+      | null;
+  } | null;
   permissions?: Record<string, string[]> | null;
   organization?: {
     activeOrganizationId?: string | null;
@@ -274,7 +280,7 @@ export function createAuthMiddleware<
     gateway: (input: any) => string | undefined;
   };
 
-  const requireNamespace = (target: NamespaceTarget) =>
+  const requireNamespace = (target: NamespaceTarget, options?: { allowLinkedAccount?: boolean }) =>
     builder.middleware(async ({ context, next }: { context: Ctx; next: any }, input: any) => {
       const account = target.account(input);
       const gateway = target.gateway(input);
@@ -299,6 +305,14 @@ export function createAuthMiddleware<
         }
         return next({ context });
       }
+      const linked = options?.allowLinkedAccount
+        ? (context.near?.linkedAccounts ?? []).some((entry) => entry.accountId === account) ||
+          (context.near?.primaryAccountId !== undefined &&
+            context.near?.primaryAccountId === account)
+        : false;
+      if (linked) {
+        return next({ context });
+      }
       const ownAccount = process.env.BOS_ACCOUNT;
       const ownGateway = process.env.BOS_GATEWAY;
       if (!ownAccount || !ownGateway) {
@@ -309,7 +323,7 @@ export function createAuthMiddleware<
       }
       if (account !== ownAccount || gateway !== ownGateway) {
         throw new ORPCError("FORBIDDEN", {
-          message: `Signed-in callers manage this runtime's own namespace (${ownAccount}/${ownGateway}) only`,
+          message: `This namespace is not yours — signed-in callers manage the runtime's own namespace (${ownAccount}/${ownGateway}) or namespaces of their linked NEAR accounts`,
           data: { namespace: `${account}/${gateway}`, own: `${ownAccount}/${ownGateway}` },
         });
       }

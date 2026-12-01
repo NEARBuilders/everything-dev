@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import * as dnsPromises from "node:dns/promises";
 import process from "node:process";
 import { ORPCError } from "@orpc/server";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { Effect, Layer, Result } from "effect";
 import { createPlugin } from "every-plugin";
 import { createAuthMiddleware } from "everything-dev/api";
@@ -34,6 +34,56 @@ import {
 /** biome-ignore-all lint: the stage route results are plain unions by contract */
 
 /** biome-ignore-all lint: the stage route results are plain unions by contract */
+
+const namespaceAllowed = (
+  db: Database,
+  account: string,
+  principal: {
+    own: boolean;
+    linked: boolean;
+    keyScope: { account: string; gateway: string } | null | undefined;
+    hasKey: boolean;
+  },
+  gateway: string,
+) =>
+  Effect.gen(function* () {
+    if (principal.own) return true;
+    if (principal.linked) return true;
+    if (
+      principal.hasKey &&
+      principal.keyScope?.account === account &&
+      principal.keyScope?.gateway === gateway
+    ) {
+      return true;
+    }
+    const hosted = yield* Effect.tryPromise({
+      try: () =>
+        db
+          .select({ hostname: nodes.hostname })
+          .from(nodes)
+          .where(and(eq(nodes.tenantAccountId, account), eq(nodes.status, "active")))
+          .limit(1),
+      catch: () => null,
+    }).pipe(Effect.orElseSucceed(() => []));
+    return hosted.length > 0;
+  });
+
+const parseNamespaceScope = (metadata: unknown): { account: string; gateway: string } | null => {
+  const candidate = typeof metadata === "string" ? parseJsonOrUndefined(metadata) : metadata;
+  if (typeof candidate !== "object" || candidate === null) return null;
+  const record = candidate as Record<string, unknown>;
+  return typeof record.account === "string" && typeof record.gateway === "string"
+    ? { account: record.account, gateway: record.gateway }
+    : null;
+};
+
+function parseJsonOrUndefined(value: string): unknown {
+  try {
+    return JSON.parse(value);
+  } catch {
+    return undefined;
+  }
+}
 
 const toNodeBinding = (row: typeof nodes.$inferSelect) => ({
   hostname: row.hostname,
@@ -324,7 +374,12 @@ export default createPlugin.withPlugins<PluginsClient>()({
 
         rollback: builder.hosting.rollback
           .use(requireAuthOrApiKey)
-          .use(requireNamespace({ account: (i) => i.account, gateway: (i) => i.gateway }))
+          .use(
+            requireNamespace(
+              { account: (i) => i.account, gateway: (i) => i.gateway },
+              { allowLinkedAccount: true },
+            ),
+          )
           .effect(function* ({ input }) {
             const rollback = yield* RollbackService;
             return yield* rollback.rollback(input);
@@ -364,7 +419,12 @@ export default createPlugin.withPlugins<PluginsClient>()({
 
           deploy: builder.hosting.stages.deploy
             .use(requireAuthOrApiKey)
-            .use(requireNamespace({ account: (i) => i.account, gateway: (i) => i.gateway }))
+            .use(
+              requireNamespace(
+                { account: (i) => i.account, gateway: (i) => i.gateway },
+                { allowLinkedAccount: true },
+              ),
+            )
             .effect(function* ({ input, errors }) {
               const adapter = yield* HostingAdapter;
               const history = yield* DeployHistoryService;
@@ -544,8 +604,25 @@ export default createPlugin.withPlugins<PluginsClient>()({
       },
 
       nodes: {
-        create: builder.nodes.create.use(requireAuthOrApiKey).effect(function* ({ input, errors }) {
+        create: builder.nodes.create.use(requireAuthOrApiKey).effect(function* ({
+          input,
+          errors,
+          context,
+        }) {
           const db: Database = yield* DatabaseTag;
+          const zoneIsOwn = input.zone.toLowerCase() === process.env.BOS_GATEWAY;
+          const accountIsLinked =
+            (context.near?.linkedAccounts ?? []).some(
+              (entry) => entry.accountId === input.tenantAccountId,
+            ) || context.near?.primaryAccountId === input.tenantAccountId;
+          if (!zoneIsOwn && !accountIsLinked) {
+            return yield* Effect.fail(
+              errors.FORBIDDEN({
+                message: `Mapping into the zone ${input.zone} requires it to be this runtime's own zone, or the tenant account to be linked to your login`,
+                data: {},
+              }),
+            );
+          }
           const hostname =
             input.hostname ?? `${input.tenantAccountId.split(".")[0]}.${input.zone}`.toLowerCase();
           const byoDomain = !isUnderOwnZone(hostname);
@@ -695,11 +772,57 @@ export default createPlugin.withPlugins<PluginsClient>()({
           return { nodes: rows.map(toNodeBinding) };
         }),
 
-        remove: builder.nodes.remove.use(requireAuthOrApiKey).effect(function* ({ input, errors }) {
+        remove: builder.nodes.remove.use(requireAuthOrApiKey).effect(function* ({
+          input,
+          errors,
+          context,
+        }) {
           const db: Database = yield* DatabaseTag;
+          const hostname = input.hostname.toLowerCase();
+          const existing = yield* Effect.tryPromise({
+            try: () => db.select().from(nodes).where(eq(nodes.hostname, hostname)).limit(1),
+            catch: (cause) =>
+              new Error(
+                `Failed to read the node binding: ${cause instanceof Error ? cause.message : String(cause)}`,
+              ),
+          }).pipe(
+            Effect.mapError((error) =>
+              errors.CONNECTION_ERROR({
+                message: error.message,
+                data: { errorCode: "nodes_read_failed" },
+              }),
+            ),
+          );
+          const owned = existing[0];
+          if (owned) {
+            const ownAccount = process.env.BOS_ACCOUNT;
+            const ownGateway = process.env.BOS_GATEWAY;
+            const ownedAccount = owned.tenantAccountId;
+            const ownedGateway = owned.gateway;
+            const zoneIsOwn = owned.zone === process.env.BOS_GATEWAY;
+            const isOperator = ownAccount === ownedAccount && ownGateway === ownedGateway;
+            const isLinked =
+              (context.near?.linkedAccounts ?? []).some(
+                (entry) => entry.accountId === ownedAccount,
+              ) || context.near?.primaryAccountId === ownedAccount;
+            const keyScope = parseNamespaceScope(
+              (context.apiKey as { metadata?: unknown } | null | undefined)?.metadata,
+            );
+            const isKeyScoped =
+              context.apiKey &&
+              keyScope?.account === ownedAccount &&
+              keyScope?.gateway === ownedGateway;
+            if (!zoneIsOwn && !isOperator && !isLinked && !isKeyScoped) {
+              return yield* Effect.fail(
+                errors.FORBIDDEN({
+                  message: `This binding (${ownedAccount}/${ownedGateway}) is not yours`,
+                  data: {},
+                }),
+              );
+            }
+          }
           const deleted = yield* Effect.tryPromise({
-            try: () =>
-              db.delete(nodes).where(eq(nodes.hostname, input.hostname.toLowerCase())).returning(),
+            try: () => db.delete(nodes).where(eq(nodes.hostname, hostname)).returning(),
             catch: (cause) =>
               new Error(
                 `Failed to remove node binding: ${cause instanceof Error ? cause.message : String(cause)}`,
@@ -719,7 +842,12 @@ export default createPlugin.withPlugins<PluginsClient>()({
       secrets: {
         set: builder.secrets.set
           .use(requireAuthOrApiKey)
-          .use(requireNamespace({ account: (i) => i.account, gateway: (i) => i.gateway }))
+          .use(
+            requireNamespace(
+              { account: (i) => i.account, gateway: (i) => i.gateway },
+              { allowLinkedAccount: true },
+            ),
+          )
           .effect(function* ({ input, errors, context }) {
             if (!isValidSecretName(input.name)) {
               return yield* Effect.fail(
@@ -752,7 +880,12 @@ export default createPlugin.withPlugins<PluginsClient>()({
 
         list: builder.secrets.list
           .use(requireAuthOrApiKey)
-          .use(requireNamespace({ account: (i) => i.account, gateway: (i) => i.gateway }))
+          .use(
+            requireNamespace(
+              { account: (i) => i.account, gateway: (i) => i.gateway },
+              { allowLinkedAccount: true },
+            ),
+          )
           .effect(function* ({ input, errors }) {
             const store = yield* SecretsStore;
             return yield* store
@@ -784,7 +917,12 @@ export default createPlugin.withPlugins<PluginsClient>()({
 
         remove: builder.secrets.remove
           .use(requireAuthOrApiKey)
-          .use(requireNamespace({ account: (i) => i.account, gateway: (i) => i.gateway }))
+          .use(
+            requireNamespace(
+              { account: (i) => i.account, gateway: (i) => i.gateway },
+              { allowLinkedAccount: true },
+            ),
+          )
           .effect(function* ({ input, errors }) {
             const store = yield* SecretsStore;
             return yield* store

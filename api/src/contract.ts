@@ -289,7 +289,7 @@ export const contract = oc.router({
         }),
       )
       .output(NodeBindingSchema)
-      .errors({ UNAUTHORIZED, BAD_REQUEST, CONNECTION_ERROR }),
+      .errors({ UNAUTHORIZED, FORBIDDEN, BAD_REQUEST, CONNECTION_ERROR }),
 
     verify: oc
       .route({
@@ -337,7 +337,7 @@ export const contract = oc.router({
       })
       .input(z.object({ hostname: z.string().min(1) }))
       .output(z.object({ removed: z.boolean() }))
-      .errors({ UNAUTHORIZED, BAD_REQUEST, CONNECTION_ERROR }),
+      .errors({ UNAUTHORIZED, FORBIDDEN, BAD_REQUEST, CONNECTION_ERROR }),
   }),
 
   secrets: oc.router({

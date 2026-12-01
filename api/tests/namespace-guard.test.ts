@@ -69,6 +69,51 @@ describe("secrets namespace ownership (#1120)", () => {
   });
 });
 
+describe("linked-account self-service (ADR 0062)", () => {
+  const linkedSession = {
+    userId: "efiz-user",
+    user: { id: "efiz-user", email: "efiz@example.com", name: "Efiz" },
+    near: {
+      primaryAccountId: "efiz.near",
+      linkedAccounts: [
+        { accountId: "efiz.near", network: "mainnet", publicKey: "k", isPrimary: true },
+      ],
+    },
+  };
+
+  it("a session may manage the namespace of a linked NEAR account", async () => {
+    const client = await getPluginClient(linkedSession);
+    const stored = await client.secrets.set({
+      account: "efiz.near",
+      gateway: "efiz.everything.dev",
+      name: "AI_API_KEY",
+      value: "tenant-secret",
+    });
+    expect(stored.name).toBe("AI_API_KEY");
+
+    const created = await client.nodes.create({
+      zone: "vault-test.dev",
+      gateway: "efiz.vault-test.dev",
+      tenantAccountId: "efiz.near",
+      tenancy: "dedicated",
+    });
+    expect(created.hostname).toBe("efiz.vault-test.dev");
+    expect(created.status).toBe("active");
+  });
+
+  it("a linked session still cannot manage someone else's namespace", async () => {
+    const client = await getPluginClient(linkedSession);
+    await expect(
+      client.secrets.set({
+        account: "someone-else.near",
+        gateway: "someone-else.dev",
+        name: "AI_API_KEY",
+        value: "v",
+      }),
+    ).rejects.toThrow(/not yours/i);
+  });
+});
+
 describe("stages namespace ownership (#1120)", () => {
   it("a second user's session cannot deploy or destroy another namespace's stages", async () => {
     const client = await getPluginClient({

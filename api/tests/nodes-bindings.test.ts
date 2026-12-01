@@ -4,10 +4,10 @@ import { authedContext, getPluginClient } from "./setup";
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
 
 const nodeInput = {
-  hostname: "app.acme.zone.example",
-  zone: "acme.zone.example",
+  hostname: "app.vault-test.dev",
+  zone: "vault-test.dev",
   tenantAccountId: "acme.near",
-  gateway: "acme.zone.example",
+  gateway: "vault-test.dev",
   tenancy: "dedicated" as const,
   hostingApp: "bos-acme-abc123",
   hostingUrl: "https://bos-acme-abc123.fly.dev",
@@ -36,9 +36,9 @@ describe("node bindings", () => {
       accountId: nodeInput.tenantAccountId,
       tenancy: "dedicated",
       hostingApp: nodeInput.hostingApp,
-      status: "pending",
+      status: "active",
     });
-    expect(created.verificationToken).toMatch(/^[a-z0-9_-]+$/i);
+    expect(created.verificationToken).toBeNull();
 
     const bindings = await client.tenants.bindings();
     const row = bindings.find((binding) => binding.hostname === nodeInput.hostname);
@@ -46,7 +46,7 @@ describe("node bindings", () => {
       tenancy: "dedicated",
       accountId: nodeInput.tenantAccountId,
       hostingUrl: nodeInput.hostingUrl,
-      status: "pending",
+      status: "active",
     });
   });
 
