@@ -11,6 +11,8 @@ export const IMPORT_REWRITES: ReadonlyArray<readonly [string, string]> = [
   ["from '@/lib/use-api-client'", "from '@/app'"],
   ['from "@/lib/api-client"', 'from "@/app"'],
   ["from '@/lib/api-client'", "from '@/app'"],
+  ['from "everything-dev/integrity"', 'from "everything-dev/deploy/integrity"'],
+  ["from 'everything-dev/integrity'", "from 'everything-dev/deploy/integrity'"],
   ['from "everything-dev/dist/', 'from "everything-dev/'],
   ["from 'everything-dev/dist/", "from 'everything-dev/"],
 ];

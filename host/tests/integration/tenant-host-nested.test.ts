@@ -6,9 +6,9 @@ const walkExtendsChainMock = vi.fn();
 const buildRuntimeConfigMock = vi.fn();
 const verifySriForUrlMock = vi.fn();
 
-vi.mock("everything-dev/resolution", async () => {
-  const actual = await vi.importActual<typeof import("everything-dev/resolution")>(
-    "everything-dev/resolution",
+vi.mock("everything-dev/resolution/session", async () => {
+  const actual = await vi.importActual<typeof import("everything-dev/resolution/session")>(
+    "everything-dev/resolution/session",
   );
   return {
     ...actual,
@@ -25,9 +25,9 @@ vi.mock("everything-dev/config", async () => {
   };
 });
 
-vi.mock("everything-dev/integrity", async () => {
-  const actual = await vi.importActual<typeof import("everything-dev/integrity")>(
-    "everything-dev/integrity",
+vi.mock("everything-dev/deploy/integrity", async () => {
+  const actual = await vi.importActual<typeof import("everything-dev/deploy/integrity")>(
+    "everything-dev/deploy/integrity",
   );
   return {
     ...actual,

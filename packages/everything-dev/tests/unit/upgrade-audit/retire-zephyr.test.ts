@@ -83,6 +83,27 @@ describe("retireZephyr", () => {
       await run(true);
       expect(await read("ui/rsbuild.config.ts")).toBe(before);
     });
+
+    it("strips the deploy-namespaced integrity import the same way", async () => {
+      await write(
+        "ui/rsbuild.config.ts",
+        [
+          'import { defineConfig } from "@rsbuild/core";',
+          'import { computeSriHashForUrl, reportDeployResult } from "everything-dev/deploy/integrity";',
+          'import { withZephyr } from "zephyr-rsbuild-plugin";',
+          "",
+          "export default defineConfig({",
+          "  devtool: false,",
+          "  plugins: [],",
+          "});",
+          "",
+        ].join("\n"),
+      );
+      await run(false);
+      const source = await read("ui/rsbuild.config.ts");
+      expect(source).not.toContain("everything-dev/deploy/integrity");
+      expect(source).not.toContain("computeSriHashForUrl");
+    });
   });
 
   describe("rspack conditional default export", () => {

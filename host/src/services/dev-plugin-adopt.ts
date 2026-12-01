@@ -12,7 +12,7 @@ import {
   distDigestOf,
   initialAdoptState,
   readDevBuildSignal,
-} from "everything-dev/dev-adopt";
+} from "everything-dev/dev/adopt";
 import type { RuntimeConfig } from "everything-dev/types";
 import type { PluginRpcServing } from "../routes/api";
 import { mergedEffectContextOf } from "../routes/api";
