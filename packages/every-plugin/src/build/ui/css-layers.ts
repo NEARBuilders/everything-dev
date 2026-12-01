@@ -62,10 +62,13 @@ export function cssLayersPlugin(pluginId?: string) {
       );
       if (!anchors) return;
 
-      for (const node of [...root.nodes]) {
-        if (node.type === "atrule" && node.name === "layer" && (node.nodes?.length ?? 0) === 0) {
-          node.remove();
-        }
+      for (const node of root.nodes.filter(
+        (candidate) =>
+          candidate.type === "atrule" &&
+          candidate.name === "layer" &&
+          (candidate.nodes?.length ?? 0) === 0,
+      )) {
+        node.remove();
       }
       root.prepend(LAYER_STATEMENT);
 
