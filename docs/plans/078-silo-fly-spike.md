@@ -78,7 +78,7 @@ credentials. `bindingEnv({ secretName, url })` stays the env handoff shape.
 | Fly adapter (alchemy stack: `Fly.App` + `Fly.Machine`, blue/green) + StageTeardown (alchemy `Destroy`) | `packages/everything-dev/src/services/hosting/fly.ts` |
 | Teardown on the seam | `packages/everything-dev/src/services/hosting/adapter.ts` |
 | Docker teardown | `packages/everything-dev/src/services/hosting/docker.ts` (`dockerStageTeardownLayer`, `dockerHostingLayers`) |
-| Substrate selection (api reconciler) | `api/src/index.ts` (`hosting.reconciler.substrate`; `FLY_API_TOKEN` env) |
+| Substrate selection (api reconciler) | `api/src/index.ts` (`hosting.reconciler.substrate`; `FLY_API_TOKEN` in the api process's environment — .env locally, a platform env var in production |
 | Substrate selection (CLI) | `packages/everything-dev/src/handlers/stage.ts` (per-command layer construction) |
 | Reconciler stage nouns | `api/src/lib/reconciler.ts` (`stageNameFor`, `stageUrl`) |
 | CLI commands | `bos stage deploy/status/stop/destroy` |
