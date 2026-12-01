@@ -49,7 +49,7 @@
     "host/src/services/snapshot-reconciler.ts": 37,
     "host/src/services/snapshot-watch.ts": 49,
     "host/src/services/ssr-render.ts": 37,
-    "host/src/services/tenant-runtime.ts": 2,
+    "host/src/services/tenant-runtime.ts": 3,
     "host/src/services/ui-compose.ts": 103,
     "host/src/utils/effect-run.ts": 3,
     "host/src/utils/errors.ts": 14,
