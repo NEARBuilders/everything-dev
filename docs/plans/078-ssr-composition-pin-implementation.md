@@ -25,17 +25,68 @@ whether a verified SSR entry exists. Production already strips unpinned tenants 
 CSR; this plan makes dev obey the same rule and retires the env var that makes SSR a
 mode instead of an artifact property.
 
-## Phase 0 — measure (no code)
+## Phase 0 — measure (no code) — DONE 2026-12-01
 
-1. Run `TestSSRBench` (`tests/regression/http/bench_test.go`, `BOS_SSR_BENCH=1`) for
-   the dev variants; record readiness/TTFB/Server-Timing into
-   `.scratch/ssr-first-paint/` alongside the ADR 0049 baseline (5.4s rebuild era).
-2. Measure the always-node-env dev delta: one `dev:ssr` leg vs one `dev:csr` leg,
-   same churn script, comparing per-keystroke rebuild time and boot readiness.
-3. Write the numbers into this plan's Phase 3 section (the flip's tolerance) as a
-   committed edit.
+1. ✅ Ran `TestSSRBench` for the dev variants; raw JSON in
+   `.scratch/ssr-first-paint/` (gitignored) — numbers below.
+2. ✅ Measured the always-node-env dev delta (`dev:ssr` vs `dev:csr` churn) — below.
+3. ✅ Committed into Phase 3 (the flip's tolerance) — below.
 
 **Gates**: numbers committed; the flip's default decision (phase 3) cites them.
+
+### Measured — 2026-12-01, macOS 27.0, Apple M5 (arm64), node 26.13.1, pnpm 12.16.1, go 1.27.4, commit `28cc92f4`
+
+**Bench, dev:ssr** (`BOS_SSR_BENCH=1 pnpm run test:regression:http:bench:dev`,
+full HTTP suite green, 78.3s): boot readiness 70.6s (harness `Ready after`) /
+48.3s (session `boot-metrics.json` `totalToReadyMs`; build phase 16.7s from a
+fresh worktree). TTFB p50 22.9ms p95 77.5ms; Server-Timing compose p50 17.2ms
+p95 49.8ms; render p50 3.3ms p95 9.6ms; total p50 23.0ms (25 samples after 3
+warmup, suite-warmed stack). ADR 0049's baseline (TTFB p50 7.0ms, compose p50
+5.1ms) was recorded on different hardware — machine-relative context, not a
+regression claim.
+
+**Churn delta** (the churn harness's rebuild is a dev-shape ui build; paired
+alternating builds, steady state, same machine minute, 3 pairs, ui workspace):
+
+- ssr-shape (`BOS_SSR=1 BOS_DEV_SERVER=1`, node env builds): median 3.07s
+  (spread 2.79–3.87s)
+- web-only (`NODE_ENV=development`, no `BOS_SSR`): median 2.26s (2.20–3.81s)
+- **paired median delta +0.59s per keystroke (max +0.81s)**
+
+Stack-live legs bracket the trajectory (same churn command against a serving
+stack): the ssr leg's five rebuilds ran 1.93–3.28s (median 2.05s, hot cache;
+each marker rendered in SSR HTML 1.0–4.3s after the rebuild), the csr leg's
+five ran 8.14–17.19s (median 13.69s — first-builds-after-a-`ui/dist` wipe;
+the web-only counterpart's first build was 9.16s). Cache trajectory, not
+mode, dominates those legs.
+
+**Code finding the numbers rest on**: `includeNodeEnv`
+(`rsbuild-config.ts:130-134`) is true whenever `NODE_ENV !== "development"` —
+a dev session booted from a shell without `NODE_ENV` builds the node env for
+csr sessions too. The always-node-env tax precedes the flip; `NODE_ENV` in the
+operator's shell, not `BOS_SSR`, decides the csr build shape today.
+
+**Unmeasured, and why**:
+
+- *Boot readiness delta* — not cleanly paired. The csr leg's boot skipped the
+  ui build via the staleness ledger (build phase 681ms vs the ssr leg's 16.7s
+  fresh-worktree build), so the two boot numbers (36.8s session / 44.1s
+  external vs 48.3s / 70.6s) are not shape-paired; and a repeat ssr boot hit a
+  host readiness-deadline failure (a plugin adopted in a retry loop until the
+  host's deadline), so re-running for a paired boot was abandoned. Boot pairing
+  stays open for phase 2's always-emit work.
+- *Go-side `dev:csr` bench* — does not exist: `regtest.ScriptName()` maps every
+  dev `REGRESSION_MODE` to `regression:dev:ssr`, so a `dev:csr` Go bench boots
+  the SSR stack (csr coverage is Playwright-only). A csr-labeled baseline JSON
+  from that attempt was discarded. csr TTFB instead from an out-of-harness
+  probe, same semantics: p50 5.9ms p95 38.5ms (25 samples, just-booted csr
+  stack, `SSR_HTML_COUNT=0`).
+- *`ready.elapsedMs` in the bench JSON* — always 0: `regtest.RecordReady` is
+  never called; readiness above came from the harness log line. (Harness gap
+  recorded, not fixed — phase 0 is no-code.)
+- *`start:ssr` / `start:csr` benches* — not run (docker available; phase 0's
+  question is the dev delta, the image-boot legs stay for the next
+  re-baseline).
 
 ## Phase 1 — the pin-presence gate (behavior-neutral)
 
@@ -87,6 +138,16 @@ mentions in docs/plans; phase-0's numbers hold (rebuild delta within tolerance).
    web-vs-node rebuild caveat, in phase-0's measured form), AGENTS.md dev section,
    README.
 3. Churn arbiter both legs is the acceptance test for the flip (069 house rule).
+
+**Flip tolerance (phase 0, measured 2026-12-01 on Apple M5 / macOS 27)**: measured
+delta +0.59s median per-keystroke rebuild ssr-vs-csr (max paired +0.81s; a
+cache-cold first rebuild pays ~+4.5s that amortizes within a few rebuilds).
+Acceptance bar: median per-keystroke delta < 1s — it clears with margin, because a
+sub-second tax on a 2–3s rebuild is below iteration-perception, and the default
+session already pays the node-env cost today whenever `NODE_ENV` is unset (csr
+sessions included), so the flip adds the serving capability at roughly zero
+marginal cost. Phase 2's gate re-runs the paired churn and takes the default back
+to the operator if the median delta exceeds 1s.
 
 **Gates**: full regression matrix green (`dev:ssr`, `dev:csr`, `start:ssr`,
 `start:csr`, backcompat); churn swap test asserts the marker in SSR HTML within
