@@ -58,7 +58,7 @@ describe("planClean", () => {
     for (const target of planClean(dir)) {
       if (target.guarded) continue;
       expect(guarded.has(target.id)).toBe(false);
-      expect(target.path).not.toContain("db");
+      expect(path.relative(dir, target.path)).not.toContain("db");
     }
   });
 

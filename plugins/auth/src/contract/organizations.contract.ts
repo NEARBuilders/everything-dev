@@ -17,8 +17,8 @@ export const organizationRoutes = {
       z.array(
         organizationInfoSchema.extend({
           createdAt: z.date(),
-          role: z.string().nullable().optional(),
-          memberId: z.string().nullable().optional(),
+          role: z.string().nullable(),
+          memberId: z.string().nullable(),
         }),
       ),
     )
@@ -27,10 +27,14 @@ export const organizationRoutes = {
   getPublicOrganization: oc
     .route({ method: "GET", path: "/v1/auth/organizations/public" })
     .input(
-      z.object({
-        organizationId: z.string().optional(),
-        organizationSlug: z.string().optional(),
-      }),
+      z
+        .object({
+          organizationId: z.string().optional(),
+          organizationSlug: z.string().optional(),
+        })
+        .refine((i) => i.organizationId || i.organizationSlug, {
+          message: "Provide organizationId or organizationSlug",
+        }),
     )
     .output(
       z

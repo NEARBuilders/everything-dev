@@ -94,7 +94,7 @@ describe("organization handlers", () => {
       expect(result?.slug).toBe("by-slug-org");
     });
 
-    it("returns null for unknown ids, slugs, and empty input", async () => {
+    it("returns null for unknown ids and slugs, and rejects empty input", async () => {
       const handlers = createTestHandlers(services.services);
 
       expect(
@@ -107,7 +107,9 @@ describe("organization handlers", () => {
           input: { organizationSlug: "no-such-slug" },
         }),
       ).toBeNull();
-      expect(await handlers.organizations.getPublicOrganization({ input: {} })).toBeNull();
+      await expect(handlers.organizations.getPublicOrganization({ input: {} })).rejects.toThrow(
+        "Input validation failed",
+      );
     });
 
     it("hides non-active organizations", async () => {

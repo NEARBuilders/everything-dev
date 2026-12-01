@@ -169,7 +169,7 @@ function RootComponent() {
               <AppI18nProvider
                 preferredLocale={(session?.user as { locale?: string | null } | undefined)?.locale}
               >
-                <GlobalChrome />
+                <GlobalShell />
               </AppI18nProvider>
             </div>
             <Toaster position={isDesktop ? "bottom-right" : "top-center"} closeButton />
@@ -198,7 +198,7 @@ function RootComponent() {
   );
 }
 
-function GlobalChrome() {
+function GlobalShell() {
   const { runtimeConfig } = Route.useRouteContext();
   const isNavigating = useRouterState({ select: (s) => s.status === "pending" });
   const [showBar, setShowBar] = useState(false);

@@ -140,15 +140,12 @@ export const buildOrganizationsService = ({ auth, db }: { auth: Auth; db: Db }) 
       });
     }),
 
-    getPublicOrganization: (input: { organizationId?: string; organizationSlug?: string }) => {
-      if (!input.organizationId && !input.organizationSlug) {
-        return Effect.succeed<InferOutput<"getPublicOrganization">>(null);
-      }
-      return attemptDb(() =>
+    getPublicOrganization: (input: { organizationId?: string; organizationSlug?: string }) =>
+      attemptDb(() =>
         db.query.organization.findFirst({
           where: input.organizationSlug
             ? eq(schema.organization.slug, input.organizationSlug)
-            : eq(schema.organization.id, input.organizationId!),
+            : eq(schema.organization.id, input.organizationId ?? ""),
         }),
       ).pipe(
         Effect.map((organization) => {
@@ -160,8 +157,7 @@ export const buildOrganizationsService = ({ auth, db }: { auth: Auth; db: Db }) 
             logo: organization.logo ?? null,
           };
         }),
-      );
-    },
+      ),
 
     getFullOrganization: (
       caller: OrganizationCaller,
