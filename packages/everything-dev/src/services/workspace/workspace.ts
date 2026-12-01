@@ -1,5 +1,13 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { Data } from "effect";
@@ -7,6 +15,12 @@ import { globSync, hasMagic } from "glob";
 import { parse } from "yaml";
 import { BUILD_REPORT_FILENAME } from "../../infra/filenames";
 import { run } from "../../utils/run";
+import type {
+  RemoteBuildCache,
+  RemoteBuildCacheDistRecord,
+  RemoteBuildCacheFile,
+  RemoteBuildCacheKey,
+} from "./remote-build-cache";
 
 export interface WorkspaceMember {
   readonly name: string;
@@ -215,6 +229,7 @@ export async function ensureFreshDeps(
     readonly env?: Record<string, string>;
     /** Staleness oracle seam (#424); force skips the oracle entirely. */
     readonly oracle?: StalenessOracle;
+    readonly remote?: RemoteBuildCache | null;
   },
 ): Promise<DepsReport> {
   const root = findWorkspaceRoot(startDir);
@@ -225,7 +240,7 @@ export async function ensureFreshDeps(
   const oracle =
     opts?.oracle ??
     (root.members.length > 0
-      ? contentHashStalenessOracle(root.dir, root.members)
+      ? contentHashStalenessOracle(root.dir, root.members, { remote: opts?.remote ?? null })
       : mtimeStalenessOracle);
   const judgements = await Promise.all(
     closure.map(async (member) => force || (await oracle.isStale(member))),
@@ -738,10 +753,28 @@ interface BuildCacheFile {
 export function contentHashStalenessOracle(
   rootDir: string,
   members: readonly WorkspaceMember[],
+  opts?: {
+    readonly remote?: RemoteBuildCache | null;
+    readonly onWarn?: (message: string) => void;
+  },
 ): StalenessOracle {
   const cachePath = join(rootDir, ".bos", "build-cache.json");
   const envKey = `${process.env.NODE_ENV ?? ""}|${process.env.DEPLOY ?? ""}`;
   const byName = new Map(members.map((member) => [member.name, member]));
+  const remote = opts?.remote ?? null;
+  const onWarn = opts?.onWarn ?? ((message: string) => console.warn(message));
+  const remoteRestores = remote ? new Map<string, Promise<boolean>>() : null;
+  const writeChain: { promise: Promise<void> } = { promise: Promise.resolve() };
+
+  const enqueueWriteThrough = async (name: string, entry: BuildCacheEntry): Promise<void> => {
+    const task = writeChain.promise.then(() => {
+      const cacheNow = readCache();
+      cacheNow.members[name] = entry;
+      writeCache(cacheNow);
+    });
+    writeChain.promise = task;
+    await task;
+  };
 
   const readCache = (): BuildCacheFile => {
     try {
@@ -780,13 +813,13 @@ export function contentHashStalenessOracle(
     const resolveSelfHash = async (
       member: WorkspaceMember,
       entry: BuildCacheEntry | undefined,
-    ): Promise<string> => {
+    ): Promise<{ selfHash: string; files: FileStatsManifest }> => {
       if (entry?.selfHash && entry.envKey === envKey && entry.files) {
         if (statsManifestEquals(entry.files, await inputStatsManifest(member.dir))) {
-          return entry.selfHash;
+          return { selfHash: entry.selfHash, files: entry.files };
         }
       }
-      return (await computeSelfHash(member, envKey)).selfHash;
+      return computeSelfHash(member, envKey);
     };
 
     const judgeVerdict = async (
@@ -815,6 +848,57 @@ export function contentHashStalenessOracle(
       return { stale: false, reason: null, oracle: "content-hash" };
     };
 
+    const discardRestoredDist = (memberDir: string, distEntry: string): void => {
+      const root = distRootSegment(distEntry);
+      if (root) rmSync(join(memberDir, root), { recursive: true, force: true });
+      else rmSync(join(memberDir, distEntry), { force: true });
+    };
+
+    const restoreFromRemote = async (
+      member: WorkspaceMember,
+      inputHash: string,
+      depEntries: readonly [string, string][],
+      self: { selfHash: string; files: FileStatsManifest },
+    ): Promise<boolean> => {
+      if (!remote) return false;
+      try {
+        const distEntry = distOracle(member.dir);
+        if (!distEntry) return false;
+        const key: RemoteBuildCacheKey = { member: member.name, inputHash, envKey };
+        const hit = await remote.restore(key);
+        if (!hit || hit.dist.entry !== distEntry) return false;
+        discardRestoredDist(member.dir, distEntry);
+        for (const file of hit.files) {
+          const target = join(member.dir, file.path);
+          mkdirSync(dirname(target), { recursive: true });
+          writeFileSync(target, file.bytes);
+        }
+        const recomputed: RemoteBuildCacheDistRecord = await hashDistOutput(member.dir, distEntry);
+        if (recomputed.hash !== hit.dist.hash || recomputed.anchorHash !== hit.dist.anchorHash) {
+          discardRestoredDist(member.dir, distEntry);
+          onWarn(
+            `[build-cache] remote restore for ${member.name} failed verification — discarding the restore`,
+          );
+          return false;
+        }
+        await enqueueWriteThrough(member.name, {
+          hash: inputHash,
+          selfHash: self.selfHash,
+          envKey,
+          files: self.files,
+          deps: Object.fromEntries(depEntries),
+          dist: recomputed,
+        });
+        return true;
+      } catch (error) {
+        onWarn(
+          `[build-cache] remote restore failed for ${member.name} — judging stale: ` +
+            `${error instanceof Error ? error.message : String(error)}`,
+        );
+        return false;
+      }
+    };
+
     const judgeMember = (member: WorkspaceMember): Promise<MemberJudgement> => {
       const cached = memo.get(member.name);
       if (cached) return cached;
@@ -826,9 +910,21 @@ export function contentHashStalenessOracle(
           if (!depMember) continue;
           depEntries.push([dep, (await judgeMember(depMember)).inputHash]);
         }
-        const selfHash = await resolveSelfHash(member, entry);
-        const inputHash = composeInputHash(selfHash, depEntries);
-        return { verdict: await judgeVerdict(member, entry, depEntries, inputHash), inputHash };
+        const self = await resolveSelfHash(member, entry);
+        const inputHash = composeInputHash(self.selfHash, depEntries);
+        let verdict = await judgeVerdict(member, entry, depEntries, inputHash);
+        if (verdict.stale && remoteRestores) {
+          const memoKey = `${member.name}:${inputHash}`;
+          let pending = remoteRestores.get(memoKey);
+          if (!pending) {
+            pending = restoreFromRemote(member, inputHash, depEntries, self);
+            remoteRestores.set(memoKey, pending);
+          }
+          if (await pending) {
+            verdict = { stale: false, reason: null, oracle: "content-hash" };
+          }
+        }
+        return { verdict, inputHash };
       })();
       memo.set(member.name, computed);
       return computed;
@@ -857,6 +953,13 @@ export function contentHashStalenessOracle(
       }
     },
     recordBuilt: async (member) => {
+      let publishPlan:
+        | {
+            key: RemoteBuildCacheKey;
+            dist: RemoteBuildCacheDistRecord;
+            fileKeys: readonly string[];
+          }
+        | undefined;
       try {
         const cache = readCache();
         const judgeMember = createJudgementPass(cache.members);
@@ -872,8 +975,9 @@ export function contentHashStalenessOracle(
           distEntry && existsSync(join(member.dir, distEntry))
             ? await hashDistOutput(member.dir, distEntry)
             : undefined;
+        const inputHash = composeInputHash(selfHash, depEntries);
         cache.members[member.name] = {
-          hash: composeInputHash(selfHash, depEntries),
+          hash: inputHash,
           selfHash,
           envKey,
           files,
@@ -881,8 +985,36 @@ export function contentHashStalenessOracle(
           ...(dist ? { dist } : {}),
         };
         writeCache(cache);
+        if (remote && dist) {
+          publishPlan = {
+            key: { member: member.name, inputHash, envKey },
+            dist: {
+              entry: dist.entry,
+              hash: dist.hash,
+              anchorHash: dist.anchorHash,
+              files: dist.files,
+            },
+            fileKeys: Object.keys(dist.files),
+          };
+        }
       } catch {
         // A failed recording costs a rebuild next run — never fail the build.
+      }
+      if (publishPlan) {
+        try {
+          const payload: RemoteBuildCacheFile[] = await Promise.all(
+            publishPlan.fileKeys.map(async (path) => ({
+              path,
+              bytes: new Uint8Array(await readFile(join(member.dir, path))),
+            })),
+          );
+          await remote?.publish({ ...publishPlan, files: payload });
+        } catch (error) {
+          onWarn(
+            `[build-cache] remote publish skipped for ${member.name}: ` +
+              `${error instanceof Error ? error.message : String(error)}`,
+          );
+        }
       }
     },
   };

@@ -8,6 +8,7 @@ import type { WorkspaceDeployResult } from "../../contract";
 import type { BosConfig, BosPluginRef, RuntimeConfig } from "../../types";
 import { run } from "../../utils/run";
 import { readInstalledFrameworkVersion } from "../framework-version";
+import { type RemoteBuildCache, remoteBuildCacheFromEnv } from "./remote-build-cache";
 import { syncResolvedSharedDeps } from "./shared-deps";
 import {
   contentHashStalenessOracle,
@@ -166,6 +167,7 @@ export interface BuildTargetsDeps {
   render?: WorkspaceBuildRender;
   /** Fired as each workspace's build succeeds (#430) for pipelined uploads. */
   onWorkspaceBuilt?: (key: string) => void;
+  remoteBuildCache?: RemoteBuildCache | null;
 }
 
 export interface BuildTargetsResult {
@@ -299,6 +301,14 @@ export async function buildWorkspaceTargets(
 
   const root = findWorkspaceRoot(input.configDir);
   const force = input.forceBuild === true || process.env.BOS_FORCE_BUILD === "1";
+  const remote = input.dryRun
+    ? null
+    : "remoteBuildCache" in deps
+      ? (deps.remoteBuildCache ?? null)
+      : remoteBuildCacheFromEnv({
+          account: input.bosConfig?.account ?? null,
+          gateway: input.bosConfig?.domain ?? null,
+        });
 
   // Dry run (#483): judge the closure, render rows, run nothing, exit 0.
   // Oracle matches the real run: content-hash where a root with members resolves.
@@ -366,8 +376,9 @@ export async function buildWorkspaceTargets(
     {
       force,
       env,
+      remote,
       ...(root && root.members.length > 0 && !force
-        ? { oracle: contentHashStalenessOracle(root.dir, root.members) }
+        ? { oracle: contentHashStalenessOracle(root.dir, root.members, { remote }) }
         : {}),
     },
   );
