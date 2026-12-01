@@ -89,3 +89,49 @@ describe("direct module host", () => {
     expect(await rpcRes.json()).toEqual({ json: { ok: true, name: "direct-host" } });
   });
 });
+
+describe("direct module host — shell mode", () => {
+  let shellHost: Awaited<ReturnType<typeof startDirectModuleHost>> | null = null;
+  let shellBaseUrl = "";
+
+  beforeAll(async () => {
+    shellHost = await startDirectModuleHost({
+      name: "shell-plugin",
+      version: "1.0.0",
+      port: 0,
+      shell: true,
+      handlers: { rpc: null, api: null },
+    });
+    shellBaseUrl = `http://127.0.0.1:${shellHost.port}`;
+  });
+
+  afterAll(async () => {
+    if (shellHost) {
+      await shellHost.close();
+    }
+  });
+
+  it("reports status shell — never a permanent loading", async () => {
+    const status = (await (await fetch(`${shellBaseUrl}/`)).json()) as {
+      ok: boolean;
+      module: string;
+      status: string;
+    };
+    expect(status).toMatchObject({ ok: true, module: "shell-plugin", status: "shell" });
+  });
+
+  it("answers rpc and api paths with a truthful 501, not an eternal loading 503", async () => {
+    for (const path of ["/api/rpc/ping", "/api", "/api/ping"]) {
+      const res = await fetch(`${shellBaseUrl}${path}`, { method: "POST" });
+      expect(res.status).toBe(501);
+      const body = (await res.json()) as { error: string };
+      expect(body.error).toContain("shell slot");
+    }
+  });
+
+  it("still serves health and static content", async () => {
+    expect(await (await fetch(`${shellBaseUrl}/health`)).text()).toBe("OK");
+    const notFound = await fetch(`${shellBaseUrl}/nope.js`);
+    expect(notFound.status).toBe(404);
+  });
+});

@@ -112,11 +112,12 @@ export interface DirectModuleHostHandlers {
 export interface DirectModuleHostOptions {
   name: string;
   handlers: DirectModuleHostHandlers;
-  effectContext: unknown;
+  effectContext?: unknown;
   port?: number;
   version?: string;
   rpcPrefix?: `/${string}`;
   apiPrefix?: `/${string}`;
+  shell?: boolean;
   staticHandler?:
     | ((req: http.IncomingMessage, res: http.ServerResponse, next: () => void) => void)
     | null;
@@ -135,11 +136,11 @@ export async function startDirectModuleHost(
   const rpcPrefix = options.rpcPrefix ?? "/api/rpc";
   const apiPrefix = options.apiPrefix ?? "/api";
   const staticHandler = options.staticHandler ?? null;
+  const shell = options.shell === true;
   const resolveEffectContext: () => unknown =
     typeof options.effectContext === "function"
       ? (options.effectContext as () => unknown)
       : () => options.effectContext;
-
   const server = createServer((req, res) => {
     applyCorsHeaders(res);
     const pathname = pathnameOf(req);
@@ -155,7 +156,7 @@ export async function startDirectModuleHost(
         ok: true,
         module: options.name,
         version: options.version,
-        status: options.handlers.rpc ? "ready" : "loading",
+        status: shell ? "shell" : options.handlers.rpc ? "ready" : "loading",
         endpoints: {
           health: "/health",
           docs: apiPrefix,
@@ -167,6 +168,18 @@ export async function startDirectModuleHost(
 
     if (pathname === "/health" && (req.method === "GET" || req.method === "HEAD")) {
       sendText(res, 200, "OK");
+      return;
+    }
+
+    if (
+      shell &&
+      (pathname.startsWith(`${rpcPrefix}/`) ||
+        pathname === apiPrefix ||
+        pathname.startsWith(`${apiPrefix}/`))
+    ) {
+      sendJson(res, 501, {
+        error: "shell slot: static dist + health only — the host executes this backend in-process",
+      });
       return;
     }
 

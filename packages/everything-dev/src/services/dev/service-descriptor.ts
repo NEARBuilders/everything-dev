@@ -120,9 +120,10 @@ const SERVICE_CONFIGS = {
 >;
 
 /**
- * KEEP: Shell slots (plan 069 phase 1): `BOS_DEV_SHELL` opts local backend slots
- * into shell-mode delivery (static dist + health, no plugin runtime).
- * Values: unset = off; "1"/"*" = every local backend slot; else a key list.
+ * KEEP: Shell slots (plan 069 phase 1): `BOS_DEV_SHELL` opts local backend
+ * slots into shell-mode delivery (static dist + health, no plugin runtime).
+ * `*` = all local backend slots, else a key list; the child serve handshake
+ * reuses the name with "1" (set below) — not a gate synonym.
  */
 const devShellSlotFilter = (): { all: boolean; keys: Set<string> } | null => {
   const raw = process.env.BOS_DEV_SHELL?.trim();
@@ -132,9 +133,11 @@ const devShellSlotFilter = (): { all: boolean; keys: Set<string> } | null => {
     .map((key) => key.trim())
     .filter(Boolean);
   if (keys.length === 0) return null;
-  const all = keys.includes("*") || keys.includes("1") || keys.includes("true");
-  return { all, keys: new Set(keys) };
+  return { all: keys.includes("*"), keys: new Set(keys) };
 };
+
+const pluginIdOf = (key: string): string =>
+  key.startsWith("plugin:") ? key.slice("plugin:".length) : key;
 
 const shellServeBinFor = (localPath: string): string => {
   const candidate = path.join(
@@ -148,14 +151,13 @@ const shellServeBinFor = (localPath: string): string => {
   return path.join(process.cwd(), "node_modules", "every-plugin", "bin", "every-plugin-serve.mjs");
 };
 
-/** Reshape a local backend slot into shell-mode delivery when opted in. */
-const applyDevShellSlot = (descriptor: ServiceDescriptor): void => {
-  const filter = devShellSlotFilter();
+const applyDevShellSlot = (
+  descriptor: ServiceDescriptor,
+  filter: ReturnType<typeof devShellSlotFilter>,
+): void => {
   if (!filter) return;
   if (descriptor.source !== "local" || !descriptor.localPath || !descriptor.command) return;
-  const pluginId = descriptor.key.startsWith("plugin:")
-    ? descriptor.key.slice("plugin:".length)
-    : descriptor.key;
+  const pluginId = pluginIdOf(descriptor.key);
   if (!filter.all && !filter.keys.has(descriptor.key) && !filter.keys.has(pluginId)) return;
   descriptor.command = process.execPath;
   descriptor.args = ["--import", "tsx", shellServeBinFor(descriptor.localPath)];
@@ -187,6 +189,7 @@ export function buildServiceDescriptorMap(
 ): Map<string, ServiceDescriptor> {
   const map = new Map<string, ServiceDescriptor>();
   const ssr = options?.ssr ?? false;
+  const shellFilter = devShellSlotFilter();
 
   const hostIsRemote = runtimeConfig.host.source === "remote";
   const hostProbeUrl = hostIsRemote
@@ -243,7 +246,7 @@ export function buildServiceDescriptorMap(
     secrets: runtimeConfig.api.secrets,
     ...SERVICE_CONFIGS.api,
   });
-  applyDevShellSlot(map.get("api")!);
+  applyDevShellSlot(map.get("api")!, shellFilter);
 
   if (runtimeConfig.auth) {
     map.set("auth", {
@@ -261,7 +264,7 @@ export function buildServiceDescriptorMap(
       secrets: runtimeConfig.auth.secrets,
       ...SERVICE_CONFIGS.auth,
     });
-    applyDevShellSlot(map.get("auth")!);
+    applyDevShellSlot(map.get("auth")!, shellFilter);
   }
 
   if (runtimeConfig.plugins) {
@@ -312,7 +315,7 @@ export function buildServiceDescriptorMap(
               }
             : {}),
         });
-        applyDevShellSlot(map.get(pluginKey)!);
+        applyDevShellSlot(map.get(pluginKey)!, shellFilter);
       } else if (isFolderFormUi) {
         // Folder-form ui for the auth mirror: the `auth` app slot owns the
         // dev process (plugin:auth is not spawned), so BOS_UI_PORT rides on
@@ -356,17 +359,16 @@ export function buildServiceDescriptorMap(
 
   // KEEP: fail loud on shell-gate typos — `BOS_DEV_SHELL=vots` matching
   // nothing otherwise silently leaves every slot on the full runtime.
-  const shellFilter = devShellSlotFilter();
   if (shellFilter && !shellFilter.all) {
     const served = new Set<string>();
     for (const key of map.keys()) {
       served.add(key);
-      served.add(key.startsWith("plugin:") ? key.slice("plugin:".length) : key);
+      served.add(pluginIdOf(key));
     }
     for (const wanted of shellFilter.keys) {
       if (!served.has(wanted)) {
         console.warn(
-          `[dev] BOS_DEV_SHELL key "${wanted}" matched no local backend slot — check the spelling`,
+          `[dev] BOS_DEV_SHELL key "${wanted}" matched no local backend slot — check the spelling ("*" opts every local backend slot in)`,
         );
       }
     }

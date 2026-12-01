@@ -10,6 +10,12 @@ export const applySpanEdits = (source: string, edits: SpanEdit[]): string => {
   let result = "";
   let cursor = 0;
   for (const edit of ordered) {
+    if (edit.start < cursor) {
+      throw new Error(
+        `applySpanEdits: overlapping spans corrupt the result — [${edit.start}, ${edit.end}) intersects the previous edit ending at ${cursor}. ` +
+          "Producers must emit disjoint spans (nest and filter before applying).",
+      );
+    }
     result += source.slice(cursor, edit.start) + edit.text;
     cursor = edit.end;
   }

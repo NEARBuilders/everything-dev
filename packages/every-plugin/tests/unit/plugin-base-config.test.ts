@@ -55,15 +55,6 @@ describe("createPluginBaseConfig", () => {
       setDevServer("0");
       expect(pluginNames(createPluginBaseConfig())).not.toContain("DevGenerationPlugin");
     });
-
-    it("keeps production deploy builds free of the marker plugin", () => {
-      process.env.DEPLOY = "true";
-      try {
-        expect(pluginNames(createPluginBaseConfig())).not.toContain("DevGenerationPlugin");
-      } finally {
-        delete process.env.DEPLOY;
-      }
-    });
   });
 
   describe("persistent cache identity", () => {

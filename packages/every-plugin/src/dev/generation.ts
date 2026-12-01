@@ -1,9 +1,9 @@
 export const DEV_GENERATION_FILENAME = "dev-generation.json";
 
-// KEEP: the fingerprint is informational today — consumers gate on `status`
-// alone and nothing compares fingerprints after a load. Mid-rebuild fetches
-// are narrowed by the status flip, not eliminated; verifying the served
-// fingerprint post-load is deliberate future work, not a shipped guarantee.
+// KEEP: the fingerprint is consumed diagnostically — consumers gate readiness
+// on `status` and warn when a post-load fingerprint differs (a raced rebuild).
+// Enforcement (purge + reload on drift) stays future work: dev adopt re-loads
+// on the builder's done-signal anyway.
 export type DevGenerationStatus = "ready" | "building";
 
 export interface DevGeneration {

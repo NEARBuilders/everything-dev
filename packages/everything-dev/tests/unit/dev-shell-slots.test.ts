@@ -61,8 +61,8 @@ describe("BOS_DEV_SHELL slot gating (plan 069 phase 1)", () => {
     expect(map.get("api")!.env?.BOS_DEV_SHELL).toBeUndefined();
   });
 
-  it("BOS_DEV_SHELL=1 reshapes local backend slots to the direct tsx serve spawn", () => {
-    process.env.BOS_DEV_SHELL = "1";
+  it('BOS_DEV_SHELL="*" reshapes local backend slots to the direct tsx serve spawn', () => {
+    process.env.BOS_DEV_SHELL = "*";
     const map = buildServiceDescriptorMap(runtimeConfig);
     for (const key of ["api", "auth", "plugin:votes"]) {
       const descriptor = map.get(key)!;
@@ -71,6 +71,14 @@ describe("BOS_DEV_SHELL slot gating (plan 069 phase 1)", () => {
       expect(descriptor.args![2]).toContain("every-plugin-serve.mjs");
       expect(descriptor.env?.BOS_DEV_SHELL).toBe("1");
       expect(descriptor.env?.PATH).toContain(join(descriptor.localPath!, "node_modules", ".bin"));
+    }
+  });
+
+  it("the child serve handshake value is not an all-slots synonym", () => {
+    process.env.BOS_DEV_SHELL = "1";
+    const map = buildServiceDescriptorMap(runtimeConfig);
+    for (const key of ["api", "auth", "plugin:votes"]) {
+      expect(map.get(key)!.command).toBe("pnpm");
     }
   });
 
@@ -83,7 +91,7 @@ describe("BOS_DEV_SHELL slot gating (plan 069 phase 1)", () => {
   });
 
   it("never shells remote slots or call-only attachments", () => {
-    process.env.BOS_DEV_SHELL = "1";
+    process.env.BOS_DEV_SHELL = "*";
     const map = buildServiceDescriptorMap(runtimeConfig);
     for (const key of ["plugin:remoteWidget", "plugin:callOnly"]) {
       const descriptor = map.get(key)!;

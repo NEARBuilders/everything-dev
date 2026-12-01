@@ -73,6 +73,19 @@
       "import": "./dist/errors.mjs",
       "require": "./dist/errors.cjs"
     },
+    "./schema": {
+      "bun": {
+        "types": "./src/schema.ts",
+        "import": "./src/schema.ts"
+      },
+      "development": {
+        "types": "./src/schema.ts",
+        "import": "./src/schema.ts"
+      },
+      "types": "./dist/schema.d.mts",
+      "import": "./dist/schema.mjs",
+      "require": "./dist/schema.cjs"
+    },
     "./remote-entry": {
       "bun": {
         "types": "./src/remote-entry.ts",

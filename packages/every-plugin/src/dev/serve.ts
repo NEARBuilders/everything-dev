@@ -229,6 +229,7 @@ export async function startPluginDevServer(
     handlers,
     effectContext: () => effectContextHolder.context,
     port,
+    shell: shellMode,
     staticHandler: serveStatic,
   });
 
