@@ -54,14 +54,13 @@ export async function mountMcpRoute(
 ) {
   const { config, getApiRouter, getEffectContext } = options;
 
-  const converters = [new ZodToJsonSchemaConverter()];
-
   // KEEP: one registrar per router generation — the dev adopt swaps the
   // serving router and MCP tool calls must follow it like /api/rpc (#1141).
   const registrars = new WeakMap<object, McpRegistrar<any>>();
   const registrarFor = (router: unknown): McpRegistrar<any> => {
     const cached = registrars.get(router as object);
     if (cached) return cached;
+    const converters = [new ZodToJsonSchemaConverter()];
     const registrar = new McpRegistrar(router as any, {
       converters,
       plugins: [new SmartCoercionHandlerPlugin({ converters })],
