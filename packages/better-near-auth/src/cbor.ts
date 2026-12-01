@@ -1,6 +1,7 @@
 export type CborValue = number | Uint8Array | Map<number, CborValue>;
 
 export function decodeCborItem(bytes: Uint8Array, offset = 0): [CborValue, number] {
+  if (offset >= bytes.length) throw new Error("CBOR: truncated payload");
   const initial = bytes[offset]!;
   const major = initial >> 5;
   const info = initial & 0x1f;

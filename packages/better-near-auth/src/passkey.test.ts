@@ -4,6 +4,7 @@ import { base58, base64, base64url } from "@scure/base";
 import { describe, expect, it } from "vitest";
 import {
   computeNep413Challenge,
+  coseCurve,
   derivePasskeyAccountId,
   getPasskeyWalletFactory,
   isDeterministicAccountId,
@@ -299,5 +300,27 @@ describe("derivePasskeyAccountId", () => {
 
   it("derives no account on a network without a passkey wallet factory", () => {
     expect(derivePasskeyAccountId(publicKey, "testnet")).toBeNull();
+  });
+
+  it("derives a different account for a non-creation-time timeout (#1146)", () => {
+    expect(derivePasskeyAccountId(publicKey, "mainnet", 60)).not.toBe(
+      derivePasskeyAccountId(publicKey, "mainnet", 3600),
+    );
+  });
+});
+
+describe("coseCurve (#1145)", () => {
+  it("maps ES256 (-7) to p256", () => {
+    expect(coseCurve(-7)).toBe("p256");
+  });
+
+  it("maps EdDSA (-8) to ed25519", () => {
+    expect(coseCurve(-8)).toBe("ed25519");
+  });
+
+  it("rejects every other algorithm — including RS256 (-257) and a missing one", () => {
+    expect(coseCurve(-257)).toBeNull();
+    expect(coseCurve(undefined)).toBeNull();
+    expect(coseCurve(1)).toBeNull();
   });
 });

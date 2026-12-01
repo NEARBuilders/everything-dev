@@ -306,11 +306,11 @@ export function useSessionPending(): boolean {
 
 export const sessionQueryKey = ["session"] as const;
 
-export const organizationMembersQueryKey = "organization-members" as const;
+export const organizationMembersQueryKey = ["organization-members"] as const;
 
 export function organizationMembersQueryOptions(authClient: AuthClient, organizationId?: string) {
   return {
-    queryKey: [organizationMembersQueryKey, organizationId ?? null],
+    queryKey: [...organizationMembersQueryKey, organizationId ?? null],
     queryFn: async () => {
       const { data, error } = await authClient.organization.listMembers({
         query: { organizationId },

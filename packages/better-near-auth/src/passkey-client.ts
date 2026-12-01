@@ -1,7 +1,7 @@
 import { BetterFetchError } from "@better-fetch/fetch";
 import { base58, base64, base64url, hex } from "@scure/base";
 import { generateNonce } from "near-kit";
-import { computeNep413Challenge, ecdsaDerToRawLowS, isUserVerified } from "./passkey.js";
+import { computeNep413Challenge, coseCurve, ecdsaDerToRawLowS, isUserVerified } from "./passkey.js";
 
 interface AssertionParts {
   authenticatorData: Uint8Array;
@@ -10,20 +10,11 @@ interface AssertionParts {
   algorithm?: number;
 }
 
-const COSE_ALG_ES256 = -7;
-const COSE_ALG_EDDSA = -8;
-
-function proofCurve(algorithm: number | undefined): "p256" | "ed25519" | null {
-  if (algorithm === COSE_ALG_ES256) return "p256";
-  if (algorithm === COSE_ALG_EDDSA) return "ed25519";
-  return null;
-}
-
 function toProof(assertion: AssertionParts): string {
   if (!isUserVerified(assertion.authenticatorData)) {
     throw new Error("Passkey assertion is not user verified");
   }
-  const curve = proofCurve(assertion.algorithm);
+  const curve = coseCurve(assertion.algorithm);
   if (!curve) {
     throw new Error(
       "Passkey assertion carries no COSE algorithm — the wallet proof cannot pick a curve",

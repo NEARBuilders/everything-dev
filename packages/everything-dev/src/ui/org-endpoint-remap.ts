@@ -8,7 +8,12 @@ const REMAPPED_PATHS = [
 const BETTER_AUTH_BASE_PATH = "/api/auth";
 
 function remapUrl(rawUrl: string): URL | null {
-  const url = new URL(rawUrl);
+  let url: URL;
+  try {
+    url = new URL(rawUrl);
+  } catch {
+    return null;
+  }
   for (const { authPath, restPath } of REMAPPED_PATHS) {
     const authFullPath = `${BETTER_AUTH_BASE_PATH}${authPath}`;
     if (!url.pathname.endsWith(authFullPath)) continue;
@@ -18,16 +23,19 @@ function remapUrl(rawUrl: string): URL | null {
   return null;
 }
 
-function parseBodyObject(body: unknown): Record<string, unknown> | null {
-  if (typeof body !== "string") return null;
-  try {
-    const parsed = JSON.parse(body);
-    return typeof parsed === "object" && parsed !== null
-      ? (parsed as Record<string, unknown>)
-      : null;
-  } catch {
-    return null;
+function parseBodyObject(body: unknown): Record<string, unknown> {
+  let candidate: unknown = body;
+  if (typeof body === "string") {
+    try {
+      candidate = JSON.parse(body);
+    } catch {
+      candidate = body;
+    }
   }
+  if (typeof candidate === "object" && candidate !== null && !Array.isArray(candidate)) {
+    return candidate as Record<string, unknown>;
+  }
+  throw new Error(`org-endpoint-remap: request body must be an args object, got ${typeof body}`);
 }
 
 export function orgEndpointRemapPlugin(): BetterFetchPlugin {
@@ -40,10 +48,20 @@ export function orgEndpointRemapPlugin(): BetterFetchPlugin {
         const remapped = remapUrl(rawUrl);
         if (!remapped) return;
 
-        const body = parseBodyObject(context.body) ?? context.body;
-        if (context.method !== "GET" && typeof body === "object" && body !== null) {
-          for (const [key, value] of Object.entries(body)) {
-            if (value !== undefined) remapped.searchParams.set(key, String(value));
+        if (context.method !== "GET") {
+          const args = parseBodyObject(context.body);
+          for (const [key, value] of Object.entries(args)) {
+            if (value === undefined) continue;
+            if (
+              typeof value !== "string" &&
+              typeof value !== "number" &&
+              typeof value !== "boolean"
+            ) {
+              throw new Error(
+                `org-endpoint-remap: argument "${key}" must be a string, number, or boolean to fold into the query`,
+              );
+            }
+            remapped.searchParams.set(key, String(value));
           }
           context.method = "GET";
           context.body = null;

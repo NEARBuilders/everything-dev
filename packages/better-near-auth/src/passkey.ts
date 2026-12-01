@@ -50,7 +50,7 @@ export function getPasskeyWalletFactory(
 }
 
 export function isPasskeyWalletAvailable(network: PasskeyWalletNetwork): boolean {
-  return Object.keys(PASSKEY_WALLET_FACTORIES[network] ?? {}).length > 0;
+  return Object.keys(PASSKEY_WALLET_FACTORIES[network]).length > 0;
 }
 
 export function isDeterministicAccountId(accountId: string): boolean {
@@ -115,10 +115,7 @@ function publicKeyFromString(value: string): PasskeyPublicKey | null {
   return null;
 }
 
-function serializeDefaultWalletState(
-  publicKey: PasskeyPublicKey,
-  timeoutSecs: number = DEFAULT_TIMEOUT_SECS,
-): Uint8Array {
+function serializeDefaultWalletState(publicKey: PasskeyPublicKey, timeoutSecs: number): Uint8Array {
   const w = new BorshWriter();
   w.writeU8(1);
   w.writeU32(0);
@@ -134,7 +131,7 @@ function serializeDefaultWalletState(
 function serializeDefaultStateInit(
   publicKey: PasskeyPublicKey,
   factoryId: string,
-  timeoutSecs: number = DEFAULT_TIMEOUT_SECS,
+  timeoutSecs: number,
 ): Uint8Array {
   const w = new BorshWriter();
   w.writeU8(0);
@@ -151,7 +148,7 @@ function serializeDefaultStateInit(
 function deriveAccountId(
   publicKey: PasskeyPublicKey,
   network: PasskeyWalletNetwork = "mainnet",
-  timeoutSecs: number = DEFAULT_TIMEOUT_SECS,
+  timeoutSecs: number,
 ): string | null {
   const factoryId = getPasskeyWalletFactory(network, publicKey.curve);
   if (!factoryId) return null;
@@ -193,20 +190,29 @@ export function passkeyPublicKeyToString(key: PasskeyPublicKey): string {
   return `${key.curve}:${base58.encode(key.bytes)}`;
 }
 
+export const COSE_ALG_ES256 = -7;
+export const COSE_ALG_EDDSA = -8;
+
+export function coseCurve(algorithm: number | undefined): "p256" | "ed25519" | null {
+  if (algorithm === COSE_ALG_ES256) return "p256";
+  if (algorithm === COSE_ALG_EDDSA) return "ed25519";
+  return null;
+}
+
 export function parseCosePublicKey(cose: Uint8Array): PasskeyPublicKey | null {
   try {
     const [value] = decodeCborItem(cose, 0);
     if (!(value instanceof Map)) return null;
     const kty = value.get(1);
     const alg = value.get(3);
-    if (kty === 2 && alg === -7) {
+    if (kty === 2 && alg === COSE_ALG_ES256) {
       if (value.get(-1) !== 1) return null;
       const x = value.get(-2);
       const y = value.get(-3);
       if (!(x instanceof Uint8Array) || x.length !== 32 || !(y instanceof Uint8Array)) return null;
       return { curve: "p256", bytes: new Uint8Array([0x02 | (y[31]! & 1), ...x]) };
     }
-    if (kty === 1 && alg === -8) {
+    if (kty === 1 && alg === COSE_ALG_EDDSA) {
       if (value.get(-1) !== 6) return null;
       const x = value.get(-2);
       if (!(x instanceof Uint8Array) || x.length !== 32) return null;
@@ -292,7 +298,7 @@ export function verifyPasskeyNep413Signature(args: {
   const key = publicKeyFromString(publicKey);
   if (!key) return false;
 
-  if (deriveAccountId(key) !== accountId) return false;
+  if (deriveAccountId(key, "mainnet", DEFAULT_TIMEOUT_SECS) !== accountId) return false;
 
   const proof = parseProof(signature);
   if (!proof) return false;
