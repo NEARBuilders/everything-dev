@@ -93,8 +93,8 @@ rename-steal of dead holders, token-guarded release — is replaced by a kernel
 `flock` on the lock file's open file description (via `fd-lock`). Contention
 fails loud with the holder's record exactly as before, but a dead holder's
 lock is released by the OS, so nothing is ever stolen and there is no steal
-window: the formal model at `docs/plans/formal-verification/` (issue #1180)
-found the rename-steal could double-hold a dir — a contender descheduled
+window: the formal model (issue #1180, which carries it) found the
+rename-steal could double-hold a dir — a contender descheduled
 between reading a stale record and renaming by path would move a **live**
 holder's record away, and the vacated slot admitted a third process while the
 holder still had PGlite open. Consequences: the lock file is a permanent
