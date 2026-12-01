@@ -61,10 +61,19 @@ export const memberRoutes = {
     .errors(Errors),
 
   addMember: oc
-    .route({ method: "POST", path: "/v1/auth/members" })
+    .route({
+      method: "POST",
+      path: "/v1/auth/members",
+      summary: "Add a member to an organization",
+      description:
+        "Requires the org member:create permission. Pass userId or nearAccountId (with nearNetwork, " +
+        "default mainnet). A NEAR account that has never signed in returns NOT_FOUND.",
+    })
     .input(
       z.object({
-        userId: z.string(),
+        userId: z.string().optional(),
+        nearAccountId: z.string().optional(),
+        nearNetwork: z.enum(["mainnet", "testnet"]).optional(),
         role: z.enum(["owner", "admin", "member"]),
         organizationId: z.string().optional(),
       }),

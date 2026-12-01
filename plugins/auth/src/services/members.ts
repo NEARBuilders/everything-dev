@@ -21,6 +21,7 @@ import {
   OrgNotFound,
   OwnerRoleRequired,
 } from "./domain-errors";
+import { type MemberTarget, resolveMemberUserId } from "./member-target";
 
 type Auth = PluginServices["auth"];
 type Db = PluginServices["db"];
@@ -49,8 +50,7 @@ export class MembersService extends Context.Service<
     addMember: (
       headers: Headers,
       context: EmailVisibilityContext & { userId: string },
-      input: {
-        userId: string;
+      input: MemberTarget & {
         role: "owner" | "admin" | "member";
         organizationId?: string;
       },
@@ -176,7 +176,7 @@ export const buildMembersService = ({ auth, db }: { auth: Auth; db: Db }) =>
     addMember: Effect.fn("MembersService.addMember")(function* (
       headers: Headers,
       context: EmailVisibilityContext & { userId: string },
-      input: { userId: string; role: "owner" | "admin" | "member"; organizationId?: string },
+      input: MemberTarget & { role: "owner" | "admin" | "member"; organizationId?: string },
       activeOrganizationId: string | null | undefined,
     ) {
       const organizationId = input.organizationId ?? activeOrganizationId ?? null;
@@ -222,11 +222,12 @@ export const buildMembersService = ({ auth, db }: { auth: Auth; db: Db }) =>
       if (!organization) {
         return yield* new OrgNotFound({ message: "Organization not found", organizationId });
       }
+      const userId = yield* resolveMemberUserId(db, input);
       const result = yield* attemptAuth(() =>
         auth.api.addMember({
           headers,
           body: {
-            userId: input.userId,
+            userId,
             role: input.role,
             organizationId,
           },

@@ -18,6 +18,7 @@ import {
   UnknownTeamRole,
   UserNotFound,
 } from "./domain-errors";
+import { resolveMemberUserId } from "./member-target";
 
 type Auth = PluginServices["auth"];
 type Db = PluginServices["db"];
@@ -393,14 +394,12 @@ export const buildAdminOrganizationsService = ({
         return yield* notFound(input.organizationId);
       }
 
+      const userId = yield* resolveMemberUserId(db, input);
       const user = yield* attemptDb(() =>
-        db.query.user.findFirst({ where: eq(schema.user.id, input.userId) }),
+        db.query.user.findFirst({ where: eq(schema.user.id, userId) }),
       );
       if (!user) {
-        return yield* new UserNotFound({
-          message: `User not found: ${input.userId}`,
-          userId: input.userId,
-        });
+        return yield* new UserNotFound({ message: `User not found: ${userId}`, userId });
       }
 
       const outcome = yield* attemptDb(() =>
@@ -411,7 +410,7 @@ export const buildAdminOrganizationsService = ({
           const existing = await tx.query.member.findFirst({
             where: and(
               eq(schema.member.organizationId, input.organizationId),
-              eq(schema.member.userId, input.userId),
+              eq(schema.member.userId, userId),
             ),
           });
           if (existing) return { kind: "already-member" } as const;
@@ -428,7 +427,7 @@ export const buildAdminOrganizationsService = ({
             .values({
               id: crypto.randomUUID(),
               organizationId: input.organizationId,
-              userId: input.userId,
+              userId,
               role: input.role,
               createdAt: new Date(),
             })

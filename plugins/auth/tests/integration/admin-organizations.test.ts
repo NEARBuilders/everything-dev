@@ -647,4 +647,50 @@ describe("admin organizations", () => {
       }),
     ).rejects.toThrow();
   });
+  it("adds a member by NEAR account and says when the account has never signed in", async () => {
+    const handlers = createTestHandlers(setup.services).adminOrganizations;
+    const org = await createTestOrg(setup.services, admin.userId);
+    const wallet = `wallet-${crypto.randomUUID().slice(0, 8)}.near`;
+    await setup.services.db.insert(schema.nearAccount).values({
+      id: crypto.randomUUID(),
+      userId: member.userId,
+      accountId: wallet,
+      network: "mainnet",
+      publicKey: "ed25519:test",
+      isPrimary: true,
+      createdAt: new Date(),
+    });
+
+    await expect(
+      handlers.adminAddMember({
+        input: { organizationId: org.id, nearAccountId: wallet, role: "member" },
+        context: { reqHeaders: member.reqHeaders },
+      }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+
+    const added = await handlers.adminAddMember({
+      input: { organizationId: org.id, nearAccountId: wallet.toUpperCase(), role: "admin" },
+      context: { reqHeaders: admin.reqHeaders },
+    });
+    expect(added).toMatchObject({ organizationId: org.id, userId: member.userId, role: "admin" });
+
+    await expect(
+      handlers.adminAddMember({
+        input: {
+          organizationId: org.id,
+          nearAccountId: wallet,
+          nearNetwork: "testnet",
+          role: "member",
+        },
+        context: { reqHeaders: admin.reqHeaders },
+      }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND", data: { resource: "nearAccount" } });
+
+    await expect(
+      handlers.adminAddMember({
+        input: { organizationId: org.id, role: "member" },
+        context: { reqHeaders: admin.reqHeaders },
+      }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  });
 });

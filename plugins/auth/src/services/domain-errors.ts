@@ -133,6 +133,16 @@ export class InvalidNearAccountId extends Schema.TaggedError<InvalidNearAccountI
   { message: Schema.String },
 ) {}
 
+export class MemberTargetAmbiguous extends Schema.TaggedError<MemberTargetAmbiguous>()(
+  "MemberTargetAmbiguous",
+  { message: Schema.String },
+) {}
+
+export class NearAccountNotSignedIn extends Schema.TaggedError<NearAccountNotSignedIn>()(
+  "NearAccountNotSignedIn",
+  { message: Schema.String, accountId: Schema.String },
+) {}
+
 export class NearNetworkRequired extends Schema.TaggedError<NearNetworkRequired>()(
   "NearNetworkRequired",
   { message: Schema.String },
@@ -202,6 +212,8 @@ const FAILURE_TAGS = new Set([
   "NearNetworkOnEmailInvite",
   "InvalidNearAccountId",
   "NearNetworkRequired",
+  "NearAccountNotSignedIn",
+  "MemberTargetAmbiguous",
   "ApiKeyNotFound",
   "UnknownTeamRole",
   "UserNotFound",
@@ -245,6 +257,8 @@ export type AuthFailure =
   | NearNetworkOnEmailInvite
   | InvalidNearAccountId
   | NearNetworkRequired
+  | NearAccountNotSignedIn
+  | MemberTargetAmbiguous
   | ApiKeyNotFound
   | UnknownTeamRole
   | UserNotFound
@@ -354,6 +368,13 @@ export function toTransportError(error: AuthFailure): ORPCError<string, unknown>
       return new ORPCError("BAD_REQUEST", { message: error.message, data: {} });
     case "NearNetworkRequired":
       return new ORPCError("BAD_REQUEST", { message: error.message, data: {} });
+    case "MemberTargetAmbiguous":
+      return new ORPCError("BAD_REQUEST", { message: error.message, data: {} });
+    case "NearAccountNotSignedIn":
+      return new ORPCError("NOT_FOUND", {
+        message: error.message,
+        data: { resource: "nearAccount", resourceId: error.accountId },
+      });
     case "ApiKeyNotFound":
       return new ORPCError("NOT_FOUND", {
         message: error.message,
