@@ -20,8 +20,14 @@ export type UpgradePhase =
 export const renderCause = (cause: unknown): string =>
   cause instanceof Error ? cause.message : formatUnknownError(cause);
 
-export class UpgradeResolveError extends Data.TaggedError("UpgradeResolveError")<{
-  readonly phase: "resolve";
+/**
+ * The one parameterized phase failure: `phase` is data, the cause is carried
+ * verbatim and rendered through `renderCause`. Phases are not distinguishable
+ * by type — attribute failures with the `phase` field (the shape
+ * `UpgradeDeadlineError` already proved).
+ */
+export class UpgradePhaseFailure extends Data.TaggedError("UpgradePhaseFailure")<{
+  readonly phase: UpgradePhase;
   readonly cause: unknown;
 }> {
   get message(): string {
@@ -32,146 +38,25 @@ export class UpgradeResolveError extends Data.TaggedError("UpgradeResolveError")
   }
 }
 
-export class UpgradePackagesError extends Data.TaggedError("UpgradePackagesError")<{
-  readonly phase: "packages";
-  readonly cause: unknown;
-}> {
-  get message(): string {
-    return renderCause(this.cause);
-  }
-  override toString(): string {
-    return this.message;
-  }
-}
-
-export class UpgradeReportError extends Data.TaggedError("UpgradeReportError")<{
-  readonly phase: "report";
-  readonly cause: unknown;
-}> {
-  get message(): string {
-    return renderCause(this.cause);
-  }
-  override toString(): string {
-    return this.message;
-  }
-}
-
-export class UpgradePreflightError extends Data.TaggedError("UpgradePreflightError")<{
-  readonly phase: "preflight";
-  readonly cause: unknown;
-}> {
-  get message(): string {
-    return renderCause(this.cause);
-  }
-  override toString(): string {
-    return this.message;
-  }
-}
-
-export class UpgradeApplyError extends Data.TaggedError("UpgradeApplyError")<{
-  readonly phase: "apply";
-  readonly cause: unknown;
-}> {
-  get message(): string {
-    return renderCause(this.cause);
-  }
-  override toString(): string {
-    return this.message;
-  }
-}
-
-export class UpgradeInstallError extends Data.TaggedError("UpgradeInstallError")<{
-  readonly phase: "install";
-  readonly cause: unknown;
-}> {
-  get message(): string {
-    return renderCause(this.cause);
-  }
-  override toString(): string {
-    return this.message;
-  }
-}
-
-export class UpgradeApproveError extends Data.TaggedError("UpgradeApproveError")<{
-  readonly phase: "approve";
-  readonly cause: unknown;
-}> {
-  get message(): string {
-    return renderCause(this.cause);
-  }
-  override toString(): string {
-    return this.message;
-  }
-}
-
-export class UpgradeMigrateError extends Data.TaggedError("UpgradeMigrateError")<{
-  readonly phase: "migrate";
-  readonly cause: unknown;
-}> {
-  get message(): string {
-    return renderCause(this.cause);
-  }
-  override toString(): string {
-    return this.message;
-  }
-}
-
-export class UpgradeSyncError extends Data.TaggedError("UpgradeSyncError")<{
-  readonly phase: "sync";
-  readonly cause: unknown;
-}> {
-  get message(): string {
-    return renderCause(this.cause);
-  }
-  override toString(): string {
-    return this.message;
-  }
-}
-
-export class UpgradeRealignError extends Data.TaggedError("UpgradeRealignError")<{
-  readonly phase: "realign";
-  readonly cause: unknown;
-}> {
-  get message(): string {
-    return renderCause(this.cause);
-  }
-  override toString(): string {
-    return this.message;
-  }
-}
-
-export class UpgradeV1Error extends Data.TaggedError("UpgradeV1Error")<{
-  readonly phase: "v1";
-  readonly cause: unknown;
-}> {
-  get message(): string {
-    return renderCause(this.cause);
-  }
-  override toString(): string {
-    return this.message;
-  }
-}
-
-export class UpgradePrepareError extends Data.TaggedError("UpgradePrepareError")<{
-  readonly phase: "prepare";
-  readonly cause: unknown;
-}> {
-  get message(): string {
-    return renderCause(this.cause);
-  }
-  override toString(): string {
-    return this.message;
-  }
-}
+const CANCELLED_PHASES = new Set<UpgradePhase>(["install", "approve"]);
 
 export class UpgradeDeadlineError extends Data.TaggedError("UpgradeDeadlineError")<{
   readonly phase: UpgradePhase;
   readonly duration: Duration.Input;
 }> {
   get message(): string {
+    const window = formatDuration(Duration.toMillis(this.duration));
+    if (CANCELLED_PHASES.has(this.phase)) {
+      return (
+        `the upgrade ${this.phase} phase did not finish within ${window} — ` +
+        "the leg was cancelled at its deadline and its child process was terminated; " +
+        "re-run `bos upgrade` to resume"
+      );
+    }
     return (
-      `the upgrade ${this.phase} phase did not finish within ${formatDuration(Duration.toMillis(this.duration))} — ` +
-      `the network leg was interrupted; re-run \`bos upgrade\` (nothing was left half-applied by this phase)`
+      `the upgrade ${this.phase} phase did not finish within ${window} — ` +
+      "the leg was abandoned at its deadline (this phase performs reads or a blocking " +
+      "publish only, so nothing was left half-applied); re-run `bos upgrade` to resume"
     );
   }
   override toString(): string {
@@ -179,36 +64,9 @@ export class UpgradeDeadlineError extends Data.TaggedError("UpgradeDeadlineError
   }
 }
 
-export type UpgradePhaseError =
-  | UpgradeResolveError
-  | UpgradePackagesError
-  | UpgradeReportError
-  | UpgradePreflightError
-  | UpgradeApplyError
-  | UpgradeInstallError
-  | UpgradeApproveError
-  | UpgradeMigrateError
-  | UpgradeSyncError
-  | UpgradeRealignError
-  | UpgradeV1Error
-  | UpgradePrepareError
-  | UpgradeDeadlineError;
+export type UpgradePhaseError = UpgradePhaseFailure | UpgradeDeadlineError;
 
-const PHASE_TAGS = new Set<string>([
-  "UpgradeResolveError",
-  "UpgradePackagesError",
-  "UpgradeReportError",
-  "UpgradePreflightError",
-  "UpgradeApplyError",
-  "UpgradeInstallError",
-  "UpgradeApproveError",
-  "UpgradeMigrateError",
-  "UpgradeSyncError",
-  "UpgradeRealignError",
-  "UpgradeV1Error",
-  "UpgradePrepareError",
-  "UpgradeDeadlineError",
-]);
+const PHASE_TAGS = new Set<string>(["UpgradePhaseFailure", "UpgradeDeadlineError"]);
 
 export const isUpgradePhaseError = (value: unknown): value is UpgradePhaseError =>
   typeof value === "object" &&
@@ -218,32 +76,7 @@ export const isUpgradePhaseError = (value: unknown): value is UpgradePhaseError 
 
 export const upgradePhaseFailure = (phase: UpgradePhase, cause: unknown): UpgradePhaseError => {
   if (isUpgradePhaseError(cause)) return cause;
-  switch (phase) {
-    case "resolve":
-      return new UpgradeResolveError({ phase, cause });
-    case "packages":
-      return new UpgradePackagesError({ phase, cause });
-    case "report":
-      return new UpgradeReportError({ phase, cause });
-    case "preflight":
-      return new UpgradePreflightError({ phase, cause });
-    case "apply":
-      return new UpgradeApplyError({ phase, cause });
-    case "install":
-      return new UpgradeInstallError({ phase, cause });
-    case "approve":
-      return new UpgradeApproveError({ phase, cause });
-    case "migrate":
-      return new UpgradeMigrateError({ phase, cause });
-    case "sync":
-      return new UpgradeSyncError({ phase, cause });
-    case "realign":
-      return new UpgradeRealignError({ phase, cause });
-    case "v1":
-      return new UpgradeV1Error({ phase, cause });
-    case "prepare":
-      return new UpgradePrepareError({ phase, cause });
-  }
+  return new UpgradePhaseFailure({ phase, cause });
 };
 
 export const runUpgradePhase = <A>(
@@ -269,12 +102,21 @@ export const runTimedPhase = <A>(
     catch: (cause) => upgradePhaseFailure(phase, cause),
   });
 
+// KEEP (issue #1113): the deadline aborts the leg's signal, so a leg that
+// spawned a child (pnpm install/approve via execa's cancelSignal) has its
+// child terminated at the deadline instead of running on with live stdio
+// pipes after UpgradeDeadlineError fires. Read-only legs (resolve/report)
+// and the realign leg (a blocking spawnSync publish, which cancellation
+// would only ever cut mid-publish) ignore the signal and are abandoned.
 const deadlineLeg = <A>(
   phase: UpgradePhase,
   duration: Duration.Input,
-  leg: () => Promise<A>,
+  leg: (signal: AbortSignal) => Promise<A>,
 ): Effect.Effect<A, UpgradePhaseError> =>
-  Effect.tryPromise({ try: leg, catch: (cause) => upgradePhaseFailure(phase, cause) }).pipe(
+  Effect.tryPromise({
+    try: (signal) => leg(signal),
+    catch: (cause) => upgradePhaseFailure(phase, cause),
+  }).pipe(
     Effect.timeoutOrElse({
       duration,
       orElse: () => Effect.fail(new UpgradeDeadlineError({ phase, duration })),
@@ -284,7 +126,7 @@ const deadlineLeg = <A>(
 export const runDeadlinePhase = <A>(
   phase: UpgradePhase,
   duration: Duration.Input,
-  leg: () => Promise<A>,
+  leg: (signal: AbortSignal) => Promise<A>,
 ): Effect.Effect<A, UpgradePhaseError> =>
   Effect.tryPromise({
     try: () => Effect.runPromise(deadlineLeg(phase, duration, leg)),
@@ -296,7 +138,7 @@ export const runTimedDeadlinePhase = <A>(
   timings: PhaseTiming[],
   name: string,
   duration: Duration.Input,
-  leg: () => Promise<A>,
+  leg: (signal: AbortSignal) => Promise<A>,
 ): Effect.Effect<A, UpgradePhaseError> =>
   Effect.tryPromise({
     try: () => timePhase(timings, name, () => Effect.runPromise(deadlineLeg(phase, duration, leg))),

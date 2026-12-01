@@ -17,10 +17,9 @@ import {
 } from "../../src/services/scaffold/upgrade";
 import {
   isUpgradePhaseError,
-  UpgradeApplyError,
+  runDeadlinePhase,
   UpgradeDeadlineError,
-  UpgradeMigrateError,
-  UpgradeSyncError,
+  UpgradePhaseFailure,
 } from "../../src/services/scaffold/upgrade-phases";
 import * as upgradeSourceModule from "../../src/services/scaffold/upgrade-source";
 import * as catalogOverridesModule from "../../src/services/workspace/catalog-overrides";
@@ -174,12 +173,12 @@ describe("upgrade orchestration phase errors (the #1043 typed layer)", () => {
       "every-plugin": "^2.0.0",
     });
 
-    const error = await rejectionOf<typeof UpgradeApplyError>(
+    const error = await rejectionOf<typeof UpgradePhaseFailure>(
       upgradeTemplate(projectDir, { dryRun: false, noInstall: true, noSync: false }),
     );
 
     expect(isUpgradePhaseError(error)).toBe(true);
-    expect(error).toBeInstanceOf(UpgradeApplyError);
+    expect(error).toBeInstanceOf(UpgradePhaseFailure);
     expect(error.phase).toBe("apply");
     expect(error.message).toBe(
       "pnpm-workspace.yaml is missing minimumReleaseAgeExclude rows for everything-dev — " +
@@ -187,7 +186,7 @@ describe("upgrade orchestration phase errors (the #1043 typed layer)", () => {
     );
   });
 
-  it("attributes the migration sync conflict as UpgradeSyncError carrying the sync's error", async () => {
+  it("attributes the migration sync conflict with the phase and the sync's error", async () => {
     mockRelease(
       makeManifest("3.0.0", {
         "everything-dev": "^3.0.0",
@@ -203,7 +202,7 @@ describe("upgrade orchestration phase errors (the #1043 typed layer)", () => {
       "every-plugin": "^2.0.0",
     });
 
-    const error = await rejectionOf<typeof UpgradeSyncError>(
+    const error = await rejectionOf<typeof UpgradePhaseFailure>(
       upgradeTemplate(projectDir, {
         dryRun: false,
         noInstall: true,
@@ -212,12 +211,12 @@ describe("upgrade orchestration phase errors (the #1043 typed layer)", () => {
       }),
     );
 
-    expect(error).toBeInstanceOf(UpgradeSyncError);
+    expect(error).toBeInstanceOf(UpgradePhaseFailure);
     expect(error.phase).toBe("sync");
     expect(error.message).toBe("Local edits conflict with the upstream template");
   });
 
-  it("attributes the install-drift gate as UpgradeMigrateError with the drift message", async () => {
+  it("attributes the install-drift gate with the migrate phase and the drift message", async () => {
     mockRelease(makeManifest("3.0.0", { "everything-dev": "3.0.0", "every-plugin": "2.0.0" }));
     mockSyncTemplate();
     const projectDir = makeProjectDir({ "everything-dev": "^3.0.0", "every-plugin": "^2.0.0" });
@@ -227,7 +226,7 @@ describe("upgrade orchestration phase errors (the #1043 typed layer)", () => {
       `${JSON.stringify({ name: "everything-dev", version: "3.0.0-rc.1" })}\n`,
     );
 
-    const error = await rejectionOf<typeof UpgradeMigrateError>(
+    const error = await rejectionOf<typeof UpgradePhaseFailure>(
       upgradeTemplate(projectDir, {
         dryRun: false,
         noInstall: true,
@@ -236,7 +235,7 @@ describe("upgrade orchestration phase errors (the #1043 typed layer)", () => {
       }),
     );
 
-    expect(error).toBeInstanceOf(UpgradeMigrateError);
+    expect(error).toBeInstanceOf(UpgradePhaseFailure);
     expect(error.phase).toBe("migrate");
     expect(error.message).toMatch(/release target 3\.0\.0/);
   });
@@ -322,7 +321,7 @@ describe("upgrade orchestration phase errors (the #1043 typed layer)", () => {
 
 describe("isUpgradePhaseError", () => {
   it("narrows exactly the phase-error union and renders messages", () => {
-    const sync = new UpgradeSyncError({ phase: "sync", cause: new Error("x") });
+    const sync = new UpgradePhaseFailure({ phase: "sync", cause: new Error("x") });
     expect(isUpgradePhaseError(sync)).toBe(true);
     expect(isUpgradePhaseError(new Error("x"))).toBe(false);
     expect(isUpgradePhaseError(null)).toBe(false);
@@ -330,5 +329,31 @@ describe("isUpgradePhaseError", () => {
     const deadline = new UpgradeDeadlineError({ phase: "install", duration: "10 minutes" });
     expect(isUpgradePhaseError(deadline)).toBe(true);
     expect(deadline.toString()).toContain("install phase did not finish within 10m 0s");
+    expect(deadline.toString()).toContain("child process was terminated");
+  });
+
+  it("the deadline message is honest about non-cancellable legs", () => {
+    const resolve = new UpgradeDeadlineError({ phase: "resolve", duration: "2 minutes" });
+    expect(resolve.toString()).toContain("abandoned at its deadline");
+    expect(resolve.toString()).not.toContain("child process was terminated");
+  });
+
+  it("an install deadline leg aborts the leg's signal at the deadline", async () => {
+    let aborted = false;
+    const leg = (signal: AbortSignal) =>
+      new Promise<void>((_, reject) => {
+        signal.addEventListener("abort", () => {
+          aborted = true;
+          reject(signal.reason);
+        });
+      });
+
+    const error = await rejectionOf<typeof UpgradeDeadlineError>(
+      Effect.runPromise(runDeadlinePhase("install", 10, leg)),
+    );
+
+    expect(error).toBeInstanceOf(UpgradeDeadlineError);
+    expect(error.phase).toBe("install");
+    expect(aborted).toBe(true);
   });
 });

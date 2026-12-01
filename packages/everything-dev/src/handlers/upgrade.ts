@@ -26,11 +26,7 @@ import {
   maintainV1Tree,
   toPlainFinding,
 } from "../services/scaffold/upgrade-audit";
-import {
-  renderCause,
-  UpgradePrepareError,
-  UpgradeV1Error,
-} from "../services/scaffold/upgrade-phases";
+import { renderCause, UpgradePhaseFailure } from "../services/scaffold/upgrade-phases";
 import { selectWorkspaceTargets } from "../services/workspace/build-train";
 import { readWorkspaceCatalog } from "../services/workspace/catalog";
 import { findWorkspaceRoot } from "../services/workspace/workspace";
@@ -59,12 +55,12 @@ const gateBlockResult = (gate: GateBlocked): UpgradeResult => ({
 const v1Train = Effect.fn("upgrade.v1Train")(function* (
   projectDir: string,
   input: UpgradeOptions,
-): Effect.fn.Return<UpgradeResult, GateBlocked | UpgradeV1Error> {
+): Effect.fn.Return<UpgradeResult, GateBlocked | UpgradePhaseFailure> {
   const v1Leg = <A>(body: () => Promise<A>) =>
     Effect.tryPromise({
       try: body,
       catch: (cause) =>
-        cause instanceof GateBlocked ? cause : new UpgradeV1Error({ phase: "v1", cause }),
+        cause instanceof GateBlocked ? cause : new UpgradePhaseFailure({ phase: "v1", cause }),
     });
   if (input.maintain && input.maintain.length > 0) {
     const migrated: string[] = [];
@@ -128,7 +124,7 @@ export function registerUpgrade(builder: BosBuilder) {
     upgrade: builder.upgrade.effect(function* (_opts, input) {
       const configPath = yield* Effect.try({
         try: () => findConfigPath(),
-        catch: (cause) => new UpgradePrepareError({ phase: "prepare", cause }),
+        catch: (cause) => new UpgradePhaseFailure({ phase: "prepare", cause }),
       });
       if (!configPath) {
         return {
@@ -144,7 +140,7 @@ export function registerUpgrade(builder: BosBuilder) {
         return yield* v1Train(projectDir, input).pipe(
           Effect.catchTags({
             GateBlocked: (gate) => Effect.succeed(gateBlockResult(gate)),
-            UpgradeV1Error: (error) => Effect.succeed(toErrorResult(error.message)),
+            UpgradePhaseFailure: (error) => Effect.succeed(toErrorResult(error.message)),
           }),
         );
       }
@@ -155,7 +151,7 @@ export function registerUpgrade(builder: BosBuilder) {
       // A declined plan reports cancelled — nothing was written.
       const decision = yield* Effect.tryPromise({
         try: () => planUpgradeInteraction(projectDir, input),
-        catch: (cause) => new UpgradePrepareError({ phase: "prepare", cause }),
+        catch: (cause) => new UpgradePhaseFailure({ phase: "prepare", cause }),
       });
       if (decision === null) {
         return { status: "cancelled", packages: [] } satisfies UpgradeResult;
@@ -357,7 +353,7 @@ export function registerUpgrade(builder: BosBuilder) {
           checked: [],
           skipped: [],
           results: [],
-          error: error instanceof Error ? error.message : "Unknown error",
+          error: renderCause(error),
         }),
       });
     }),

@@ -355,10 +355,10 @@ export const upgradeTemplateEffect = Effect.fn("upgrade.templateEffect")(functio
       timings,
       "install dependencies",
       deadlineOf("install"),
-      () =>
+      (signal) =>
         installWithReleaseAgeRemediation({
           workspaceDir: workspaceDirOf(projectDir),
-          run: () => runPnpmInstallForUpgrade(workspaceDirOf(projectDir)),
+          run: () => runPnpmInstallForUpgrade(workspaceDirOf(projectDir), { signal }),
           log: (message) => console.error(`  [install] ${message}`),
         }),
     );
@@ -370,7 +370,7 @@ export const upgradeTemplateEffect = Effect.fn("upgrade.templateEffect")(functio
       timings,
       "approve pnpm permissions",
       deadlineOf("approve"),
-      () => runPnpmApproveAll(workspaceDirOf(projectDir)),
+      (signal) => runPnpmApproveAll(workspaceDirOf(projectDir), { signal }),
     );
   }
 
