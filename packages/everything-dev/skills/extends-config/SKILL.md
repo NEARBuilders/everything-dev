@@ -55,7 +55,7 @@ Uses `defu` (with `createDefu` for custom merge rules):
 |-----------|---------------|
 | Scalars (account, domain, repository) | Child overrides parent; parent inherited when child omits |
 | `app.api.shared`, `app.auth.shared`, `plugins.*.shared` dep entries | Deep merged — child overrides specific keys, parent deps preserved |
-| `plugins` | Deep merged — child overrides per-key, parent plugins preserved unless removed |
+| `plugins` | Deep merged — child overrides per-key, parent plugins preserved unless removed (the placement taxonomy below changes this — enforcement lands with #1020) |
 | `secrets` arrays | Unioned (deduplicated) |
 | `routes` arrays | Child replaces parent |
 | `variables` | Deep merged per-key |
@@ -79,6 +79,15 @@ plugins: {
   nostr: { extends: "bos://nearbuilding.near/nostr.nearbuilders.org#plugins.nostr", ui: false },
 }
 ```
+
+## Placement Taxonomy (ADR 0057)
+
+Rule 1 of the plugin composition policy: **placement is the taxonomy** — where a plugin entry lives in the authored config says what it is, no marker flag.
+
+- **App composition** — entries beside `host`/`ui`/`api` (`auth` is the only one today). Platform capabilities every runtime plausibly wants; they flow to children through ordinary app-section inheritance, exactly as `app.ui` and `app.api` do. `auth: null` omits.
+- **Declared composition** — the `plugins` map (`registry`, `votes`, `ai`, `docs`, …). The declaring runtime's map is its composition: entries compose because the runtime declares them.
+
+**Status:** the taxonomy is accepted policy and the runtime map already records it — plugin records in `.bos/generated/runtime-map.json` carry `origin: "app" | "declared"` (see `docs/agents/runtime-map.md` for the lookup). The merge enforcement — `extends` never contributing plugin entries across the `plugins` map — lands with #1020; until it ships, the deep-merge table above still describes the live behavior.
 
 ## Fixed-Core Tenant Mode
 
