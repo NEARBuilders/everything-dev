@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { authedContext, getPluginClient } from "./setup";
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });

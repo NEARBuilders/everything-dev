@@ -12,7 +12,6 @@ import { authedContext, getPluginClient, getTestEffectContext } from "./setup";
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
 
-/** The runtime's own namespace — the only one signed-in callers may manage. */
 const OWN = { account: "vault-test.near", gateway: "vault-test.dev" };
 
 describe("secrets routes", () => {

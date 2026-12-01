@@ -3,13 +3,6 @@ import { getPluginClient } from "./setup";
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
 
-/**
- * The secrets trust model (ADR 0061 / #1120): the namespace is the unit of
- * ownership. A signed-in caller manages the running runtime's own namespace;
- * an API key manages exactly the namespace its mint-time metadata scoped it
- * to. Anything else — another user's session, a deny-all or foreign-scoped
- * key — is refused.
- */
 const OWN = { account: "vault-test.near", gateway: "vault-test.dev" };
 const FOREIGN = { account: "someone-else.near", gateway: "someone-else.dev" };
 
