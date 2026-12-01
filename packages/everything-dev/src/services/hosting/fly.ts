@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Fly from "@alchemy.run/fly";
 import * as Neon from "@alchemy.run/neon";
 import { type Credentials, CredentialsFromEnv } from "@distilled.cloud/fly-io";
@@ -11,6 +12,7 @@ import { ArtifactStore, createArtifactStore } from "alchemy/Artifacts";
 import { AuthProvidersLive } from "alchemy/Auth/Registry";
 import * as Deploy from "alchemy/Deploy";
 import * as Destroy from "alchemy/Destroy";
+import * as DnsAdapter from "alchemy/DNS/Adapter";
 import * as Interaction from "alchemy/Interaction";
 import * as State from "alchemy/State";
 import { PlatformServices } from "alchemy/Util/PlatformServices";
@@ -131,16 +133,25 @@ const stageStack = (stage: string, descriptor: RuntimeDescriptor, options: FlyHo
   Alchemy.Stack(
     STACK_NAME,
     {
-      providers: (options.data === "neon"
-        ? Layer.mergeAll(Fly.providers(), Neon.providers()).pipe(
-            Layer.provide(Layer.succeed(Stage, stage)),
-          )
-        : Fly.providers()) as any,
+      providers: Layer.mergeAll(
+        Fly.providers(),
+        ...(options.data === "neon" ? [Neon.providers()] : []),
+        Cloudflare.providers(),
+      ).pipe(Layer.provide(Layer.succeed(Stage, stage))) as any,
       state: State.localState(),
     },
     Effect.gen(function* () {
       const app = yield* Fly.App("Runtime", { name: flyAppName(stage) });
-      yield* Fly.IpAssignment("Public", { app, type: "shared_v4" });
+      const publicIp = yield* Fly.IpAssignment("Public", { app, type: "shared_v4" });
+
+      const domain = descriptor.identityEnv.BASE_URL
+        ? new URL(descriptor.identityEnv.BASE_URL).hostname
+        : undefined;
+      if (domain) {
+        const dns = yield* DnsAdapter.resolve(Cloudflare.DNS.Adapter());
+        yield* dns.alias("Dns", { name: domain, target: { ipv4: [publicIp.ip] } });
+        yield* Fly.Certificate("Cert", { app, hostname: domain, kind: "acme" });
+      }
 
       const dataEnv =
         options.data === "neon"
@@ -166,7 +177,7 @@ const stageStack = (stage: string, descriptor: RuntimeDescriptor, options: FlyHo
         env: {
           ...descriptor.identityEnv,
           ...dataEnv,
-          BASE_URL: flyPublicUrl(flyAppName(stage)),
+          BASE_URL: descriptor.identityEnv.BASE_URL ?? flyPublicUrl(flyAppName(stage)),
         },
         guest: options.guest ?? DEFAULT_GUEST,
         services: machineServices(options.internalPort ?? DEFAULT_INTERNAL_PORT),

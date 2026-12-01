@@ -23,6 +23,7 @@ export interface ReconcilerWatchEntry {
   readonly gateway: string;
   readonly stage?: string | undefined;
   readonly image?: string | undefined;
+  readonly domain?: string | undefined;
 }
 
 export interface ReconcilerConfig {

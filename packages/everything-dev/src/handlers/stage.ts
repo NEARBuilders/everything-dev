@@ -87,6 +87,7 @@ export function registerStage(builder: BosBuilder) {
             BOS_GATEWAY: input.gateway,
             BETTER_AUTH_SECRET: secret,
             ...env.value,
+            ...(input.domain ? { BASE_URL: `https://${input.domain}` } : {}),
           },
         }),
       );

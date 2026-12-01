@@ -31,7 +31,7 @@ describe.skipIf(!runnable)("hosting stage routes (docker substrate)", () => {
     try {
       execFileSync("docker", ["rm", "-f", `bos-hosting-${STAGE}`], { stdio: "pipe" });
     } catch {
-      // nothing to clean up
+      return;
     }
   });
 
@@ -39,7 +39,7 @@ describe.skipIf(!runnable)("hosting stage routes (docker substrate)", () => {
     try {
       execFileSync("docker", ["rm", "-f", `bos-hosting-${STAGE}`], { stdio: "pipe" });
     } catch {
-      // nothing to clean up
+      return;
     }
   });
 

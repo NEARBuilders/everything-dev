@@ -475,7 +475,9 @@
     "sonner": ">=2.0.0",
     "zod": "catalog:",
     "@distilled.cloud/fly-io": ">=1.0.0-rc.20 <2.0.0",
-    "@alchemy.run/neon": ">=2.0.0-beta.87 <3.0.0"
+    "@alchemy.run/neon": ">=2.0.0-beta.87 <3.0.0",
+    "@alchemy.run/acme": ">=2.0.0-beta.87 <3.0.0",
+    "@alchemy.run/cloudflare": ">=2.0.0-beta.87 <3.0.0"
   },
   "peerDependenciesMeta": {
     "@alchemy.run/docker": {
@@ -528,6 +530,12 @@
     },
     "@alchemy.run/neon": {
       "optional": true
+    },
+    "@alchemy.run/acme": {
+      "optional": true
+    },
+    "@alchemy.run/cloudflare": {
+      "optional": true
     }
   },
   "devDependencies": {
@@ -563,6 +571,8 @@
     "vite-tsconfig-paths": "^5.1.4",
     "vitest": "catalog:",
     "@distilled.cloud/fly-io": "catalog:",
-    "@alchemy.run/neon": "catalog:"
+    "@alchemy.run/neon": "catalog:",
+    "@alchemy.run/acme": "catalog:",
+    "@alchemy.run/cloudflare": "catalog:"
   }
 }

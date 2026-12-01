@@ -117,6 +117,10 @@ export const contract = oc.router({
               .describe("Image ref — defaults to the namespace's latest published pointer"),
             data: z.enum(["pglite", "neon"]).default("pglite"),
             region: z.string().optional(),
+            domain: z
+              .string()
+              .optional()
+              .describe("Custom domain for the stage — DNS record + certificate + BASE_URL"),
           }),
         )
         .output(

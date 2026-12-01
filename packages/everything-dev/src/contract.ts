@@ -1394,6 +1394,12 @@ export const StageDeployOptionsSchema = z.object({
     .describe("OCI image ref, digest-pinned in production (e.g. ghcr.io/<repo>@sha256:...)"),
   substrate: StageSubstrateSchema.default("docker"),
   region: z.string().optional().describe("Fly region (default: FLY_REGION, else iad)"),
+  domain: z
+    .string()
+    .optional()
+    .describe(
+      "Custom domain for the stage — publishes the DNS record (Cloudflare) + the certificate + BASE_URL; default *.fly.dev",
+    ),
   data: z
     .enum(["pglite", "neon"])
     .default("pglite")

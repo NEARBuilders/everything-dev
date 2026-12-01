@@ -3,6 +3,8 @@
 // edit by hand; regenerate via pnpm run sync-catalog.
 
 export const V2_CATALOG: Readonly<Record<string, string>> = {
+  "@alchemy.run/acme": "2.0.0-beta.87",
+  "@alchemy.run/cloudflare": "2.0.0-beta.87",
   "@alchemy.run/docker": "2.0.0-beta.87",
   "@alchemy.run/fly": "2.0.0-beta.87",
   "@alchemy.run/neon": "2.0.0-beta.87",

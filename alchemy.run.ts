@@ -1,3 +1,4 @@
+import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Fly from "@alchemy.run/fly";
 import * as Neon from "@alchemy.run/neon";
 import * as Alchemy from "alchemy";
@@ -13,13 +14,14 @@ const gateway = Config.String("BOS_GATEWAY");
 const image = Config.String("BOS_IMAGE");
 const authSecret = Config.Redacted("BETTER_AUTH_SECRET");
 const stageRegion = Config.String("FLY_REGION").pipe(Config.withDefault("iad"));
+const publicBaseUrl = Config.String("BASE_URL").pipe(Config.withDefault(""));
 const dataMode = Config.String("BOS_STAGE_DATA").pipe(Config.withDefault("pglite"));
 const neonOrgId = Config.String("NEON_ORG_ID");
 
 export default Alchemy.Stack(
   "BosStages",
   {
-    providers: Layer.mergeAll(Fly.providers(), Neon.providers()),
+    providers: Layer.mergeAll(Fly.providers(), Neon.providers(), Cloudflare.providers()),
     state: Alchemy.localState(),
   },
   Effect.gen(function* () {
@@ -33,7 +35,13 @@ export default Alchemy.Stack(
     const port = 4100;
 
     const app = yield* Fly.App("Host", { name: flyAppName(stage) });
-    yield* Fly.IpAssignment("Public", { app, type: "shared_v4" });
+    const publicIp = yield* Fly.IpAssignment("Public", { app, type: "shared_v4" });
+
+    const baseUrl = (yield* publicBaseUrl) || app.url;
+    const domain = new URL(baseUrl).hostname;
+    const dns = yield* DnsAdapter.resolve(Cloudflare.DNS.Adapter());
+    yield* dns.alias("Dns", { name: domain, target: { ipv4: [publicIp.ip] } });
+    yield* Fly.Certificate("Cert", { app, hostname: domain, kind: "acme" });
 
     const machineEnv: Record<string, string> = {
       BOS_ACCOUNT: bootAccount,

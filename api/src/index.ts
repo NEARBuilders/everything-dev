@@ -295,6 +295,7 @@ export default createPlugin.withPlugins<PluginsClient>()({
                   BOS_ACCOUNT: input.account,
                   BOS_GATEWAY: input.gateway,
                   ...provisioned,
+                  ...(input.domain ? { BASE_URL: `https://${input.domain}` } : {}),
                 },
               },
               stored,

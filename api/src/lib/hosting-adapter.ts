@@ -8,12 +8,6 @@ export interface FlyStageOptions {
   readonly data?: "pglite" | "neon" | undefined;
 }
 
-/**
- * The hosting adapter layer for this runtime's substrate. The dynamic
- * imports stay in this module — the api shell's plugin types should not
- * reach into the substrate packages' type graphs (tsgo TS2719 identity
- * quirks surface when the alchemy type graph rides the plugin generics).
- */
 export const hostingLayers = (
   substrate: HostingSubstrate,
   fly: FlyStageOptions,
