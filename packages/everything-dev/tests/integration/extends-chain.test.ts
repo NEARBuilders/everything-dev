@@ -4,10 +4,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { resolveCatalogChainSource } from "../../src/cli/init";
 import { resetConfigPathCache } from "../../src/config";
-import {
-  mergeBosConfigWithExtends,
-  rebuildOrderedConfig,
-} from "../../src/services/resolution/merge";
+import { mergeBosConfigWithExtends } from "../../src/services/resolution/merge";
 import { openResolution } from "../../src/services/resolution/session";
 
 const BASE_CONFIG = {
@@ -339,5 +336,91 @@ describe("multi-level extends chain", () => {
     expect(ui.effect.strictVersion).toBe(false);
 
     expect(secondMerge.plugins).toBeUndefined();
+  });
+});
+
+describe("composition enforcement across the live chain (ADR 0057)", () => {
+  let enforcementDir: string;
+  let enforcingParentDir: string;
+  let docsChildDir: string;
+  let silentChildDir: string;
+  let authlessChildDir: string;
+
+  const writeChainDescriptor = (dir: string, descriptor: Record<string, unknown>): void => {
+    writeFileSync(
+      join(dir, "bos.app.ts"),
+      `export default ${JSON.stringify(descriptor, null, 2)};\n`,
+    );
+  };
+
+  beforeAll(() => {
+    enforcementDir = mkdtempSync(join(tmpdir(), "bos-composition-enforcement-"));
+    enforcingParentDir = join(enforcementDir, "parent");
+    docsChildDir = join(enforcementDir, "child-docs");
+    silentChildDir = join(enforcementDir, "child-silent");
+    authlessChildDir = join(enforcementDir, "child-authless");
+    for (const dir of [enforcingParentDir, docsChildDir, silentChildDir, authlessChildDir]) {
+      mkdirSync(dir, { recursive: true });
+    }
+
+    writeChainDescriptor(enforcingParentDir, {
+      name: "enforcing-parent",
+      account: "parent.near",
+      domain: "parent.dev",
+      host: { development: "http://localhost:3000" },
+      ui: { development: "http://localhost:3003" },
+      api: { development: "http://localhost:3001" },
+      auth: { development: "local:plugins/auth" },
+      plugins: {
+        apps: { development: "local:plugins/apps" },
+        docs: { development: "local:plugins/docs" },
+        votes: { development: "local:plugins/votes" },
+      },
+    });
+    writeChainDescriptor(docsChildDir, {
+      name: "docs-child",
+      extends: "../parent/bos.app.ts",
+      account: "docs.near",
+      domain: "docs.dev",
+      plugins: { docs: { development: "local:plugins/docs" } },
+    });
+    writeChainDescriptor(silentChildDir, {
+      name: "silent-child",
+      extends: "../parent/bos.app.ts",
+      account: "silent.near",
+      domain: "silent.dev",
+    });
+    writeChainDescriptor(authlessChildDir, {
+      name: "authless-child",
+      extends: "../parent/bos.app.ts",
+      account: "authless.near",
+      domain: "authless.dev",
+      auth: null,
+    });
+  });
+
+  afterAll(() => {
+    rmSync(enforcementDir, { recursive: true, force: true });
+  });
+
+  it("a declaring child composes its map plus app-level auth and nothing else", async () => {
+    resetConfigPathCache();
+    const session = await openResolution({ cwd: docsChildDir });
+    const plugins = (session?.config?.plugins ?? {}) as Record<string, unknown>;
+    expect(Object.keys(plugins)).toEqual(["docs"]);
+    expect((session?.config?.app as Record<string, unknown> | undefined)?.auth).toBeDefined();
+  });
+
+  it("a silent child composes zero plugins-map entries with auth flowing", async () => {
+    resetConfigPathCache();
+    const session = await openResolution({ cwd: silentChildDir });
+    expect(session?.config?.plugins).toBeUndefined();
+    expect((session?.config?.app as Record<string, unknown> | undefined)?.auth).toBeDefined();
+  });
+
+  it("auth:null omits the app-level plugin through the live chain", async () => {
+    resetConfigPathCache();
+    const session = await openResolution({ cwd: authlessChildDir });
+    expect((session?.config?.app as Record<string, unknown> | undefined)?.auth).toBeUndefined();
   });
 });

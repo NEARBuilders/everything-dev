@@ -179,8 +179,7 @@ export const AppDescriptorSchema = z
     /**
      * Declared composition (ADR 0057 rule 1): the declaring runtime's
      * `plugins` map is its composition — entries compose only when declared
-     * here, never inherited across `extends` (merge enforcement: #1020).
-     * `null` omits a declared entry.
+     * here, never inherited across `extends`. `null` omits a declared entry.
      */
     plugins: z.record(z.string(), PluginAttachmentRefSchema).optional(),
   })

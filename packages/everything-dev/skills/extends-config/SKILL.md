@@ -55,21 +55,14 @@ Uses `defu` (with `createDefu` for custom merge rules):
 |-----------|---------------|
 | Scalars (account, domain, repository) | Child overrides parent; parent inherited when child omits |
 | `app.api.shared`, `app.auth.shared`, `plugins.*.shared` dep entries | Deep merged — child overrides specific keys, parent deps preserved |
-| `plugins` | Deep merged — child overrides per-key, parent plugins preserved unless removed (the placement taxonomy below changes this — enforcement lands with #1020) |
+| `plugins` | Never merged across extends — the declaring runtime's map is the composition: entries verbatim (including plugin-specific fields), no parent fill. A child that omits the map composes zero declared plugins (ADR 0057) |
 | `secrets` arrays | Unioned (deduplicated) |
 | `routes` arrays | Child replaces parent |
 | `variables` | Deep merged per-key |
 
 ### Null Sentinel Removal
 
-Set a plugin to `null` to explicitly remove an inherited plugin:
-```json
-{
-  "plugins": {
-    "template": null
-  }
-}
-```
+Inside a declared `plugins` map, set an entry to `null` to omit it — the map resolves without that entry (`{ "docs": null }` resolves to `{}` when it is the only entry). Because declared maps never merge with a parent's, a null in a declared map also drops everything the parent declares: the map is the whole composition. Omissions never resurrect anywhere in the chain.
 
 ### Plugin UI Opt-Out
 
@@ -87,7 +80,7 @@ Rule 1 of the plugin composition policy: **placement is the taxonomy** — where
 - **App composition** — entries beside `host`/`ui`/`api` (`auth` is the only one today). Platform capabilities every runtime plausibly wants; they flow to children through ordinary app-section inheritance, exactly as `app.ui` and `app.api` do. `auth: null` omits.
 - **Declared composition** — the `plugins` map (`registry`, `votes`, `ai`, `docs`, …). The declaring runtime's map is its composition: entries compose because the runtime declares them.
 
-**Status:** the taxonomy is accepted policy and the runtime map already records it — plugin records in `.bos/generated/runtime-map.json` carry `origin: "app" | "declared"` (see `docs/agents/runtime-map.md` for the lookup). The merge enforcement — `extends` never contributing plugin entries across the `plugins` map — lands with #1020; until it ships, the deep-merge table above still describes the live behavior.
+**Status:** shipped (ADR 0057) — the merge enforces the taxonomy: `extends` never contributes plugin entries across the `plugins` map, so the deep-merge table above is the live behavior, and the runtime map records each plugin record's `origin: "app" | "declared"` (see `docs/agents/runtime-map.md` for the lookup). Existing children that never declared a map keep their composition through a one-time `bos upgrade` migration that writes their pre-policy inherited entries into `bos.app.ts` as a declared map (deployed entries become targeted `bos://…#plugins.<key>` refs); `bos upgrade --check` surfaces the pending migration. After migration, a child slims down by deleting lines in the map.
 
 ## Fixed-Core Tenant Mode
 

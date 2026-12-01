@@ -143,7 +143,11 @@ export function toConfigInput(descriptor: AppDescriptor): BosConfigInput {
     const development = devRef(descriptor.ui);
     if (development) app.ui = { development };
   }
-  if (descriptor.auth) app.auth = attachmentToEntry(descriptor.auth);
+  if (descriptor.auth === null) {
+    app.auth = null;
+  } else if (descriptor.auth) {
+    app.auth = attachmentToEntry(descriptor.auth);
+  }
   if (Object.keys(app).length > 0) input.app = app;
 
   if (descriptor.plugins) {
@@ -332,7 +336,11 @@ export function configInputToDescriptor(input: BosConfigInput): AppDescriptor {
   // No `development` guard: a remote-only auth attachment (published plugin
   // with variables/secrets, no local path) must round-trip like the plugins
   // loop below — dropping it deleted authored auth config.
-  if (auth) descriptor.auth = entryToAttachment("auth", auth);
+  if (auth === null) {
+    descriptor.auth = null;
+  } else if (auth) {
+    descriptor.auth = entryToAttachment("auth", auth);
+  }
 
   const plugins: Record<string, unknown> = {};
   for (const [key, raw] of Object.entries((input.plugins ?? {}) as Record<string, unknown>)) {
