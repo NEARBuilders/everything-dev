@@ -170,6 +170,13 @@ const stageStack = (stage: string, descriptor: RuntimeDescriptor, options: FlyHo
             })
           : {};
 
+      const stageSecret = descriptor.identityEnv.BETTER_AUTH_SECRET
+        ? undefined
+        : yield* Effect.map(Alchemy.Random("auth-secret"), (rand) => rand.text);
+      if (stageSecret) {
+        yield* Fly.Secret("BETTER_AUTH_SECRET", { app, value: stageSecret });
+      }
+
       const machine = yield* Fly.Machine("Runtime", {
         app,
         region: options.region ?? DEFAULT_REGION,

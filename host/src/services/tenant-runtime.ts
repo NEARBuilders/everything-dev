@@ -421,6 +421,14 @@ export async function resolveRequestRuntime(
   }
 
   const tenantAccountId = binding.accountId;
+  if (binding.status === "pending") {
+    return {
+      config: baseConfig,
+      tenantAccountId: null,
+      gatewayId,
+      ssrAllowed: Boolean(baseConfig.ui.ssrUrl),
+    };
+  }
   if (binding.status === "suspended") {
     throw new TenantRuntimeError("Tenant is suspended", 503);
   }

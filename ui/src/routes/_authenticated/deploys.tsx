@@ -19,6 +19,8 @@ import { deployQueryKeys, deploysQueryOptions } from "@/lib/queries/deploys";
 import {
   nodeQueryKeys,
   nodesListQueryOptions,
+  secretQueryKeys,
+  secretsListQueryOptions,
   stageQueryKeys,
   stageStatusQueryOptions,
   stagesListQueryOptions,
@@ -237,6 +239,7 @@ function DeploysPage() {
       </section>
 
       <StagesSection account={account} gateway={gateway} latestImage={rows[0]?.imageRef} />
+      <SecretsSection account={account} gateway={gateway} canManage={canRollback} />
 
       <ConfirmDialog
         open={rollbackTarget !== null}
@@ -622,4 +625,163 @@ function StagesSection({
       />
     </section>
   );
+}
+
+function SecretsSection({
+  account,
+  gateway,
+  canManage,
+}: {
+  account: string;
+  gateway: string;
+  canManage: boolean;
+}) {
+  const apiClient = useApiClient();
+  const queryClient = useQueryClient();
+  const [removeTarget, setRemoveTarget] = useState<string | null>(null);
+
+  const secrets = useQuery(
+    secretsListQueryOptions(apiClient, account, gateway, ownDeclaredSecrets()),
+  );
+
+  const setSecret = useMutation({
+    mutationFn: (input: { name: string; value: string }) =>
+      apiClient.secrets.set({ account, gateway, name: input.name, value: input.value }),
+    onSuccess: (result) => {
+      toast.success(`Secret ${result.name} stored — never echoed back`);
+      void queryClient.invalidateQueries({
+        queryKey: secretQueryKeys.byNamespace(account, gateway),
+      });
+    },
+    onError: (error) => {
+      toast.error(error instanceof Error ? error.message : "Storing the secret failed");
+    },
+  });
+
+  const removeSecret = useMutation({
+    mutationFn: (name: string) => apiClient.secrets.remove({ account, gateway, name }),
+    onSuccess: (result) => {
+      setRemoveTarget(null);
+      if (result.removed) {
+        toast.success("Secret removed");
+      } else {
+        toast.error("No secret found");
+      }
+      void queryClient.invalidateQueries({
+        queryKey: secretQueryKeys.byNamespace(account, gateway),
+      });
+    },
+    onError: (error) => {
+      setRemoveTarget(null);
+      toast.error(error instanceof Error ? error.message : "Removing the secret failed");
+    },
+  });
+
+  const rows = secrets.data?.secrets ?? [];
+
+  return (
+    <section className="flex flex-col gap-6">
+      <SectionHeader title="Secrets" sectionTestId="deploys.section.secrets" />
+      <form
+        className="flex flex-wrap items-end gap-3"
+        data-testid="deploys-secrets-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!canManage) {
+            toast.error("Manage your own runtime's secrets — switch the namespace above");
+            return;
+          }
+          const data = new FormData(event.currentTarget);
+          const name = data.get("name");
+          const value = data.get("value");
+          if (typeof name === "string" && name.trim() && typeof value === "string" && value) {
+            setSecret.mutate({ name: name.trim(), value });
+            event.currentTarget.reset();
+          }
+        }}
+      >
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="deploys-secret-name">Name</Label>
+          <Input
+            id="deploys-secret-name"
+            name="name"
+            required
+            placeholder="AI_API_KEY"
+            className="w-56 font-mono"
+            data-testid="deploys-secret-name-input"
+          />
+        </div>
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="deploys-secret-value">Value</Label>
+          <Input
+            id="deploys-secret-value"
+            name="value"
+            type="password"
+            required
+            placeholder="sealed on set, never echoed"
+            className="w-72 font-mono"
+            data-testid="deploys-secret-value-input"
+          />
+        </div>
+        <Button type="submit" disabled={setSecret.isPending} data-testid="deploys-secret-set">
+          {setSecret.isPending ? "Storing…" : "Store secret"}
+        </Button>
+      </form>
+
+      {secrets.isPending ? (
+        <Skeleton className="h-16 w-full rounded-2xl" />
+      ) : rows.length === 0 ? (
+        <EmptyState
+          title="No secrets stored"
+          description={`Vault rows for ${account}/${gateway} — delivered to every deployed stage via the identity env.`}
+        />
+      ) : (
+        <div className="flex flex-col gap-3">
+          {rows.map((entry) => (
+            <div
+              key={entry.name}
+              className="flex flex-wrap items-center gap-3 rounded-2xl border border-border p-4"
+              data-testid={`deploys-secret-${entry.name}`}
+            >
+              <span className="font-mono text-foreground">{entry.name}</span>
+              <Badge variant={entry.state === "set" ? "default" : "outline"}>{entry.state}</Badge>
+              {canManage && entry.state === "set" && (
+                <div className="ml-auto">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={removeSecret.isPending}
+                    data-testid={`deploys-secret-remove-${entry.name}`}
+                    onClick={() => setRemoveTarget(entry.name)}
+                  >
+                    Remove
+                  </Button>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      <ConfirmDialog
+        open={removeTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setRemoveTarget(null);
+        }}
+        title={`Remove secret ${removeTarget ?? ""}?`}
+        description="Redeployed stages stop receiving it; a stage re-converge composes the identity env from the vault's remaining rows."
+        confirmLabel="Remove"
+        variant="destructive"
+        isPending={removeSecret.isPending}
+        onConfirm={() => {
+          if (removeTarget !== null) removeSecret.mutate(removeTarget);
+        }}
+      />
+    </section>
+  );
+}
+
+function ownDeclaredSecrets(): string[] | undefined {
+  const config = (globalThis as { __RUNTIME_CONFIG__?: { secrets?: string[] } }).__RUNTIME_CONFIG__;
+  return config?.secrets;
 }
