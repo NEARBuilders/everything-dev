@@ -42,7 +42,10 @@ bos upgrade --from v1                  # apply: author descriptor, migrate
 Apply steps (each logged with wrote/deleted/note lines):
 1. **author-config** — authors `bos.app.ts` from `bos.config.json`
 2. **migrate-pnpm** — bun/npm → pnpm catalog migration
-3. **migrate-ui-seam** — wires the app-owned ui bootstrap seam
+3. **migrate-ui-seam** — wires the app-owned ui bootstrap seam (the local
+   router-client shim is opt-in: `--ui-seam-shim`, default off — the authored
+   router imports `everything-dev/ui/router-client` directly and only a
+   framework release that doesn't publish it needs the shim)
 4. **apply-manifest** — consumerized refs, legacy import rewrites, obsolete-file deletion, plugin dep declarations
 
 After apply: `pnpm install && bos types gen && bos sync`.
@@ -59,7 +62,9 @@ bos upgrade --from v1 --maintain compose-seam
 - **port-route-guards** — rewrites authed mount guards to the framework's
   canonical session resolution (`requireSession` from `everything-dev/ui/auth`)
   and patches the root's session wiring to `resolveSessionFromCache` with
-  explicit signed-out seeding. Reimplemented inline resolution diverges from
+  explicit signed-out seeding. A mount whose body doesn't match the known
+  inline-resolution pattern is custom — it is skipped and flagged, never
+  replaced. Reimplemented inline resolution diverges from
   the cached view of the same `["session"]` key and ping-pongs `/login` ↔ the
   guarded route until the router's redirect budget trips ("Too many
   redirects"). Upstream snapshots in

@@ -91,11 +91,12 @@ export const auditV1Tree = async (projectDir: string): Promise<AuditOutcome> => 
 export const applyV1Tree = async (
   projectDir: string,
   dryRun: boolean,
+  options?: { readonly uiSeamShim?: boolean },
 ): Promise<
   { ok: true; outcome: ApplyOutcome } | { ok: false; blockers: readonly PlainFinding[] }
 > => {
   try {
-    const logs = await Effect.runPromise(apply(projectDir, dryRun));
+    const logs = await Effect.runPromise(apply(projectDir, dryRun, options));
     const migrated: string[] = [];
     const notes: string[] = [];
     for (const log of logs) {
