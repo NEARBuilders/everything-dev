@@ -224,6 +224,8 @@ const session = await queryClient.ensureQueryData(
 );
 ```
 
+For org member lists, reuse `organizationMembersQueryOptions(authClient, organizationId)` (same module) instead of calling `authClient.organization.listMembers` inline — it routes through the permission-filtered members endpoint.
+
 ### Auth Route Guard
 
 The `_authenticated.tsx` layout redirects unauthenticated users:
