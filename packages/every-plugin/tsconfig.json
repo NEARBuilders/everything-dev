@@ -10,6 +10,7 @@
       "every-plugin/normalize": ["./src/runtime/services/normalize.ts"],
       "every-plugin/runtime": ["./src/runtime/index.ts"],
       "every-plugin/errors": ["./src/errors.ts"],
+      "every-plugin/schema": ["./src/schema.ts"],
       "every-plugin/types": ["./src/types.ts"],
       "every-plugin/build/ui": ["./src/build/ui/index.ts"]
     }

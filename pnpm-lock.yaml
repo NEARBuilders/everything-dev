@@ -167,6 +167,9 @@ catalogs:
     '@alchemy.run/docker':
       specifier: 2.0.0-beta.85
       version: 2.0.0-beta.85
+    '@ast-grep/napi':
+      specifier: 0.51.3
+      version: 0.51.3
     '@electric-sql/pglite':
       specifier: ^0.6.1
       version: 0.6.1
@@ -893,7 +896,7 @@ importers:
   packages/everything-dev:
     dependencies:
       '@ast-grep/napi':
-        specifier: 0.51.3
+        specifier: 'catalog:'
         version: 0.51.3
       '@clack/prompts':
         specifier: ^0.10.1

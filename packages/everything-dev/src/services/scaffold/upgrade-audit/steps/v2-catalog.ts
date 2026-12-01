@@ -4,6 +4,7 @@
 
 export const V2_CATALOG: Readonly<Record<string, string>> = {
   "@alchemy.run/docker": "2.0.0-beta.85",
+  "@ast-grep/napi": "0.51.3",
   "@better-auth/api-key": "1.7.28",
   "@better-auth/core": "1.7.28",
   "@better-auth/passkey": "1.7.28",

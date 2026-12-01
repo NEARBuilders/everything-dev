@@ -4,12 +4,12 @@ import { Deferred, Effect, type Scope } from "effect";
 import {
   type AdoptState,
   advanceAdopt,
-  type BackendDistFingerprint,
-  createBackendFingerprintSampler,
+  type BackendDistSample,
+  createBackendDistSampler,
   DEV_ADOPT_POLL_MS,
   DEV_ADOPT_SETTLE_MS,
   type DevBuildSignal,
-  fingerprintContentOf,
+  distDigestOf,
   initialAdoptState,
   readDevBuildSignal,
 } from "everything-dev/dev-adopt";
@@ -60,7 +60,7 @@ export const adoptSlotKeys = (config: RuntimeConfig, loaded: PluginResult["plugi
 export interface DevAdoptSample {
   readonly key: string;
   readonly label: string;
-  readonly fingerprint: BackendDistFingerprint | null;
+  readonly sample: BackendDistSample | null;
   readonly buildReady?: boolean;
 }
 
@@ -108,7 +108,7 @@ export const runDevAdoptTick = (deps: DevAdoptTickDeps, state: AdoptState) =>
       settleMs: deps.settleMs ?? DEV_ADOPT_SETTLE_MS,
       observations: samples.map((sample) => ({
         key: sample.key,
-        fingerprint: sample.fingerprint,
+        sample: sample.sample,
         buildReady: sample.buildReady,
       })),
     });
@@ -131,11 +131,7 @@ export const runDevAdoptTick = (deps: DevAdoptTickDeps, state: AdoptState) =>
             onFailure: () => null,
           }),
         );
-        if (
-          !still ||
-          still.buildReady !== true ||
-          fingerprintContentOf(still.fingerprint) !== move.content
-        ) {
+        if (!still || still.buildReady !== true || distDigestOf(still.sample) !== move.content) {
           deps.logFailure(
             `[DevPluginAdopt] ${label} adopt deferred — a rebuild is in flight; the next ready signal re-arms it`,
           );
@@ -246,7 +242,7 @@ export interface DevAdoptHandle {
  * cell atomically — old handler or new, never a mix (#941's production
  * analogue; the two never arm together). Event-driven since #1068: fs.watch
  * on every sampled dist owes one coalesced tick per rebuild burst; the
- * fingerprint-verified settle machine (ADR 0051) is untouched; the slow
+ * digest-verified settle machine (ADR 0051) is untouched; the slow
  * poll (floored at 2s) is the only recurring cadence, draining settle
  * windows and covering watcher gaps — watcher failure degrades that dist
  * to poll-only, never to no-adoption. A disarmed arm returns an empty map
@@ -276,12 +272,12 @@ export const forkDevPluginAdopt = (input: {
             : undefined
           : input.config.plugins?.[key]?.localPath;
 
-    const samplers = new Map<string, () => Promise<BackendDistFingerprint | null>>();
+    const samplers = new Map<string, () => Promise<BackendDistSample | null>>();
     const buildSignals = new Map<string, () => Promise<DevBuildSignal>>();
     for (const key of slots) {
       const localPath = localPathOf(key);
       if (!localPath) continue;
-      samplers.set(key, createBackendFingerprintSampler(localPath));
+      samplers.set(key, createBackendDistSampler(localPath));
       buildSignals.set(key, () => readDevBuildSignal(localPath));
     }
     if (samplers.size === 0) return { generations: new Map() };
@@ -294,7 +290,7 @@ export const forkDevPluginAdopt = (input: {
       return {
         key,
         label: labelOf(key),
-        fingerprint: await sample(),
+        sample: await sample(),
         buildReady: status === null ? undefined : status === "ready",
       };
     };

@@ -2,9 +2,7 @@ import "@orpc/openapi/extensions/route";
 import { oc } from "@orpc/contract";
 import { Schema } from "effect";
 import { BAD_REQUEST, FORBIDDEN, NOT_FOUND, UNAUTHORIZED } from "every-plugin/errors";
-
-const orpcSchema = <S extends Schema.ConstraintDecoder<unknown>>(schema: S) =>
-  Schema.toStandardJSONSchemaV1(Schema.toStandardSchemaV1(schema));
+import { orpcSchema } from "every-plugin/schema";
 
 const urlString = Schema.String.check(
   Schema.makeFilter((s: string) => URL.canParse(s.trim()), {

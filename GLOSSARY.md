@@ -56,6 +56,14 @@ _Avoid_: config slot (retired — the ticket-11 vocabulary; attachment slots in 
 A pathless layout position that plugin routes parent onto — `_public`, `_authenticated`, `_admin` — declared by a root-level `_`-prefixed route file and carrying a gate and nothing else (ADR 0008).
 _Avoid_: slot (retired), mount point (the pre-manifest term), layout (any layout route; a mount is the gate kind)
 
+**Client shell**:
+The HTML skeleton the browser renders before (or instead of) hydration — always in no-SSR deployments, and the per-request tenant-gate failure path when SSR composition fails (ADR 0007). Host chrome only: ADR 0008 moved the shell concept out of the registry so composed plugins never construct route objects for it.
+_Avoid_: shell bare (say which — client shell, api shell, or the CLI shell), fallback page (it is the app's real boot surface, not an error page)
+
+**API shell**:
+The slim `api/` app-level workspace — one of the entries beside `host`/`ui` (ADR 0057): a thin plugin wrapper owning app-level routes and the DB layer while feature routes live in their plugins. "Shell" = thin wrapper package, same sense as "plugin shell".
+_Avoid_: shell bare, api plugin (the api entry is app-level, not in the declared `plugins` map — placement is the taxonomy)
+
 **Shared singleton**:
 A dependency every UI remote negotiates as one copy with the page — React, the TanStack router and query libraries, `everything-dev/ui/auth` and `ui/i18n`, sonner — because two copies crash or disagree (ADR 0018, ADR 0037).
 _Avoid_: shared dep (the federation config key's name), singleton (unqualified)
@@ -162,6 +170,12 @@ _Avoid_: mode (reserved for `production`/`staging` env), project
 The Playwright reporter that fails the suite after minutes of zero test progress, printing a runner snapshot so a freeze produces evidence instead of eating the job timeout.
 _Avoid_: timeout (the job-level kill; the watchdog exists because that kill loses artifacts)
 
+## Dev stacks
+
+**Static slot**:
+A local backend slot whose dev process serves the built dist + `/health` and nothing else — no plugin runtime, database, or `initialize` (plan 069 phase 1). The host federation-loads the backend and executes it in-process; a slot that also initialized would double-init — two runtimes, two databases. Opt-in per dev session via `BOS_DEV_STATIC` (`*` = every local backend slot, else a comma-separated key list; the child serve process receives the value `1` as the handshake, not an all-slots synonym). The phase-2 alternative is the host-paths topology (`BOS_DEV_HOST_PATHS`), where the host serves the backend dists itself and the slot process is only a builder.
+_Avoid_: shell slot (the retired plan-069 name — "shell" already means the CSR shell, the api shell, and the CLI shell), dev shell
+
 ## Gasless transactions
 
 **Gas Key**:
@@ -231,7 +245,7 @@ The platform-side watcher that converges platform-hosted instances to each names
 _Avoid_: relay, agent, deploy trigger
 
 **Digest identity**:
-The two composition-plane hashes (ADR 0046), both derived in `everything-dev/digest` so the planes can't drift: **pointer digest** (what is pinned — a hash over every remote's pin coordinates; the lockfile's identity per ADR 0042, the watch's change-detection hash, what deployment records name) and **deployment digest** (what is served — the pointer inputs plus resolved entry coordinates per slot; the client soft-refresh signal and the host's adopt comparison). Relation: pointer stable + entries stable ⇒ deployment stable; the converse is deliberately not a guarantee — adopt treats an unchanged deployment digest as skip (a heuristic), and the watch tracks the pointer independently. Species, never compared across: content digests (the engine's `Digest` SRI brand, version id/dirId), the compose digest (SSR/client parity), the lockfile digest (serialized content), the compose variant cache key (dev mtimes — a cache key, not an identity).
+The two composition-plane hashes (ADR 0046), both derived in `everything-dev/digest` so the planes can't drift: **pointer digest** (what is pinned — a hash over every remote's pin coordinates; the lockfile's identity per ADR 0042, the watch's change-detection hash, what deployment records name) and **deployment digest** (what is served — the pointer inputs plus resolved entry coordinates per slot; the client soft-refresh signal and the host's adopt comparison). Relation: pointer stable + entries stable ⇒ deployment stable; the converse is deliberately not a guarantee — adopt treats an unchanged deployment digest as skip (a heuristic), and the watch tracks the pointer independently. Species, never compared across: content digests (the engine's `Digest` SRI brand, version id/dirId), the compose digest (SSR/client parity), the lockfile digest (serialized content), the dev marker's **generation digest** (a hash over one build generation's emitted assets — `dev-generation.json`, the remote-entry readiness/drift signal), the compose variant cache key (dev mtimes — a cache key, not an identity).
 _Avoid_: fingerprint (retired word — pre-cutover lockfiles/snapshots/records carry `fingerprint` fields and are regenerated on next `bos lock` / first adopt; the old `everything-dev/fingerprint` subpath is removed), hash (never says what is hashed)
 
 **Sync baseline (template.sync)**:

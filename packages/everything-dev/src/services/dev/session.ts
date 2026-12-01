@@ -32,8 +32,8 @@ import {
 import {
   type AdoptState,
   advanceAdopt,
-  type BackendDistFingerprint,
-  createBackendFingerprintSampler,
+  type BackendDistSample,
+  createBackendDistSampler,
   DEV_ADOPT_POLL_MS,
   DEV_ADOPT_SETTLE_MS,
   initialAdoptState,
@@ -772,7 +772,7 @@ export const runDevSession = (
  * through the spawn machinery (`replaceUnit` — the same path a crash restart
  * takes). The child replacement refreshes the child's own serving surface;
  * the host's dev adopt (host/src/services/dev-plugin-adopt.ts) is the plane
- * that moves host-mediated serving — the two watchers share the fingerprint
+ * that moves host-mediated serving — the two watchers share the dist-digest
  * and settle semantics from `./adopt`, and stay otherwise independent.
  * Development only: production stacks never adopt (a dead unit stays a loud
  * failure there, ADR 0048).
@@ -787,12 +787,12 @@ const forkBackendAdopt = (input: {
   Effect.gen(function* () {
     if (input.runtimeConfig.env !== "development") return;
 
-    const samplers = new Map<string, () => Promise<BackendDistFingerprint | null>>();
+    const samplers = new Map<string, () => Promise<BackendDistSample | null>>();
     const labels = new Map<string, string>();
     for (const [key, descriptor] of input.services.entries()) {
       if (descriptor.source !== "local" || !descriptor.localPath) continue;
       if (key !== "api" && key !== "auth" && !key.startsWith("plugin:")) continue;
-      samplers.set(key, createBackendFingerprintSampler(descriptor.localPath));
+      samplers.set(key, createBackendDistSampler(descriptor.localPath));
       const relative = path.relative(input.configDir, descriptor.localPath);
       labels.set(
         key,
@@ -809,7 +809,7 @@ const forkBackendAdopt = (input: {
           const outcome = yield* Effect.gen(function* () {
             const observations = [];
             for (const [key, sample] of samplers) {
-              observations.push({ key, fingerprint: yield* Effect.promise(sample) });
+              observations.push({ key, sample: yield* Effect.promise(sample) });
             }
             const advanced = advanceAdopt(state, {
               now: Date.now(),

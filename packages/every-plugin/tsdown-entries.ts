@@ -10,6 +10,7 @@ export const entries: EntrySpec[] = [
   { entry: "src/identity.ts", export: "./identity" },
   { entry: "src/types.ts", export: "./types" },
   { entry: "src/errors.ts", export: "./errors" },
+  { entry: "src/schema.ts", export: "./schema" },
   { entry: "src/remote-entry.ts", export: "./remote-entry" },
   { entry: "src/runtime/index.ts", export: "./runtime" },
   { entry: "src/runtime/mf-config.ts", export: null },

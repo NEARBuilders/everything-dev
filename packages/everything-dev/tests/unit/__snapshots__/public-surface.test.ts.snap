@@ -547,11 +547,11 @@ exports[`public-surface guard > symbol list per entry matches the snapshot (upda
   },
   {
     "kind": "interface",
-    "name": "BackendDistFingerprint",
+    "name": "BackendDistSample",
   },
   {
     "kind": "const",
-    "name": "createBackendFingerprintSampler",
+    "name": "createBackendDistSampler",
   },
   {
     "kind": "const",
@@ -567,7 +567,7 @@ exports[`public-surface guard > symbol list per entry matches the snapshot (upda
   },
   {
     "kind": "const",
-    "name": "fingerprintContentOf",
+    "name": "distDigestOf",
   },
   {
     "kind": "const",
