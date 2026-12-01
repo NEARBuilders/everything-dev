@@ -46,7 +46,7 @@ const DEFAULT_HEALTH_TIMEOUT: Duration.Input = "180 seconds";
 const DEFAULT_HEALTH_INTERVAL: Duration.Input = "2 seconds";
 const DEFAULT_REGION = "iad";
 const STACK_NAME = "BosStages";
-const DEFAULT_GUEST = { cpuKind: "shared", cpus: 1, memoryMb: 1024 };
+const DEFAULT_GUEST = { cpuKind: "shared", cpus: 2, memoryMb: 2048 };
 
 export const flyAppName = (stage: string): string => {
   const sanitized = stage
@@ -109,6 +109,16 @@ const machineServices = (internalPort: number) => [
       { port: 80, handlers: ["http" as const], forceHttps: true },
       { port: 443, handlers: ["tls" as const, "http" as const] },
     ],
+    checks: [
+      {
+        type: "http" as const,
+        port: internalPort,
+        path: DEFAULT_HEALTH_PATH,
+        interval: "10s",
+        timeout: "2s",
+        gracePeriod: "30s",
+      },
+    ],
   },
 ];
 
@@ -118,6 +128,7 @@ const stageStack = (stage: string, descriptor: RuntimeDescriptor, options: FlyHo
     { providers: Fly.providers(), state: State.localState() },
     Effect.gen(function* () {
       const app = yield* Fly.App("Runtime", { name: flyAppName(stage) });
+      yield* Fly.IpAssignment("Public", { app, type: "shared_v4" });
       const machine = yield* Fly.Machine("Runtime", {
         app,
         region: options.region ?? DEFAULT_REGION,
@@ -125,7 +136,7 @@ const stageStack = (stage: string, descriptor: RuntimeDescriptor, options: FlyHo
         env: { ...descriptor.identityEnv },
         guest: options.guest ?? DEFAULT_GUEST,
         services: machineServices(options.internalPort ?? DEFAULT_INTERNAL_PORT),
-        deploy: { strategy: "bluegreen" },
+        deploy: { strategy: "bluegreen", healthTimeout: "300 seconds" },
       });
       return { url: app.url, appName: app.appName, machineId: machine.machineId };
     }),

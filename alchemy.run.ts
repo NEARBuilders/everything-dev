@@ -25,6 +25,7 @@ export default Alchemy.Stack(
     const port = 4100;
 
     const app = yield* Fly.App("Host", { name: flyAppName(stage) });
+    yield* Fly.IpAssignment("Public", { app, type: "shared_v4" });
     const machine = yield* Fly.Machine("Runtime", {
       app,
       region,
@@ -35,7 +36,7 @@ export default Alchemy.Stack(
         BETTER_AUTH_SECRET: Redacted.value(secret),
         PORT: String(port),
       },
-      guest: { cpuKind: "shared", cpus: 1, memoryMb: 1024 },
+      guest: { cpuKind: "shared", cpus: 2, memoryMb: 2048 },
       services: [
         {
           protocol: "tcp",
@@ -44,9 +45,19 @@ export default Alchemy.Stack(
             { port: 80, handlers: ["http"], forceHttps: true },
             { port: 443, handlers: ["tls", "http"] },
           ],
+          checks: [
+            {
+              type: "http",
+              port,
+              path: "/health",
+              interval: "10s",
+              timeout: "2s",
+              gracePeriod: "30s",
+            },
+          ],
         },
       ],
-      deploy: { strategy: "bluegreen" },
+      deploy: { strategy: "bluegreen", healthTimeout: "300 seconds" },
     });
     return { url: app.url, appName: app.appName, machineId: machine.machineId };
   }),

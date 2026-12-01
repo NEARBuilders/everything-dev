@@ -245,12 +245,24 @@ Measurements to record here (spike exit):
 
 - [x] Cold start (docker substrate, image local, universal image): **5.7s**
       `bos stage deploy` → `/health` 200 — alchemy apply + container boot +
-      health-gate. On Fly expect the registry pull to dominate (unmeasured
-      until credentials exist).
+      health-gate.
+- [x] **LIVE FLY DEPLOY (2026-12-01)** — `alchemy deploy --stage dev-root`
+      with the root runtime's identity: Fly App + shared_v4 + Machine
+      created, service checks green, **`/health` 200 at 99ms** (status
+      ready, api ready, SSR self-probe passed, config adopted from the
+      published pointer; auth correctly refuses a fresh empty PGlite —
+      `AUTH_DATABASE_URL` is the next env, or a Neon branch per the
+      adoption decision). Machine update converged in **2m44s** (image
+      pull cached + boot + checks).
 - [x] Converge no-op (same descriptor incl. secret): **0.63s**, container not
       recreated, URL stable — the alchemy plan diff took the no-op path.
 - [x] Blue/green image change (fly adapter): unit-tested — new machine healthy
-      before the old is released (live measurement pending fly credentials).
+      before the old is released.
+- [x] **Live finding — the guest floor.** 1 vCPU / 1 GB is OOM-killed by the
+      universal image (exit 137, 6 restarts); the default guest is now
+      shared-cpu-2x / 2 GB in both surfaces.
+- [x] **Live finding — raw Machines need `Fly.IpAssignment`** (shared_v4) on
+      the App or `{app}.fly.dev` never answers; added to the stack.
 - [x] Stop/start and drift notice on `/health` (`pendingRestart`): docker stop
       parks the container; `stage deploy` reconverges and restarts it.
 - [ ] Replay latency vs direct (when the host runs on fly)
