@@ -6,25 +6,22 @@ import {
   type AdoptObservation,
   type AdoptState,
   advanceAdopt,
-  type BackendDistFingerprint,
-  createBackendFingerprintSampler,
-  fingerprintContentOf,
+  type BackendDistSample,
+  createBackendDistSampler,
+  distDigestOf,
   initialAdoptState,
   readDevBuildSignal,
 } from "../../src/services/dev/adopt";
 
-const fingerprint = (digest: string, mtimeMs = 100): BackendDistFingerprint => ({
+const sample = (digest: string, mtimeMs = 100): BackendDistSample => ({
   digest,
   newestMtimeMs: mtimeMs,
   files: new Map(),
 });
 
-const observation = (
-  key: string,
-  fingerprint: BackendDistFingerprint | null,
-): AdoptObservation => ({
+const observation = (key: string, dist: BackendDistSample | null): AdoptObservation => ({
   key,
-  fingerprint,
+  sample: dist,
 });
 
 const advance = (
@@ -35,7 +32,7 @@ const advance = (
 ) => advanceAdopt(state, { now, settleMs, observations });
 
 const step = (state: AdoptState, key: string, content: string, now: number) => {
-  const next = advance(state, [observation(key, fingerprint(content))], now);
+  const next = advance(state, [observation(key, sample(content))], now);
   return { state: next.state, moves: next.moves };
 };
 
@@ -105,7 +102,7 @@ describe("advanceAdopt (the file-watcher state machine)", () => {
     expect(wiped.state.pending.has("plugin:votes")).toBe(false);
     expect(wiped.state.served.get("plugin:votes")?.content).toBe("gen-a");
 
-    const back = advance(wiped.state, [observation("plugin:votes", fingerprint("gen-b"))], 2_100);
+    const back = advance(wiped.state, [observation("plugin:votes", sample("gen-b"))], 2_100);
     expect(back.moves).toEqual([]);
   });
 
@@ -121,7 +118,7 @@ describe("advanceAdopt (the file-watcher state machine)", () => {
     const rolledBack: AdoptState = {
       ...state,
       served: new Map([
-        ["plugin:votes", { content: "gen-a", fingerprint: fingerprint("gen-a"), generation: 0 }],
+        ["plugin:votes", { content: "gen-a", sample: sample("gen-a"), generation: 0 }],
       ]),
     };
     let retry = step(rolledBack, "plugin:votes", "gen-b", 4_000);
@@ -134,30 +131,21 @@ describe("advanceAdopt (the file-watcher state machine)", () => {
     let state = initialAdoptState;
     let result = advance(
       state,
-      [
-        observation("plugin:votes", fingerprint("a")),
-        observation("plugin:registry", fingerprint("x")),
-      ],
+      [observation("plugin:votes", sample("a")), observation("plugin:registry", sample("x"))],
       0,
     );
     state = result.state;
 
     result = advance(
       state,
-      [
-        observation("plugin:votes", fingerprint("b")),
-        observation("plugin:registry", fingerprint("x")),
-      ],
+      [observation("plugin:votes", sample("b")), observation("plugin:registry", sample("x"))],
       100,
     );
     state = result.state;
 
     result = advance(
       state,
-      [
-        observation("plugin:votes", fingerprint("b")),
-        observation("plugin:registry", fingerprint("y")),
-      ],
+      [observation("plugin:votes", sample("b")), observation("plugin:registry", sample("y"))],
       2_000,
     );
     state = result.state;
@@ -165,10 +153,7 @@ describe("advanceAdopt (the file-watcher state machine)", () => {
 
     result = advance(
       state,
-      [
-        observation("plugin:votes", fingerprint("b")),
-        observation("plugin:registry", fingerprint("y")),
-      ],
+      [observation("plugin:votes", sample("b")), observation("plugin:registry", sample("y"))],
       3_000,
     );
     expect(result.moves).toEqual([{ key: "plugin:registry", content: "y", generation: 1 }]);
@@ -176,28 +161,22 @@ describe("advanceAdopt (the file-watcher state machine)", () => {
 
   it("only content counts — mtime-only changes are the same generation", () => {
     const state = step(initialAdoptState, "plugin:votes", "gen-a", 0).state;
-    const restamped = advance(
-      state,
-      [observation("plugin:votes", fingerprint("gen-a", 9_999))],
-      2_000,
-    );
+    const restamped = advance(state, [observation("plugin:votes", sample("gen-a", 9_999))], 2_000);
     expect(restamped.moves).toEqual([]);
-    expect(restamped.state.served.get("plugin:votes")?.fingerprint.newestMtimeMs).toBe(9_999);
+    expect(restamped.state.served.get("plugin:votes")?.sample.newestMtimeMs).toBe(9_999);
   });
 
-  it("fingerprintContentOf distinguishes container and manifest content", () => {
-    expect(fingerprintContentOf(fingerprint("digest-a"))).toBe("digest-a");
-    expect(fingerprintContentOf(fingerprint("digest-b"))).not.toBe(
-      fingerprintContentOf(fingerprint("digest-a")),
-    );
-    expect(fingerprintContentOf(null)).toBe("missing");
+  it("distDigestOf distinguishes container and manifest content", () => {
+    expect(distDigestOf(sample("digest-a"))).toBe("digest-a");
+    expect(distDigestOf(sample("digest-b"))).not.toBe(distDigestOf(sample("digest-a")));
+    expect(distDigestOf(null)).toBe("missing");
   });
 
   it("a ready marker adopts immediately — no settle window (#1103)", () => {
     let state = step(initialAdoptState, "plugin:votes", "gen-a", 0).state;
     const ready = (digest: string): AdoptObservation => ({
       key: "plugin:votes",
-      fingerprint: fingerprint(digest),
+      sample: sample(digest),
       buildReady: true,
     });
 
@@ -213,12 +192,12 @@ describe("advanceAdopt (the file-watcher state machine)", () => {
     let state = step(initialAdoptState, "plugin:votes", "gen-a", 0).state;
     const building = (digest: string): AdoptObservation => ({
       key: "plugin:votes",
-      fingerprint: fingerprint(digest),
+      sample: sample(digest),
       buildReady: false,
     });
     const ready = (digest: string): AdoptObservation => ({
       key: "plugin:votes",
-      fingerprint: fingerprint(digest),
+      sample: sample(digest),
       buildReady: true,
     });
 
@@ -238,8 +217,8 @@ describe("advanceAdopt (the file-watcher state machine)", () => {
     let state = advance(
       initialAdoptState,
       [
-        { key: "plugin:votes", fingerprint: fingerprint("gen-a") },
-        { key: "api", fingerprint: fingerprint("api-a") },
+        { key: "plugin:votes", sample: sample("gen-a") },
+        { key: "api", sample: sample("api-a") },
       ],
       0,
     ).state;
@@ -247,8 +226,8 @@ describe("advanceAdopt (the file-watcher state machine)", () => {
     const result = advance(
       state,
       [
-        { key: "plugin:votes", fingerprint: fingerprint("gen-b"), buildReady: true },
-        { key: "api", fingerprint: fingerprint("api-b") },
+        { key: "plugin:votes", sample: sample("gen-b"), buildReady: true },
+        { key: "api", sample: sample("api-b") },
       ],
       100,
       1_000,
@@ -256,17 +235,12 @@ describe("advanceAdopt (the file-watcher state machine)", () => {
     expect(result.moves).toEqual([{ key: "plugin:votes", content: "gen-b", generation: 1 }]);
     state = result.state;
 
-    const settled = advance(
-      state,
-      [{ key: "api", fingerprint: fingerprint("api-b") }],
-      1_200,
-      1_000,
-    );
+    const settled = advance(state, [{ key: "api", sample: sample("api-b") }], 1_200, 1_000);
     expect(settled.moves).toEqual([{ key: "api", content: "api-b", generation: 1 }]);
   });
 });
 
-describe("createBackendFingerprintSampler", () => {
+describe("createBackendDistSampler", () => {
   const workspace = mkdtempSync(join(tmpdir(), "dev-adopt-sampler-"));
   const distDir = join(workspace, "dist");
 
@@ -287,7 +261,7 @@ describe("createBackendFingerprintSampler", () => {
   });
 
   it("reads the built container and manifest of a workspace dist", async () => {
-    const sampler = createBackendFingerprintSampler(workspace);
+    const sampler = createBackendDistSampler(workspace);
     const first = await sampler();
     expect(first).not.toBeNull();
     const second = await sampler();
@@ -295,7 +269,7 @@ describe("createBackendFingerprintSampler", () => {
   });
 
   it("a changed container moves the digest", async () => {
-    const sampler = createBackendFingerprintSampler(workspace);
+    const sampler = createBackendDistSampler(workspace);
     const before = await sampler();
     writeFileSync(join(distDir, "remoteEntry.js"), 'console.log("sampler churned");');
     const after = await sampler();
@@ -306,7 +280,7 @@ describe("createBackendFingerprintSampler", () => {
   it("returns null for a workspace with no built container", async () => {
     const empty = mkdtempSync(join(tmpdir(), "dev-adopt-sampler-empty-"));
     try {
-      const sampler = createBackendFingerprintSampler(empty);
+      const sampler = createBackendDistSampler(empty);
       expect(await sampler()).toBeNull();
     } finally {
       rmSync(empty, { recursive: true, force: true });
@@ -326,12 +300,12 @@ describe("readDevBuildSignal (#1103)", () => {
     mkdirSync(distDir, { recursive: true });
     writeFileSync(
       join(distDir, "dev-generation.json"),
-      JSON.stringify({ status: "ready", fingerprint: "f1", builtAt: "2026-11-30T00:00:00Z" }),
+      JSON.stringify({ status: "ready", digest: "f1", builtAt: "2026-11-30T00:00:00Z" }),
     );
     expect(await readDevBuildSignal(workspace)).toBe("ready");
     writeFileSync(
       join(distDir, "dev-generation.json"),
-      JSON.stringify({ status: "building", fingerprint: "f1", builtAt: null }),
+      JSON.stringify({ status: "building", digest: "f1", builtAt: null }),
     );
     expect(await readDevBuildSignal(workspace)).toBe("building");
   });

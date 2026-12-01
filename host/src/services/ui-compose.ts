@@ -499,15 +499,15 @@ const waitOrLastGood = Effect.fn("waitOrLastGood")(function* (
   return lastGood.variant;
 });
 
-/** Variant cache identity: the structural digest plus a deployment
- * fingerprint (SSR integrity in prod; src manifest mtime AND built container
- * mtime in dev) so a code-only redeploy or dev rebuild invalidates the
- * composed tree even though the hydration digest deliberately stays
- * deployment-free. The built container's mtime is the hot-reload signal: a
- * content-only route edit rewrites `dist/ssr/remoteEntry.server.js` (or is
- * restamped by a rebuild), and the stale tree holding the old route modules
- * must not outlive it. */
-function variantFingerprint(sources: UiSource[]): string {
+/** Variant cache identity: the structural digest plus a variant key
+ * component — the deployment digest (SSR integrity) in prod, the src
+ * manifest mtime AND built container mtime in dev — so a code-only
+ * redeploy or dev rebuild invalidates the composed tree even though the
+ * hydration digest deliberately stays deployment-free. The built
+ * container's mtime is the hot-reload signal: a content-only route edit
+ * rewrites `dist/ssr/remoteEntry.server.js` (or is restamped by a rebuild),
+ * and the stale tree holding the old route modules must not outlive it. */
+function variantCacheKey(sources: UiSource[]): string {
   return sources
     .map((source) => {
       if (source.localRoot) {
@@ -627,7 +627,7 @@ export const composeUi = Effect.fn("composeUi")(function* (
 
   const digest = yield* digestOfSources(healthy);
 
-  const variantKey = `${digest}::${variantFingerprint(healthySources)}`;
+  const variantKey = `${digest}::${variantCacheKey(healthySources)}`;
   const isDev = healthySources.some((source) => source.localRoot);
   const now = yield* Clock.currentTimeMillis;
   const cached = cache.variants.get(variantKey);
