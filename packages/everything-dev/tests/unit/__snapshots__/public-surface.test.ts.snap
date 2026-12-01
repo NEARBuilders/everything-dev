@@ -562,12 +562,20 @@ exports[`public-surface guard > symbol list per entry matches the snapshot (upda
     "name": "DEV_ADOPT_SETTLE_MS",
   },
   {
+    "kind": "type",
+    "name": "DevBuildSignal",
+  },
+  {
     "kind": "const",
     "name": "fingerprintContentOf",
   },
   {
     "kind": "const",
     "name": "initialAdoptState",
+  },
+  {
+    "kind": "const",
+    "name": "readDevBuildSignal",
   },
 ]
 `;

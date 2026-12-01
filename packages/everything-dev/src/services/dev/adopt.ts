@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { MF_MANIFEST_FILENAME } from "every-plugin/build/artifact-names";
+import { DEV_GENERATION_FILENAME, parseDevGeneration } from "every-plugin/dev-generation";
 
 /**
  * The backend dev-generation plane's shared primitives (issue #942, stack/2b
@@ -115,6 +116,21 @@ export const createBackendFingerprintSampler = (localPath: string) => {
   };
 };
 
+/**
+ * The builder's done-signal from `dist/dev-generation.json` (#1103): null
+ * means no marker — the settle heuristic stays that unit's completion signal.
+ */
+export type DevBuildSignal = "ready" | "building" | null;
+
+export const readDevBuildSignal = async (localPath: string): Promise<DevBuildSignal> => {
+  try {
+    const raw = await readFile(path.join(localPath, "dist", DEV_GENERATION_FILENAME), "utf8");
+    return parseDevGeneration(JSON.parse(raw))?.status ?? null;
+  } catch {
+    return null;
+  }
+};
+
 /** One adopt decision: the unit moved to a new generation and the adopter
  * serves/replaces it. `generation` counts moves per unit — the boot build
  * is generation 0, the first adopted move is 1. */
@@ -148,6 +164,8 @@ export const initialAdoptState: AdoptState = {
 export interface AdoptObservation {
   readonly key: string;
   readonly fingerprint: BackendDistFingerprint | null;
+  /** The `DevBuildSignal` at sample time. */
+  readonly buildReady?: boolean;
 }
 
 interface AdvanceAdoptInput {
@@ -158,17 +176,16 @@ interface AdvanceAdoptInput {
 
 /**
  * One settle step of the file-watcher state machine (issue #942): sample the
- * watched workspaces, and let a content change adopt only after it has been
- * stable for `settleMs` — rspack rewrites several dist files across a
- * window, and adopting mid-rebuild would serve a half-written generation.
+ * watched workspaces, and adopt a content change once it is safe — the
+ * builder's ready marker (#1103) makes fresh content adopt immediately,
+ * building content wait for the flip, and units without a marker fall back
+ * to the settle window.
  *
  * Per unit: a missing dist clears pending (nothing to adopt, the old
  * generation keeps serving); content equal to the served generation clears
- * pending (same generation); a new content enters/advances pending, and
- * pending settles into a move after `settleMs` of stability. A move updates
- * the served generation and increments the unit's counter — so an adoption
- * is owed exactly once per content change, and a failed adopt (the adopter
- * declines to commit) re-owes on the next step.
+ * pending (same generation); a move updates the served generation and
+ * increments the unit's counter — an adoption is owed exactly once per
+ * content change, and a failed adopt re-owes on the next step.
  */
 export const advanceAdopt = (
   state: AdoptState,
@@ -179,7 +196,7 @@ export const advanceAdopt = (
   const moves: AdoptMove[] = [];
 
   for (const observation of input.observations) {
-    const { key, fingerprint } = observation;
+    const { key, fingerprint, buildReady } = observation;
     const content = fingerprintContentOf(fingerprint);
     const current = served.get(key);
 
@@ -198,6 +215,19 @@ export const advanceAdopt = (
     if (current.content === content) {
       pending.delete(key);
       served.set(key, { ...current, fingerprint });
+      continue;
+    }
+
+    if (buildReady === false) {
+      pending.delete(key);
+      continue;
+    }
+
+    if (buildReady === true) {
+      pending.delete(key);
+      const generation = current.generation + 1;
+      served.set(key, { content, fingerprint, generation });
+      moves.push({ key, content, generation });
       continue;
     }
 

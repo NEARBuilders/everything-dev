@@ -253,6 +253,18 @@
       "types": "./dist/dev/serve.d.mts",
       "import": "./dist/dev/serve.mjs"
     },
+    "./dev-generation": {
+      "bun": {
+        "types": "./src/dev/generation.ts",
+        "import": "./src/dev/generation.ts"
+      },
+      "development": {
+        "types": "./src/dev/generation.ts",
+        "import": "./src/dev/generation.ts"
+      },
+      "types": "./dist/dev/generation.d.mts",
+      "import": "./dist/dev/generation.mjs"
+    },
     "./package.json": "./package.json"
   },
   "bin": {

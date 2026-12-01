@@ -83,6 +83,112 @@ describe("runDevAdoptTick", () => {
     expect(state.served.get("plugin:votes")?.generation).toBe(1);
   });
 
+  it("a ready marker adopts on the first tick — no settle window (#1103)", async () => {
+    const deps = makeDeps();
+    deps.now = () => 0;
+    let state = await runTick(
+      { ...deps, samples: async () => [sample("plugin:votes", "gen-a", "plugins/votes")] },
+      { served: new Map(), pending: new Map() },
+    );
+    expect(deps.reload).not.toHaveBeenCalled();
+
+    deps.now = () => 100;
+    state = await runTick(
+      {
+        ...deps,
+        samples: async () => [
+          { ...sample("plugin:votes", "gen-b", "plugins/votes"), buildReady: true },
+        ],
+        sampleOne: async () =>
+          ({ ...sample("plugin:votes", "gen-b", "plugins/votes"), buildReady: true }) as const,
+      },
+      state,
+    );
+    expect(deps.reload).toHaveBeenCalledTimes(1);
+    expect(state.served.get("plugin:votes")?.generation).toBe(1);
+  });
+
+  it("a building marker never reloads — the ready flip re-arms (#1103)", async () => {
+    const deps = makeDeps();
+    deps.now = () => 0;
+    let state = await runTick(
+      { ...deps, samples: async () => [sample("plugin:votes", "gen-a", "plugins/votes")] },
+      { served: new Map(), pending: new Map() },
+    );
+
+    for (const now of [100, 5_000]) {
+      deps.now = () => now;
+      state = await runTick(
+        {
+          ...deps,
+          samples: async () => [
+            { ...sample("plugin:votes", "mid-rebuild", "plugins/votes"), buildReady: false },
+          ],
+        },
+        state,
+      );
+    }
+    expect(deps.reload).not.toHaveBeenCalled();
+    expect(state.served.get("plugin:votes")?.content).toBe("gen-a");
+
+    deps.now = () => 5_100;
+    state = await runTick(
+      {
+        ...deps,
+        samples: async () => [
+          { ...sample("plugin:votes", "gen-b", "plugins/votes"), buildReady: true },
+        ],
+        sampleOne: async () =>
+          ({ ...sample("plugin:votes", "gen-b", "plugins/votes"), buildReady: true }) as const,
+      },
+      state,
+    );
+    expect(deps.reload).toHaveBeenCalledTimes(1);
+    expect(state.served.get("plugin:votes")?.generation).toBe(1);
+  });
+
+  it("a rebuild that starts between the sample and the commit defers the move (#1103)", async () => {
+    const deps = makeDeps();
+    deps.now = () => 0;
+    let state = await runTick(
+      { ...deps, samples: async () => [sample("plugin:votes", "gen-a", "plugins/votes")] },
+      { served: new Map(), pending: new Map() },
+    );
+
+    deps.now = () => 100;
+    state = await runTick(
+      {
+        ...deps,
+        samples: async () => [
+          { ...sample("plugin:votes", "gen-b", "plugins/votes"), buildReady: true },
+        ],
+        sampleOne: async () =>
+          ({ ...sample("plugin:votes", "gen-b", "plugins/votes"), buildReady: false }) as const,
+      },
+      state,
+    );
+    expect(deps.reload).not.toHaveBeenCalled();
+    expect(deps.logFailure).toHaveBeenCalledWith(
+      expect.stringContaining("adopt deferred — a rebuild is in flight"),
+    );
+    expect(state.served.get("plugin:votes")?.content).toBe("gen-a");
+
+    deps.now = () => 5_000;
+    state = await runTick(
+      {
+        ...deps,
+        samples: async () => [
+          { ...sample("plugin:votes", "gen-b", "plugins/votes"), buildReady: true },
+        ],
+        sampleOne: async () =>
+          ({ ...sample("plugin:votes", "gen-b", "plugins/votes"), buildReady: true }) as const,
+      },
+      state,
+    );
+    expect(deps.reload).toHaveBeenCalledTimes(1);
+    expect(state.served.get("plugin:votes")?.generation).toBe(1);
+  });
+
   it("a reload failure keeps the serving generation and logs the failure", async () => {
     const deps = makeDeps();
     deps.reload.mockRejectedValue(new Error("the rebuilt container never loaded"));

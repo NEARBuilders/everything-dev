@@ -10,6 +10,7 @@ import {
   createBackendFingerprintSampler,
   fingerprintContentOf,
   initialAdoptState,
+  readDevBuildSignal,
 } from "../../src/services/dev/adopt";
 
 const fingerprint = (digest: string, mtimeMs = 100): BackendDistFingerprint => ({
@@ -191,6 +192,78 @@ describe("advanceAdopt (the file-watcher state machine)", () => {
     );
     expect(fingerprintContentOf(null)).toBe("missing");
   });
+
+  it("a ready marker adopts immediately — no settle window (#1103)", () => {
+    let state = step(initialAdoptState, "plugin:votes", "gen-a", 0).state;
+    const ready = (digest: string): AdoptObservation => ({
+      key: "plugin:votes",
+      fingerprint: fingerprint(digest),
+      buildReady: true,
+    });
+
+    const result = advance(state, [ready("gen-b")], 100);
+    expect(result.moves).toEqual([{ key: "plugin:votes", content: "gen-b", generation: 1 }]);
+    state = result.state;
+
+    const again = advance(state, [ready("gen-b")], 200);
+    expect(again.moves).toEqual([]);
+  });
+
+  it("a building marker never adopts and clears pending — the ready flip re-arms (#1103)", () => {
+    let state = step(initialAdoptState, "plugin:votes", "gen-a", 0).state;
+    const building = (digest: string): AdoptObservation => ({
+      key: "plugin:votes",
+      fingerprint: fingerprint(digest),
+      buildReady: false,
+    });
+    const ready = (digest: string): AdoptObservation => ({
+      key: "plugin:votes",
+      fingerprint: fingerprint(digest),
+      buildReady: true,
+    });
+
+    let result = advance(state, [building("mid-rebuild")], 100);
+    expect(result.moves).toEqual([]);
+    state = result.state;
+
+    result = advance(state, [building("mid-rebuild")], 5_000);
+    expect(result.moves).toEqual([]);
+    state = result.state;
+
+    result = advance(state, [ready("gen-b")], 5_100);
+    expect(result.moves).toEqual([{ key: "plugin:votes", content: "gen-b", generation: 1 }]);
+  });
+
+  it("slots without a marker keep the settle heuristic — mixed sets stay independent (#1103)", () => {
+    let state = advance(
+      initialAdoptState,
+      [
+        { key: "plugin:votes", fingerprint: fingerprint("gen-a") },
+        { key: "api", fingerprint: fingerprint("api-a") },
+      ],
+      0,
+    ).state;
+
+    const result = advance(
+      state,
+      [
+        { key: "plugin:votes", fingerprint: fingerprint("gen-b"), buildReady: true },
+        { key: "api", fingerprint: fingerprint("api-b") },
+      ],
+      100,
+      1_000,
+    );
+    expect(result.moves).toEqual([{ key: "plugin:votes", content: "gen-b", generation: 1 }]);
+    state = result.state;
+
+    const settled = advance(
+      state,
+      [{ key: "api", fingerprint: fingerprint("api-b") }],
+      1_200,
+      1_000,
+    );
+    expect(settled.moves).toEqual([{ key: "api", content: "api-b", generation: 1 }]);
+  });
 });
 
 describe("createBackendFingerprintSampler", () => {
@@ -237,6 +310,43 @@ describe("createBackendFingerprintSampler", () => {
       expect(await sampler()).toBeNull();
     } finally {
       rmSync(empty, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("readDevBuildSignal (#1103)", () => {
+  const workspace = mkdtempSync(join(tmpdir(), "dev-adopt-marker-"));
+  const distDir = join(workspace, "dist");
+
+  afterAll(() => {
+    rmSync(workspace, { recursive: true, force: true });
+  });
+
+  it("reads the marker status the watch builder writes", async () => {
+    mkdirSync(distDir, { recursive: true });
+    writeFileSync(
+      join(distDir, "dev-generation.json"),
+      JSON.stringify({ status: "ready", fingerprint: "f1", builtAt: "2026-11-30T00:00:00Z" }),
+    );
+    expect(await readDevBuildSignal(workspace)).toBe("ready");
+    writeFileSync(
+      join(distDir, "dev-generation.json"),
+      JSON.stringify({ status: "building", fingerprint: "f1", builtAt: null }),
+    );
+    expect(await readDevBuildSignal(workspace)).toBe("building");
+  });
+
+  it("reads null when the builder publishes no marker or a malformed one", async () => {
+    const bare = mkdtempSync(join(tmpdir(), "dev-adopt-marker-bare-"));
+    const malformed = mkdtempSync(join(tmpdir(), "dev-adopt-marker-bad-"));
+    try {
+      expect(await readDevBuildSignal(bare)).toBeNull();
+      mkdirSync(join(malformed, "dist"), { recursive: true });
+      writeFileSync(join(malformed, "dist", "dev-generation.json"), "not json");
+      expect(await readDevBuildSignal(malformed)).toBeNull();
+    } finally {
+      rmSync(bare, { recursive: true, force: true });
+      rmSync(malformed, { recursive: true, force: true });
     }
   });
 });
