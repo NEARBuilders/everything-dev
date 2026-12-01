@@ -20,7 +20,14 @@ WORKDIR /app
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 ENV NODE_ENV=production
 
-COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
+# pnpm comes from Corepack (ADR 0026); the warm-up run resolves the pinned
+# version into its own layer keyed on the root package.json alone, so
+# manifest-list bumps never re-download it (the universal Dockerfile does
+# the same).
+COPY package.json ./
+RUN corepack enable && pnpm --version
+
+COPY pnpm-workspace.yaml pnpm-lock.yaml ./
 COPY api/package.json api/package.json
 COPY ui/package.json ui/package.json
 COPY host/package.json host/package.json
@@ -36,8 +43,6 @@ COPY packages/better-near-auth/package.json packages/better-near-auth/package.js
 COPY packages/every-plugin/package.json packages/every-plugin/package.json
 COPY packages/everything-dev/package.json packages/everything-dev/package.json
 COPY apps/upload/package.json apps/upload/package.json
-
-RUN corepack enable && pnpm --version
 
 RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile --ignore-scripts

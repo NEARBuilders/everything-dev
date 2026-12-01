@@ -1,6 +1,6 @@
 /**
- * App-specific surface, separate from the generic barrel (ADR 0059) — the
- * `./components` capability expose must stay generic-only, so everything
+ * KEEP: app-specific surface, separate from the generic barrel (ADR 0059) —
+ * the `./components` capability expose must stay generic-only, so everything
  * shell/navigation/app-domain lives here instead.
  */
 

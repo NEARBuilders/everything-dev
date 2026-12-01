@@ -25,9 +25,7 @@ test.describe("Host surface", () => {
     }
   });
 
-  test("signed-in docs shows one docs sidebar and zero global app sidebar chrome", async ({
-    page,
-  }) => {
+  test("signed-in docs shows one docs sidebar and no global app sidebar", async ({ page }) => {
     await injectCookies(page);
     await page.goto("/docs", { waitUntil: "domcontentloaded" });
     await waitForApp(page);

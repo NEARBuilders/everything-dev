@@ -78,8 +78,19 @@ export const buildTeamsService = ({
   auth: Auth;
   db: Db;
   registry: PermissionRegistry;
-}) =>
-  TeamsService.of({
+}) => {
+  const addMemberCall = (
+    headers: Headers,
+    body: { teamId: string; userId: string; organizationId?: string },
+  ) =>
+    attemptAuth(() =>
+      auth.api.addTeamMember({
+        headers,
+        body,
+      }),
+    );
+
+  return TeamsService.of({
     setActiveTeam: (headers, teamId) =>
       attemptAuth(() => auth.api.setActiveTeam({ headers, body: { teamId } })).pipe(
         Effect.map((result) => (result ? toTeam(result) : null)),
@@ -112,16 +123,11 @@ export const buildTeamsService = ({
           },
         }),
       ).pipe(Effect.map(toTeam));
-      yield* attemptAuth(() =>
-        auth.api.addTeamMember({
-          headers,
-          body: {
-            teamId: team.id,
-            userId,
-            organizationId: team.organizationId,
-          },
-        }),
-      );
+      yield* addMemberCall(headers, {
+        teamId: team.id,
+        userId,
+        organizationId: team.organizationId,
+      });
       return team;
     }),
 
@@ -227,16 +233,11 @@ export const buildTeamsService = ({
           message: `Unknown team role "${input.role}" — declare it in siwn.permissions.roles (valid: ${Object.keys(registry.roleGrants).join(", ")})`,
         });
       }
-      const result = yield* attemptAuth(() =>
-        auth.api.addTeamMember({
-          headers,
-          body: {
-            teamId: input.teamId,
-            userId: input.userId,
-            organizationId: input.organizationId,
-          },
-        }),
-      );
+      const result = yield* addMemberCall(headers, {
+        teamId: input.teamId,
+        userId: input.userId,
+        organizationId: input.organizationId,
+      });
       if (input.role !== undefined && input.role !== "member") {
         yield* attemptDb(() =>
           db
@@ -271,3 +272,4 @@ export const buildTeamsService = ({
         }),
       ).pipe(Effect.as({ success: true })),
   });
+};
