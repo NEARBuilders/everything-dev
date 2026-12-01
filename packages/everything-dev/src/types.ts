@@ -503,7 +503,7 @@ export const BosConfigSchema = z.object({
   cdn: CdnConfigSchema.optional(),
   rolledBackFrom: z.string().optional(),
   starter: z.union([ParentStarterConfigSchema, StarterLevelSchema]).optional(),
-  /** Declared composition (ADR 0057 rule 1): entries compose only when declared here — never inherited across extends (merge enforcement: #1020). */
+  /** Declared composition (ADR 0057 rule 1): entries compose only when declared here — never inherited across extends; the declared map is the whole composition. */
   plugins: z.record(PluginKeySchema, z.union([z.string(), BosPluginRefSchema])).optional(),
   app: z.object({
     host: HostConfigSchema,

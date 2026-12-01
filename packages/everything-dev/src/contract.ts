@@ -925,6 +925,7 @@ export const UpgradeResultSchema = z.object({
   /** Dry-run/check only: whether any update is available. */
   updatesAvailable: z.boolean().optional(),
   workflowRefDrift: z.array(z.object({ path: z.string(), message: z.string() })).optional(),
+  pendingPluginComposition: z.array(z.string()).optional(),
   selectedPlugins: z.array(z.string()).optional(),
   audit: z
     .object({

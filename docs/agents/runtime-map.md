@@ -70,7 +70,7 @@ jq '.sources[] | select(.origin != null) | {key, kind, origin}' .bos/generated/r
 #   { "key": "votes",  "kind": "plugin-ui", "origin": "declared" } — the plugins map
 ```
 
-`origin: "app"` is the app composition — entries beside `host`/`ui`/`api` (`auth` today), platform capabilities that flow to children through ordinary app-section inheritance, exactly as `app.ui`/`app.api` do. `origin: "declared"` is the declared composition — the `plugins` map, whose entries compose because the runtime declares them. Host, api, and the core ui are not plugins and carry no origin. The taxonomy is accepted policy; the merge enforcement — `extends` never contributing plugin entries across the map — lands with #1020.
+`origin: "app"` is the app composition — entries beside `host`/`ui`/`api` (`auth` today), platform capabilities that flow to children through ordinary app-section inheritance, exactly as `app.ui`/`app.api` do. `origin: "declared"` is the declared composition — the `plugins` map, whose entries compose because the runtime declares them. Host, api, and the core ui are not plugins and carry no origin. The taxonomy is enforced at resolution (ADR 0057): `extends` never contributes plugin entries across the map — a runtime that declares no `plugins` map composes zero declared plugins, and the runtime map stays in parity because it reads the resolved composition.
 
 **"Where does this change land?"** — the map gives the owner; the owner gives the place:
 
