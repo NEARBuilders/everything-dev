@@ -38,7 +38,6 @@ export interface FlyHostingOptions {
   readonly guest?: { readonly cpuKind: string; readonly cpus: number; readonly memoryMb: number };
   readonly stateDir?: string | undefined;
   readonly adopt?: boolean | undefined;
-  readonly stage?: string | undefined;
 }
 
 const DEFAULT_INTERNAL_PORT = 4100;
@@ -46,7 +45,7 @@ const DEFAULT_HEALTH_PATH = "/health";
 const DEFAULT_HEALTH_TIMEOUT: Duration.Input = "180 seconds";
 const DEFAULT_HEALTH_INTERVAL: Duration.Input = "2 seconds";
 const DEFAULT_REGION = "iad";
-const DEFAULT_STAGE = "fly";
+const STACK_NAME = "BosStages";
 const DEFAULT_GUEST = { cpuKind: "shared", cpus: 1, memoryMb: 1024 };
 
 export const flyAppName = (stage: string): string => {
@@ -115,7 +114,7 @@ const machineServices = (internalPort: number) => [
 
 const stageStack = (stage: string, descriptor: RuntimeDescriptor, options: FlyHostingOptions) =>
   Alchemy.Stack(
-    `BosStage-${flyAppName(stage)}`,
+    STACK_NAME,
     { providers: Fly.providers(), state: State.localState() },
     Effect.gen(function* () {
       const app = yield* Fly.App("Runtime", { name: flyAppName(stage) });
@@ -150,12 +149,11 @@ export const flyStageTeardownLayer = (
   Layer.effect(
     StageTeardown,
     Effect.gen(function* () {
-      const deployStage = options.stage ?? DEFAULT_STAGE;
       return StageTeardown.of({
         destroy: (stage) =>
           Destroy.destroy({
             stack: stageStack(stage, { stage, image: "", identityEnv: {} }, options),
-            stage: deployStage,
+            stage,
             dev: false,
           }).pipe(
             Effect.provide(runtimeLayer(options)),
@@ -182,7 +180,6 @@ export const flyHostingAdapterLayer = (options: FlyHostingOptions = {}) => {
   const healthInterval = Duration.fromInputUnsafe(
     options.healthInterval ?? DEFAULT_HEALTH_INTERVAL,
   );
-  const deployStage = options.stage ?? DEFAULT_STAGE;
 
   return Layer.effect(
     HostingAdapter,
@@ -214,7 +211,7 @@ export const flyHostingAdapterLayer = (options: FlyHostingOptions = {}) => {
       ): Effect.Effect<DeployedInstance, DeployFailed | HealthTimeout, never> =>
         Effect.gen(function* () {
           const stack = stageStack(descriptor.stage, descriptor, options);
-          yield* Deploy.deploy({ stack, stage: deployStage, dev: false }).pipe(
+          yield* Deploy.deploy({ stack, stage: descriptor.stage, dev: false }).pipe(
             Effect.provide(runtimeLayer(options)),
             Effect.mapError(
               (error) =>

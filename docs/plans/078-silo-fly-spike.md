@@ -142,6 +142,46 @@ deploy/destroy/status; secrets UI rides #1120's hardened vault routes. PR
 #1162 (composable-apps positioning + tenant-scoped SEO) is the base to build
 those routes on.
 
+## Driving stages through the alchemy CLI
+
+The composition root lives at `alchemy.run.ts` (repo root) — the same
+stack the fly adapter deploys programmatically: static stack name `BosStages`,
+one **alchemy stage per runtime deployment**, local `.alchemy` state ledger at
+the repo root. Both surfaces converge the same Fly App (deterministic
+`bos-<sanitized>-<hash6>` naming), so pick either per stage. The env contract
+is the platform's own boot contract — deploying the root is the same command
+with the root's identity (its Railway adoption via the Railway provider is the
+same seam):
+
+```sh
+# auth once — a profile, or just FLY_API_TOKEN in the environment
+alchemy profile edit --profile default --add Fly
+
+# deploy a stage — the env IS the universal image's boot contract
+# (BOS_ACCOUNT / BOS_GATEWAY / BETTER_AUTH_SECRET) plus the image pin
+# (BOS_IMAGE, ADR 0021). The root app is the same command with the root's
+# identity — one composition root, any number of stages.
+BOS_ACCOUNT=acme.near BOS_GATEWAY=acme.example \
+BOS_IMAGE=ghcr.io/<repo>@sha256:... BETTER_AUTH_SECRET=<stage-secret> \
+  pnpm exec alchemy deploy --stage <stage-name> -y
+
+alchemy state --stage <stage-name>     # inspect the ledger
+alchemy drift --stage <stage-name>     # infrastructure drift
+alchemy destroy --stage <stage-name>   # release
+
+# the same stage through the platform CLI (same ledger):
+bos stage deploy <stage-name> --account acme.near --gateway acme.example \
+  --image ghcr.io/<repo>@sha256:... --substrate fly
+```
+
+Verified up to the wire with a fake token: the CLI imports the stack, loads
+the state, resolves `FLY_API_TOKEN` from the environment, and plans — failing
+first only at the live API call.
+
+> Cross-surface ledger sharing holds while both run from the same repo root
+> (local `.alchemy` state). The api reconciler in production carries its own
+> container-local ledger until the shared state store lands (see follow-ups).
+
 ## Morning runbook
 
 > **Docker-substrate smoke verified end-to-end** (2026-12-01): deploy →
