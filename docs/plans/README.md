@@ -45,7 +45,8 @@ Execute in this order unless a plan's dependencies say otherwise.
 | [066](./066-effect-sql-db-layer-migration.md) | Migrate the DB connection layer to `effect/unstable/sql` — go/no-go spike owed | P3 | — | TODO |
 | [065](./065-prototype-redact.md) | TanStack Redact on the CSR default path (spike) | P3 | — | TODO |
 | [032](./032-sandbox-orchestrator-spike.md) | Sandbox orchestrator + gateway (spike) | P2 | — | DEFERRED (#922 — re-entered as [078](./078-silo-fly-spike.md) with alchemy vocabulary) |
-| [078](./078-silo-fly-spike.md) | Silo fly spike — tenant stages on Fly Machines + the #1046 binding slice | P1 | — | IN PROGRESS (code + docker-substrate smoke landed, see the plan's measurements; fly-credentials run + verdict pending) |
+| [078](./078-silo-fly-spike.md) | Silo fly spike — tenant stages on Fly Machines + the #1046 binding slice | P1 | — | IN PROGRESS (shipped on branch, PR #1206 under CI; fly-credentials run + verdict pending) |
+| [079](./079-fleet-plane.md) | The fleet plane — `plugins/fleet` (the hosting concept designed out of the api shell) | P1 | #1206 | DESIGN (stacked on #1206's branch) |
 | [063](./063-prototype-import-map-plane.md) | Import-map browser composition plane (prototype) | P2 | — | DEFERRED (#922 — rides 064's eventual call) |
 | [064](./064-prototype-tanstack-start-host.md) | TanStack Start as host (prototype) | P2 | — | DEFERRED (#922 — re-enters when a real host limitation bites) |
 | [ssr-pin](./ssr-composition-pin-design.md) | SSR as a composition pin — collapse the four-plane SSR gate into pin presence (design-first; #472 rides it) | P2 | — | DONE — design ratified 2026-12-01; successor = [078](./078-ssr-composition-pin-implementation.md) |
