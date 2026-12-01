@@ -243,15 +243,14 @@ describe("ensureFreshDeps", () => {
     expect(report.fresh.map((member) => member.name).sort()).toEqual(["base", "mid"]);
   });
 
-  it("rebuilds only the member whose sources went stale", async () => {
+  it("rebuilds only the member whose sources changed", async () => {
     const { root, app, mid, base } = writeGraph();
     await ensureFreshDeps(root, [app]);
     const future = new Date(Date.now() + 60_000);
     for (const dir of [mid, base]) {
       utimesSync(join(dir, "dist", "index.mjs"), future, future);
     }
-    const newer = new Date(Date.now() + 120_000);
-    utimesSync(join(mid, "src", "index.ts"), newer, newer);
+    writeFileSync(join(mid, "src", "index.ts"), "export const changed = true;\n");
 
     const report = await ensureFreshDeps(root, [app]);
 
@@ -396,6 +395,44 @@ describe("ensureFreshDeps", () => {
 
     expect(report).toEqual({ rebuilt: [], fresh: [] });
   });
+
+  it("stays a no-op for a workspace root whose globs match no members", async () => {
+    const root = makeRoot({ pkg: { name: "pkg" } });
+    writeFileSync(
+      join(root, "package.json"),
+      `${JSON.stringify({ workspaces: ["matches-nothing/*"] })}\n`,
+    );
+
+    const report = await ensureFreshDeps(root, [join(root, "pkg")]);
+
+    expect(report).toEqual({ rebuilt: [], fresh: [] });
+  });
+});
+
+describe("ensureFreshDeps default oracle (#1176)", () => {
+  it("judges a content edit under an old mtime stale — the mtime blind spot", async () => {
+    const { root, app, mid } = writeGraph();
+    await ensureFreshDeps(root, [app]);
+    const past = new Date(Date.now() - 120_000);
+    writeFileSync(join(mid, "src", "index.ts"), "export const changed = true;\n");
+    utimesSync(join(mid, "src", "index.ts"), past, past);
+
+    const report = await ensureFreshDeps(root, [app]);
+
+    expect(report.rebuilt.map((member) => member.name)).toEqual(["mid"]);
+  });
+
+  it("judges an mtime-only touch of unchanged content fresh", async () => {
+    const { root, app, mid } = writeGraph();
+    await ensureFreshDeps(root, [app]);
+    const future = new Date(Date.now() + 60_000);
+    utimesSync(join(mid, "src", "index.ts"), future, future);
+
+    const report = await ensureFreshDeps(root, [app]);
+
+    expect(report.rebuilt).toEqual([]);
+    expect(report.fresh.map((member) => member.name).sort()).toEqual(["base", "mid"]);
+  });
 });
 function writeGraph(): { root: string; app: string; mid: string; base: string } {
   const root = makeRoot({});
@@ -443,7 +480,7 @@ describe("ensureFreshDeps staleness oracle seam", () => {
     expect(report.rebuilt.map((member) => member.name).sort()).toEqual(["base", "mid"]);
   });
 
-  it("exposes the mtime oracle as the default seam implementation", async () => {
+  it("accepts an explicit mtime oracle through the seam — the no-workspace-frame fallback choice", async () => {
     const { root, app, mid, base } = writeGraph();
     await ensureFreshDeps(root, [app]);
     const future = new Date(Date.now() + 60_000);

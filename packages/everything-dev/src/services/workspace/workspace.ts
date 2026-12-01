@@ -222,7 +222,11 @@ export async function ensureFreshDeps(
 
   const closure = localDepsOf(root, targetDirs);
   const force = opts?.force ?? false;
-  const oracle = opts?.oracle ?? mtimeStalenessOracle;
+  const oracle =
+    opts?.oracle ??
+    (root.members.length > 0
+      ? contentHashStalenessOracle(root.dir, root.members)
+      : mtimeStalenessOracle);
   const judgements = await Promise.all(
     closure.map(async (member) => force || (await oracle.isStale(member))),
   );
