@@ -9,7 +9,7 @@ import {
 } from "../../dev/generation";
 
 const ASSET_DIGEST_CHARS = 16;
-const GENERATION_FINGERPRINT_CHARS = 32;
+const GENERATION_DIGEST_CHARS = 32;
 
 interface CompilableAsset {
   readonly name: string;
@@ -21,7 +21,7 @@ interface CompilableStats {
   readonly compilation: { getAssets?: () => readonly CompilableAsset[] };
 }
 
-const generationFingerprintOf = (stats: CompilableStats): string => {
+const generationDigestOf = (stats: CompilableStats): string => {
   const hash = crypto.createHash("sha256");
   const assets = [...(stats.compilation.getAssets?.() ?? [])].sort((a, b) =>
     a.name.localeCompare(b.name),
@@ -36,7 +36,7 @@ const generationFingerprintOf = (stats: CompilableStats): string => {
       .slice(0, ASSET_DIGEST_CHARS);
     hash.update(`${asset.name}:${digest}\n`);
   }
-  return hash.digest("hex").slice(0, GENERATION_FINGERPRINT_CHARS);
+  return hash.digest("hex").slice(0, GENERATION_DIGEST_CHARS);
 };
 
 export class DevGenerationPlugin implements RspackPluginInstance {
@@ -75,7 +75,7 @@ export class DevGenerationPlugin implements RspackPluginInstance {
       }
       this.ready = {
         status: "ready",
-        fingerprint: generationFingerprintOf(stats),
+        digest: generationDigestOf(stats),
         builtAt: new Date().toISOString(),
       };
       this.write(this.ready, compiler);

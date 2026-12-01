@@ -71,7 +71,7 @@ const probeDevGeneration = async (markerUrl: string): Promise<MarkerProbe> => {
   return generation.status === "ready" ? { kind: "ready", generation } : { kind: "building" };
 };
 
-/** Resolves with the ready generation's fingerprint (null on the entry-polling path). */
+/** Resolves with the ready generation's digest (null on the entry-polling path). */
 export const waitForRemoteEntryReady = async (
   label: string,
   url: string,
@@ -89,7 +89,7 @@ export const waitForRemoteEntryReady = async (
   while (Date.now() < deadline) {
     if (markerUrl && !markerUnsupported) {
       const probe = await probeDevGeneration(markerUrl);
-      if (probe.kind === "ready") return probe.generation.fingerprint;
+      if (probe.kind === "ready") return probe.generation.digest;
       if (probe.kind === "building" || probe.kind === "transient") {
         announce();
         await sleep(POLL_INTERVAL_MS);
@@ -106,21 +106,21 @@ export const waitForRemoteEntryReady = async (
 };
 
 /**
- * Post-load fingerprint consumption: a mismatch against the readiness
- * fingerprint means the load raced a rebuild — warn only; dev adopt
- * re-loads on the next done-signal anyway.
+ * Post-load digest consumption: a mismatch against the readiness digest
+ * means the load raced a rebuild — warn only; dev adopt re-loads on the
+ * next done-signal anyway.
  */
 const warnOnGenerationDrift = async (
   label: string,
   markerUrl: string | null,
-  readinessFingerprint: string | null,
+  readinessDigest: string | null,
 ): Promise<void> => {
-  if (!markerUrl || !readinessFingerprint) return;
+  if (!markerUrl || !readinessDigest) return;
   const probe = await probeDevGeneration(markerUrl);
-  if (probe.kind !== "ready" || !probe.generation.fingerprint) return;
-  if (probe.generation.fingerprint === readinessFingerprint) return;
+  if (probe.kind !== "ready" || !probe.generation.digest) return;
+  if (probe.generation.digest === readinessDigest) return;
   console.warn(
-    `[Plugins][${label}] ⚠️ loaded under generation ${readinessFingerprint.slice(0, 8)} but the slot now serves ${probe.generation.fingerprint.slice(0, 8)} — the load raced a rebuild; the next adopt re-loads`,
+    `[Plugins][${label}] ⚠️ loaded under generation ${readinessDigest.slice(0, 8)} but the slot now serves ${probe.generation.digest.slice(0, 8)} — the load raced a rebuild; the next adopt re-loads`,
   );
 };
 
@@ -226,10 +226,10 @@ export const loadRemoteWithRetry = <T>(
     try: () => waitForRemoteEntryReady(label, remoteUrl, readinessTimeout),
     catch: (error) => toPluginRuntimeError(error, label, undefined, "remote-entry-readiness"),
   }).pipe(
-    Effect.flatMap((readinessFingerprint) =>
+    Effect.flatMap((readinessDigest) =>
       loadWithRetry.pipe(
         Effect.tap(() =>
-          Effect.promise(() => warnOnGenerationDrift(label, markerUrl, readinessFingerprint)),
+          Effect.promise(() => warnOnGenerationDrift(label, markerUrl, readinessDigest)),
         ),
       ),
     ),

@@ -1,20 +1,20 @@
 export const DEV_GENERATION_FILENAME = "dev-generation.json";
 
-// KEEP: the fingerprint is consumed diagnostically — consumers gate readiness
-// on `status` and warn when a post-load fingerprint differs (a raced rebuild).
+// KEEP: the digest is consumed diagnostically — consumers gate readiness on
+// `status` and warn when a post-load digest differs (a raced rebuild).
 // Enforcement (purge + reload on drift) stays future work: dev adopt re-loads
 // on the builder's done-signal anyway.
 export type DevGenerationStatus = "ready" | "building";
 
 export interface DevGeneration {
   status: DevGenerationStatus;
-  fingerprint: string | null;
+  digest: string | null;
   builtAt: string | null;
 }
 
 export const buildingDevGeneration = (ready: DevGeneration | null): DevGeneration => ({
   status: "building",
-  fingerprint: ready?.fingerprint ?? null,
+  digest: ready?.digest ?? null,
   builtAt: ready?.builtAt ?? null,
 });
 
@@ -25,7 +25,7 @@ export const parseDevGeneration = (value: unknown): DevGeneration | null => {
   if (status !== "ready" && status !== "building") return null;
   return {
     status,
-    fingerprint: typeof record.fingerprint === "string" ? record.fingerprint : null,
+    digest: typeof record.digest === "string" ? record.digest : null,
     builtAt: typeof record.builtAt === "string" ? record.builtAt : null,
   };
 };

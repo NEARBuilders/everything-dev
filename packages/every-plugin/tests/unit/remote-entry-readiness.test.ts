@@ -16,13 +16,13 @@ const readyMarker = () => ({
   text: async () =>
     JSON.stringify({
       status: "ready",
-      fingerprint: "f".repeat(32),
+      digest: "f".repeat(32),
       builtAt: "2026-01-01T00:00:00.000Z",
     }),
 });
 const buildingMarker = () => ({
   ok: true,
-  text: async () => JSON.stringify({ status: "building", fingerprint: null, builtAt: null }),
+  text: async () => JSON.stringify({ status: "building", digest: null, builtAt: null }),
 });
 const missingMarker = () => ({ ok: false, status: 404, text: async () => "Not Found" });
 const servedEntry = () => ({ ok: true, text: async () => "var remoteEntry = 1;" });
@@ -216,8 +216,8 @@ describe("loadRemoteWithRetry (marker integration)", () => {
     expect(String(fetchMock.mock.calls[0]?.[0])).toBe(MARKER_URL);
   });
 
-  it("consumes the fingerprint post-load and warns when the slot moved to a new generation", async () => {
-    const markerFingerprint = "a".repeat(32);
+  it("consumes the digest post-load and warns when the slot moved to a new generation", async () => {
+    const markerDigest = "a".repeat(32);
     let loadInvoked = false;
     const fetchMock = fetchRouted({
       [MARKER_URL]: () => ({
@@ -225,7 +225,7 @@ describe("loadRemoteWithRetry (marker integration)", () => {
         text: async () =>
           JSON.stringify({
             status: "ready",
-            fingerprint: loadInvoked ? "b".repeat(32) : markerFingerprint,
+            digest: loadInvoked ? "b".repeat(32) : markerDigest,
             builtAt: "2026-01-01T00:00:00.000Z",
           }),
       }),
