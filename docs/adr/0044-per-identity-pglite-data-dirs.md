@@ -86,8 +86,29 @@ Two adjacent sharp edges:
   `pgliteDefaultUrlForSlug(normalizeDatabaseSlug(secret))`); frozen plugin
   defaults, dev overlays, and scaffold templates pin per-identity dirs.
 
+## Amendment (2026-12-01): the lockfile is a kernel flock
+
+The lock protocol described above — pid-liveness check, boot-id identity,
+rename-steal of dead holders, token-guarded release — is replaced by a kernel
+`flock` on the lock file's open file description (via `fd-lock`). Contention
+fails loud with the holder's record exactly as before, but a dead holder's
+lock is released by the OS, so nothing is ever stolen and there is no steal
+window: the formal model at `docs/plans/formal-verification/` (issue #1180)
+found the rename-steal could double-hold a dir — a contender descheduled
+between reading a stale record and renaming by path would move a **live**
+holder's record away, and the vacated slot admitted a third process while the
+holder still had PGlite open. Consequences: the lock file is a permanent
+rendezvous inode and is no longer removed on release (removing it re-opens a
+two-inodes race); same-process double-takes now refuse (two open file
+descriptions contend — two PGlite instances in one process is the corruption
+itself); `fd-lock` joins the dependencies, resolved lazily so the native
+addon stays out of every bundler graph. The refusal message, the dev
+preflight, the driver's in-process registry, and the PID registry are
+unchanged.
+
 ## References
 
 - Issue #787 (repro, corruption signature, fix tiers).
+- Issue #1180 (the steal's double-hold window, found by the model).
 - ADR 0038 (pglite-only local db — the data-dir topology is superseded
   here), ADR 0033 (db seam), ADR 0019 (migration journal locking).

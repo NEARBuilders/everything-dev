@@ -274,9 +274,9 @@ exactly the error `pnpm run setup` exists to prevent.
   process opening a held dir (e.g. a tool while `bos dev` runs) fails loud with the
   holder pid instead of corrupting it, and the lock is a kernel flock — a dead holder's
   lock is released by the OS, so the dir is immediately re-takable with no steal
-  protocol (the formal model in `docs/plans/formal-verification/` found the old
-  hand-rolled steal's double-hold window; issue #1180) — PGlite itself takes no file
-  lock on Node (upstream electric-sql/pglite#1106).
+  protocol (the formal model in `docs/plans/formal-verification/README.md`
+  found the old hand-rolled steal's double-hold window; issue #1180) — PGlite
+  itself takes no file lock on Node (upstream electric-sql/pglite#1106).
   `bos dev` preflight fails any same-dir composition, and the seed runner checks the
   shared PID registry. Stop the stack before pointing tools at its data dirs.
 - **Production or a shared server:** write a real `postgres://` URL into `*_DATABASE_URL`
