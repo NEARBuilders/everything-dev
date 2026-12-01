@@ -89,3 +89,32 @@ use one directory for both. That conflation produced latent bugs:
 - Dev bootstrap builds the same three framework packages in any realistic session
   (every local workspace declares them), but only when actually stale or declared —
   e.g. an api-only session no longer builds `better-near-auth`.
+
+## Addendum: staleness-oracle coverage and target-build policy (2026-12-01, #485)
+
+The prerequisite train's freshness judgement was split by design: deploy trains judge
+prerequisites with the content-hash oracle (#430), every non-deploy build judges them
+by mtime (`ensureFreshDeps`'s default), and target builds always run — only
+prerequisites are ever judged at all. Decided:
+
+1. **One prerequisite oracle: content-hash, everywhere.** The original cost objection
+   died with the stats fast path (#481): a full judgement now costs a walk plus one
+   stat per file, hashing only on drift. And the input the mtime oracle cannot judge —
+   content that changed under fresh mtimes, a fresh CI/agent checkout above all — is
+   the common case for exactly the sessions that run non-deploy builds. The asymmetry
+   still points one way: a false-stale prerequisite costs a rebuild; a false-fresh one
+   ships a stale dist. The mtime oracle stays as the fallback where no workspace root
+   with members resolves. The dev-boot default flips with the train, so `bos dev`,
+   `bos build`, and `bos deploy` share one verdict per workspace state — and the
+   persisted input hash is the key the remote build cache (#484) restores from.
+
+2. **Target builds stay always-build, as policy.** A target is the artifact the
+   invocation names: skipping it silently rewrites "build this" into "trust whatever
+   is on disk", which breaks the no-unexpected-dev-behavior bar. The bundlers' own
+   caches — rspack persistent, correctly keyed since #677 — make the unconditional
+   rebuild cheap; a false-fresh target is strictly worse than a false-fresh
+   prerequisite because nothing downstream re-checks a target. A `--frozen`
+   skip-if-fresh opt-in is deliberately not built; reopen if a measured target
+   rebuild becomes the deploy train's dominant remaining cost.
+
+Implementation of (1) is ticketed separately from this record.
