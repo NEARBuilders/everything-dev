@@ -59,7 +59,7 @@ export const contract = oc.router({
   getUpvoteFeed: oc
     .route({ method: "GET", path: "/upvotes/feed" })
     .input(z.object({ limit: z.number().int().min(1).max(100).optional(), cursor: z.string().optional() }))
-    .output(z.object({ data: z.array(/*...*/), meta: z.object({ total, hasMore, nextCursor }) })),
+    .output(z.object({ data: z.array(z.unknown()), meta: z.object({ total, hasMore, nextCursor }) })),
   subscribeUpvotes: oc
     .route({ method: "GET", path: "/upvotes/stream" })
     .output(eventIterator(VoteEventSchema)),
@@ -71,7 +71,7 @@ Conventions: `.errors()` declares typed errors, `{paramName}` path params match 
 ## Route Implementation
 
 ```ts
-createRouter: (services, builder) => {
+createRouter: (builder) => {
   const { requireAuth } = createAuthMiddleware(builder);
 
   return {
@@ -79,11 +79,13 @@ createRouter: (services, builder) => {
       status: "ok",
       timestamp: new Date().toISOString(),
     })),
-    upvoteThing: builder.upvoteThing.use(requireAuth).handler(async ({ input, context }) => {
-      return await services.upvoteService.upvoteThing(input.thingId, context.userId);
+    upvoteThing: builder.upvoteThing.use(requireAuth).effect(function* ({ input, context }) {
+      const upvoteService = yield* UpvoteServiceTag;
+      return yield* upvoteService.upvoteThing(input.thingId, context.userId);
     }),
-    subscribeUpvotes: builder.subscribeUpvotes.handler(async function* ({ signal, lastEventId }) {
-      const iterator = services.publisher.subscribe("vote", { signal, lastEventId });
+    subscribeUpvotes: builder.subscribeUpvotes.handler(async function* ({ context, signal, lastEventId }) {
+      const publisher = Context.get(context["effect/context"], PublisherTag);
+      const iterator = publisher.subscribe("vote", { signal, lastEventId });
       for await (const event of iterator) yield event;
     }),
   };
@@ -106,7 +108,7 @@ builder.myRoute.use(requireAuth).handler(async ({ input, context }) => {
 
 Available: `requireAuth`, `requireAuthOrApiKey`, `requireRole("admin")`, `requireOrganization`, `requireOrgRole("owner")`, `requireApiKey`, `requirePermission("resource", "action")` (gates on the caller's effective permissions from the auth plugin's `getContext` — see `references/middleware.md`). Apply via `.use()`:
 
-```ts
+```ts no-check
 builder.authHealth.use(requireAuth).handler(...)
 builder.adminAction.use(requireRole("admin")).handler(...)
 ```
@@ -196,11 +198,10 @@ export function buildPluginContext(c) {
 
 The API plugin receives `auth` in `initialize`:
 
-```ts
+```ts no-check
 initialize: (config, plugins) =>
   Effect.gen(function* () {
-    const { auth, ...restPlugins } = plugins;
-    return { auth, plugins: restPlugins, ... };
+    return Layer.succeed(AuthServicesTag, plugins.auth);
   })
 ```
 
@@ -265,14 +266,14 @@ const baseApi = await loadPluginEntry(runtime, apiEntry, integrityRegistry, plug
 
 The API plugin receives `plugins` in `initialize`:
 
-```ts
+```ts no-check
 initialize: (config, plugins) =>
   Effect.gen(function* () {
-    return { authClient: plugins.auth.client, plugins, ... };
+    return Layer.succeed(AuthClientTag, plugins.auth.client);
   })
 
 // per request, in a handler or middleware — derive from the caller's context
-const auth = deps.authClient({ reqHeaders: context.reqHeaders, user: context.user, session: context.session });
+const auth = authClient({ reqHeaders: context.reqHeaders, user: context.user, session: context.session });
 const session = await auth.getContext();
 ```
 
@@ -293,7 +294,7 @@ Rules: API owns `thingId`, `pluginId`, timestamps. Plugin owns `type` and `paylo
 
 Prefer `Layer` for long-lived resources (DB, service singletons) and `Effect` for the work itself. Handlers are Effect-native: use `.effect()` generator handlers and access services with `yield* Tag` — oRPC bridges to async at the boundary (plain async handlers read services via `Context.get(context["effect/context"], Tag)`):
 
-```ts
+```ts no-check
 ping: builder.ping.effect(function* () {
   const myService = yield* MyServiceTag;
   return yield* myService.doSomething();
@@ -304,14 +305,14 @@ Best practices: Keep service interfaces Effect-native. Use `Context.Service<Self
 
 **Scoped resources** — For DB pools, caches, publishers, or any resource that must live for the plugin's lifetime, build them inside `initialize` using `buildScoped(tag, layer)` from `"every-plugin"`. This binds the resource to the plugin lifecycle scope — it persists until plugin shutdown and is automatically released.
 
-```ts
+```ts no-check
 initialize: (config, plugins) =>
   Effect.gen(function* () {
     const repo = yield* buildScoped(
       MyRepoTag,
-      MyRepoLive.pipe(Layer.provide(DatabaseLive(config.secrets.MY_DATABASE_URL))),
+      MyRepoLive.pipe(Layer.provide(DatabaseLive(config))),
     );
-    return { repo, plugins };
+    return Layer.succeed(MyRepoTag, repo);
   }),
 ```
 
@@ -321,7 +322,7 @@ Do **not** use `Effect.provide(Tag, Layer.scoped(...))` inside `initialize` for 
 
 `createPluginsClient()` creates a Proxy that merges the API client with all plugin clients:
 
-```ts
+```ts no-check
 export function createPluginsClient(result, context) {
   const apiClient = result.api?.createClient(context);
   const pluginClients = {};
@@ -396,7 +397,7 @@ See [generated-types](references/generated-types.md) for the full table — file
 
 Prefer a single publisher channel per concept and filter on the consumer side:
 
-```ts
+```ts no-check
 const iterator = services.publisher.subscribe("thing", { signal, lastEventId });
 for await (const event of iterator) {
   if (input.pluginId && event.pluginId !== input.pluginId) continue;

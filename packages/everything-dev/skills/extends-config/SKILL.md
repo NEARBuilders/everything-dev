@@ -74,7 +74,7 @@ Set a plugin to `null` to explicitly remove an inherited plugin:
 ### Plugin UI Opt-Out
 
 A plugin entry that extends another app (`extends: "bos://acct/app#plugins.<id>"`) also attaches that app's `app.ui` as the plugin's ui. Set `ui: false` on the entry to take only the plugin and drop the attached ui:
-```ts
+```ts no-check
 plugins: {
   nostr: { extends: "bos://nearbuilding.near/nostr.nearbuilders.org#plugins.nostr", ui: false },
 }

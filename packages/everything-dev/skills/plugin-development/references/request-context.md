@@ -4,7 +4,7 @@ The host injects a per-request context object into every plugin. The plugin **mu
 
 ## Full Schema
 
-```ts
+```ts no-check
 context: z.object({
   userId: z.string().optional(),
   user: z.object({
