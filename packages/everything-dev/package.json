@@ -9,32 +9,23 @@
     "access": "public"
   },
   "exports": {
-    "./types": {
+    "./api": {
       "development": {
-        "types": "./src/types.ts",
-        "import": "./src/types.ts"
+        "types": "./src/api/auth-middleware.ts",
+        "import": "./src/api/auth-middleware.ts"
       },
-      "types": "./dist/types.d.mts",
-      "import": "./dist/types.mjs",
-      "require": "./dist/types.cjs"
+      "types": "./dist/api/auth-middleware.d.mts",
+      "import": "./dist/api/auth-middleware.mjs",
+      "require": "./dist/api/auth-middleware.cjs"
     },
-    "./descriptor": {
+    "./auth/near-signer": {
       "development": {
-        "types": "./src/descriptor/index.ts",
-        "import": "./src/descriptor/index.ts"
+        "types": "./src/services/auth/near-signer.ts",
+        "import": "./src/services/auth/near-signer.ts"
       },
-      "types": "./dist/descriptor/index.d.mts",
-      "import": "./dist/descriptor/index.mjs",
-      "require": "./dist/descriptor/index.cjs"
-    },
-    "./resolution": {
-      "development": {
-        "types": "./src/services/resolution/session.ts",
-        "import": "./src/services/resolution/session.ts"
-      },
-      "types": "./dist/services/resolution/session.d.mts",
-      "import": "./dist/services/resolution/session.mjs",
-      "require": "./dist/services/resolution/session.cjs"
+      "types": "./dist/services/auth/near-signer.d.mts",
+      "import": "./dist/services/auth/near-signer.mjs",
+      "require": "./dist/services/auth/near-signer.cjs"
     },
     "./config": {
       "development": {
@@ -54,23 +45,68 @@
       "import": "./dist/services/registry/dag.mjs",
       "require": "./dist/services/registry/dag.cjs"
     },
-    "./registry": {
+    "./db": {
       "development": {
-        "types": "./src/services/registry/index.ts",
-        "import": "./src/services/registry/index.ts"
+        "types": "./src/db/index.ts",
+        "import": "./src/db/index.ts"
       },
-      "types": "./dist/services/registry/index.d.mts",
-      "import": "./dist/services/registry/index.mjs",
-      "require": "./dist/services/registry/index.cjs"
+      "types": "./dist/db/index.d.mts",
+      "import": "./dist/db/index.mjs",
+      "require": "./dist/db/index.cjs"
     },
-    "./registry/fastkv": {
+    "./deploy/rollback": {
       "development": {
-        "types": "./src/services/registry/fastkv.ts",
-        "import": "./src/services/registry/fastkv.ts"
+        "types": "./src/services/deploy/rollback.ts",
+        "import": "./src/services/deploy/rollback.ts"
       },
-      "types": "./dist/services/registry/fastkv.d.mts",
-      "import": "./dist/services/registry/fastkv.mjs",
-      "require": "./dist/services/registry/fastkv.cjs"
+      "types": "./dist/services/deploy/rollback.d.mts",
+      "import": "./dist/services/deploy/rollback.mjs",
+      "require": "./dist/services/deploy/rollback.cjs"
+    },
+    "./descriptor": {
+      "development": {
+        "types": "./src/descriptor/index.ts",
+        "import": "./src/descriptor/index.ts"
+      },
+      "types": "./dist/descriptor/index.d.mts",
+      "import": "./dist/descriptor/index.mjs",
+      "require": "./dist/descriptor/index.cjs"
+    },
+    "./dev-adopt": {
+      "development": {
+        "types": "./src/services/dev/adopt.ts",
+        "import": "./src/services/dev/adopt.ts"
+      },
+      "types": "./dist/services/dev/adopt.d.mts",
+      "import": "./dist/services/dev/adopt.mjs",
+      "require": "./dist/services/dev/adopt.cjs"
+    },
+    "./dev-log-pipeline": {
+      "development": {
+        "types": "./src/services/dev/logs.ts",
+        "import": "./src/services/dev/logs.ts"
+      },
+      "types": "./dist/services/dev/logs.d.mts",
+      "import": "./dist/services/dev/logs.mjs",
+      "require": "./dist/services/dev/logs.cjs"
+    },
+    "./digest": {
+      "development": {
+        "types": "./src/services/registry/digest.ts",
+        "import": "./src/services/registry/digest.ts"
+      },
+      "types": "./dist/services/registry/digest.d.mts",
+      "import": "./dist/services/registry/digest.mjs",
+      "require": "./dist/services/registry/digest.cjs"
+    },
+    "./federation": {
+      "development": {
+        "types": "./src/services/federation/service.ts",
+        "import": "./src/services/federation/service.ts"
+      },
+      "types": "./dist/services/federation/service.d.mts",
+      "import": "./dist/services/federation/service.mjs",
+      "require": "./dist/services/federation/service.cjs"
     },
     "./hosting": {
       "development": {
@@ -99,14 +135,14 @@
       "import": "./dist/services/hosting/secrets.mjs",
       "require": "./dist/services/hosting/secrets.cjs"
     },
-    "./snapshot": {
+    "./integrity": {
       "development": {
-        "types": "./src/services/snapshot/schema.ts",
-        "import": "./src/services/snapshot/schema.ts"
+        "types": "./src/services/deploy/integrity.ts",
+        "import": "./src/services/deploy/integrity.ts"
       },
-      "types": "./dist/services/snapshot/schema.d.mts",
-      "import": "./dist/services/snapshot/schema.mjs",
-      "require": "./dist/services/snapshot/schema.cjs"
+      "types": "./dist/services/deploy/integrity.d.mts",
+      "import": "./dist/services/deploy/integrity.mjs",
+      "require": "./dist/services/deploy/integrity.cjs"
     },
     "./lockfile": {
       "development": {
@@ -117,41 +153,33 @@
       "import": "./dist/services/lockfile/schema.mjs",
       "require": "./dist/services/lockfile/schema.cjs"
     },
-    "./digest": {
+    "./package.json": "./package.json",
+    "./registry": {
       "development": {
-        "types": "./src/services/registry/digest.ts",
-        "import": "./src/services/registry/digest.ts"
+        "types": "./src/services/registry/index.ts",
+        "import": "./src/services/registry/index.ts"
       },
-      "types": "./dist/services/registry/digest.d.mts",
-      "import": "./dist/services/registry/digest.mjs",
-      "require": "./dist/services/registry/digest.cjs"
+      "types": "./dist/services/registry/index.d.mts",
+      "import": "./dist/services/registry/index.mjs",
+      "require": "./dist/services/registry/index.cjs"
     },
-    "./deploy/rollback": {
+    "./registry/fastkv": {
       "development": {
-        "types": "./src/services/deploy/rollback.ts",
-        "import": "./src/services/deploy/rollback.ts"
+        "types": "./src/services/registry/fastkv.ts",
+        "import": "./src/services/registry/fastkv.ts"
       },
-      "types": "./dist/services/deploy/rollback.d.mts",
-      "import": "./dist/services/deploy/rollback.mjs",
-      "require": "./dist/services/deploy/rollback.cjs"
+      "types": "./dist/services/registry/fastkv.d.mts",
+      "import": "./dist/services/registry/fastkv.mjs",
+      "require": "./dist/services/registry/fastkv.cjs"
     },
-    "./auth/near-signer": {
+    "./resolution": {
       "development": {
-        "types": "./src/services/auth/near-signer.ts",
-        "import": "./src/services/auth/near-signer.ts"
+        "types": "./src/services/resolution/session.ts",
+        "import": "./src/services/resolution/session.ts"
       },
-      "types": "./dist/services/auth/near-signer.d.mts",
-      "import": "./dist/services/auth/near-signer.mjs",
-      "require": "./dist/services/auth/near-signer.cjs"
-    },
-    "./version-manifest-resolve": {
-      "development": {
-        "types": "./src/services/deploy/version-manifest.ts",
-        "import": "./src/services/deploy/version-manifest.ts"
-      },
-      "types": "./dist/services/deploy/version-manifest.d.mts",
-      "import": "./dist/services/deploy/version-manifest.mjs",
-      "require": "./dist/services/deploy/version-manifest.cjs"
+      "types": "./dist/services/resolution/session.d.mts",
+      "import": "./dist/services/resolution/session.mjs",
+      "require": "./dist/services/resolution/session.cjs"
     },
     "./resolver": {
       "development": {
@@ -162,95 +190,23 @@
       "import": "./dist/services/resolution/resolver.mjs",
       "require": "./dist/services/resolution/resolver.cjs"
     },
-    "./dev-log-pipeline": {
+    "./snapshot": {
       "development": {
-        "types": "./src/services/dev/logs.ts",
-        "import": "./src/services/dev/logs.ts"
+        "types": "./src/services/snapshot/schema.ts",
+        "import": "./src/services/snapshot/schema.ts"
       },
-      "types": "./dist/services/dev/logs.d.mts",
-      "import": "./dist/services/dev/logs.mjs",
-      "require": "./dist/services/dev/logs.cjs"
+      "types": "./dist/services/snapshot/schema.d.mts",
+      "import": "./dist/services/snapshot/schema.mjs",
+      "require": "./dist/services/snapshot/schema.cjs"
     },
-    "./dev-adopt": {
+    "./types": {
       "development": {
-        "types": "./src/services/dev/adopt.ts",
-        "import": "./src/services/dev/adopt.ts"
+        "types": "./src/types.ts",
+        "import": "./src/types.ts"
       },
-      "types": "./dist/services/dev/adopt.d.mts",
-      "import": "./dist/services/dev/adopt.mjs",
-      "require": "./dist/services/dev/adopt.cjs"
-    },
-    "./federation": {
-      "development": {
-        "types": "./src/services/federation/service.ts",
-        "import": "./src/services/federation/service.ts"
-      },
-      "types": "./dist/services/federation/service.d.mts",
-      "import": "./dist/services/federation/service.mjs",
-      "require": "./dist/services/federation/service.cjs"
-    },
-    "./integrity": {
-      "development": {
-        "types": "./src/services/deploy/integrity.ts",
-        "import": "./src/services/deploy/integrity.ts"
-      },
-      "types": "./dist/services/deploy/integrity.d.mts",
-      "import": "./dist/services/deploy/integrity.mjs",
-      "require": "./dist/services/deploy/integrity.cjs"
-    },
-    "./ui/types": {
-      "development": {
-        "types": "./src/ui/types.ts",
-        "import": "./src/ui/types.ts"
-      },
-      "types": "./dist/ui/types.d.mts",
-      "import": "./dist/ui/types.mjs",
-      "require": "./dist/ui/types.cjs"
-    },
-    "./ui/remote": {
-      "development": {
-        "types": "./src/ui/remote.ts",
-        "import": "./src/ui/remote.ts"
-      },
-      "types": "./dist/ui/remote.d.mts",
-      "import": "./dist/ui/remote.mjs",
-      "require": "./dist/ui/remote.cjs"
-    },
-    "./ui/runtime": {
-      "development": {
-        "types": "./src/ui/runtime.ts",
-        "import": "./src/ui/runtime.ts"
-      },
-      "types": "./dist/ui/runtime.d.mts",
-      "import": "./dist/ui/runtime.mjs",
-      "require": "./dist/ui/runtime.cjs"
-    },
-    "./ui/head": {
-      "development": {
-        "types": "./src/ui/head.ts",
-        "import": "./src/ui/head.ts"
-      },
-      "types": "./dist/ui/head.d.mts",
-      "import": "./dist/ui/head.mjs",
-      "require": "./dist/ui/head.cjs"
-    },
-    "./ui/i18n": {
-      "development": {
-        "types": "./src/ui/i18n.tsx",
-        "import": "./src/ui/i18n.tsx"
-      },
-      "types": "./dist/ui/i18n.d.mts",
-      "import": "./dist/ui/i18n.mjs",
-      "require": "./dist/ui/i18n.cjs"
-    },
-    "./ui/metadata": {
-      "development": {
-        "types": "./src/ui/metadata.ts",
-        "import": "./src/ui/metadata.ts"
-      },
-      "types": "./dist/ui/metadata.d.mts",
-      "import": "./dist/ui/metadata.mjs",
-      "require": "./dist/ui/metadata.cjs"
+      "types": "./dist/types.d.mts",
+      "import": "./dist/types.mjs",
+      "require": "./dist/types.cjs"
     },
     "./ui/api": {
       "development": {
@@ -270,23 +226,14 @@
       "import": "./dist/ui/auth.mjs",
       "require": "./dist/ui/auth.cjs"
     },
-    "./api": {
+    "./ui/compose": {
       "development": {
-        "types": "./src/api/auth-middleware.ts",
-        "import": "./src/api/auth-middleware.ts"
+        "types": "./src/ui/compose.ts",
+        "import": "./src/ui/compose.ts"
       },
-      "types": "./dist/api/auth-middleware.d.mts",
-      "import": "./dist/api/auth-middleware.mjs",
-      "require": "./dist/api/auth-middleware.cjs"
-    },
-    "./ui/tenant": {
-      "development": {
-        "types": "./src/ui/tenant.ts",
-        "import": "./src/ui/tenant.ts"
-      },
-      "types": "./dist/ui/tenant.d.mts",
-      "import": "./dist/ui/tenant.mjs",
-      "require": "./dist/ui/tenant.cjs"
+      "types": "./dist/ui/compose.d.mts",
+      "import": "./dist/ui/compose.mjs",
+      "require": "./dist/ui/compose.cjs"
     },
     "./ui/entry": {
       "development": {
@@ -297,6 +244,15 @@
       "import": "./dist/ui/entry.mjs",
       "require": "./dist/ui/entry.cjs"
     },
+    "./ui/head": {
+      "development": {
+        "types": "./src/ui/head.ts",
+        "import": "./src/ui/head.ts"
+      },
+      "types": "./dist/ui/head.d.mts",
+      "import": "./dist/ui/head.mjs",
+      "require": "./dist/ui/head.cjs"
+    },
     "./ui/hydrate": {
       "development": {
         "types": "./src/ui/hydrate.tsx",
@@ -306,32 +262,14 @@
       "import": "./dist/ui/hydrate.mjs",
       "require": "./dist/ui/hydrate.cjs"
     },
-    "./ui/router-client": {
+    "./ui/i18n": {
       "development": {
-        "types": "./src/ui/router-client.tsx",
-        "import": "./src/ui/router-client.tsx"
+        "types": "./src/ui/i18n.tsx",
+        "import": "./src/ui/i18n.tsx"
       },
-      "types": "./dist/ui/router-client.d.mts",
-      "import": "./dist/ui/router-client.mjs",
-      "require": "./dist/ui/router-client.cjs"
-    },
-    "./ui/router-server": {
-      "development": {
-        "types": "./src/ui/router-server.tsx",
-        "import": "./src/ui/router-server.tsx"
-      },
-      "types": "./dist/ui/router-server.d.mts",
-      "import": "./dist/ui/router-server.mjs",
-      "require": "./dist/ui/router-server.cjs"
-    },
-    "./ui/router-error": {
-      "development": {
-        "types": "./src/ui/router-error.tsx",
-        "import": "./src/ui/router-error.tsx"
-      },
-      "types": "./dist/ui/router-error.d.mts",
-      "import": "./dist/ui/router-error.mjs",
-      "require": "./dist/ui/router-error.cjs"
+      "types": "./dist/ui/i18n.d.mts",
+      "import": "./dist/ui/i18n.mjs",
+      "require": "./dist/ui/i18n.cjs"
     },
     "./ui/manifest": {
       "development": {
@@ -342,15 +280,6 @@
       "import": "./dist/ui/manifest/index.mjs",
       "require": "./dist/ui/manifest/index.cjs"
     },
-    "./ui/compose": {
-      "development": {
-        "types": "./src/ui/compose.ts",
-        "import": "./src/ui/compose.ts"
-      },
-      "types": "./dist/ui/compose.d.mts",
-      "import": "./dist/ui/compose.mjs",
-      "require": "./dist/ui/compose.cjs"
-    },
     "./ui/manifest-generator": {
       "development": {
         "types": "./src/ui/manifest-generator.ts",
@@ -360,15 +289,78 @@
       "import": "./dist/ui/manifest-generator.mjs",
       "require": "./dist/ui/manifest-generator.cjs"
     },
-    "./package.json": "./package.json",
-    "./db": {
+    "./ui/metadata": {
       "development": {
-        "types": "./src/db/index.ts",
-        "import": "./src/db/index.ts"
+        "types": "./src/ui/metadata.ts",
+        "import": "./src/ui/metadata.ts"
       },
-      "types": "./dist/db/index.d.mts",
-      "import": "./dist/db/index.mjs",
-      "require": "./dist/db/index.cjs"
+      "types": "./dist/ui/metadata.d.mts",
+      "import": "./dist/ui/metadata.mjs",
+      "require": "./dist/ui/metadata.cjs"
+    },
+    "./ui/remote": {
+      "development": {
+        "types": "./src/ui/remote.ts",
+        "import": "./src/ui/remote.ts"
+      },
+      "types": "./dist/ui/remote.d.mts",
+      "import": "./dist/ui/remote.mjs",
+      "require": "./dist/ui/remote.cjs"
+    },
+    "./ui/router-client": {
+      "development": {
+        "types": "./src/ui/router-client.tsx",
+        "import": "./src/ui/router-client.tsx"
+      },
+      "types": "./dist/ui/router-client.d.mts",
+      "import": "./dist/ui/router-client.mjs",
+      "require": "./dist/ui/router-client.cjs"
+    },
+    "./ui/router-error": {
+      "development": {
+        "types": "./src/ui/router-error.tsx",
+        "import": "./src/ui/router-error.tsx"
+      },
+      "types": "./dist/ui/router-error.d.mts",
+      "import": "./dist/ui/router-error.mjs",
+      "require": "./dist/ui/router-error.cjs"
+    },
+    "./ui/router-server": {
+      "development": {
+        "types": "./src/ui/router-server.tsx",
+        "import": "./src/ui/router-server.tsx"
+      },
+      "types": "./dist/ui/router-server.d.mts",
+      "import": "./dist/ui/router-server.mjs",
+      "require": "./dist/ui/router-server.cjs"
+    },
+    "./ui/runtime": {
+      "development": {
+        "types": "./src/ui/runtime.ts",
+        "import": "./src/ui/runtime.ts"
+      },
+      "types": "./dist/ui/runtime.d.mts",
+      "import": "./dist/ui/runtime.mjs",
+      "require": "./dist/ui/runtime.cjs"
+    },
+    "./ui/tenant": {
+      "development": {
+        "types": "./src/ui/tenant.ts",
+        "import": "./src/ui/tenant.ts"
+      },
+      "types": "./dist/ui/tenant.d.mts",
+      "import": "./dist/ui/tenant.mjs",
+      "require": "./dist/ui/tenant.cjs"
+    },
+    "./ui/theme.css": "./src/ui/theme.css",
+    "./ui/types": {
+      "development": {
+        "types": "./src/ui/types.ts",
+        "import": "./src/ui/types.ts"
+      },
+      "types": "./dist/ui/types.d.mts",
+      "import": "./dist/ui/types.mjs",
+      "require": "./dist/ui/types.cjs"
     },
     "./ui/version-check": {
       "development": {
@@ -387,12 +379,22 @@
       "types": "./dist/services/verify/index.d.mts",
       "import": "./dist/services/verify/index.mjs",
       "require": "./dist/services/verify/index.cjs"
+    },
+    "./version-manifest-resolve": {
+      "development": {
+        "types": "./src/services/deploy/version-manifest.ts",
+        "import": "./src/services/deploy/version-manifest.ts"
+      },
+      "types": "./dist/services/deploy/version-manifest.d.mts",
+      "import": "./dist/services/deploy/version-manifest.mjs",
+      "require": "./dist/services/deploy/version-manifest.cjs"
     }
   },
   "files": [
+    "!skills/_artifacts",
     "dist",
     "skills",
-    "!skills/_artifacts"
+    "src/ui/theme.css"
   ],
   "sideEffects": false,
   "bin": {
