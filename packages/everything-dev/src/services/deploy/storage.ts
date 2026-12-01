@@ -78,6 +78,7 @@ export async function uploadWorkspaceDist(input: {
   files: DistFile[];
   maxRequestBytes?: number;
   maxFilesPerRequest?: number;
+  fetchImpl?: typeof fetch;
 }): Promise<BundleUploadResult> {
   const maxRequestBytes =
     input.maxRequestBytes ?? (Number(process.env.BOS_MAX_BUNDLE_UPLOAD_BYTES) || 64 * 1024 * 1024);
@@ -98,6 +99,7 @@ export async function uploadWorkspaceDist(input: {
       gateway: input.gateway,
       workspace: input.workspace,
       files: batch,
+      ...(input.fetchImpl ? { fetchImpl: input.fetchImpl } : {}),
     });
     merged.stored += result.stored;
     merged.totalBytes += result.totalBytes;
