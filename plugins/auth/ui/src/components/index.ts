@@ -8,5 +8,6 @@ export { PageContainer } from "./layout/page-container";
 export { PageHeader } from "./layout/page-header";
 export { SectionHeader } from "./layout/section-header";
 export { LocalDate } from "./local-date";
+export { NearDetectedAccount } from "./near-detected-account";
 export { StepProgress } from "./step-progress";
 export { Button } from "./ui/button";
