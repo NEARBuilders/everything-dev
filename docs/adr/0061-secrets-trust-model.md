@@ -66,3 +66,21 @@ history, so a foreign caller cannot pin arbitrary images either.
   is the floor, not the ceiling.
 - MCP exposure is safe by construction: generated tools ride the routes'
   middlewares.
+
+## Amendment (2026-12-01): the linked-account leg — tenant self-service
+
+The guard grew a third rule for the tenant-facing platform: a signed-in user
+also manages namespaces of **NEAR accounts linked to their login** (the
+`near.linkedAccounts` context the auth plugin already maintains — the same
+ownership primitive deploy keys mint from). The rules per surface:
+
+- **Secrets**: own namespace | linked account | scoped key — a tenant's
+  session manages the vault rows their own stage consumes.
+- **Nodes**: the operator maps any account onto their **own zone**; a linked
+  account maps their own account into any zone; unmapping honors the row's
+  zone/account ownership.
+- **Stages deploy**: own namespace | linked account | an **active binding on
+  this runtime** — the onboarding record is the platform's grant.
+
+The organization/team role refinement narrows these grants; it never widens
+them.
