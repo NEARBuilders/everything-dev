@@ -367,6 +367,7 @@ export const devBootstrap = (deps: BootstrapDeps, input: DevOptions, timings: Ph
         runtimeConfig: plan.runtimeConfig,
         envGenerated: plan.envGenerated,
         shellEnv: shell,
+        timings,
       } satisfies DevSessionData,
       description: buildDescription(services) || plan.description,
       processes: packages,

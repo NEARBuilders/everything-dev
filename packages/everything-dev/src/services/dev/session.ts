@@ -1,6 +1,8 @@
 import path from "node:path";
 import { Clock, DateTime, Deferred, Effect, Exit, Fiber, Layer, type Scope, Stream } from "effect";
 import { MF_MANIFEST_FILENAME } from "every-plugin/build/artifact-names";
+import { type BootMetricsService, writeBootMetrics } from "../../boot-metrics";
+import type { PhaseTiming } from "../../contract";
 import { getProcessEnv } from "../../env/process-env";
 import { ShellEnvLive } from "../../env/project-env";
 import { ownerOfPort } from "../../infra/port-ownership";
@@ -161,8 +163,10 @@ export const runDevSession = (
   orchestrator: AppOrchestrator,
   onSessionReady?: (handle: DevSessionHandle) => void,
   deps: DevSessionDeps = {},
+  bootstrapTimings?: PhaseTiming[],
 ) =>
   Effect.gen(function* () {
+    const bootStartedAtMs = yield* Clock.currentTimeMillis;
     adoptOrphanedChildren(configDir);
     const services = yield* ServiceDescriptorMap;
     const runtimeConfig = yield* DevRuntimeConfig;
@@ -528,6 +532,7 @@ export const runDevSession = (
     const restartAttempts = new Map<string, number>();
     const restartBackoffMs = deps.restartBackoffMs ?? 1_000;
     const serviceTimings: Array<{ name: string; durationMs: number }> = [];
+    const spawnTimes = new Map<string, number>();
 
     const pumpUnitEvents = (
       spec: UnitSpec,
@@ -637,6 +642,7 @@ export const runDevSession = (
       Effect.gen(function* () {
         const spec = unitSpecFor(pkg);
         const startedAtMs = yield* Clock.currentTimeMillis;
+        if (!spawnTimes.has(pkg)) spawnTimes.set(pkg, startedAtMs);
         const handle = yield* supervisor.spawn(spec).pipe(
           Effect.tapError((err) =>
             Effect.sync(() => {
@@ -669,9 +675,18 @@ export const runDevSession = (
         yield* startUnit(pkg);
       });
 
+    const startupPhases: PhaseTiming[] = [];
+    const hostPackages = orderedPackages.filter((pkg) => pkg === "host");
     const startupPhase = Effect.gen(function* () {
+      const servicesStart = yield* Clock.currentTimeMillis;
       yield* startGroup(orderedPackages.filter((pkg) => pkg !== "host"));
-      yield* startGroup(orderedPackages.filter((pkg) => pkg === "host"));
+      const hostStart = yield* Clock.currentTimeMillis;
+      startupPhases.push({ name: "services", durationMs: hostStart - servicesStart });
+      yield* startGroup(hostPackages);
+      if (hostPackages.length > 0) {
+        const done = yield* Clock.currentTimeMillis;
+        startupPhases.push({ name: "host", durationMs: done - hostStart });
+      }
     });
 
     const startup = yield* Effect.raceFirst(
@@ -713,6 +728,31 @@ export const runDevSession = (
         }
       });
     }
+
+    const readyAtMs = yield* Clock.currentTimeMillis;
+    yield* Effect.sync(() => {
+      const bootServices: BootMetricsService[] = orderedPackages.map((pkg) => {
+        const startingMs = (spawnTimes.get(pkg) ?? bootStartedAtMs) - bootStartedAtMs;
+        const readyTiming = serviceTimings.find((timing) => timing.name === `ready ${pkg}`);
+        const ready = readyUnits.has(pkg);
+        const failed = exitedBeforeReady.has(pkg) || startFailures.includes(pkg);
+        return {
+          name: pkg,
+          source: services.get(pkg)?.source,
+          startingMs,
+          readyMs: ready && readyTiming ? startingMs + readyTiming.durationMs : null,
+          status: ready ? "ready" : failed ? "error" : "starting",
+        };
+      });
+      void writeBootMetrics(configDir, {
+        mode: runtimeConfig.env,
+        startedAt: DateTime.formatIso(DateTime.makeUnsafe(bootStartedAtMs)),
+        ssr: getProcessEnv("BOS_SSR") === "1",
+        totalToReadyMs: readyAtMs - bootStartedAtMs,
+        phases: [...(bootstrapTimings ?? []), ...startupPhases],
+        services: bootServices,
+      });
+    });
 
     yield* forkBackendAdopt({
       configDir,
@@ -815,9 +855,15 @@ const runApp = (
   process.on("SIGTERM", () => trigger("graceful"));
 
   const program = Effect.scoped(
-    runDevSession(configDir, data.orchestrator, (sessionHandle) => {
-      handle = sessionHandle;
-    }),
+    runDevSession(
+      configDir,
+      data.orchestrator,
+      (sessionHandle) => {
+        handle = sessionHandle;
+      },
+      undefined,
+      data.timings,
+    ),
   ).pipe(
     Effect.provide(
       Layer.mergeAll(
@@ -859,6 +905,7 @@ export interface DevSessionData {
   /** The generated infra env tier — required so a start session can never silently run with an empty tier. */
   envGenerated: Record<string, string>;
   shellEnv: Record<string, string>;
+  timings?: PhaseTiming[];
 }
 
 export interface StartSummary {

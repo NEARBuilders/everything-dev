@@ -56,6 +56,7 @@ export function planClean(configDir: string): CleanTarget[] {
     { id: "compose-retired", path: bosPath(configDir, "compose-retired"), kind: "dir" },
     { id: "manifest-cache", path: bosPath(configDir, "manifest.json"), kind: "file" },
     { id: "resolved-config", path: bosPath(configDir, RESOLVED_CONFIG_FILENAME), kind: "file" },
+    { id: "boot-metrics", path: bosPath(configDir, "boot-metrics.json"), kind: "file" },
     { id: "build-cache", path: bosPath(configDir, "build-cache.json"), kind: "file" },
   ];
   const guarded: CleanTarget[] = CLEAN_NEVER_TOUCH.map(({ name, reason }) => ({
