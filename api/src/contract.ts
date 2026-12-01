@@ -88,12 +88,86 @@ export const contract = oc.router({
         path: "/hosting/reconciler/status",
         summary: "Reconciler status",
         description:
-          "Per-namespace reconciliation state for the platform-side watcher: last-seen and converged digests, boot assumptions, drift reasons, and instance URLs. Disabled (empty watch list) reports no namespaces.",
+          "Per-namespace reconciliation state for the platform-side watcher: last-seen and converged digests, boot assumptions, drift reasons, and stage URLs. Disabled (empty watch list) reports no namespaces.",
         tags: ["Hosting"],
       })
       .input(z.object({}))
       .output(ReconcilerStatusSchema)
       .errors({ UNAUTHORIZED }),
+
+    stages: oc.router({
+      deploy: oc
+        .route({
+          method: "POST",
+          path: "/hosting/stages/deploy",
+          summary: "Deploy a runtime stage",
+          description:
+            "Converge a named stage for a namespace to an image: the universal image boots env-only (BOS_ACCOUNT/BOS_GATEWAY + vault secrets) on the hosting substrate — docker (dev/CI) or fly machines (blue/green). Image omitted resolves the namespace's latest published pointer. This is the route the deployment console calls; the reconciler runs the same adapter on its poll cadence.",
+          tags: ["Hosting"],
+        })
+        .input(
+          z.object({
+            stage: z.string().min(1).describe("Stage name (the alchemy stage / fly app base)"),
+            account: z.string().min(1).describe("Runtime account (BOS_ACCOUNT)"),
+            gateway: z.string().min(1).describe("Runtime gateway (BOS_GATEWAY)"),
+            image: z
+              .string()
+              .min(1)
+              .optional()
+              .describe("Image ref — defaults to the namespace's latest published pointer"),
+            data: z.enum(["pglite", "neon"]).default("pglite"),
+            region: z.string().optional(),
+          }),
+        )
+        .output(
+          z.object({
+            status: z.enum(["deployed", "error"]),
+            stage: z.string().optional(),
+            url: z.string().optional(),
+            image: z.string().optional(),
+            error: z.string().optional(),
+          }),
+        )
+        .errors({ UNAUTHORIZED, BAD_REQUEST, CONNECTION_ERROR }),
+
+      status: oc
+        .route({
+          method: "POST",
+          path: "/hosting/stages/status",
+          summary: "Observe a stage",
+          tags: ["Hosting"],
+        })
+        .input(z.object({ stage: z.string().min(1) }))
+        .output(
+          z.object({
+            status: z.enum(["running", "stopped", "error"]),
+            stage: z.string(),
+            url: z.string().optional(),
+            image: z.string().optional(),
+            error: z.string().optional(),
+          }),
+        )
+        .errors({ UNAUTHORIZED }),
+
+      destroy: oc
+        .route({
+          method: "POST",
+          path: "/hosting/stages/destroy",
+          summary: "Destroy a stage",
+          description:
+            "Release the stage's substrate residue (fly machines + app; docker: remove the container). Binding rows are separate — remove them via /api/nodes/remove.",
+          tags: ["Hosting"],
+        })
+        .input(z.object({ stage: z.string().min(1) }))
+        .output(
+          z.object({
+            status: z.enum(["destroyed", "not-found", "error"]),
+            stage: z.string(),
+            error: z.string().optional(),
+          }),
+        )
+        .errors({ UNAUTHORIZED }),
+    }),
 
     rollback: oc
       .route({

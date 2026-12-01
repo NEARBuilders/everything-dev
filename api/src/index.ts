@@ -1,14 +1,17 @@
 import process from "node:process";
 import { ORPCError } from "@orpc/server";
 import { eq } from "drizzle-orm";
-import { Effect, Layer } from "effect";
+import { Effect, Layer, Result } from "effect";
 import { createPlugin } from "every-plugin";
+import { HostingAdapter, StageTeardown } from "everything-dev/hosting";
+import { withSecrets } from "everything-dev/hosting/secrets";
 import { z } from "zod";
 import { contract } from "./contract";
 import { type Database, DatabaseLive, DatabaseTag } from "./db/layer";
 import { nodes } from "./db/schema";
 import { ContextSchema } from "./lib/context";
 import { DeployHistoryService } from "./lib/deploy-history";
+import { hostingLayers } from "./lib/hosting-adapter";
 import type { PluginsClient } from "./lib/plugins-types.gen";
 import {
   DEFAULT_POLL_INTERVAL_MS,
@@ -17,12 +20,22 @@ import {
   ReconcilerService,
 } from "./lib/reconciler";
 import { RollbackService, RollbackServiceLive } from "./lib/rollback-service";
+import { provisionRuntimeDatabases } from "./lib/runtime-databases";
 import {
   isValidSecretName,
   SecretsStore,
   type SecretsStoreError,
   SecretsStoreLive,
 } from "./lib/secrets-store";
+
+/** biome-ignore-all lint: the stage route results are plain unions by contract */
+
+const describeStageError = (error: unknown): string => {
+  const record = error as { message?: unknown; reason?: unknown } | null;
+  if (typeof record?.message === "string" && record.message) return record.message;
+  if (typeof record?.reason === "string" && record.reason) return record.reason;
+  return error instanceof Error ? error.message : String(error);
+};
 
 export default createPlugin.withPlugins<PluginsClient>()({
   variables: z.object({
@@ -135,45 +148,35 @@ export default createPlugin.withPlugins<PluginsClient>()({
         config.variables.hosting?.rollback,
         config.secrets.ROLLBACK_PRIVATE_KEY,
       );
-      if (watch.length === 0) {
-        return Layer.mergeAll(base, ReconcilerDisabled, rollbackLayer);
-      }
       const substrate = reconciler?.substrate ?? "docker";
-      if (substrate === "fly") {
-        const fly = yield* Effect.tryPromise({
-          try: () => import("everything-dev/hosting/fly"),
-          catch: () =>
-            new Error(
-              "The fly hosting adapter failed to load — it ships with the framework package",
-            ),
-        });
-        return ReconcilerLive(
-          { watch, pollIntervalMs: reconciler?.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS },
-          config.secrets.API_DATABASE_URL,
-        ).pipe(
-          Layer.provideMerge(
-            fly.flyHostingAdapterLayer({
+      const adapterLayer =
+        substrate === "fly"
+          ? (yield* Effect.tryPromise({
+              try: () => import("everything-dev/hosting/fly"),
+              catch: () =>
+                new Error(
+                  "The fly hosting adapter failed to load — it ships with the framework package",
+                ),
+            })).flyHostingLayers({
               region: reconciler?.fly?.region,
               data: reconciler?.fly?.data,
-            }),
-          ),
-          Layer.provideMerge(base),
-          Layer.provideMerge(rollbackLayer),
-        );
-      }
-      // eslint-disable-next-line effecttsgo/global-error-in-effect-catch -- initialize contract's error channel is plain Error
-      const docker = yield* Effect.tryPromise({
-        try: () => import("everything-dev/hosting/docker"),
-        catch: () =>
-          new Error(
-            "The reconciler watch list is configured but the docker hosting adapter's optional peer is missing — install alchemy in the api workspace",
-          ),
-      });
-      return ReconcilerLive(
-        { watch, pollIntervalMs: reconciler?.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS },
-        config.secrets.API_DATABASE_URL,
-      ).pipe(
-        Layer.provideMerge(docker.dockerHostingAdapterLayer({ adopt: true })),
+            })
+          : (yield* Effect.tryPromise({
+              try: () => import("everything-dev/hosting/docker"),
+              catch: () =>
+                new Error(
+                  "The hosting stage routes need the docker adapter's optional peer — install alchemy in the api workspace",
+                ),
+            })).dockerHostingLayers({ adopt: true });
+      const reconcilerLayer =
+        watch.length === 0
+          ? ReconcilerDisabled
+          : ReconcilerLive(
+              { watch, pollIntervalMs: reconciler?.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS },
+              config.secrets.API_DATABASE_URL,
+            );
+      return reconcilerLayer.pipe(
+        Layer.provideMerge(adapterLayer),
         Layer.provideMerge(base),
         Layer.provideMerge(rollbackLayer),
       );
@@ -247,6 +250,110 @@ export default createPlugin.withPlugins<PluginsClient>()({
           const rollback = yield* RollbackService;
           return yield* rollback.rollback(input);
         }),
+
+        stages: {
+          deploy: builder.hosting.stages.deploy.use(requireAuthOrApiKey).effect(function* ({
+            input,
+            errors,
+          }) {
+            const adapter = yield* HostingAdapter;
+            const history = yield* DeployHistoryService;
+            const store = yield* SecretsStore;
+            const latest = yield* history
+              .listDeploys({ account: input.account, gateway: input.gateway, limit: 1 })
+              .pipe(
+                Effect.map((rows) => rows[0]),
+                Effect.mapError((error) =>
+                  errors.CONNECTION_ERROR({
+                    message: error.message,
+                    data: { errorCode: "fastkv_history_read_failed" },
+                  }),
+                ),
+              );
+            const image = input.image ?? latest?.imageRef;
+            if (!image) {
+              return yield* Effect.fail(
+                errors.BAD_REQUEST({
+                  message: `No image pin in force for ${input.account}/${input.gateway} — publish the namespace or pass an image`,
+                  data: {},
+                }),
+              );
+            }
+            const provisioned = yield* provisionRuntimeDatabases({
+              account: input.account,
+              gateway: input.gateway,
+              platformUrl: process.env.PLATFORM_DATABASE_URL ?? "",
+            }).pipe(Effect.orElseSucceed(() => ({})));
+            const stored = yield* store
+              .resolve({ account: input.account, gateway: input.gateway })
+              .pipe(Effect.orElseSucceed(() => ({})));
+            const descriptor = withSecrets(
+              {
+                stage: input.stage,
+                image,
+                identityEnv: {
+                  BOS_ACCOUNT: input.account,
+                  BOS_GATEWAY: input.gateway,
+                  ...provisioned,
+                },
+              },
+              stored,
+            );
+            const deployed = yield* Effect.result(adapter.deploy(descriptor));
+            if (Result.isFailure(deployed)) {
+              return {
+                status: "error" as const,
+                stage: input.stage,
+                image,
+                error: describeStageError(deployed.failure),
+              };
+            }
+            return {
+              status: "deployed" as const,
+              stage: deployed.success.stage,
+              url: deployed.success.url,
+              image,
+            };
+          }),
+
+          status: builder.hosting.stages.status.use(requireAuthOrApiKey).effect(function* ({
+            input,
+          }) {
+            const adapter = yield* HostingAdapter;
+            const snapshot = yield* Effect.result(adapter.current(input.stage));
+            if (Result.isFailure(snapshot)) {
+              return {
+                status: "error" as const,
+                stage: input.stage,
+                error: describeStageError(snapshot.failure),
+              };
+            }
+            return {
+              status: snapshot.success.running ? ("running" as const) : ("stopped" as const),
+              stage: input.stage,
+              url: snapshot.success.url,
+              image: snapshot.success.image,
+            };
+          }),
+
+          destroy: builder.hosting.stages.destroy.use(requireAuthOrApiKey).effect(function* ({
+            input,
+          }) {
+            const teardown = yield* StageTeardown;
+            const destroyed = yield* Effect.result(teardown.destroy(input.stage));
+            if (Result.isFailure(destroyed)) {
+              if (destroyed.failure._tag === "InstanceNotFound") {
+                return { status: "not-found" as const, stage: input.stage };
+              }
+              return {
+                status: "error" as const,
+                stage: input.stage,
+                error: describeStageError(destroyed.failure),
+              };
+            }
+            return { status: "destroyed" as const, stage: input.stage };
+          }),
+        },
       },
 
       tenants: {

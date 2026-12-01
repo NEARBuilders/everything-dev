@@ -16,6 +16,7 @@ import {
 import { PageContainer, PageHeader, SectionHeader } from "@/components/app-components";
 import { pageTitle } from "@/lib/page-title";
 import { deployQueryKeys, deploysQueryOptions } from "@/lib/queries/deploys";
+import { stageQueryKeys, stageStatusQueryOptions } from "@/lib/queries/stages";
 
 export const Route = createFileRoute("/_authenticated/deploys")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -229,6 +230,8 @@ function DeploysPage() {
         )}
       </section>
 
+      <StagesSection account={account} gateway={gateway} latestImage={rows[0]?.imageRef} />
+
       <ConfirmDialog
         open={rollbackTarget !== null}
         onOpenChange={(open) => {
@@ -244,5 +247,198 @@ function DeploysPage() {
         }}
       />
     </PageContainer>
+  );
+}
+
+function StagesSection({
+  account,
+  gateway,
+  latestImage,
+}: {
+  account: string;
+  gateway: string;
+  latestImage: string | undefined;
+}) {
+  const apiClient = useApiClient();
+  const queryClient = useQueryClient();
+  const [activeStage, setActiveStage] = useState<string | null>(null);
+  const [destroyTarget, setDestroyTarget] = useState<string | null>(null);
+
+  const status = useQuery({
+    ...stageStatusQueryOptions(apiClient, activeStage ?? ""),
+    enabled: activeStage !== null,
+  });
+
+  const deploy = useMutation({
+    mutationFn: (input: { stage: string; data: "pglite" | "neon" }) =>
+      apiClient.hosting.stages.deploy({
+        stage: input.stage,
+        account,
+        gateway,
+        data: input.data,
+      }),
+    onSuccess: (result) => {
+      if (result.status === "deployed") {
+        setActiveStage(result.stage ?? null);
+        toast.success(`Stage ${result.stage} deployed — ${result.url ?? ""}`);
+        void queryClient.invalidateQueries({
+          queryKey: stageQueryKeys.status(result.stage ?? ""),
+        });
+      } else {
+        toast.error(result.error ?? "Stage deploy failed");
+      }
+    },
+    onError: (error) => {
+      toast.error(error instanceof Error ? error.message : "Stage deploy failed");
+    },
+  });
+
+  const destroy = useMutation({
+    mutationFn: (stage: string) => apiClient.hosting.stages.destroy({ stage }),
+    onSuccess: (result) => {
+      setDestroyTarget(null);
+      if (result.status === "destroyed") {
+        toast.success(`Stage ${result.stage} destroyed`);
+        void queryClient.invalidateQueries({
+          queryKey: stageQueryKeys.status(result.stage ?? ""),
+        });
+      } else if (result.status === "not-found") {
+        toast.error(`No stage found for ${result.stage}`);
+      } else {
+        toast.error(result.error ?? "Stage destroy failed");
+      }
+    },
+    onError: (error) => {
+      setDestroyTarget(null);
+      toast.error(error instanceof Error ? error.message : "Stage destroy failed");
+    },
+  });
+
+  return (
+    <section className="flex flex-col gap-6">
+      <SectionHeader title="Stages" sectionTestId="deploys.section.stages" />
+      <form
+        className="flex flex-wrap items-end gap-3"
+        data-testid="deploys-stage-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const data = new FormData(event.currentTarget);
+          const stage = data.get("stage");
+          const mode = data.get("data");
+          if (typeof stage === "string" && stage.trim()) {
+            deploy.mutate({
+              stage: stage.trim(),
+              data: mode === "neon" ? "neon" : "pglite",
+            });
+          }
+        }}
+      >
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="deploys-stage-name">Stage name</Label>
+          <Input
+            id="deploys-stage-name"
+            name="stage"
+            required
+            placeholder="tenant-acme"
+            className="w-56 font-mono"
+            data-testid="deploys-stage-name-input"
+          />
+        </div>
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="deploys-stage-data">Data</Label>
+          <select
+            id="deploys-stage-data"
+            name="data"
+            defaultValue="pglite"
+            className="h-9 rounded-md border border-border bg-background px-3 text-sm"
+            data-testid="deploys-stage-data-select"
+          >
+            <option value="pglite">pglite (in-machine)</option>
+            <option value="neon">neon (project + branches)</option>
+          </select>
+        </div>
+        <Button type="submit" disabled={deploy.isPending} data-testid="deploys-stage-deploy">
+          {deploy.isPending ? "Deploying…" : "Deploy stage"}
+        </Button>
+        {latestImage ? (
+          <span className="text-sm text-muted-foreground">
+            image pin: the namespace's latest published pointer
+          </span>
+        ) : (
+          <span className="text-sm text-muted-foreground">
+            no published pointer for this namespace yet — deploy one first
+          </span>
+        )}
+      </form>
+
+      {activeStage !== null && (
+        <div
+          className="flex flex-col gap-3 rounded-2xl border border-border p-4"
+          data-testid="deploys-stage-panel"
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-mono text-foreground" data-testid="deploys-stage-panel-name">
+              {activeStage}
+            </span>
+            {status.isFetching ? (
+              <Skeleton className="h-5 w-24" />
+            ) : status.data ? (
+              <Badge
+                variant={status.data.status === "running" ? "default" : "outline"}
+                data-testid="deploys-stage-panel-state"
+              >
+                {status.data.status}
+              </Badge>
+            ) : null}
+          </div>
+          {status.data?.url && (
+            <div className="flex gap-2 text-sm text-muted-foreground">
+              <span className="shrink-0">url</span>
+              <span className="font-mono break-all text-foreground">{status.data.url}</span>
+            </div>
+          )}
+          {status.data?.image && (
+            <div className="flex gap-2 text-sm text-muted-foreground">
+              <span className="shrink-0">image</span>
+              <span className="font-mono break-all text-foreground">{status.data.image}</span>
+            </div>
+          )}
+          <div className="flex justify-end gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => status.refetch()}
+              data-testid="deploys-stage-refresh"
+            >
+              Refresh
+            </Button>
+            <Button
+              variant="destructive"
+              size="sm"
+              onClick={() => setDestroyTarget(activeStage)}
+              disabled={destroy.isPending}
+              data-testid="deploys-stage-destroy"
+            >
+              Destroy stage
+            </Button>
+          </div>
+        </div>
+      )}
+
+      <ConfirmDialog
+        open={destroyTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setDestroyTarget(null);
+        }}
+        title={`Destroy stage ${destroyTarget ?? ""}?`}
+        description="Releases the stage's machines and app (or removes the dev container). This cannot be undone — the next deploy starts fresh."
+        confirmLabel="Destroy"
+        variant="destructive"
+        isPending={destroy.isPending}
+        onConfirm={() => {
+          if (destroyTarget !== null) destroy.mutate(destroyTarget);
+        }}
+      />
+    </section>
   );
 }

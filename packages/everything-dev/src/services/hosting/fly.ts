@@ -37,11 +37,8 @@ export interface FlyHostingOptions {
   readonly healthTimeout?: Duration.Input | undefined;
   readonly healthInterval?: Duration.Input | undefined;
   readonly guest?: { readonly cpuKind: string; readonly cpus: number; readonly memoryMb: number };
-  /** Stage data mode — pglite (in-machine, default) or neon (a project + two branches per stage). */
   readonly data?: "pglite" | "neon" | undefined;
-  /** Neon organization id, required when data is neon. */
   readonly neonOrgId?: string | undefined;
-  /** Neon PITR history retention (seconds) — capped by plan; free allows 21600. */
   readonly neonHistoryRetentionSeconds?: number | undefined;
   readonly stateDir?: string | undefined;
   readonly adopt?: boolean | undefined;
@@ -169,6 +166,7 @@ const stageStack = (stage: string, descriptor: RuntimeDescriptor, options: FlyHo
         env: {
           ...descriptor.identityEnv,
           ...dataEnv,
+          BASE_URL: flyPublicUrl(flyAppName(stage)),
         },
         guest: options.guest ?? DEFAULT_GUEST,
         services: machineServices(options.internalPort ?? DEFAULT_INTERNAL_PORT),

@@ -1,0 +1,85 @@
+import { execFileSync } from "node:child_process";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { authedContext, getPluginClient } from "./setup";
+
+const IMAGE = "bos-regression-ssr:d5aa8b44";
+const STAGE = `stages-route-test-${process.pid}`;
+const NAMESPACE = { account: "stages-route.near", gateway: "stages-route.example" };
+
+function dockerAvailable(): boolean {
+  try {
+    execFileSync("docker", ["version", "--format", "{{.Server.Version}}"], { stdio: "pipe" });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function imagePresent(): boolean {
+  try {
+    execFileSync("docker", ["image", "inspect", IMAGE], { stdio: "pipe" });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const runnable = dockerAvailable() && imagePresent();
+
+describe.skipIf(!runnable)("hosting stage routes (docker substrate)", () => {
+  beforeAll(() => {
+    try {
+      execFileSync("docker", ["rm", "-f", `bos-hosting-${STAGE}`], { stdio: "pipe" });
+    } catch {
+      // nothing to clean up
+    }
+  });
+
+  afterAll(() => {
+    try {
+      execFileSync("docker", ["rm", "-f", `bos-hosting-${STAGE}`], { stdio: "pipe" });
+    } catch {
+      // nothing to clean up
+    }
+  });
+
+  it("refuses unauthenticated stage deploys", async () => {
+    const client = await getPluginClient();
+    await expect(client.hosting.stages.deploy({ stage: STAGE, ...NAMESPACE })).rejects.toThrow(
+      /Authentication required/,
+    );
+  });
+
+  it("deploys, observes, and destroys a stage", async () => {
+    const client = await getPluginClient(authedContext("operator-1"));
+    const deployed = await client.hosting.stages.deploy({
+      stage: STAGE,
+      ...NAMESPACE,
+      image: IMAGE,
+    });
+    expect(deployed.status).toBe("deployed");
+    expect(deployed.image).toBe(IMAGE);
+    expect(deployed.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
+
+    const status = await client.hosting.stages.status({ stage: STAGE });
+    expect(status.status).toBe("running");
+    expect(status.image).toBe(IMAGE);
+
+    const destroyed = await client.hosting.stages.destroy({ stage: STAGE });
+    expect(destroyed.status).toBe("destroyed");
+
+    const after = await client.hosting.stages.status({ stage: STAGE });
+    expect(after.status).toBe("stopped");
+  });
+
+  it("refuses a deploy when the namespace has no image pin and none is passed", async () => {
+    const client = await getPluginClient(authedContext("operator-1"));
+    await expect(
+      client.hosting.stages.deploy({
+        stage: `no-pin-${process.pid}`,
+        account: "nothing-published.near",
+        gateway: "nothing.example",
+      }),
+    ).rejects.toThrow(/No image pin in force/);
+  });
+});
