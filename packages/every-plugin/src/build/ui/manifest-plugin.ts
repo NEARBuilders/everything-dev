@@ -22,7 +22,7 @@ const inFlight = new Map<string, Promise<unknown>>();
 function runOnce(key: string, run: () => Promise<unknown>): Promise<unknown> {
   const existing = inFlight.get(key);
   if (existing) return existing;
-  const promise = run().finally(() => {
+  const promise = Promise.resolve(run()).finally(() => {
     inFlight.delete(key);
   });
   inFlight.set(key, promise);

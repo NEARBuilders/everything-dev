@@ -877,6 +877,9 @@ importers:
       '@vitest/ui':
         specifier: 4.1.5
         version: 4.1.5(vitest@4.1.11)
+      postcss:
+        specifier: ^8.5.0
+        version: 8.5.28
       tsdown:
         specifier: ^0.22.0
         version: 0.22.14(tsx@4.23.15)(typescript@7.0.2)

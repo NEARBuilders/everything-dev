@@ -1,6 +1,5 @@
-@layer properties, theme, base, components, plugins, utilities;
 @import "tailwindcss/theme" theme(reference inline);
-@import "tailwindcss/utilities" layer(plugins.auth);
+@import "tailwindcss/utilities";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 

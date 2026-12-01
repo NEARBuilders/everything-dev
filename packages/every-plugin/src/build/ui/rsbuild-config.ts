@@ -1,12 +1,20 @@
 import path from "node:path";
 import { pluginModuleFederation } from "@module-federation/rsbuild-plugin";
-import { defineConfig, type EnvironmentConfig, type RsbuildConfig, rspack } from "@rsbuild/core";
+import {
+  defineConfig,
+  type EnvironmentConfig,
+  type PostCSSLoaderOptions,
+  type PostCSSOptions,
+  type RsbuildConfig,
+  rspack,
+} from "@rsbuild/core";
 import { pluginReact } from "@rsbuild/plugin-react";
 import { TanStackRouterRspack } from "@tanstack/router-plugin/rspack";
 import { FixMfDataUriPlugin } from "../../build/rspack";
 import { createUiSharedDeps, sharedVersionRecord } from "../../shared-deps-spec";
 import { sanitizeContainerName } from "../../ui/manifest/contract";
 import { isBuildInvocation, uiEntryFilename } from "../artifact-names";
+import { cssLayersPlugin } from "./css-layers";
 import { hashArtifactsPlugin } from "./hash-artifacts-plugin";
 import { MANIFEST_FILENAME, restoreManifestPublicPath } from "./index";
 import { uiManifestGenPlugin } from "./manifest-plugin";
@@ -98,6 +106,20 @@ export function createUiRsbuildConfig(options: UiRsbuildConfigOptions): RsbuildC
   const normalizedName = sanitizeContainerName(pkg.name);
   const manifestGen = () =>
     uiManifestGenPlugin({ workspaceRoot: workspaceRootAbsolute, pluginName: manifestName });
+  const cssLayers = role === "consumer" ? cssLayersPlugin(manifestName) : cssLayersPlugin();
+
+  const withCssLayers = (options: PostCSSLoaderOptions): void => {
+    const prepend = (postcssOptions: PostCSSOptions): PostCSSOptions => ({
+      ...postcssOptions,
+      plugins: [cssLayers, ...(postcssOptions.plugins ?? [])],
+    });
+    if (typeof options.postcssOptions === "function") {
+      const resolvePostcssOptions = options.postcssOptions;
+      options.postcssOptions = (loaderContext) => prepend(resolvePostcssOptions(loaderContext));
+      return;
+    }
+    options.postcssOptions = prepend(options.postcssOptions ?? {});
+  };
   const uiSharedDeps = createUiSharedDeps({ role, workspaceRoot: workspaceRootAbsolute });
   const uiSharedVersions = sharedVersionRecord(uiSharedDeps);
 
@@ -142,6 +164,7 @@ export function createUiRsbuildConfig(options: UiRsbuildConfigOptions): RsbuildC
     source: { entry: { index: webEntry }, ...(define ? { define } : {}) },
     resolve: { alias: { "@": path.join(workspaceRootAbsolute, "src") } },
     tools: {
+      postcss: withCssLayers,
       rspack: (config) => {
         const cssPlugin = config.plugins?.find((p) => p instanceof rspack.CssExtractRspackPlugin) as
           | { options?: Record<string, string> }
@@ -232,6 +255,7 @@ export function createUiRsbuildConfig(options: UiRsbuildConfigOptions): RsbuildC
       },
     },
     tools: {
+      postcss: withCssLayers,
       rspack: (config) => {
         Object.assign(config, {
           output: { ...config.output, uniqueName: `${normalizedName}_server` },
