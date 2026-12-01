@@ -94,7 +94,12 @@ export interface ComposedRoute {
 export interface ComposedRuntimeMap {
   mounts: Array<{ id: string; declaredBy: string; recordId: string }>;
   routes: ComposedRoute[];
-  shadowed: Array<{ id: string; owner: string; kind: "mount" | "route"; reason: string }>;
+  declined: Array<{
+    owner: string;
+    id: string;
+    cause: "core-wins" | "mount-not-declared" | "parent-declined";
+    detail: string;
+  }>;
 }
 
 function joinPath(a: string, b?: string): string {
@@ -199,7 +204,7 @@ export function composeRuntimeMap(
 
   const mounts = new Map<string, { key: string; recordId: string }>();
   const mountByLayoutId = new Map<string, string>();
-  const shadowed: ComposedRuntimeMap["shadowed"] = [];
+  const declined: ComposedRuntimeMap["declined"] = [];
 
   for (const source of ordered) {
     for (const record of source.manifest.routes) {
@@ -207,11 +212,11 @@ export function composeRuntimeMap(
       const existing = mounts.get(record.mount);
       if (existing) {
         if (existing.key === CORE_UI_KEY && source.key !== CORE_UI_KEY) {
-          shadowed.push({
-            id: record.id,
+          declined.push({
             owner: source.key,
-            kind: "mount",
-            reason: `mount "${record.mount}" is declared by core ui`,
+            id: record.id,
+            cause: "core-wins",
+            detail: `mount "${record.mount}" is declared by core ui`,
           });
           mountByLayoutId.set(record.id, record.mount);
           continue;
@@ -243,11 +248,11 @@ export function composeRuntimeMap(
         if (record.parentId) {
           if (shadowedIds.has(record.parentId)) {
             shadowedIds.add(record.id);
-            shadowed.push({
+            declined.push({
               id: record.id,
               owner: source.key,
-              kind: "route",
-              reason: `parent "${record.parentId}" is shadowed`,
+              cause: "parent-declined",
+              detail: `parent "${record.parentId}" is declined`,
             });
             pending.splice(index, 1);
             index -= 1;
@@ -287,11 +292,11 @@ export function composeRuntimeMap(
               // mount typo in the runtime's own ui is a genuine config
               // error. Mirrors the engine-side omit in construct.ts.
               shadowedIds.add(record.id);
-              shadowed.push({
+              declined.push({
                 id: record.id,
                 owner: source.key,
-                kind: "route",
-                reason: `mount "${mount}" is not declared by this runtime`,
+                cause: "mount-not-declared",
+                detail: `mount "${mount}" is not declared by this runtime`,
               });
               pending.splice(index, 1);
               index -= 1;
@@ -316,11 +321,11 @@ export function composeRuntimeMap(
           if (claimant) {
             if (source.key !== CORE_UI_KEY && claimant.startsWith(`${CORE_UI_KEY}:`)) {
               shadowedIds.add(record.id);
-              shadowed.push({
+              declined.push({
                 id: record.id,
                 owner: source.key,
-                kind: "route",
-                reason: `path "${record.path}" is claimed by "${claimant}"`,
+                cause: "core-wins",
+                detail: `path "${record.path}" is claimed by core ui`,
               });
               continue;
             }
@@ -361,7 +366,7 @@ export function composeRuntimeMap(
       recordId: value.recordId,
     })),
     routes,
-    shadowed,
+    declined,
   };
 }
 
@@ -605,13 +610,12 @@ export interface RuntimeContentSourceEntry {
   source: "local" | "remote";
   location: string;
 }
-export interface ShadowedRouteEntry {
-  id: string;
+export interface DeclinedClaimEntry {
   owner: string;
-  kind: string;
-  reason: string;
-}
-export interface UnresolvedSourceEntry {
+  id: string;
+  cause: "core-wins" | "mount-not-declared" | "parent-declined";
+  detail: string;
+}export interface UnresolvedSourceEntry {
   key: string;
   kind: string;
   reason: string;
@@ -628,7 +632,7 @@ export interface RuntimeMountEntry {
 }
 
 export const RUNTIME_MOUNTS: readonly RuntimeMountEntry[] = ${json(map.mounts)};
-export const SHADOWED_ROUTES: readonly ShadowedRouteEntry[] = ${json(map.shadowed)};
+export const DECLINED_CLAIMS: readonly DeclinedClaimEntry[] = ${json(map.declined)};
 
 export const UNRESOLVED_SOURCES: readonly UnresolvedSourceEntry[] = ${json(map.unresolved)};
 export type UnresolvedSource = (typeof UNRESOLVED_SOURCES)[number];
@@ -654,7 +658,7 @@ interface GeneratedRuntimeMap {
   unresolved: UnresolvedSource[];
   mounts: ComposedRuntimeMap["mounts"];
   routes: ComposedRuntimeMap["routes"];
-  shadowed: ComposedRuntimeMap["shadowed"];
+  declined: ComposedRuntimeMap["declined"];
   lockfile?: {
     pointerDigest: string;
     release: string | null;
@@ -895,7 +899,7 @@ export const generateRuntimeMapEffect = Effect.fn("generateRuntimeMap")(function
     unresolved,
     mounts: composed.mounts,
     routes: composed.routes,
-    shadowed: composed.shadowed,
+    declined: composed.declined,
     lockfile: lockfileProvenance(opts?.lockfile, sources, backends),
   };
 

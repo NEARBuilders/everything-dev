@@ -41,14 +41,14 @@ returns a `Verified<T>` value, so unverified bytes cannot flow into composition.
 [10 · Verification](../book/10-verification.md) and
 [ADR 0046](../adr/0046-verification-spine.md) have the detail.
 
-## Composition: mounts, core-wins, shadows
+## Composition: mounts, core-wins, declined claims
 
 ```mermaid
 flowchart TD
   M["Mounts — the only cross-source parents<br/>_public (no gate) · _authenticated (session) · _admin (admin)"]
   M --> P["Core ui routes<br/>ui/src/routes/*"]
   M --> Q["Plugin ui routes<br/>(auth: /login · /onboard · /settings/*)"]
-  P -->|"same path claimed → core wins"| W["winner composes,<br/>loser is shadowed with a log line"]
+  P -->|"same path claimed → core wins"| W["winner composes,<br/>loser is declined with a log line"]
   Q -->|"plugin-vs-plugin collision → throws"| X["config error,<br/>never a silent winner"]
 ```
 

@@ -52,7 +52,7 @@ describe("composeRuntimeMap — the static model of constructTree (#594)", () =>
     expect(votes?.fullPath).toBe("/votes");
   });
 
-  it("core ui shadows a plugin's mount and route claims — reported, not composed", () => {
+  it("core ui declines a plugin's mount and route claims — reported, not composed", () => {
     const map = composeRuntimeMap([
       source("ui", [
         { id: "_public", type: "layout", mount: "public" },
@@ -63,8 +63,9 @@ describe("composeRuntimeMap — the static model of constructTree (#594)", () =>
         { id: "_public/login", type: "route", path: "/login" },
       ]),
     ]);
-    expect(map.shadowed).toHaveLength(2);
-    expect(map.shadowed.map((entry) => entry.owner)).toEqual(["auth", "auth"]);
+    expect(map.declined).toHaveLength(2);
+    expect(map.declined.map((entry) => entry.cause)).toEqual(["core-wins", "core-wins"]);
+    expect(map.declined.map((entry) => entry.owner)).toEqual(["auth", "auth"]);
     // only the core's routes compose
     expect(map.routes.every((route) => route.core)).toBe(true);
   });
@@ -85,7 +86,7 @@ describe("composeRuntimeMap — the static model of constructTree (#594)", () =>
     ).toThrow(/must live under a mount/);
   });
 
-  it("an inherited plugin mounting into an undeclared mount is omitted with a shadowed entry (#935)", () => {
+  it("an inherited plugin mounting into an undeclared mount is omitted with a declined entry (#935)", () => {
     const map = composeRuntimeMap([
       source("ui", [
         { id: "_public", type: "layout", mount: "public" },
@@ -97,7 +98,9 @@ describe("composeRuntimeMap — the static model of constructTree (#594)", () =>
     ]);
     // the plugin's routes cannot render in this runtime — omitted, not fatal
     expect(map.routes.every((route) => route.owner !== "ai")).toBe(true);
-    expect(map.shadowed.some((entry) => entry.owner === "ai")).toBe(true);
+    expect(
+      map.declined.some((entry) => entry.owner === "ai" && entry.cause === "mount-not-declared"),
+    ).toBe(true);
     // the core's routes still compose
     expect(map.routes.some((route) => route.owner === "ui")).toBe(true);
   });
@@ -165,7 +168,7 @@ describe("engine parity — composeRuntimeMap matches the real constructTree", (
     proposals: {
       manifestVersion: 2,
       routes: [
-        // core wins this claim — shadowed
+        // core wins this claim — declined
         { id: "_authenticated", type: "layout", mount: "authenticated" },
         {
           id: "_authenticated/proposals",
@@ -216,8 +219,64 @@ describe("engine parity — composeRuntimeMap matches the real constructTree", (
     const extra = [...mapped].filter((path) => !paths.has(path));
     expect(missing).toEqual([]);
     expect(extra).toEqual([]);
-    // and the shadow accounting agrees: proposals' shadowed login-class claim
-    expect(map.shadowed.some((entry) => entry.owner === "proposals")).toBe(true);
+    // decline accounting agrees: both plugin mount declarations declined
+    expect(map.declined.map((entry) => [entry.owner, entry.cause])).toEqual([
+      ["proposals", "core-wins"],
+      ["votes", "core-wins"],
+    ]);
+  });
+
+  it("the engine and the model decline the same claims with the same causes", async () => {
+    const sources = [
+      {
+        key: "ui",
+        kind: "core" as const,
+        source: "local" as const,
+        location: "ui",
+        manifest: {
+          manifestVersion: 2,
+          routes: [
+            { id: "_public", type: "layout", mount: "public" },
+            { id: "_public/login", type: "route", path: "/login" },
+          ],
+        } as PluginManifest,
+      },
+      {
+        key: "auth",
+        kind: "plugin-ui" as const,
+        source: "local" as const,
+        location: "auth",
+        manifest: {
+          manifestVersion: 2,
+          routes: [
+            { id: "_public", type: "layout", mount: "public" },
+            { id: "_public/login", type: "route", path: "/login" },
+            {
+              id: "_public/login/device",
+              type: "route",
+              path: "/device",
+              parentId: "_public/login",
+            },
+          ],
+        } as PluginManifest,
+      },
+    ];
+
+    const map = composeRuntimeMap(sources);
+    const tree = await constructTree({
+      name: "parity",
+      plugins: sources.map((s) => ({ key: s.key, mfName: s.key })),
+      resolve: async (ref) => {
+        const manifest = sources.find((s) => s.key === ref.key)!.manifest;
+        return { key: ref.key, manifest, routeConfig: { routeConfigLoaders: loaders(manifest) } };
+      },
+    });
+
+    const normalize = (entries: Array<{ owner: string; id: string; cause: string }>) =>
+      entries.map((entry) => `${entry.owner}:${entry.id}:${entry.cause}`).sort();
+    expect(normalize(tree.declined)).toEqual(normalize(map.declined));
+    expect(tree.declined.some((entry) => entry.cause === "core-wins")).toBe(true);
+    expect(tree.declined.some((entry) => entry.cause === "parent-declined")).toBe(true);
   });
 
   it("engine and model both omit an inherited plugin's routes into an undeclared mount (#935)", async () => {
@@ -249,7 +308,9 @@ describe("engine parity — composeRuntimeMap matches the real constructTree", (
 
     const map = composeRuntimeMap(sources);
     expect(map.routes.every((route) => route.owner !== "ai")).toBe(true);
-    expect(map.shadowed.some((entry) => entry.owner === "ai")).toBe(true);
+    expect(
+      map.declined.some((entry) => entry.owner === "ai" && entry.cause === "mount-not-declared"),
+    ).toBe(true);
 
     const tree = await constructTree({
       name: "parity-omit",
