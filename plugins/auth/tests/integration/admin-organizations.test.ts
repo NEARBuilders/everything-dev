@@ -375,6 +375,68 @@ describe("admin organizations", () => {
     ).rejects.toThrow();
   });
 
+  it("adds a member by NEAR account", async () => {
+    const handlers = createTestHandlers(setup.services).adminOrganizations;
+    const org = await createTestOrg(setup.services, member.userId);
+    const newcomer = await createTestUser(setup.services);
+    const accountId = `admin-near-${crypto.randomUUID().slice(0, 8)}.near`;
+    await setup.services.db.insert(schema.nearAccount).values({
+      id: crypto.randomUUID(),
+      userId: newcomer.userId,
+      accountId,
+      network: "mainnet",
+      publicKey: "ed25519:test",
+      isPrimary: true,
+      createdAt: new Date(),
+    });
+
+    const added = await handlers.adminAddMember({
+      input: {
+        organizationId: org.id,
+        nearAccountId: accountId.toUpperCase(),
+        role: "member",
+      },
+      context: { reqHeaders: admin.reqHeaders },
+    });
+    expect(added).toMatchObject({
+      organizationId: org.id,
+      userId: newcomer.userId,
+      role: "member",
+    });
+  });
+
+  it("fails with NOT_FOUND when the NEAR account has never signed in", async () => {
+    const handlers = createTestHandlers(setup.services).adminOrganizations;
+    const org = await createTestOrg(setup.services, member.userId);
+    const accountId = `ghost-${crypto.randomUUID().slice(0, 8)}.near`;
+
+    await expect(
+      handlers.adminAddMember({
+        input: { organizationId: org.id, nearAccountId: accountId, role: "member" },
+        context: { reqHeaders: admin.reqHeaders },
+      }),
+    ).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      message: expect.stringContaining(`${accountId} has never signed in`),
+    });
+  });
+
+  it("rejects a NEAR-account add from a non-admin", async () => {
+    const handlers = createTestHandlers(setup.services).adminOrganizations;
+    const org = await createTestOrg(setup.services, member.userId);
+
+    await expect(
+      handlers.adminAddMember({
+        input: {
+          organizationId: org.id,
+          nearAccountId: `ghost-${crypto.randomUUID().slice(0, 8)}.near`,
+          role: "member",
+        },
+        context: { reqHeaders: member.reqHeaders },
+      }),
+    ).rejects.toThrow();
+  });
+
   it("enforces the organization membership limit when adding members", async () => {
     const limited = await createTestServices({ organizationMembershipLimit: 1 });
     try {

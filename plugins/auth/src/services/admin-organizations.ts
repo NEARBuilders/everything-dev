@@ -3,6 +3,7 @@ import { Context, Effect } from "effect";
 import { attemptAuth, attemptDb } from "../attempts";
 import type { InferInput, InferOutput } from "../contract";
 import * as schema from "../db/schema";
+import { nearAccountUserId, resolveAddMemberTarget } from "../near-invitations";
 import type { OrganizationMembershipPolicy } from "../organization-membership-policy";
 import { toDate, toInvitation, toOrganizationInfo, toTeam } from "../serializers";
 import type { PermissionRegistry, PluginServices } from "../service-types";
@@ -11,6 +12,7 @@ import {
   AuthApiError,
   type AuthFailure,
   MemberNotFound,
+  NearAccountNotFound,
   OrgNotFound,
   TeamMemberNotFound,
   TeamNotFound,
@@ -384,6 +386,10 @@ export const buildAdminOrganizationsService = ({
     addMember: Effect.fn("AdminOrganizationsService.addMember")(function* (
       input: InferInput<"adminAddMember">,
     ) {
+      const target = yield* Effect.try({
+        try: () => resolveAddMemberTarget(input),
+        catch: (error) => error as AuthFailure,
+      });
       const organization = yield* attemptDb(() =>
         db.query.organization.findFirst({
           where: eq(schema.organization.id, input.organizationId),
@@ -393,14 +399,26 @@ export const buildAdminOrganizationsService = ({
         return yield* notFound(input.organizationId);
       }
 
-      const user = yield* attemptDb(() =>
-        db.query.user.findFirst({ where: eq(schema.user.id, input.userId) }),
-      );
-      if (!user) {
-        return yield* new UserNotFound({
-          message: `User not found: ${input.userId}`,
-          userId: input.userId,
-        });
+      let userId: string;
+      if (target.kind === "userId") {
+        const user = yield* attemptDb(() =>
+          db.query.user.findFirst({ where: eq(schema.user.id, target.userId) }),
+        );
+        if (!user) {
+          return yield* new UserNotFound({
+            message: `User not found: ${target.userId}`,
+            userId: target.userId,
+          });
+        }
+        userId = user.id;
+      } else {
+        const resolved = yield* Effect.promise(() => nearAccountUserId(db, target));
+        if (!resolved) {
+          return yield* new NearAccountNotFound({
+            message: `${target.accountId} has never signed in. Ask them to sign in once, or send an invite instead.`,
+          });
+        }
+        userId = resolved;
       }
 
       const outcome = yield* attemptDb(() =>
@@ -411,7 +429,7 @@ export const buildAdminOrganizationsService = ({
           const existing = await tx.query.member.findFirst({
             where: and(
               eq(schema.member.organizationId, input.organizationId),
-              eq(schema.member.userId, input.userId),
+              eq(schema.member.userId, userId),
             ),
           });
           if (existing) return { kind: "already-member" } as const;
@@ -428,7 +446,7 @@ export const buildAdminOrganizationsService = ({
             .values({
               id: crypto.randomUUID(),
               organizationId: input.organizationId,
-              userId: input.userId,
+              userId,
               role: input.role,
               createdAt: new Date(),
             })

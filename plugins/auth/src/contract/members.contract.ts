@@ -64,7 +64,9 @@ export const memberRoutes = {
     .route({ method: "POST", path: "/v1/auth/members" })
     .input(
       z.object({
-        userId: z.string(),
+        userId: z.string().optional(),
+        nearAccountId: z.string().optional(),
+        nearNetwork: z.enum(["mainnet", "testnet"]).optional(),
         role: z.enum(["owner", "admin", "member"]),
         organizationId: z.string().optional(),
       }),
