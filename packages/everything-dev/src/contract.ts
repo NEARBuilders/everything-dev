@@ -27,7 +27,12 @@ export const DevOptionsSchema = z.object({
     .describe("Comma-separated plugin IDs to force remote (e.g. --remote-plugins auth,registry)"),
 
   proxy: z.boolean().default(false),
-  ssr: z.boolean().default(false),
+  ssr: z
+    .boolean()
+    .optional()
+    .describe(
+      "Compat no-op when true; --no-ssr opts a ui-local dev session out of the SSR container (web-only build, CSR rendering)",
+    ),
   port: z.number().optional(),
   apiPort: z.number().optional(),
   uiPort: z.number().optional(),

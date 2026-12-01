@@ -94,9 +94,9 @@ export interface UiSource {
 }
 
 /**
- * SSR availability: a production SSR entry, or a local core ui with SSR
- * explicitly requested (`bos dev --ssr` → BOS_SSR=1 — source-composed dev,
- * no dedicated SSR servers). Off by default in dev; loud when requested.
+ * SSR availability: a production pin, or a local ui whose supervisor-computed
+ * session intent (BOS_DEV_SSR_INTENT, plan 078 phase 2) materializes the dev
+ * container — ambient shell exports never count. Loud when requested.
  */
 export function isSsrAvailable(config: RuntimeConfig): boolean {
   return ssrEntryResolvable(config);
@@ -108,7 +108,7 @@ export function ssrEntryResolvable(config: RuntimeConfig): boolean {
 }
 
 function sessionMaterializesSsrEntry(): boolean {
-  return process.env.BOS_SSR === "1";
+  return process.env.BOS_DEV_SSR_INTENT === "1";
 }
 
 export function uiSources(config: RuntimeConfig): UiSource[] {

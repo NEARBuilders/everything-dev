@@ -125,10 +125,10 @@ export function createUiRsbuildConfig(options: UiRsbuildConfigOptions): RsbuildC
 
   const isBuild = isBuildInvocation();
 
-  // Dev without SSR skips the node environment: it exists for the host's dev
-  // SSR container and nothing else. Builds always emit both.
+  // Dev without SSR intent skips the node environment (host's dev container
+  // only; builds emit both). BOS_UI_SSR_BUILD is supervisor-set (078 phase 2).
   const includeNodeEnv =
-    process.env.BOS_SSR === "1" ||
+    process.env.BOS_UI_SSR_BUILD === "1" ||
     process.env.DEPLOY === "true" ||
     process.env.NODE_ENV !== "development";
 
