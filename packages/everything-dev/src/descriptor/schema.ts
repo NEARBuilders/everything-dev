@@ -169,8 +169,18 @@ export const AppDescriptorSchema = z
     host: HostRefSchema.optional(),
     api: ApiRefSchema.optional(),
     ui: UiRefSchema.optional(),
-    /** attachment landing in the `app.auth` slot; null omits (ADR 0057) */
+    /**
+     * App composition (ADR 0057 rule 1): placement is the taxonomy — entries
+     * beside `host`/`ui`/`api` flow to children through ordinary app-section
+     * inheritance, exactly as `app.ui`/`app.api` do. `null` omits.
+     */
     auth: AttachmentRefSchema.nullable().optional(),
+    /**
+     * Declared composition (ADR 0057 rule 1): the declaring runtime's
+     * `plugins` map is its composition — entries compose only when declared
+     * here, never inherited across `extends` (merge enforcement: #1020).
+     * `null` omits a declared entry.
+     */
     plugins: z.record(z.string(), PluginAttachmentRefSchema).optional(),
   })
   .strict();

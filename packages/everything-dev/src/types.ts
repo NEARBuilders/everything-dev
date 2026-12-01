@@ -503,11 +503,13 @@ export const BosConfigSchema = z.object({
   cdn: CdnConfigSchema.optional(),
   rolledBackFrom: z.string().optional(),
   starter: z.union([ParentStarterConfigSchema, StarterLevelSchema]).optional(),
+  /** Declared composition (ADR 0057 rule 1): entries compose only when declared here — never inherited across extends (merge enforcement: #1020). */
   plugins: z.record(PluginKeySchema, z.union([z.string(), BosPluginRefSchema])).optional(),
   app: z.object({
     host: HostConfigSchema,
     ui: UiConfigSchema,
     api: ApiPluginConfigSchema,
+    /** App composition (ADR 0057 rule 1): beside host/ui/api — flows through ordinary app-section inheritance; null omits. */
     auth: ComposableAppEntrySchema.nullable().optional(),
   }),
 });

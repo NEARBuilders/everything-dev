@@ -75,6 +75,23 @@ export interface UnresolvedSource {
   reason: string;
 }
 
+/** The placement origin stamped on plugin records (ADR 0057 rule 1): `"app"`
+ * for entries beside `host`/`ui`/`api`, `"declared"` for `plugins`-map
+ * entries — placement is the taxonomy, no marker flag. */
+export type PlacementOrigin = "app" | "declared";
+
+/** ADR 0057 rule 1 — placement is the taxonomy: where a plugin entry lives
+ * is its origin. App-level entries flow through ordinary app-section
+ * inheritance; the `plugins` map is declared usage. Core and fixed slots
+ * (`ui`, `host`, `api`) are not plugins and carry none. */
+function placementOrigin(
+  kind: SourceDescriptor["kind"] | BackendRecord["kind"],
+): PlacementOrigin | undefined {
+  if (kind === "auth-ui" || kind === "auth") return "app";
+  if (kind === "plugin-ui" || kind === "plugin") return "declared";
+  return undefined;
+}
+
 export interface ComposedRoute {
   id: string;
   owner: string;
@@ -117,6 +134,7 @@ interface SourceDescriptor {
   manifestUrl?: string;
   digest?: string;
   note?: string;
+  origin?: PlacementOrigin;
 }
 
 function describeRemote(
@@ -427,6 +445,7 @@ function describeBackend(
   const name = typeof remote.name === "string" ? remote.name : null;
   const digest = remote.digest?.manifest;
   const dependsOn = remote.dependsOn;
+  const origin = placementOrigin(kind);
   if (remote.localPath) {
     return {
       key,
@@ -439,6 +458,7 @@ function describeBackend(
       ...(digest ? { digest } : {}),
       ...(remote.integrity ? { integrity: remote.integrity } : {}),
       ...(dependsOn ? { dependsOn } : {}),
+      ...(origin ? { origin } : {}),
     };
   }
   const base = remote.remoteUrl ?? remote.url;
@@ -456,6 +476,7 @@ function describeBackend(
       ...(digest ? { digest } : {}),
       ...(remote.integrity ? { integrity: remote.integrity } : {}),
       ...(dependsOn ? { dependsOn } : {}),
+      ...(origin ? { origin } : {}),
       // call-only attachments: location is the traffic endpoint (the live
       // app origin), but the plugin-manifest inventory reads from the
       // CONTRACT origin (the stamped artifact base) — that is where the
@@ -502,6 +523,9 @@ export interface BackendRecord {
   digest?: string;
   integrity?: string;
   dependsOn?: string[];
+  /** Plugin backends only (ADR 0057 rule 1): `"app"` for the app-level auth
+   * slot, `"declared"` for `plugins`-map entries. */
+  origin?: PlacementOrigin;
   /** Remote backends only: the composed plugin bundle's version + contract
    * hash, from its published `plugin.manifest.json`. */
   pluginVersion?: string;
@@ -570,6 +594,7 @@ interface GeneratedRuntimeMap {
   sources: Array<{
     key: string;
     kind: string;
+    origin: PlacementOrigin | null;
     source: string;
     location: string;
     manifestUrl: string | null;
@@ -685,7 +710,7 @@ export const generateRuntimeMapEffect = Effect.fn("generateRuntimeMap")(function
     if (descriptor.source === "local" && descriptor.manifestPath) {
       const manifest = JSON.parse(readFileSync(descriptor.manifestPath, "utf8")) as PluginManifest;
       validateManifest(descriptor, manifest);
-      sources.push({ ...descriptor, manifest });
+      sources.push({ ...descriptor, origin: placementOrigin(descriptor.kind), manifest });
     } else if (descriptor.manifestUrl) {
       // Effect generators cannot await — the fetch failure degrades to an
       // unresolved entry inside the promise.
@@ -694,7 +719,7 @@ export const generateRuntimeMapEffect = Effect.fn("generateRuntimeMap")(function
           try {
             const manifest = await fetchRemoteManifest(descriptor.manifestUrl!);
             validateManifest(descriptor, manifest);
-            sources.push({ ...descriptor, manifest });
+            sources.push({ ...descriptor, origin: placementOrigin(descriptor.kind), manifest });
           } catch (error) {
             const message = error instanceof Error ? error.message : String(error);
             unresolved.push({
@@ -806,6 +831,7 @@ export const generateRuntimeMapEffect = Effect.fn("generateRuntimeMap")(function
     sources: sources.map((source) => ({
       key: source.key,
       kind: source.kind,
+      origin: source.origin ?? null,
       source: source.source,
       // workspace-relative for local sources — no absolute paths in the
       // committed/generated surface
