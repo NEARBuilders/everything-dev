@@ -62,7 +62,7 @@ export default createPlugin.withPlugins<PluginsClient>()({
               .enum(["docker", "fly"])
               .default("docker")
               .describe(
-                "Hosting substrate the reconciler converges on — docker (dev/CI) or fly (silos on Fly Machines)",
+                "Hosting substrate the reconciler converges on — docker (dev/CI) or fly (dedicated tenant stages on Fly Machines)",
               ),
             fly: z
               .object({
