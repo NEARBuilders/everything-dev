@@ -125,12 +125,16 @@ export const adminOrganizationRoutes = {
       path: "/v1/auth/admin/organizations/members",
       summary: "Add a member to any organization",
       description:
-        "Requires the platform admin role. Enforces the organization membership limit policy.",
+        "Requires the platform admin role. Enforces the organization membership limit policy. " +
+        "Targets the member by userId, or by a NEAR account the person has signed in with " +
+        "(nearAccountId + optional nearNetwork, default mainnet).",
     })
     .input(
       z.object({
         organizationId: z.string(),
-        userId: z.string(),
+        userId: z.string().optional(),
+        nearAccountId: z.string().optional(),
+        nearNetwork: z.enum(["mainnet", "testnet"]).optional(),
         role: z.enum(["owner", "admin", "member"]),
       }),
     )

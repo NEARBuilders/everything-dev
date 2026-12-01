@@ -3,6 +3,11 @@ import { Context, Effect } from "effect";
 import { attemptAuth, attemptDb } from "../attempts";
 import type { InferOutput } from "../contract";
 import * as schema from "../db/schema";
+import {
+  type AddMemberTarget,
+  nearAccountUserId,
+  resolveAddMemberTarget,
+} from "../near-invitations";
 import { toDate } from "../serializers";
 import type { PluginServices } from "../service-types";
 import {
@@ -17,6 +22,7 @@ import {
   type AuthFailure,
   MemberCreateNotPermitted,
   MemberEmailsExportForbidden,
+  NearAccountNotFound,
   NoActiveOrganization,
   OrgNotFound,
   OwnerRoleRequired,
@@ -50,7 +56,9 @@ export class MembersService extends Context.Service<
       headers: Headers,
       context: EmailVisibilityContext & { userId: string },
       input: {
-        userId: string;
+        userId?: string;
+        nearAccountId?: string;
+        nearNetwork?: string;
         role: "owner" | "admin" | "member";
         organizationId?: string;
       },
@@ -176,13 +184,24 @@ export const buildMembersService = ({ auth, db }: { auth: Auth; db: Db }) =>
     addMember: Effect.fn("MembersService.addMember")(function* (
       headers: Headers,
       context: EmailVisibilityContext & { userId: string },
-      input: { userId: string; role: "owner" | "admin" | "member"; organizationId?: string },
+      input: {
+        userId?: string;
+        nearAccountId?: string;
+        nearNetwork?: string;
+        role: "owner" | "admin" | "member";
+        organizationId?: string;
+      },
       activeOrganizationId: string | null | undefined,
     ) {
       const organizationId = input.organizationId ?? activeOrganizationId ?? null;
       if (!organizationId) {
         return yield* new NoActiveOrganization({ message: "No active organization" });
       }
+      const resolved = resolveAddMemberTarget(input);
+      if (!("kind" in resolved)) {
+        return yield* resolved;
+      }
+      const target: AddMemberTarget = resolved;
       if (context.user?.role !== "admin") {
         const { permitted, failure } = yield* Effect.promise(() =>
           hasOrgPermission(auth, context, organizationId, { member: ["create"] }),
@@ -222,11 +241,23 @@ export const buildMembersService = ({ auth, db }: { auth: Auth; db: Db }) =>
       if (!organization) {
         return yield* new OrgNotFound({ message: "Organization not found", organizationId });
       }
+      let userId: string;
+      if (target.kind === "userId") {
+        userId = target.userId;
+      } else {
+        const resolved = yield* Effect.promise(() => nearAccountUserId(db, target));
+        if (!resolved) {
+          return yield* new NearAccountNotFound({
+            message: `${target.accountId} has never signed in. Ask them to sign in once, or send an invite instead.`,
+          });
+        }
+        userId = resolved;
+      }
       const result = yield* attemptAuth(() =>
         auth.api.addMember({
           headers,
           body: {
-            userId: input.userId,
+            userId,
             role: input.role,
             organizationId,
           },
