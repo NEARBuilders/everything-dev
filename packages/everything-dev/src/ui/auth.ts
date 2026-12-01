@@ -17,7 +17,7 @@ import type { PasskeyWalletLink, RelayedTransactionT } from "better-near-auth";
 import { DEFAULT_DEVICE_LINK_CLIENT_ID, siwnClient } from "better-near-auth/client";
 import type { ClientRuntimeConfig } from "../types";
 import { orgEndpointRemapPlugin } from "./org-endpoint-remap";
-import { getRuntimeConfig } from "./runtime";
+import { getCspNonce, getRuntimeConfig } from "./runtime";
 
 type RuntimeAuthVariables = {
   siwn: {
@@ -260,7 +260,13 @@ export interface AuthClientContextInput {
 
 export function authClientFromContext(context: AuthClientContextInput): AuthClient {
   if (context.authClient) return context.authClient as AuthClient;
-  if (typeof window !== "undefined") return authClient();
+  if (typeof window !== "undefined") {
+    browserAuthClient ??= createAuthClient({
+      runtimeConfig: context.runtimeConfig,
+      cspNonce: context.cspNonce ?? getCspNonce(),
+    });
+    return browserAuthClient;
+  }
   return createAuthClient({
     runtimeConfig: context.runtimeConfig,
     headers: context.headers,
