@@ -37,6 +37,12 @@ const NodeBindingSchema = z.object({
   tenancy: z.enum(["shared", "dedicated"]),
   hostingApp: z.string().nullish().describe("Fly app hosting the dedicated stage"),
   hostingUrl: z.string().nullish().describe("Public URL of the dedicated stage"),
+  verificationToken: z
+    .string()
+    .nullish()
+    .describe(
+      "For a BYO domain pending proof: publish it as a TXT record at _bos-verify.<hostname>",
+    ),
 });
 
 export const contract = oc.router({
@@ -257,7 +263,7 @@ export const contract = oc.router({
         path: "/nodes",
         summary: "Create a node binding",
         description:
-          "One binding row plus a published config is a node (#1046). Omit hostname to auto-assign: the account's first label under the zone (efiz.near under everything.dev → efiz.everything.dev). A custom hostname maps a domain you control to the same stage. Spawn authorization (organization role) rides on this route's gate; namespace ownership hardening is #1120's surface.",
+          "One binding row plus a published config is a node (#1046). Omit hostname to auto-assign: the account's first label under the zone (efiz.near under everything.dev → efiz.everything.dev). A custom hostname maps a domain you control to the same stage — a hostname outside this runtime's zone starts pending until its ownership is proven (a TXT record at _bos-verify.<hostname> carrying the returned token). Spawn authorization (organization role) rides on this route's gate; namespace ownership hardening is #1120's surface.",
         tags: ["Tenants"],
       })
       .input(
@@ -281,6 +287,25 @@ export const contract = oc.router({
         }),
       )
       .output(NodeBindingSchema)
+      .errors({ UNAUTHORIZED, BAD_REQUEST, CONNECTION_ERROR }),
+
+    verify: oc
+      .route({
+        method: "POST",
+        path: "/nodes/verify",
+        summary: "Verify a pending BYO domain",
+        description:
+          "Resolves _bos-verify.<hostname> TXT and compares it to the pending row's token; a match flips the binding active (and the stage deploy under it becomes possible).",
+        tags: ["Tenants"],
+      })
+      .input(z.object({ hostname: z.string().min(1) }))
+      .output(
+        z.object({
+          status: z.enum(["verified", "pending", "not-found", "error"]),
+          hostname: z.string(),
+          message: z.string().optional(),
+        }),
+      )
       .errors({ UNAUTHORIZED, BAD_REQUEST, CONNECTION_ERROR }),
 
     list: oc

@@ -1,0 +1,1 @@
+ALTER TABLE "nodes" ADD COLUMN "verification_token" text;

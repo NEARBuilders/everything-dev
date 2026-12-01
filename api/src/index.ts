@@ -1,3 +1,5 @@
+import { randomBytes } from "node:crypto";
+import * as dnsPromises from "node:dns/promises";
 import process from "node:process";
 import { ORPCError } from "@orpc/server";
 import { eq } from "drizzle-orm";
@@ -46,6 +48,24 @@ const toNodeBinding = (row: typeof nodes.$inferSelect) => ({
   hostingApp: row.hostingApp ?? null,
   hostingUrl: row.hostingUrl ?? null,
 });
+
+const isUnderOwnZone = (hostname: string): boolean => {
+  const gateway = process.env.BOS_GATEWAY;
+  if (!gateway) return false;
+  return hostname === gateway || hostname.endsWith(`.${gateway}`);
+};
+
+const VERIFICATION_TXT_PREFIX = "_bos-verify.";
+
+const verifyDomainOwnership = (hostname: string, token: string) =>
+  Effect.tryPromise({
+    try: async () => {
+      const records = await dnsPromises.resolveTxt(`${VERIFICATION_TXT_PREFIX}${hostname}`);
+      return records.flat().includes(token);
+    },
+    catch: (cause) =>
+      new Error(`DNS lookup failed: ${cause instanceof Error ? cause.message : String(cause)}`),
+  });
 
 const recordStage = (
   db: Database,
@@ -365,6 +385,33 @@ export default createPlugin.withPlugins<PluginsClient>()({
                   }),
                 );
               }
+              const domain = input.domain?.toLowerCase();
+              if (domain && !isUnderOwnZone(domain)) {
+                const db: Database = yield* DatabaseTag;
+                const mapped = yield* Effect.tryPromise({
+                  try: () => db.select().from(nodes).where(eq(nodes.hostname, domain)).limit(1),
+                  catch: (cause) =>
+                    new Error(
+                      `Failed to read the domain mapping: ${cause instanceof Error ? cause.message : String(cause)}`,
+                    ),
+                }).pipe(
+                  Effect.mapError((error) =>
+                    errors.CONNECTION_ERROR({
+                      message: error.message,
+                      data: { errorCode: "nodes_read_failed" },
+                    }),
+                  ),
+                );
+                const row = mapped[0];
+                if (!row || row.status !== "active") {
+                  return yield* Effect.fail(
+                    errors.BAD_REQUEST({
+                      message: `The domain ${domain} is not verified for this runtime — map it (creating the pending binding) and publish the _bos-verify TXT record first`,
+                      data: {},
+                    }),
+                  );
+                }
+              }
               const provisioned = yield* provisionRuntimeDatabases({
                 account: input.account,
                 gateway: input.gateway,
@@ -497,6 +544,9 @@ export default createPlugin.withPlugins<PluginsClient>()({
           const db: Database = yield* DatabaseTag;
           const hostname =
             input.hostname ?? `${input.tenantAccountId.split(".")[0]}.${input.zone}`.toLowerCase();
+          const byoDomain = !isUnderOwnZone(hostname);
+          const status = byoDomain ? "pending" : input.status;
+          const verificationToken = byoDomain ? randomBytes(24).toString("base64url") : null;
           const inserted = yield* Effect.tryPromise({
             try: () =>
               db
@@ -508,7 +558,8 @@ export default createPlugin.withPlugins<PluginsClient>()({
                   gateway: input.gateway,
                   parentId: input.parentId ?? null,
                   tenancy: input.tenancy,
-                  status: input.status,
+                  status,
+                  verificationToken,
                   hostingApp: input.hostingApp ?? null,
                   hostingUrl: input.hostingUrl ?? null,
                   allowUiOverrides: input.allowUiOverrides,
@@ -538,7 +589,77 @@ export default createPlugin.withPlugins<PluginsClient>()({
               }),
             );
           }
-          return toNodeBinding(row);
+          return {
+            ...toNodeBinding(row),
+            verificationToken: row.verificationToken,
+          };
+        }),
+
+        verify: builder.nodes.verify.use(requireAuthOrApiKey).effect(function* ({ input, errors }) {
+          const db: Database = yield* DatabaseTag;
+          const hostname = input.hostname.toLowerCase();
+          const rows = yield* Effect.tryPromise({
+            try: () => db.select().from(nodes).where(eq(nodes.hostname, hostname)).limit(1),
+            catch: (cause) =>
+              new Error(
+                `Failed to read the node binding: ${cause instanceof Error ? cause.message : String(cause)}`,
+              ),
+          }).pipe(
+            Effect.mapError((error) =>
+              errors.CONNECTION_ERROR({
+                message: error.message,
+                data: { errorCode: "nodes_read_failed" },
+              }),
+            ),
+          );
+          const row = rows[0];
+          if (!row) {
+            return { status: "not-found" as const, hostname };
+          }
+          if (!row.verificationToken) {
+            return {
+              status: "error" as const,
+              hostname,
+              message: "This binding has no verification pending",
+            };
+          }
+          const lookup = yield* Effect.result(
+            verifyDomainOwnership(hostname, row.verificationToken),
+          );
+          if (Result.isFailure(lookup)) {
+            return {
+              status: "pending" as const,
+              hostname,
+              message: `Publish the token as a TXT record at ${VERIFICATION_TXT_PREFIX}${hostname} — the lookup failed: ${describeStageError(lookup.failure)}`,
+            };
+          }
+          if (!lookup.success) {
+            return {
+              status: "pending" as const,
+              hostname,
+              message: `The TXT record at ${VERIFICATION_TXT_PREFIX}${hostname} does not carry the token yet — DNS propagation can take a few minutes`,
+            };
+          }
+          const updated = yield* Effect.tryPromise({
+            try: () =>
+              db
+                .update(nodes)
+                .set({ status: "active", updatedAt: new Date() })
+                .where(eq(nodes.hostname, hostname))
+                .returning(),
+            catch: (cause) =>
+              new Error(
+                `Failed to activate the binding: ${cause instanceof Error ? cause.message : String(cause)}`,
+              ),
+          }).pipe(
+            Effect.mapError((error) =>
+              errors.CONNECTION_ERROR({
+                message: error.message,
+                data: { errorCode: "nodes_write_failed" },
+              }),
+            ),
+          );
+          return { status: "verified" as const, hostname: updated[0]?.hostname ?? hostname };
         }),
 
         list: builder.nodes.list.use(requireAuthOrApiKey).effect(function* ({ input, errors }) {

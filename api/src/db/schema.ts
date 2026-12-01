@@ -28,6 +28,7 @@ export const nodes = pgTable(
     status: text("status").notNull().default("active"),
     hostingApp: text("hosting_app"),
     hostingUrl: text("hosting_url"),
+    verificationToken: text("verification_token"),
     allowUiOverrides: boolean("allow_ui_overrides").notNull().default(true),
     allowBackendOverrides: boolean("allow_backend_overrides").notNull().default(false),
     allowSsr: boolean("allow_ssr").notNull().default(false),

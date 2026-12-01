@@ -36,8 +36,9 @@ describe("node bindings", () => {
       accountId: nodeInput.tenantAccountId,
       tenancy: "dedicated",
       hostingApp: nodeInput.hostingApp,
-      status: "active",
+      status: "pending",
     });
+    expect(created.verificationToken).toMatch(/^[a-z0-9_-]+$/i);
 
     const bindings = await client.tenants.bindings();
     const row = bindings.find((binding) => binding.hostname === nodeInput.hostname);
@@ -45,6 +46,7 @@ describe("node bindings", () => {
       tenancy: "dedicated",
       accountId: nodeInput.tenantAccountId,
       hostingUrl: nodeInput.hostingUrl,
+      status: "pending",
     });
   });
 
