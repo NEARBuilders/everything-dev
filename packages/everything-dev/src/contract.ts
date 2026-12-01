@@ -919,7 +919,13 @@ export const UpgradeResultSchema = z.object({
        * target); pointer = the moving manifest.json thin tag (latest
        * resolution) — #574. */
       provenance: z.enum(["record", "pointer"]).optional(),
-      authoredRange: z.object({ range: z.string(), resolvesTo: z.string() }).optional(),
+      authoredRange: z
+        .object({
+          range: z.string(),
+          resolvesTo: z.string(),
+          installed: z.string().optional(),
+        })
+        .optional(),
     })
     .optional(),
   /** Dry-run/check only: whether any update is available. */

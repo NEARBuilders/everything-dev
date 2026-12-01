@@ -1,5 +1,6 @@
 import { getExtendsRef, parseBosRef } from "../../utils/bos-ref";
 import { parsePlatformPin } from "../../utils/semver";
+import { readInstalledFrameworkVersion } from "../framework-version";
 import type { ResolvedPlatformManifest } from "../platform/manifest";
 import {
   type ResolutionOutcome,
@@ -175,9 +176,14 @@ export async function readExtendedRootSource(
   const authoredPin = authoredRelease ? parsePlatformPin(authoredRelease) : undefined;
   let authoredRange: ExtendedRootSource["authoredRange"];
   if (authoredPin?.kind === "range") {
+    const installedPlatformVersion = readInstalledFrameworkVersion(projectDir, "everything-dev");
     try {
       const outcome = await resolveRelease({
-        query: { kind: "Range", range: authoredPin.range },
+        query: {
+          kind: "Range",
+          range: authoredPin.range,
+          ...(installedPlatformVersion ? { platformVersion: installedPlatformVersion } : {}),
+        },
         localConfig,
         localRepository:
           typeof localConfig.repository === "string" ? localConfig.repository : undefined,

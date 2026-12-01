@@ -357,3 +357,146 @@ describe("isUpgradePhaseError", () => {
     expect(aborted).toBe(true);
   });
 });
+
+describe("upgrade --check — range-pin drift alarm (plan 079 phase 3)", () => {
+  const CHAIN_HEAD = "3.0.0";
+  const RANGE_TARGET = "2.0.0-rc.16";
+  const CATALOG = { "everything-dev": "2.0.0-rc.14", "every-plugin": "2.0.0-rc.9" };
+
+  const manifestFor = (frameworkVersion: string) =>
+    platformManifestModule.composePlatformManifest({
+      frameworkVersion,
+      everyPluginVersion: frameworkVersion,
+      imageRef: "ghcr.io/nearbuilders/everything-dev",
+      catalog: CATALOG,
+      templateInventory: [],
+      compatMinChild: "2.0.0-rc.10",
+    });
+
+  const resolvedOutcome = (frameworkVersion: string) => ({
+    state: "Resolved",
+    manifest: manifestFor(frameworkVersion),
+    source: { account: "dev.everything.near", gateway: "everything.dev" },
+    from: "version",
+    provenance: "record",
+    fromCache: false,
+  });
+
+  const mockRangeResolution = (rangeTarget: string | undefined) =>
+    vi.spyOn(resolutionModule, "resolveRelease").mockImplementation(async (input) => {
+      const { query } = input;
+      if (query.kind === "Latest") return resolvedOutcome(CHAIN_HEAD) as never;
+      if (query.kind === "Pinned") return resolvedOutcome(query.release) as never;
+      if (query.platformVersion === undefined) {
+        throw new Error(
+          "the Range query must carry the installed platformVersion — the compat-floor input",
+        );
+      }
+      return rangeTarget
+        ? (resolvedOutcome(rangeTarget) as never)
+        : ({
+            state: "Unresolved",
+            reason: "absent",
+            detail: "no published release satisfies the range",
+            context: { chain: [], tagServes: "none" },
+          } as never);
+    });
+
+  const rangeInputs = () =>
+    vi
+      .mocked(resolutionModule.resolveRelease)
+      .mock.calls.map((call) => call[0])
+      .filter((input) => input?.query.kind === "Range");
+
+  const checkOptions = { check: true, dryRun: false, noInstall: true, noSync: false } as const;
+
+  it("a range pin behind is behind: exit-1 verdict naming the resolved target", async () => {
+    mockRangeResolution(RANGE_TARGET);
+    const projectDir = makeProjectDir(CATALOG, "^2.0.0-rc.14");
+
+    const result = await upgradeTemplate(projectDir, checkOptions);
+
+    expect(result.status).toBe("dry-run");
+    expect(result.updatesAvailable).toBe(true);
+    expect(result.release?.authoredRange).toEqual({
+      range: "^2.0.0-rc.14",
+      resolvesTo: "2.0.0-rc.16",
+      installed: "2.0.0-rc.14",
+    });
+    expect(result.notes?.join("\n")).toContain("range pin ^2.0.0-rc.14 resolves to 2.0.0-rc.16");
+    expect(result.notes?.join("\n")).toContain("installed 2.0.0-rc.14");
+    expect(rangeInputs()).toHaveLength(1);
+    expect(rangeInputs()[0]?.query).toMatchObject({
+      range: "^2.0.0-rc.14",
+      platformVersion: "2.0.0-rc.14",
+    });
+  });
+
+  it("a range pin already at the newest in-window release stays clean", async () => {
+    mockRangeResolution("2.0.0-rc.14");
+    const projectDir = makeProjectDir(CATALOG, "~2.0.0-rc.14");
+
+    const result = await upgradeTemplate(projectDir, checkOptions);
+
+    expect(result.status).toBe("dry-run");
+    expect(result.updatesAvailable).toBe(false);
+    expect(result.release?.authoredRange).toMatchObject({ resolvesTo: "2.0.0-rc.14" });
+    expect(result.notes?.join("\n") ?? "").not.toMatch(/range pin/);
+  });
+
+  it("a floor-exceeding newer release is not a target — the alarm asks resolution with the installed floor", async () => {
+    mockRangeResolution("2.0.0-rc.14");
+    const projectDir = makeProjectDir(CATALOG, "^2.0.0-rc.14");
+
+    const result = await upgradeTemplate(projectDir, checkOptions);
+
+    expect(result.status).toBe("dry-run");
+    expect(result.updatesAvailable).toBe(false);
+    expect(result.release?.authoredRange).toMatchObject({
+      range: "^2.0.0-rc.14",
+      resolvesTo: "2.0.0-rc.14",
+      installed: "2.0.0-rc.14",
+    });
+  });
+
+  it("a range pin whose window resolves to nothing stays clean — no valid target is no owed upgrade", async () => {
+    mockRangeResolution(undefined);
+    const projectDir = makeProjectDir(CATALOG, "^9.0.0-rc.1");
+
+    const result = await upgradeTemplate(projectDir, checkOptions);
+
+    expect(result.status).toBe("dry-run");
+    expect(result.updatesAvailable).toBe(false);
+    expect(result.release?.authoredRange).toBeUndefined();
+  });
+
+  it("an exact pin keeps today's semantics — behind on head movement, never range-shaped", async () => {
+    mockRangeResolution(RANGE_TARGET);
+    const stale = makeProjectDir(CATALOG, "2.0.0-rc.14");
+    const staleResult = await upgradeTemplate(stale, checkOptions);
+    expect(staleResult.status).toBe("dry-run");
+    expect(staleResult.updatesAvailable).toBe(true);
+    expect(staleResult.release?.authoredRange).toBeUndefined();
+
+    const current = makeProjectDir(CATALOG, CHAIN_HEAD);
+    const currentResult = await upgradeTemplate(current, checkOptions);
+    expect(currentResult.status).toBe("dry-run");
+    expect(currentResult.updatesAvailable).toBe(false);
+    expect(rangeInputs()).toHaveLength(0);
+  });
+
+  it("checks range-pin wrappers against the resolved target, not the raw range", async () => {
+    mockRangeResolution(RANGE_TARGET);
+    const projectDir = makeProjectDir(CATALOG, "^2.0.0-rc.14");
+    mkdirSync(join(projectDir, ".github", "workflows"), { recursive: true });
+    writeFileSync(
+      join(projectDir, ".github", "workflows", "ci.yml"),
+      "jobs:\n  ci:\n    uses: NEARBuilders/everything-dev/.github/workflows/consumer-ci.yml@v2.0.0-rc.16\n",
+    );
+
+    const result = await upgradeTemplate(projectDir, checkOptions);
+
+    expect(result.workflowRefDrift).toBeUndefined();
+    expect(result.notes?.join("\n") ?? "").not.toMatch(/workflow-refs/);
+  });
+});
