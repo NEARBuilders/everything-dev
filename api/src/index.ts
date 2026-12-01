@@ -767,6 +767,21 @@ export default createPlugin.withPlugins<PluginsClient>()({
               );
           }),
 
+        rotate: builder.secrets.rotate.use(requireAuthOrApiKey).effect(function* ({
+          input,
+          errors,
+        }) {
+          const store = yield* SecretsStore;
+          return yield* store.rotate({ previousSecret: input.previousSecret }).pipe(
+            Effect.mapError((error: SecretsStoreError) =>
+              errors.CONNECTION_ERROR({
+                message: error.message,
+                data: { errorCode: "secrets_rotation_failed" },
+              }),
+            ),
+          );
+        }),
+
         remove: builder.secrets.remove
           .use(requireAuthOrApiKey)
           .use(requireNamespace({ account: (i) => i.account, gateway: (i) => i.gateway }))

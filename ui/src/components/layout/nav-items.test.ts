@@ -26,11 +26,11 @@ function flattenSlugs(items: SidebarItem[]): string[] {
 }
 
 describe("sidebar navigation", () => {
-  it("orders the sidebar as Home, About, Organization, Things, Admin", () => {
+  it("orders the sidebar as Home, About, Organization, Deploys, Things, Admin", () => {
     const labels = filterSidebarByRole(buildNavItems({ isAdmin: true }), "admin").map(
       (item) => item.label,
     );
-    expect(labels).toEqual(["Home", "About", "Organization", "Things", "Admin"]);
+    expect(labels).toEqual(["Home", "About", "Organization", "Deploys", "Things", "Admin"]);
   });
 
   it("keeps the test ids the browser specs rely on", () => {

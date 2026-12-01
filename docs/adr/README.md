@@ -74,6 +74,7 @@ One row per record; the status column restates the record's own `Status` line.
 | [0059](./0059-host-surface-and-federated-capabilities.md) | A persistent HostSurface, root capability exports, and source-owned components | Accepted |
 | [0060](./0060-standard-schema-contracts.md) | Contract layer is Standard Schema native — forward contracts authored as Standard Schema, existing Zod untouched | Accepted |
 | [0061](./0061-secrets-trust-model.md) | The secrets trust model — the namespace is the unit of ownership (keys carry mint-time scope; sessions manage the own namespace) | Accepted |
+| [0062](./0062-nodes-and-stages-tenancy-model.md) | Nodes and stages — the tenancy model: binding rows, tenancy, derived/proven domains, per-stage data | Accepted |
 
 ## Gaps and renumberings
 
@@ -87,7 +88,7 @@ One row per record; the status column restates the record's own `Status` line.
 ## Number assignment discipline
 
 - Take the next free number (`ls docs/adr | sort | grep -v README | tail -1`, then
-  +1 — next free is **0062**). Never reuse a number, even for a rejected ADR.
+  +1 — next free is **0063**). Never reuse a number, even for a rejected ADR.
 - Every record starts with a title line, a `Date:` line and a `Status:` line of its
   own (the docs reader parses it for the status badge): *Accepted*, *Proposed*,
   *Superseded* or *Deferred*.

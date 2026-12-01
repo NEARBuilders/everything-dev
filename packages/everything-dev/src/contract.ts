@@ -1357,6 +1357,24 @@ export const SecretsListResultSchema = z.object({
   error: z.string().optional(),
 });
 
+export const SecretsRotateOptionsSchema = z.object({
+  previous: z
+    .string()
+    .optional()
+    .describe(
+      "The previous root secret (BETTER_AUTH_SECRET before the rotation) — prompted when omitted",
+    ),
+  site: z.string().optional(),
+});
+
+export const SecretsRotateResultSchema = z.object({
+  status: z.enum(["rotated", "error"]),
+  rotated: z.number().optional(),
+  failed: z.number().optional(),
+  message: z.string().optional(),
+  error: z.string().optional(),
+});
+
 export const SecretsRemoveOptionsSchema = z.object({
   name: z.string().describe("Secret name to remove"),
   yes: z.boolean().default(false).describe("Skip the confirmation prompt"),
@@ -1502,6 +1520,7 @@ export const commandOptionSchemas = {
   secretsSet: SecretsSetOptionsSchema,
   secretsList: SecretsListOptionsSchema,
   secretsRemove: SecretsRemoveOptionsSchema,
+  secretsRotate: SecretsRotateOptionsSchema,
   dbStudio: DbStudioOptionsSchema,
   dbDoctor: DbDoctorOptionsSchema,
   dbRepair: DbRepairOptionsSchema,
@@ -1675,6 +1694,10 @@ export const bosContract = oc.router({
     .route({ method: "POST", path: "/secrets/remove" })
     .input(SecretsRemoveOptionsSchema)
     .output(SecretsRemoveResultSchema),
+  secretsRotate: oc
+    .route({ method: "POST", path: "/secrets/rotate" })
+    .input(SecretsRotateOptionsSchema)
+    .output(SecretsRotateResultSchema),
 });
 
 export type DevOptions = z.infer<typeof DevOptionsSchema>;
@@ -1759,6 +1782,8 @@ export type SecretsListOptions = z.infer<typeof SecretsListOptionsSchema>;
 export type SecretsListResult = z.infer<typeof SecretsListResultSchema>;
 export type SecretsRemoveOptions = z.infer<typeof SecretsRemoveOptionsSchema>;
 export type SecretsRemoveResult = z.infer<typeof SecretsRemoveResultSchema>;
+export type SecretsRotateOptions = z.infer<typeof SecretsRotateOptionsSchema>;
+export type SecretsRotateResult = z.infer<typeof SecretsRotateResultSchema>;
 
 export type CliCommandMeta = {
   commandPath?: string[];
@@ -1955,6 +1980,12 @@ export const cliCommandMeta = {
     summary:
       "List the runtime's secrets as names + set/missing status against the declared config (never values)",
     interactive: false,
+  },
+  secretsRotate: {
+    commandPath: ["secrets", "rotate"],
+    summary:
+      "Re-seal the vault under the current root secret — every row is proven against the previous secret and re-sealed (idempotent)",
+    interactive: true,
   },
   secretsRemove: {
     commandPath: ["secrets", "remove"],

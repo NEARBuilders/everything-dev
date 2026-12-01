@@ -397,6 +397,24 @@ export const contract = oc.router({
       )
       .errors({ UNAUTHORIZED, CONNECTION_ERROR }),
 
+    rotate: oc
+      .route({
+        method: "POST",
+        path: "/secrets/rotate",
+        summary: "Re-seal the vault under the current root secret",
+        description:
+          "The KEK rotation job (ADR 0061): every row is opened under the caller-supplied previous root secret and re-sealed under this runtime's current one. Idempotent — rows already under the current KEK are skipped. The previous secret is the proof; a wrong one opens nothing and rotates nothing.",
+        tags: ["Secrets"],
+      })
+      .input(z.object({ previousSecret: z.string().min(1) }))
+      .output(
+        z.object({
+          rotated: z.number().int(),
+          failed: z.number().int(),
+        }),
+      )
+      .errors({ UNAUTHORIZED, CONNECTION_ERROR }),
+
     remove: oc
       .route({
         method: "POST",

@@ -137,6 +137,63 @@ describe("secrets store service", () => {
   });
 });
 
+describe("vault rotation (ADR 0061)", () => {
+  it("re-seals rows from the previous root secret to the current one; idempotent on re-run", async () => {
+    const client = await getPluginClient(authedContext("operator-1"));
+    const account = OWN.account;
+    const gateway = OWN.gateway;
+
+    const context = getTestEffectContext();
+    expect(context).toBeTruthy();
+    const db = Context.get(context as never, DatabaseTag);
+
+    const oldRoot = buildSecretsStore(db, "the-previous-root-secret");
+    await Effect.runPromise(
+      oldRoot.set({ account, gateway, name: "ROTATE_ME", value: "old-sealed-value" }),
+    );
+
+    const rotated = await client.secrets.rotate({ previousSecret: "the-previous-root-secret" });
+    expect(rotated.rotated).toBeGreaterThanOrEqual(1);
+
+    const currentRoot = buildSecretsStore(db, devAuthSecret);
+    const unsealed = await Effect.runPromise(currentRoot.resolve({ account, gateway }));
+    expect(unsealed.ROTATE_ME).toBe("old-sealed-value");
+
+    const again = await client.secrets.rotate({ previousSecret: "the-previous-root-secret" });
+    expect(again.rotated).toBeGreaterThanOrEqual(1);
+    expect(again.failed).toBe(0);
+
+    const stillReadable = await Effect.runPromise(currentRoot.resolve({ account, gateway }));
+    expect(stillReadable.ROTATE_ME).toBe("old-sealed-value");
+  });
+
+  it("a wrong previous secret rotates nothing readable", async () => {
+    const client = await getPluginClient(authedContext("operator-1"));
+    const account = OWN.account;
+    const gateway = OWN.gateway;
+
+    await client.secrets.set({ account, gateway, name: "ROTATE_ME", value: "current-value" });
+
+    const db = dbFromContext();
+    const drifted = buildSecretsStore(db, "another-old-secret");
+    await Effect.runPromise(drifted.set({ account, gateway, name: "DRIFTED_KEY", value: "drift" }));
+
+    await expect(client.secrets.rotate({ previousSecret: "a-wrong-secret" })).rejects.toThrow(
+      /could not be opened under the previous secret/i,
+    );
+
+    const stillDrifted = await Effect.runPromise(
+      drifted.resolve({ account, gateway, names: ["DRIFTED_KEY"] }),
+    );
+    expect(stillDrifted.DRIFTED_KEY).toBe("drift");
+  });
+});
+
+function dbFromContext() {
+  const context = getTestEffectContext();
+  return Context.get(context as never, DatabaseTag);
+}
+
 describe("secret name rules", () => {
   it("reserves BOS_* and PORT, requires UPPER_SNAKE_CASE", () => {
     expect(isReservedSecretName("BOS_ACCOUNT")).toBe(true);
