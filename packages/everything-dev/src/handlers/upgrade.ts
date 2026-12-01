@@ -8,7 +8,11 @@ import { planUpgradeInteraction } from "../cli/upgrade-plan";
 import { findConfigPath, MISSING_CONFIG_MESSAGE, readAuthoredConfigInput } from "../config";
 import type { UpgradeOptions, UpgradeResult } from "../contract";
 import { generateCodeArtifacts } from "../services/codegen/artifacts";
-import { checkFederationCompat, checkUiCompositionCompat } from "../services/federation/service";
+import {
+  checkFederationCompat,
+  checkUiCapabilities,
+  checkUiCompositionCompat,
+} from "../services/federation/service";
 import { readInstalledFrameworkVersion } from "../services/framework-version";
 import {
   ManifestService,
@@ -421,6 +425,8 @@ export function registerUpgrade(builder: BosBuilder) {
         // host's boot guard). Absent when no UI remotes exist.
         const ui = await checkUiCompositionCompat(authored, { timeoutMs: input.timeoutMs });
 
+        const capabilities = await checkUiCapabilities(authored, { timeoutMs: input.timeoutMs });
+
         // ADR 0034 pt 5 — the release compat gate, additive to the federation
         // check (a sibling, never a relaxation). Absent when no manifest
         // resolves (in-image hosts self-describe; the smoke gate covers them).
@@ -455,13 +461,17 @@ export function registerUpgrade(builder: BosBuilder) {
         }
 
         return {
-          status: report.ok && (manifest?.ok ?? true) ? ("ok" as const) : ("fail" as const),
+          status:
+            report.ok && (manifest?.ok ?? true) && (capabilities?.ok ?? true)
+              ? ("ok" as const)
+              : ("fail" as const),
           hostVersion: report.hostVersion,
           hostReachable: report.hostReachable,
           hostReason: report.hostReason,
           remotes: report.remotes,
           ...(ui.remotes.length > 0 ? { ui: { ok: ui.ok, remotes: ui.remotes } } : {}),
           ...(manifest ? { manifest } : {}),
+          ...(capabilities ? { capabilities } : {}),
         };
       });
     }),

@@ -1,7 +1,6 @@
 import "@orpc/openapi/extensions/route";
 import { Schema } from "effect";
-declare const isoDateTimeString: Schema.String;
-export { isoDateTimeString };
+export declare const isoDateTimeString: import("effect/StandardSchema").StandardJSONSchemaV1<string, string> & import("effect/StandardSchema").StandardSchemaV1<string, string> & Schema.String;
 export declare const listRegistryAppsInput: import("effect/StandardSchema").StandardJSONSchemaV1<{
     readonly q?: string | undefined;
     readonly parent?: string | undefined;
@@ -83,7 +82,7 @@ export declare const getRegistryStatusOutput: import("effect/StandardSchema").St
     readonly metadataFastKvUrl: Schema.String;
     readonly relayEnabled: Schema.Boolean;
     readonly relayAccountId: Schema.NullOr<Schema.String>;
-    readonly timestamp: Schema.String;
+    readonly timestamp: import("effect/StandardSchema").StandardJSONSchemaV1<string, string> & import("effect/StandardSchema").StandardSchemaV1<string, string> & Schema.String;
 }>;
 export declare const getManifestInput: import("effect/StandardSchema").StandardJSONSchemaV1<{
     readonly ref: string;
@@ -465,7 +464,7 @@ export declare const contract: {
                 readonly repoUrl: Schema.NullOr<Schema.String>;
                 readonly homepageUrl: Schema.NullOr<Schema.String>;
                 readonly imageUrl: Schema.NullOr<Schema.String>;
-                readonly updatedAt: Schema.NullOr<Schema.String>;
+                readonly updatedAt: Schema.NullOr<import("effect/StandardSchema").StandardJSONSchemaV1<string, string> & import("effect/StandardSchema").StandardSchemaV1<string, string> & Schema.String>;
             }>>;
         }>>;
         readonly meta: Schema.Struct<{
@@ -653,7 +652,7 @@ export declare const contract: {
                 readonly repoUrl: Schema.NullOr<Schema.String>;
                 readonly homepageUrl: Schema.NullOr<Schema.String>;
                 readonly imageUrl: Schema.NullOr<Schema.String>;
-                readonly updatedAt: Schema.NullOr<Schema.String>;
+                readonly updatedAt: Schema.NullOr<import("effect/StandardSchema").StandardJSONSchemaV1<string, string> & import("effect/StandardSchema").StandardSchemaV1<string, string> & Schema.String>;
             }>>;
         }>>;
         readonly meta: Schema.Struct<{
@@ -850,7 +849,7 @@ export declare const contract: {
                 readonly repoUrl: Schema.NullOr<Schema.String>;
                 readonly homepageUrl: Schema.NullOr<Schema.String>;
                 readonly imageUrl: Schema.NullOr<Schema.String>;
-                readonly updatedAt: Schema.NullOr<Schema.String>;
+                readonly updatedAt: Schema.NullOr<import("effect/StandardSchema").StandardJSONSchemaV1<string, string> & import("effect/StandardSchema").StandardSchemaV1<string, string> & Schema.String>;
             }>>;
             readonly metadataKey: Schema.String;
             readonly metadataContractId: Schema.String;
@@ -1042,7 +1041,7 @@ export declare const contract: {
                 readonly repoUrl: Schema.NullOr<Schema.String>;
                 readonly homepageUrl: Schema.NullOr<Schema.String>;
                 readonly imageUrl: Schema.NullOr<Schema.String>;
-                readonly updatedAt: Schema.NullOr<Schema.String>;
+                readonly updatedAt: Schema.NullOr<import("effect/StandardSchema").StandardJSONSchemaV1<string, string> & import("effect/StandardSchema").StandardSchemaV1<string, string> & Schema.String>;
             }>>;
             readonly metadataKey: Schema.String;
             readonly metadataContractId: Schema.String;
@@ -1093,7 +1092,7 @@ export declare const contract: {
         readonly metadataFastKvUrl: Schema.String;
         readonly relayEnabled: Schema.Boolean;
         readonly relayAccountId: Schema.NullOr<Schema.String>;
-        readonly timestamp: Schema.String;
+        readonly timestamp: import("effect/StandardSchema").StandardJSONSchemaV1<string, string> & import("effect/StandardSchema").StandardSchemaV1<string, string> & Schema.String;
     }>, Record<never, never>>;
     getManifest: import("@orpc/contract").ProcedureContract<import("effect/StandardSchema").StandardJSONSchemaV1<{
         readonly ref: string;
@@ -1414,7 +1413,7 @@ export declare const contract: {
                 readonly repoUrl: Schema.NullOr<Schema.String>;
                 readonly homepageUrl: Schema.NullOr<Schema.String>;
                 readonly imageUrl: Schema.NullOr<Schema.String>;
-                readonly updatedAt: Schema.NullOr<Schema.String>;
+                readonly updatedAt: Schema.NullOr<import("effect/StandardSchema").StandardJSONSchemaV1<string, string> & import("effect/StandardSchema").StandardSchemaV1<string, string> & Schema.String>;
             }>;
             readonly args: Schema.$Record<Schema.String, Schema.String>;
             readonly gas: Schema.String;
