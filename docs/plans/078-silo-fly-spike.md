@@ -260,6 +260,18 @@ Measurements to record here (spike exit):
       `AUTH_DATABASE_URL` is the next env, or a Neon branch per the
       adoption decision). Machine update converged in **2m44s** (image
       pull cached + boot + checks).
+- [x] **LIVE FLY + NEON (2026-12-01)** — same stage redeployed with
+      `BOS_STAGE_DATA=neon` + `NEON_ORG_ID`: alchemy created the Neon project
+      (`bos-dev-root-7a3e27-db`, 519ms adopted after a retention-cap
+      failure) + Api/Auth branches (~6s each) and the machine converged with
+      the branch connection URIs in **4m15s** (blue/green replacement).
+      `/health` 200 at 105ms — **status/api/auth/ssr all ready**; the root
+      page renders `window.__RUNTIME_CONFIG__` at 190ms.
+- [x] **Live findings — Neon.** The provider's default history retention
+      (86400s) exceeds the free plan's 21600s cap — pass
+      `historyRetentionSeconds: 21600`; a failed sibling create leaves the
+      project in the cloud unowned — the retry is `--adopt` (alchemy's own
+      recovery-by-default path).
 - [x] Converge no-op (same descriptor incl. secret): **0.63s**, container not
       recreated, URL stable — the alchemy plan diff took the no-op path.
 - [x] Blue/green image change (fly adapter): unit-tested — new machine healthy

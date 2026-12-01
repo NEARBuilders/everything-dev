@@ -14,6 +14,7 @@ const image = Config.String("BOS_IMAGE");
 const authSecret = Config.Redacted("BETTER_AUTH_SECRET");
 const stageRegion = Config.String("FLY_REGION").pipe(Config.withDefault("iad"));
 const dataMode = Config.String("BOS_STAGE_DATA").pipe(Config.withDefault("pglite"));
+const neonOrgId = Config.String("NEON_ORG_ID");
 
 export default Alchemy.Stack(
   "BosStages",
@@ -42,7 +43,12 @@ export default Alchemy.Stack(
     };
 
     if (data === "neon") {
-      const project = yield* Neon.Project("Data", { name: `${flyAppName(stage)}-db` });
+      const orgId = yield* neonOrgId;
+      const project = yield* Neon.Project("Data", {
+        name: `${flyAppName(stage)}-db`,
+        orgId,
+        historyRetentionSeconds: 21600,
+      });
       const apiBranch = yield* Neon.Branch("Api", { project });
       const authBranch = yield* Neon.Branch("Auth", { project });
       machineEnv.API_DATABASE_URL = apiBranch.connectionUri;

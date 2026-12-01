@@ -39,6 +39,10 @@ export interface FlyHostingOptions {
   readonly guest?: { readonly cpuKind: string; readonly cpus: number; readonly memoryMb: number };
   /** Stage data mode — pglite (in-machine, default) or neon (a project + two branches per stage). */
   readonly data?: "pglite" | "neon" | undefined;
+  /** Neon organization id, required when data is neon. */
+  readonly neonOrgId?: string | undefined;
+  /** Neon PITR history retention (seconds) — capped by plan; free allows 21600. */
+  readonly neonHistoryRetentionSeconds?: number | undefined;
   readonly stateDir?: string | undefined;
   readonly adopt?: boolean | undefined;
 }
@@ -144,7 +148,11 @@ const stageStack = (stage: string, descriptor: RuntimeDescriptor, options: FlyHo
       const dataEnv =
         options.data === "neon"
           ? yield* Effect.gen(function* () {
-              const project = yield* Neon.Project("Data", { name: `${flyAppName(stage)}-db` });
+              const project = yield* Neon.Project("Data", {
+                name: `${flyAppName(stage)}-db`,
+                orgId: options.neonOrgId ?? process.env.NEON_ORG_ID,
+                historyRetentionSeconds: options.neonHistoryRetentionSeconds ?? 21600,
+              });
               const api = yield* Neon.Branch("Api", { project });
               const auth = yield* Neon.Branch("Auth", { project });
               return {
