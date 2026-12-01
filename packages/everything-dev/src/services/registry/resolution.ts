@@ -2,7 +2,7 @@
  * The resolution state machine: one
  * authored pin or latest query in, one structured outcome out.
  *
- * Queries: `Pinned | Latest → Resolved | Unresolved`.
+ * Queries: `Pinned | Range | Latest → Resolved | Unresolved`.
  * - `Pinned(ref, release)` scans the extends chain's version records —
  *   immutable, so a root release never strands a child pin (#574).
  * - `Latest(ref)` reads the manifest tag — the moving pointer.
@@ -23,6 +23,7 @@
  */
 import { createHash } from "node:crypto";
 import { getExtendsRef, parseBosRef } from "../../utils/bos-ref";
+import { compareSemver, parsePlatformPin, satisfiesConstraint } from "../../utils/semver";
 import { CUTOVER_RELEASE, type Manifest, ManifestSchema } from "../platform/manifest-schema";
 import { fetchParentConfig } from "../resolution/init-source";
 import {
@@ -32,6 +33,7 @@ import {
   readManifestCache,
   writeManifestCache,
 } from "./cache";
+import { registryClientShape } from "./client";
 import { fetchConfigHistory, fetchRegistryKey, fetchRegistryKeyOrNull } from "./fastkv";
 import { parseRuntimeRef, type RuntimeRef, runtimeRefOf } from "./keys";
 import { getVersionKey, getVersionRelKey, MANIFEST_TAG_REL_KEY } from "./pointer";
@@ -111,6 +113,7 @@ export async function walkExtendsChain(input: {
 
 export type ResolutionQuery =
   | { readonly kind: "Pinned"; readonly release: string; readonly ref?: RuntimeRef }
+  | { readonly kind: "Range"; readonly range: string; readonly platformVersion?: string }
   | { readonly kind: "Latest"; readonly ref?: RuntimeRef };
 
 /** What the tag home serves: the thin `{ version, digest }` pointer
@@ -162,6 +165,7 @@ export interface ResolutionSeams {
   /** The immutable version record's raw bytes (the digest chain verifies
    * over text). Null = absent; throws = unreachable. */
   readVersionRecord(ref: RuntimeRef, release: string): Promise<string | null>;
+  listVersionRecords(ref: RuntimeRef): Promise<string[]>;
   /** Parse a full manifest or record payload. Throws on a corrupt payload —
    * the machine records it as unreachable. */
   parseManifest(value: unknown): Manifest;
@@ -327,6 +331,116 @@ export async function resolveRelease(input: {
     };
   }
 
+  if (input.query.kind === "Range") {
+    const range = input.query.range;
+    const parsedRange = parsePlatformPin(range);
+    if (parsedRange?.kind !== "range") {
+      throw new Error(
+        `platform range "${range}": not a supported pin — use an exact release ("2.0.0-rc.14"), a caret ("^2.0.0-rc.14"), or a tilde ("~2.0.0-rc.14")`,
+      );
+    }
+    const platformVersion = input.query.platformVersion;
+    const satisfying: Array<{ version: string; node: ExtendsChainNode }> = [];
+    const published: string[] = [];
+    for (const node of chain) {
+      let versions: string[];
+      try {
+        versions = await seams.listVersionRecords(refOf(node));
+      } catch (error) {
+        return {
+          state: "Unresolved",
+          reason: "unreachable",
+          detail: error instanceof Error ? error.message : String(error),
+          context: { chain: chainRefs, tagServes: "none", failureAt: node },
+        };
+      }
+      for (const version of versions) {
+        published.push(version);
+        if (satisfiesConstraint(version, range)) satisfying.push({ version, node });
+      }
+    }
+    satisfying.sort((a, b) => compareSemver(b.version, a.version));
+    for (let i = 1; i < satisfying.length; i += 1) {
+      const current = satisfying[i];
+      const prior = satisfying[i - 1];
+      if (!current || !prior) continue;
+      if (compareSemver(current.version, prior.version) === 0) {
+        throw new Error(
+          `platform range "${range}": ambiguous candidates publish the same version (${current.version} at bos://${current.node.account}/${current.node.gateway} and bos://${prior.node.account}/${prior.node.gateway}) — refusing to pick`,
+        );
+      }
+    }
+    const unpublishable: string[] = [];
+    const aboveFloor: string[] = [];
+    for (const candidate of satisfying) {
+      let text: string | null;
+      try {
+        text = await seams.readVersionRecord(refOf(candidate.node), candidate.version);
+      } catch (error) {
+        return {
+          state: "Unresolved",
+          reason: "unreachable",
+          detail: `the version record read failed for candidate ${candidate.version}: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+          context: { chain: chainRefs, tagServes: "none", failureAt: candidate.node },
+        };
+      }
+      if (text === null) {
+        unpublishable.push(candidate.version);
+        continue;
+      }
+      let manifest: Manifest;
+      try {
+        manifest = seams.parseManifest(JSON.parse(text));
+      } catch (error) {
+        return {
+          state: "Unresolved",
+          reason: "unreachable",
+          detail: error instanceof Error ? error.message : String(error),
+          context: { chain: chainRefs, tagServes: "none", failureAt: candidate.node },
+        };
+      }
+      if (platformVersion && compareSemver(platformVersion, manifest.compat.minChild) < 0) {
+        aboveFloor.push(candidate.version);
+        continue;
+      }
+      writeCache(manifest, candidate.node, "record");
+      return {
+        state: "Resolved",
+        manifest,
+        source: { account: candidate.node.account, gateway: candidate.node.gateway },
+        from: "version",
+        provenance: "record",
+        fromCache: false,
+      };
+    }
+    const deadEnd = await deadEndProbe();
+    const seen =
+      satisfying.length > 0
+        ? `candidates seen (highest first): ${satisfying.map((c) => c.version).join(", ")}`
+        : `published releases seen: ${
+            [...new Set(published)].sort((a, b) => compareSemver(b, a)).join(", ") || "none"
+          }`;
+    const notes =
+      (aboveFloor.length > 0 && platformVersion
+        ? `; ${aboveFloor.join(", ")} exceed the child's platform ${platformVersion} (their compat floor)`
+        : "") +
+      (unpublishable.length > 0 ? `; no record published for ${unpublishable.join(", ")}` : "");
+    return {
+      state: "Unresolved",
+      reason: "absent",
+      detail:
+        `no published release resolves the platform range ${range} (${seen}${notes})` +
+        ` — widen the range or run \`bos upgrade\` to move to the chain's latest`,
+      context: {
+        chain: chainRefs,
+        tagServes: "none",
+        ...(deadEnd ? { deadEnd } : {}),
+      },
+    };
+  }
+
   // Latest: read the tag — the moving pointer.
   let unreachable: { detail: string; node: ExtendsChainNode } | undefined;
   let tagServes: TagServes = "none";
@@ -441,6 +555,9 @@ export async function resolveRelease(input: {
 // `versions/<v>.json` immutable records, derived through pointer.ts so the
 // key model stays one file).
 
+const VERSION_RECORD_KEY_PATTERN = /versions\/([^/]+)\.json$/;
+const VERSION_LIST_PAGE_LIMIT = 200;
+
 function productionSeams(configDir: string, now: () => number): ResolutionSeams {
   return {
     async readManifestTag(ref) {
@@ -458,6 +575,27 @@ function productionSeams(configDir: string, now: () => number): ResolutionSeams 
       // forever (the stranded-pin incident).
       const raw = await fetchRegistryKey<unknown>(accountId, gatewayId, getVersionRelKey(release));
       return raw === null ? null : JSON.stringify(raw);
+    },
+    async listVersionRecords(ref) {
+      const { accountId, gatewayId } = parseRuntimeRef(ref);
+      const prefix = `apps/${accountId}/${gatewayId}/versions/`;
+      const versions: string[] = [];
+      let pageToken: string | null = null;
+      do {
+        const page = await registryClientShape.list({
+          ref,
+          keyPrefix: prefix,
+          limit: VERSION_LIST_PAGE_LIMIT,
+          includeMetadata: true,
+          ...(pageToken ? { pageToken } : {}),
+        });
+        for (const entry of page.entries) {
+          const match = VERSION_RECORD_KEY_PATTERN.exec(entry.key);
+          if (match?.[1]) versions.push(match[1]);
+        }
+        pageToken = page.pageToken;
+      } while (pageToken);
+      return versions;
     },
     parseManifest(value) {
       return ManifestSchema.parse(value);
@@ -523,7 +661,9 @@ export interface ResolvePlatformManifestOptions {
   /** The immutable version-record read (#574) — an exact pin's target.
    * Throws on read failure (distinct from a clean absent record). */
   fetchRecord?: (account: string, gateway: string, version: string) => Promise<unknown>;
+  listVersions?: (account: string, gateway: string) => Promise<string[]>;
   fetchParent?: (account: string, gateway: string) => Promise<Record<string, unknown> | null>;
+  platformVersion?: string;
   cacheRead?: () => PlatformManifestCache | null;
   cacheWrite?: (cached: PlatformManifestCache) => void;
   /** injectable clock for the cache-freshness check (test seam) */
@@ -535,10 +675,16 @@ export interface ResolvePlatformManifestOptions {
 export async function resolvePlatformManifest(
   opts: ResolvePlatformManifestOptions,
 ): Promise<ResolvedPlatformManifest | null> {
-  const pin =
+  const authored =
     typeof opts.localConfig.release === "string" && opts.localConfig.release
       ? opts.localConfig.release
       : undefined;
+  const parsedPin = authored ? parsePlatformPin(authored) : undefined;
+  if (authored && !parsedPin) {
+    throw new Error(
+      `platform pin "${authored}": not a supported release pin — use an exact version ("2.0.0-rc.14"), a caret ("^2.0.0-rc.14"), or a tilde ("~2.0.0-rc.14")`,
+    );
+  }
 
   const overrides: Partial<ResolutionSeams> = {};
   if (opts.fetchTag) {
@@ -552,6 +698,12 @@ export async function resolvePlatformManifest(
       const { accountId, gatewayId } = parseRuntimeRef(ref);
       const raw = await opts.fetchRecord!(accountId, gatewayId, release);
       return raw === null || raw === undefined ? null : JSON.stringify(raw);
+    };
+  }
+  if (opts.listVersions) {
+    overrides.listVersionRecords = async (ref) => {
+      const { accountId, gatewayId } = parseRuntimeRef(ref);
+      return opts.listVersions!(accountId, gatewayId);
     };
   }
   if (opts.cacheRead) {
@@ -572,7 +724,16 @@ export async function resolvePlatformManifest(
     overrides.cacheWrite = (record) => opts.cacheWrite?.(record);
   }
 
-  const query: ResolutionQuery = pin ? { kind: "Pinned", release: pin } : { kind: "Latest" };
+  const query: ResolutionQuery =
+    !parsedPin || parsedPin.kind === "exact"
+      ? parsedPin
+        ? { kind: "Pinned", release: parsedPin.release }
+        : { kind: "Latest" }
+      : {
+          kind: "Range",
+          range: parsedPin.range,
+          ...(opts.platformVersion ? { platformVersion: opts.platformVersion } : {}),
+        };
   const outcome = await resolveRelease({
     query,
     localConfig: opts.localConfig,
@@ -595,22 +756,34 @@ export async function resolvePlatformManifest(
   // latest, loud errors for everything a caller must act on.
   const chainUrls = outcome.context.chain.join(" → ");
   if (outcome.reason === "unreachable") {
-    if (pin) {
+    if (query.kind === "Pinned") {
       const node = outcome.context.failureAt;
       const recordKey = node
-        ? getVersionKey(node.account, node.gateway, pin)
-        : getVersionRelKey(pin);
+        ? getVersionKey(node.account, node.gateway, query.release)
+        : getVersionRelKey(query.release);
       throw new Error(
-        `platform pin ${pin}: the version record read failed (${recordKey}): ${outcome.detail}`,
+        `platform pin ${query.release}: the version record read failed (${recordKey}): ${outcome.detail}`,
+      );
+    }
+    if (query.kind === "Range") {
+      throw new Error(
+        `${outcome.detail ?? "the version record read failed"}` +
+          (chainUrls ? ` — chain: ${chainUrls}` : ""),
       );
     }
     throw new Error(outcome.detail ?? "the manifest tag read failed");
   }
-  if (pin) {
+  if (query.kind === "Pinned") {
     throw new Error(
-      `platform pin ${pin}: no version record in the extends chain` +
+      `platform pin ${query.release}: no version record in the extends chain` +
         (chainUrls ? ` (${chainUrls})` : "") +
         ` — the release's manifest leg never published it; re-run the release deploy (or \`bos upgrade\` to re-pin)`,
+    );
+  }
+  if (query.kind === "Range") {
+    throw new Error(
+      `${outcome.detail ?? "no published release satisfies the range"}` +
+        (chainUrls ? ` (${chainUrls})` : ""),
     );
   }
   return null;

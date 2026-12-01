@@ -82,6 +82,7 @@ describe("resolveRelease — the resolution state machine (ticket 03)", () => {
       query: pinned("2.0.0"),
       localConfig: h.localConfig,
       seams: h.seams,
+      fetchParent: h.fetchParent,
     });
     expect(outcome).toMatchObject({
       state: "Resolved",
@@ -128,6 +129,7 @@ describe("resolveRelease — the resolution state machine (ticket 03)", () => {
       query: { kind: "Latest" },
       localConfig: h.localConfig,
       seams: h.seams,
+      fetchParent: h.fetchParent,
     });
     expect(outcome).toMatchObject({ state: "Unresolved", reason: "absent" });
     if (outcome.state === "Unresolved") {
@@ -145,6 +147,7 @@ describe("resolveRelease — the resolution state machine (ticket 03)", () => {
       query: pinned("2.0.0"),
       localConfig: h.localConfig,
       seams: h.seams,
+      fetchParent: h.fetchParent,
     });
     expect(outcome).toMatchObject({ state: "Resolved", from: "cache", fromCache: true });
   });
@@ -158,6 +161,7 @@ describe("resolveRelease — the resolution state machine (ticket 03)", () => {
       query: pinned("2.0.0"),
       localConfig: h.localConfig,
       seams: h.seams,
+      fetchParent: h.fetchParent,
     });
     expect(outcome).toMatchObject({
       state: "Unresolved",
@@ -172,6 +176,7 @@ describe("resolveRelease — the resolution state machine (ticket 03)", () => {
       query: pinned("2.0.0"),
       localConfig: h.localConfig,
       seams: h.seams,
+      fetchParent: h.fetchParent,
     });
     // #574 semantics: absence means the release leg never published — the
     // actionable error, not a masked stand-in.
@@ -187,6 +192,7 @@ describe("resolveRelease — the resolution state machine (ticket 03)", () => {
       query: { kind: "Latest" },
       localConfig: h.localConfig,
       seams: h.seams,
+      fetchParent: h.fetchParent,
     });
     expect(outcome).toMatchObject({
       state: "Unresolved",
@@ -205,6 +211,7 @@ describe("resolveRelease — the resolution state machine (ticket 03)", () => {
       query: { kind: "Latest" },
       localConfig: h.localConfig,
       seams: h.seams,
+      fetchParent: h.fetchParent,
     });
     expect(outcome).toMatchObject({
       state: "Resolved",
@@ -220,6 +227,7 @@ describe("resolveRelease — the resolution state machine (ticket 03)", () => {
       query: { kind: "Latest" },
       localConfig: h.localConfig,
       seams: h.seams,
+      fetchParent: h.fetchParent,
     });
     expect(outcome).toMatchObject({
       state: "Unresolved",
@@ -234,6 +242,7 @@ describe("resolveRelease — the resolution state machine (ticket 03)", () => {
       query: { kind: "Latest" },
       localConfig: h.localConfig,
       seams: h.seams,
+      fetchParent: h.fetchParent,
     });
     expect(outcome).toMatchObject({
       state: "Unresolved",
@@ -251,6 +260,7 @@ describe("resolveRelease — the resolution state machine (ticket 03)", () => {
       query: { kind: "Latest" },
       localConfig: h.localConfig,
       seams: h.seams,
+      fetchParent: h.fetchParent,
     });
     expect(outcome).toMatchObject({
       state: "Unresolved",
@@ -271,6 +281,7 @@ describe("resolveRelease — the resolution state machine (ticket 03)", () => {
       query: { kind: "Latest" },
       localConfig: h.localConfig,
       seams: h.seams,
+      fetchParent: h.fetchParent,
     });
     expect(outcome).toMatchObject({
       state: "Unresolved",
@@ -290,6 +301,7 @@ describe("resolveRelease — the resolution state machine (ticket 03)", () => {
       query: { kind: "Latest" },
       localConfig: h.localConfig,
       seams: h.seams,
+      fetchParent: h.fetchParent,
     });
     expect(outcome).toMatchObject({
       state: "Resolved",
@@ -298,5 +310,359 @@ describe("resolveRelease — the resolution state machine (ticket 03)", () => {
       fromCache: false,
     });
     expect(outcome.state === "Resolved" && outcome.manifest.frameworkVersion).toBe("2.0.0-rc.37");
+  });
+});
+
+describe("resolveRelease — Range queries (issue #586 plan 079 phase 1)", () => {
+  interface ChainNode {
+    account: string;
+    gateway: string;
+    versions?: string[];
+    records?: Record<string, Manifest>;
+    config?: Record<string, unknown>;
+    failRecordReads?: Error;
+  }
+
+  function chainHarness(nodes: ChainNode[], cache?: { pin?: string; fresh?: boolean }) {
+    const byNode = new Map(nodes.map((n) => [`${n.account}/${n.gateway}`, n]));
+    const recordTexts = new Map<string, Map<string, string>>();
+    for (const node of nodes) {
+      const texts = new Map<string, string>();
+      for (const [version, record] of Object.entries(node.records ?? {})) {
+        texts.set(version, JSON.stringify(record));
+      }
+      recordTexts.set(`${node.account}/${node.gateway}`, texts);
+    }
+    const walkParent = async (account: string, gateway: string) =>
+      byNode.get(`${account}/${gateway}`)?.config ?? null;
+    const seams: Partial<ResolutionSeams> = {
+      readManifestTag: async () => null,
+      readVersionRecord: async (ref, release) => {
+        const node = byNode.get(`${parseRefAccount(ref)}/${parseRefGateway(ref)}`);
+        if (node?.failRecordReads) throw node.failRecordReads;
+        return (
+          recordTexts.get(`${parseRefAccount(ref)}/${parseRefGateway(ref)}`)?.get(release) ?? null
+        );
+      },
+      listVersionRecords: async (ref) =>
+        byNode.get(`${parseRefAccount(ref)}/${parseRefGateway(ref)}`)?.versions ?? [],
+      parseManifest: (value) => ManifestSchema.parse(value),
+      cacheRead: (pin) => {
+        if (!cache) return { state: "miss" };
+        const record = {
+          schemaVersion: 1,
+          kind: "everything-dev/platform-manifest-cache" as const,
+          resolvedAt: new Date(cache.fresh === false ? 0 : Date.now()).toISOString(),
+          source: { account: "dev.everything.near", gateway: "everything.dev" },
+          manifest: manifest(cache.pin ?? "1.0.0"),
+          provenance: "record" as const,
+        };
+        const pinMatch = pin === undefined || record.manifest.frameworkVersion === pin;
+        if (!pinMatch) return { state: "stale", record };
+        return cache.fresh === false ? { state: "stale", record } : { state: "hit", record };
+      },
+      cacheWrite: () => {},
+      lastWriteAt: async () => "2026-08-20T00:00:00.000Z",
+    };
+    return { seams, fetchParent: walkParent };
+  }
+
+  function parseRefAccount(ref: string): string {
+    return ref.replace(/^bos:\/\//, "").split("/")[0];
+  }
+
+  function parseRefGateway(ref: string): string {
+    return ref.replace(/^bos:\/\//, "").split("/")[1];
+  }
+
+  const child = { extends: "bos://child.near/child" };
+  const rootChild = { extends: "bos://root.near/root" };
+
+  it("the highest satisfying release wins regardless of chain scan order", async () => {
+    const rootVersions = ["2.0.0-rc.14", "2.0.0-rc.22"];
+    const childVersions = ["2.0.0-rc.20"];
+    const manifests = {
+      "2.0.0-rc.14": manifest("2.0.0-rc.14"),
+      "2.0.0-rc.20": manifest("2.0.0-rc.20"),
+      "2.0.0-rc.22": manifest("2.0.0-rc.22"),
+    };
+
+    const childThenRoot = chainHarness([
+      {
+        account: "child.near",
+        gateway: "child",
+        versions: childVersions,
+        records: { "2.0.0-rc.20": manifests["2.0.0-rc.20"] },
+        config: { extends: "bos://root.near/root" },
+      },
+      {
+        account: "root.near",
+        gateway: "root",
+        versions: rootVersions,
+        records: {
+          "2.0.0-rc.14": manifests["2.0.0-rc.14"],
+          "2.0.0-rc.22": manifests["2.0.0-rc.22"],
+        },
+      },
+    ]);
+    const one = await resolveRelease({
+      query: { kind: "Range", range: "^2.0.0-rc.14" },
+      localConfig: child,
+      seams: childThenRoot.seams,
+      fetchParent: childThenRoot.fetchParent,
+    });
+
+    const rootThenChild = chainHarness([
+      {
+        account: "root.near",
+        gateway: "root",
+        versions: [...rootVersions].reverse(),
+        records: {
+          "2.0.0-rc.22": manifests["2.0.0-rc.22"],
+          "2.0.0-rc.14": manifests["2.0.0-rc.14"],
+        },
+        config: { extends: "bos://child.near/child" },
+      },
+      {
+        account: "child.near",
+        gateway: "child",
+        versions: [...childVersions].reverse(),
+        records: { "2.0.0-rc.20": manifests["2.0.0-rc.20"] },
+      },
+    ]);
+    const two = await resolveRelease({
+      query: { kind: "Range", range: "^2.0.0-rc.14" },
+      localConfig: { extends: "bos://root.near/root" },
+      seams: rootThenChild.seams,
+      fetchParent: rootThenChild.fetchParent,
+    });
+
+    expect(one).toMatchObject({ state: "Resolved", provenance: "record", fromCache: false });
+    expect(two).toMatchObject({ state: "Resolved", provenance: "record", fromCache: false });
+    expect(one.state === "Resolved" && one.manifest.frameworkVersion).toBe("2.0.0-rc.22");
+    expect(two.state === "Resolved" && two.manifest.frameworkVersion).toBe("2.0.0-rc.22");
+    expect(one.state === "Resolved" && one.source).toEqual({
+      account: "root.near",
+      gateway: "root",
+    });
+  });
+
+  it("a caret prerelease floor keeps the pick on its own line: rc.20 in, 2.1.0 and the stable 2.0.0 out", async () => {
+    const h = chainHarness([
+      {
+        account: "root.near",
+        gateway: "root",
+        versions: ["2.1.0", "2.0.0", "2.0.0-rc.20", "2.0.0-rc.14"],
+        records: {
+          "2.1.0": manifest("2.1.0"),
+          "2.0.0": manifest("2.0.0"),
+          "2.0.0-rc.20": manifest("2.0.0-rc.20"),
+          "2.0.0-rc.14": manifest("2.0.0-rc.14"),
+        },
+      },
+    ]);
+    const outcome = await resolveRelease({
+      query: { kind: "Range", range: "^2.0.0-rc.14" },
+      localConfig: rootChild,
+      seams: h.seams,
+      fetchParent: h.fetchParent,
+    });
+    expect(outcome).toMatchObject({ state: "Resolved" });
+    expect(outcome.state === "Resolved" && outcome.manifest.frameworkVersion).toBe("2.0.0-rc.20");
+  });
+
+  it("a tilde floor stays within the major.minor: the highest 2.0.x prerelease wins over a 2.1 candidate", async () => {
+    const h = chainHarness([
+      {
+        account: "root.near",
+        gateway: "root",
+        versions: ["2.1.0-rc.1", "2.0.0-rc.20", "2.0.0-rc.14"],
+        records: {
+          "2.1.0-rc.1": manifest("2.1.0-rc.1"),
+          "2.0.0-rc.20": manifest("2.0.0-rc.20"),
+          "2.0.0-rc.14": manifest("2.0.0-rc.14"),
+        },
+      },
+    ]);
+    const outcome = await resolveRelease({
+      query: { kind: "Range", range: "~2.0.0-rc.14" },
+      localConfig: rootChild,
+      seams: h.seams,
+      fetchParent: h.fetchParent,
+    });
+    expect(outcome.state === "Resolved" && outcome.manifest.frameworkVersion).toBe("2.0.0-rc.20");
+  });
+
+  it("a candidate above the child's platform (its own compat floor) is skipped for the highest that clears", async () => {
+    const above = manifest("2.0.0-rc.30");
+    above.compat.minChild = "2.1.0";
+    const below = manifest("2.0.0-rc.20");
+    const h = chainHarness([
+      {
+        account: "root.near",
+        gateway: "root",
+        versions: ["2.0.0-rc.30", "2.0.0-rc.20"],
+        records: { "2.0.0-rc.30": above, "2.0.0-rc.20": below },
+      },
+    ]);
+    const floorAware = await resolveRelease({
+      query: { kind: "Range", range: "^2.0.0-rc.14", platformVersion: "2.0.0-rc.16" },
+      localConfig: rootChild,
+      seams: h.seams,
+      fetchParent: h.fetchParent,
+    });
+    expect(floorAware.state === "Resolved" && floorAware.manifest.frameworkVersion).toBe(
+      "2.0.0-rc.20",
+    );
+
+    const constraintOnly = await resolveRelease({
+      query: { kind: "Range", range: "^2.0.0-rc.14" },
+      localConfig: rootChild,
+      seams: h.seams,
+      fetchParent: h.fetchParent,
+    });
+    expect(constraintOnly.state === "Resolved" && constraintOnly.manifest.frameworkVersion).toBe(
+      "2.0.0-rc.30",
+    );
+  });
+
+  it("an empty window fails loud citing the range and the candidates seen", async () => {
+    const h = chainHarness([
+      {
+        account: "root.near",
+        gateway: "root",
+        versions: ["2.0.0-rc.14", "2.0.0-rc.20"],
+        records: {
+          "2.0.0-rc.14": manifest("2.0.0-rc.14"),
+          "2.0.0-rc.20": manifest("2.0.0-rc.20"),
+        },
+      },
+    ]);
+    const outcome = await resolveRelease({
+      query: { kind: "Range", range: "^3.0.0-rc.1" },
+      localConfig: rootChild,
+      seams: h.seams,
+      fetchParent: h.fetchParent,
+    });
+    expect(outcome).toMatchObject({ state: "Unresolved", reason: "absent" });
+    if (outcome.state === "Unresolved") {
+      expect(outcome.detail).toContain("^3.0.0-rc.1");
+      expect(outcome.detail).toContain("2.0.0-rc.20");
+    }
+  });
+
+  it("an empty window with a warm cache still fails loud — the cache never satisfies a range miss", async () => {
+    const h = chainHarness(
+      [
+        {
+          account: "root.near",
+          gateway: "root",
+          versions: ["2.0.0-rc.14"],
+          records: { "2.0.0-rc.14": manifest("2.0.0-rc.14") },
+        },
+      ],
+      { pin: "2.0.0-rc.14", fresh: true },
+    );
+    const outcome = await resolveRelease({
+      query: { kind: "Range", range: "^3.0.0-rc.1" },
+      localConfig: rootChild,
+      seams: h.seams,
+      fetchParent: h.fetchParent,
+    });
+    expect(outcome).toMatchObject({
+      state: "Unresolved",
+      reason: "absent",
+      context: { tagServes: "none" },
+    });
+  });
+
+  it("a record-read failure inside the scan is Unresolved(unreachable) — no cache stand-in, no skip-and-continue", async () => {
+    const h = chainHarness(
+      [
+        {
+          account: "root.near",
+          gateway: "root",
+          versions: ["2.0.0-rc.20", "2.0.0-rc.14"],
+          failRecordReads: new Error("registry unreachable"),
+        },
+      ],
+      { pin: "2.0.0-rc.14", fresh: true },
+    );
+    const outcome = await resolveRelease({
+      query: { kind: "Range", range: "^2.0.0-rc.14" },
+      localConfig: rootChild,
+      seams: h.seams,
+      fetchParent: h.fetchParent,
+    });
+    expect(outcome).toMatchObject({
+      state: "Unresolved",
+      reason: "unreachable",
+      detail: expect.stringContaining("2.0.0-rc.20"),
+      context: { failureAt: { account: "root.near", gateway: "root" } },
+    });
+  });
+
+  it("a listed candidate whose record is absent falls to the next candidate — absence is per-record", async () => {
+    const h = chainHarness([
+      {
+        account: "root.near",
+        gateway: "root",
+        versions: ["2.0.0-rc.20", "2.0.0-rc.14"],
+        records: { "2.0.0-rc.14": manifest("2.0.0-rc.14") },
+      },
+    ]);
+    const outcome = await resolveRelease({
+      query: { kind: "Range", range: "^2.0.0-rc.14" },
+      localConfig: rootChild,
+      seams: h.seams,
+      fetchParent: h.fetchParent,
+    });
+    expect(outcome).toMatchObject({ state: "Resolved", provenance: "record" });
+    expect(outcome.state === "Resolved" && outcome.manifest.frameworkVersion).toBe("2.0.0-rc.14");
+  });
+
+  it("a range that is not caret/tilde grammar fails loud before any read", async () => {
+    const h = chainHarness([
+      {
+        account: "root.near",
+        gateway: "root",
+        versions: ["2.0.0-rc.14"],
+        records: { "2.0.0-rc.14": manifest("2.0.0-rc.14") },
+      },
+    ]);
+    await expect(
+      resolveRelease({
+        query: { kind: "Range", range: ">=2.0.0" },
+        localConfig: child,
+        seams: h.seams,
+        fetchParent: h.fetchParent,
+      }),
+    ).rejects.toThrow(/not a supported pin/);
+  });
+
+  it("two candidates publishing the same version fail loud as ambiguous", async () => {
+    const h = chainHarness([
+      {
+        account: "child.near",
+        gateway: "child",
+        versions: ["2.0.0-rc.20"],
+        records: { "2.0.0-rc.20": manifest("2.0.0-rc.20") },
+        config: { extends: "bos://root.near/root" },
+      },
+      {
+        account: "root.near",
+        gateway: "root",
+        versions: ["2.0.0-rc.20"],
+        records: { "2.0.0-rc.20": manifest("2.0.0-rc.20") },
+      },
+    ]);
+    await expect(
+      resolveRelease({
+        query: { kind: "Range", range: "^2.0.0-rc.14" },
+        localConfig: child,
+        seams: h.seams,
+        fetchParent: h.fetchParent,
+      }),
+    ).rejects.toThrow(/ambiguous/);
   });
 });
