@@ -121,6 +121,7 @@ export const contract = oc.router({
                 url: z.string().nullish(),
                 image: z.string().nullish(),
                 domain: z.string().nullish(),
+                actor: z.string().nullish(),
                 data: z.enum(["pglite", "neon"]),
                 lastStatus: z.string(),
                 lastDeployedAt: z.string(),

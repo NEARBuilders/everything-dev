@@ -14,6 +14,7 @@ const gateway = Config.String("BOS_GATEWAY");
 const image = Config.String("BOS_IMAGE");
 const authSecret = Config.Redacted("BETTER_AUTH_SECRET");
 const stageRegion = Config.String("FLY_REGION").pipe(Config.withDefault("iad"));
+const bootGateway = Config.String("BOS_GATEWAY");
 const publicBaseUrl = Config.String("BASE_URL").pipe(Config.withDefault(""));
 const dataMode = Config.String("BOS_STAGE_DATA").pipe(Config.withDefault("pglite"));
 const neonOrgId = Config.String("NEON_ORG_ID");
@@ -39,8 +40,12 @@ export default Alchemy.Stack(
 
     const baseUrl = (yield* publicBaseUrl) || app.url;
     const domain = new URL(baseUrl).hostname;
-    const dns = yield* DnsAdapter.resolve(Cloudflare.DNS.Adapter());
-    yield* dns.alias("Dns", { name: domain, target: { ipv4: [publicIp.ip] } });
+    const ownZone = (yield* bootGateway).replace(/^\.|\$/g, "");
+    const underOwnZone = domain === ownZone || domain.endsWith(`.${ownZone}`);
+    if (underOwnZone) {
+      const dns = yield* DnsAdapter.resolve(Cloudflare.DNS.Adapter());
+      yield* dns.alias("Dns", { name: domain, target: { ipv4: [publicIp.ip] } });
+    }
     yield* Fly.Certificate("Cert", { app, hostname: domain, kind: "acme" });
 
     const machineEnv: Record<string, string> = {

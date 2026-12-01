@@ -25,6 +25,7 @@ import {
   stageStatusQueryOptions,
   stagesListQueryOptions,
 } from "@/lib/queries/stages";
+import { useNearAccount } from "@/lib/use-near-account";
 
 export const Route = createFileRoute("/_authenticated/deploys")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -46,6 +47,7 @@ function DeploysPage() {
   const navigate = useNavigate();
   const apiClient = useApiClient();
   const queryClient = useQueryClient();
+  const nearAccountId = useNearAccount();
   const [rollbackTarget, setRollbackTarget] = useState<number | null>(null);
 
   const account = search.account ?? getAccount(runtimeConfig);
@@ -239,7 +241,12 @@ function DeploysPage() {
       </section>
 
       <StagesSection account={account} gateway={gateway} latestImage={rows[0]?.imageRef} />
-      <SecretsSection account={account} gateway={gateway} canManage={canRollback} />
+      <SecretsSection
+        account={account}
+        gateway={gateway}
+        canManage={canRollback}
+        nearAccountId={nearAccountId}
+      />
 
       <ConfirmDialog
         open={rollbackTarget !== null}
@@ -668,22 +675,30 @@ function SecretsSection({
   account,
   gateway,
   canManage,
+  nearAccountId,
 }: {
   account: string;
   gateway: string;
   canManage: boolean;
+  nearAccountId: string | null;
 }) {
   const apiClient = useApiClient();
   const queryClient = useQueryClient();
   const [removeTarget, setRemoveTarget] = useState<string | null>(null);
+  const [namespace, setNamespace] = useState<"runtime" | "mine">("runtime");
+
+  const target =
+    namespace === "mine" && nearAccountId
+      ? { account: nearAccountId, gateway }
+      : { account, gateway };
 
   const secrets = useQuery(
-    secretsListQueryOptions(apiClient, account, gateway, ownDeclaredSecrets()),
+    secretsListQueryOptions(apiClient, target.account, target.gateway, ownDeclaredSecrets()),
   );
 
   const setSecret = useMutation({
     mutationFn: (input: { name: string; value: string }) =>
-      apiClient.secrets.set({ account, gateway, name: input.name, value: input.value }),
+      apiClient.secrets.set({ ...target, name: input.name, value: input.value }),
     onSuccess: (result) => {
       toast.success(`Secret ${result.name} stored — never echoed back`);
       void queryClient.invalidateQueries({
@@ -696,7 +711,7 @@ function SecretsSection({
   });
 
   const removeSecret = useMutation({
-    mutationFn: (name: string) => apiClient.secrets.remove({ account, gateway, name }),
+    mutationFn: (name: string) => apiClient.secrets.remove({ ...target, name }),
     onSuccess: (result) => {
       setRemoveTarget(null);
       if (result.removed) {
@@ -763,6 +778,21 @@ function SecretsSection({
         <Button type="submit" disabled={setSecret.isPending} data-testid="deploys-secret-set">
           {setSecret.isPending ? "Storing…" : "Store secret"}
         </Button>
+        {nearAccountId && (
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="deploys-secret-namespace">Namespace</Label>
+            <select
+              id="deploys-secret-namespace"
+              value={namespace}
+              onChange={(event) => setNamespace(event.target.value === "mine" ? "mine" : "runtime")}
+              className="h-9 rounded-md border border-border bg-background px-3 text-sm"
+              data-testid="deploys-secret-namespace-select"
+            >
+              <option value="runtime">this runtime ({account})</option>
+              <option value="mine">my NEAR account ({nearAccountId})</option>
+            </select>
+          </div>
+        )}
       </form>
 
       {secrets.isPending ? (
@@ -770,7 +800,7 @@ function SecretsSection({
       ) : rows.length === 0 ? (
         <EmptyState
           title="No secrets stored"
-          description={`Vault rows for ${account}/${gateway} — delivered to every deployed stage via the identity env.`}
+          description={`Vault rows for ${target.account}/${target.gateway} — delivered to every deployed stage via the identity env.`}
         />
       ) : (
         <div className="flex flex-col gap-3">

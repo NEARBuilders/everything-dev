@@ -67,6 +67,12 @@ export const flyAppName = (stage: string): string => {
 
 const flyPublicUrl = (appName: string): string => `https://${appName}.fly.dev`;
 
+const isUnderOwnZone = (hostname: string): boolean => {
+  const gateway = process.env.BOS_GATEWAY;
+  if (!gateway) return false;
+  return hostname === gateway || hostname.endsWith(`.${gateway}`);
+};
+
 const describeFlyError = (error: unknown): string => {
   const record = error as { message?: unknown; reason?: unknown; detail?: unknown } | null;
   for (const key of ["message", "reason", "detail"] as const) {
@@ -148,8 +154,10 @@ const stageStack = (stage: string, descriptor: RuntimeDescriptor, options: FlyHo
         ? new URL(descriptor.identityEnv.BASE_URL).hostname
         : undefined;
       if (domain) {
-        const dns = yield* DnsAdapter.resolve(Cloudflare.DNS.Adapter());
-        yield* dns.alias("Dns", { name: domain, target: { ipv4: [publicIp.ip] } });
+        if (isUnderOwnZone(domain)) {
+          const dns = yield* DnsAdapter.resolve(Cloudflare.DNS.Adapter());
+          yield* dns.alias("Dns", { name: domain, target: { ipv4: [publicIp.ip] } });
+        }
         yield* Fly.Certificate("Cert", { app, hostname: domain, kind: "acme" });
       }
 
@@ -235,7 +243,6 @@ export const flyStageTeardownLayer = (
   );
 
 export const flyHostingAdapterLayer = (options: FlyHostingOptions = {}) => {
-  const internalPort = options.internalPort ?? DEFAULT_INTERNAL_PORT;
   const healthPath = options.healthPath ?? DEFAULT_HEALTH_PATH;
   const healthTimeoutMs = Duration.toMillis(
     Duration.fromInputUnsafe(options.healthTimeout ?? DEFAULT_HEALTH_TIMEOUT),

@@ -36,6 +36,13 @@
       "when": 1796150946203,
       "tag": "0004_amazing_calypso",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796157946454,
+      "tag": "0005_fixed_silver_surfer",
+      "breakpoints": true
     }
   ]
 }

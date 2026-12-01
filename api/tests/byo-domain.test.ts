@@ -5,7 +5,6 @@ vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
 
 const OWN = { account: "vault-test.near", gateway: "vault-test.dev" };
 const BYO = "ejlbraem.com";
-const TXT_NAME = `_bos-verify.${BYO}`;
 
 const txtRecords: Record<string, string[][]> = {};
 

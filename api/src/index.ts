@@ -123,6 +123,7 @@ const recordStage = (
   account: string,
   gateway: string,
   patch: {
+    actor?: string | null | undefined;
     url?: string | undefined;
     image?: string | undefined;
     domain?: string | undefined;
@@ -141,6 +142,7 @@ const recordStage = (
           url: patch.url ?? null,
           image: patch.image ?? null,
           domain: patch.domain ?? null,
+          actor: patch.actor ?? null,
           data: patch.data ?? "pglite",
           lastStatus: patch.lastStatus,
           lastDeployedAt: new Date(),
@@ -153,6 +155,7 @@ const recordStage = (
             url: patch.url ?? null,
             image: patch.image ?? null,
             domain: patch.domain ?? null,
+            actor: patch.actor ?? null,
             ...(patch.data ? { data: patch.data } : {}),
             lastStatus: patch.lastStatus,
             lastDeployedAt: new Date(),
@@ -283,25 +286,10 @@ export default createPlugin.withPlugins<PluginsClient>()({
         config.secrets.ROLLBACK_PRIVATE_KEY,
       );
       const substrate = reconciler?.substrate ?? "docker";
-      const adapterLayer =
-        substrate === "fly"
-          ? (yield* Effect.tryPromise({
-              try: () => import("everything-dev/hosting/fly"),
-              catch: () =>
-                new Error(
-                  "The fly hosting adapter failed to load — it ships with the framework package",
-                ),
-            })).flyHostingLayers({
-              region: reconciler?.fly?.region,
-              data: reconciler?.fly?.data,
-            })
-          : (yield* Effect.tryPromise({
-              try: () => import("everything-dev/hosting/docker"),
-              catch: () =>
-                new Error(
-                  "The hosting stage routes need the docker adapter's optional peer — install alchemy in the api workspace",
-                ),
-            })).dockerHostingLayers({ adopt: true });
+      const adapterLayer = yield* hostingLayers(substrate, {
+        region: reconciler?.fly?.region,
+        data: reconciler?.fly?.data,
+      });
       const reconcilerLayer =
         watch.length === 0
           ? ReconcilerDisabled
@@ -410,6 +398,7 @@ export default createPlugin.withPlugins<PluginsClient>()({
                 url: row.url,
                 image: row.image,
                 domain: row.domain,
+                actor: row.actor,
                 data: row.data as "pglite" | "neon",
                 lastStatus: row.lastStatus,
                 lastDeployedAt: row.lastDeployedAt.toISOString(),
@@ -536,8 +525,10 @@ export default createPlugin.withPlugins<PluginsClient>()({
 
           destroy: builder.hosting.stages.destroy.use(requireAuthOrApiKey).effect(function* ({
             input,
+            context,
           }) {
             const teardown = yield* StageTeardown;
+            const actor = context.user?.id ?? context.apiKey?.id ?? null;
             const destroyed = yield* Effect.result(teardown.destroy(input.stage));
             if (Result.isFailure(destroyed)) {
               if (destroyed.failure._tag === "InstanceNotFound") {
@@ -551,6 +542,7 @@ export default createPlugin.withPlugins<PluginsClient>()({
             }
             const db: Database = yield* DatabaseTag;
             yield* recordStage(db, input.stage, "", "", {
+              actor,
               lastStatus: "destroyed",
             }).pipe(Effect.ignore);
             return { status: "destroyed" as const, stage: input.stage };

@@ -54,16 +54,22 @@ train pushes the image, smoke-tests it, and redeploys the service against its di
 A child's instance is the same image with the child's identity, so its deploy is
 just a redeploy.
 
-The recorded direction is to stop treating hosting as per-app CI plumbing
-([ADR 0035](../adr/0035-deploy-console-hosting-adapter.md), *proposed*):
+The hosting adapter is no longer a direction — it shipped ([ADR 0035](../adr/0035-deploy-console-hosting-adapter.md),
+*accepted*, amended 2026-12-01): one thin adapter is the only substrate coupling, and
+**Docker and Fly are live** (Fly Machines blue/green, alchemy-provisioned Neon per
+stage). The reconciler converges watched namespaces to their published pointers; the
+`/deploys` console deploys, observes, and destroys stages through the same adapter.
+The tenancy model it implements — binding rows, `tenancy`, derived and
+ownership-proven domains — is [ADR 0062](../adr/0062-nodes-and-stages-tenancy-model.md);
+the vault's namespace ownership is [ADR 0061](../adr/0061-secrets-trust-model.md).
 
-- one thin **hosting adapter** is the only coupling to a substrate — deploy, report,
-  restart, stop — so Docker, Railway, or another provider is a wiring change;
-- a **reconciler** converges each instance to the latest published composition,
-  making *publish the deploy* and removing per-child infrastructure credentials;
-- rollback republishes the previous verified snapshot first, then restarts against it.
+Still recorded as direction: the root runtime's own migration onto the adapter
+(Railway adoption → the wildcard + fly-replay end state, ending per-tenant DNS and
+certificate waits), the shared Postgres-backed alchemy state store (per-surface
+`.alchemy` ledgers are local today), and scheduled KEK rotation (the operator-run
+`bos secrets rotate` is shipped).
 
-Until it lands, a child's Railway leg depends on its token: with none the leg is
+Until the root moves, a child's Railway leg depends on its token: with none the leg is
 skipped and the running instance keeps its boot-time config; with a project token it
 redeploys; with a workspace token it also repoints the service to the pinned release.
 
