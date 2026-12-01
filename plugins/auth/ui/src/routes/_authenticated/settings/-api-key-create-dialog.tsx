@@ -17,6 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useLoginTranslation } from "@/i18n/runtime";
 
 export interface ApiKeyFormValues {
   name: string;
@@ -24,14 +25,6 @@ export interface ApiKeyFormValues {
 }
 
 const DAY = 24 * 60 * 60;
-
-const EXPIRATION_ITEMS = [
-  { label: "Never", value: "0" },
-  { label: "7 days", value: String(7 * DAY) },
-  { label: "30 days", value: String(30 * DAY) },
-  { label: "90 days", value: String(90 * DAY) },
-  { label: "1 year", value: String(365 * DAY) },
-];
 
 export function ApiKeyCreateDialog({
   open,
@@ -44,8 +37,17 @@ export function ApiKeyCreateDialog({
   onCreate: (values: ApiKeyFormValues) => void;
   isPending: boolean;
 }) {
+  const t = useLoginTranslation();
   const [name, setName] = useState("");
   const [expiresIn, setExpiresIn] = useState("0");
+
+  const expirationItems = [
+    { label: t("settings.expiry.never"), value: "0" },
+    { label: t("settings.expiry.days", { count: 7 }), value: String(7 * DAY) },
+    { label: t("settings.expiry.days", { count: 30 }), value: String(30 * DAY) },
+    { label: t("settings.expiry.days", { count: 90 }), value: String(90 * DAY) },
+    { label: t("settings.expiry.year"), value: String(365 * DAY) },
+  ];
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -62,29 +64,31 @@ export function ApiKeyCreateDialog({
       <DialogContent>
         <form onSubmit={handleSubmit} className="flex flex-col gap-6">
           <DialogHeader>
-            <DialogTitle>Create API key</DialogTitle>
-            <DialogDescription>
-              You'll see the full key once, right after creating it.
-            </DialogDescription>
+            <DialogTitle>{t("settings.apiKeys.createDialog.title")}</DialogTitle>
+            <DialogDescription>{t("settings.apiKeys.createDialog.description")}</DialogDescription>
           </DialogHeader>
           <FieldGroup>
             <Field>
-              <FieldLabel htmlFor="api-key-name">Name</FieldLabel>
+              <FieldLabel htmlFor="api-key-name">
+                {t("settings.apiKeys.createDialog.name")}
+              </FieldLabel>
               <Input
                 id="api-key-name"
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 maxLength={64}
-                placeholder="e.g. Claude desktop"
+                placeholder={t("settings.apiKeys.createDialog.namePlaceholder")}
                 data-testid="api-keys.name-input"
               />
             </Field>
             <Field>
-              <FieldLabel htmlFor="api-key-expiry">Expires</FieldLabel>
+              <FieldLabel htmlFor="api-key-expiry">
+                {t("settings.apiKeys.createDialog.expires")}
+              </FieldLabel>
               <Select
                 value={expiresIn}
-                items={EXPIRATION_ITEMS}
+                items={expirationItems}
                 onValueChange={(value) => setExpiresIn(value ?? "0")}
               >
                 <SelectTrigger
@@ -95,7 +99,7 @@ export function ApiKeyCreateDialog({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {EXPIRATION_ITEMS.map((item) => (
+                  {expirationItems.map((item) => (
                     <SelectItem key={item.value} value={item.value}>
                       {item.label}
                     </SelectItem>
@@ -106,14 +110,14 @@ export function ApiKeyCreateDialog({
           </FieldGroup>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Cancel
+              {t("settings.cancel")}
             </Button>
             <Button
               type="submit"
               disabled={isPending || !name.trim()}
               data-testid="api-keys.create-submit"
             >
-              {isPending ? "Creating…" : "Create key"}
+              {isPending ? t("settings.apiKeys.creating") : t("settings.apiKeys.create")}
             </Button>
           </DialogFooter>
         </form>

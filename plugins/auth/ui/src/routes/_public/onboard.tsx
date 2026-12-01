@@ -23,6 +23,7 @@ import {
   ItemTitle,
 } from "@/components/ui/item";
 import { Spinner } from "@/components/ui/spinner";
+import type { LoginMessageId } from "@/i18n/catalogs";
 import { LoginI18nProvider, useLoginTranslation } from "@/i18n/runtime";
 import { getGatewayOrigin } from "@/lib/gateway-origin";
 import {
@@ -42,7 +43,15 @@ type SearchParams = {
   code?: string;
 };
 
-const JOIN_STEPS = ["Create your account", "Join the organization", "Add your name"] as const;
+const REDEEM_REASON_BY_CODE: Record<string, LoginMessageId> = {
+  CODE_NOT_FOUND: "auth.onboard.error.codeNotFound",
+  CODE_REVOKED: "auth.onboard.error.codeRevoked",
+  CODE_EXPIRED: "auth.onboard.error.codeExpired",
+  CODE_EXHAUSTED: "auth.onboard.error.codeExhausted",
+  ORG_NOT_FOUND: "auth.onboard.error.communityMissing",
+  ORG_FULL: "auth.onboard.error.communityFull",
+  RATE_LIMITED: "auth.onboard.error.rateLimited",
+};
 
 function sanitizeCode(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined;
@@ -98,6 +107,12 @@ function OnboardPage() {
     enabled: !!code,
   });
 
+  const joinSteps = [
+    t("auth.onboard.steps.account"),
+    t("auth.onboard.steps.join"),
+    t("auth.onboard.steps.name"),
+  ];
+
   const [accountCreated, setAccountCreated] = useState(false);
   const [redeemed, setRedeemed] = useState<Redeemed | null>(null);
   const [nameDone, setNameDone] = useState(false);
@@ -111,10 +126,10 @@ function OnboardPage() {
     try {
       await navigator.clipboard.writeText(url);
       setLinkCopied(true);
-      toast.success("Link copied — open it on your computer");
+      toast.success(t("auth.onboard.linkCopiedToast"));
       setTimeout(() => setLinkCopied(false), 2000);
     } catch {
-      toast.error("Couldn't copy the link");
+      toast.error(t("auth.onboard.copyFailedToast"));
     }
   };
 
@@ -125,7 +140,7 @@ function OnboardPage() {
       organizationName: result.organizationName,
       eventName: result.eventName,
     });
-    toast.success(`You've joined ${result.organizationName}`);
+    toast.success(t("auth.onboard.joinedToast", { organization: result.organizationName }));
     if (refreshSession) void refreshSessionCache(auth, queryClient);
   };
 
@@ -166,16 +181,19 @@ function OnboardPage() {
           verifyRescan(null);
           return;
         }
-        setRedeemError(error?.message || "Could not join this organization");
+        const reason =
+          (error?.code && REDEEM_REASON_BY_CODE[error.code]) || "auth.onboard.error.generic";
+        setRedeemError(t(reason));
       });
-  }, [session?.user, code, redeemed, redeemError, auth, apiClient, queryClient]);
+  }, [session?.user, code, redeemed, redeemError, auth, apiClient, queryClient, t]);
 
   if (redeemed) {
     const joinedLine = (
       <span data-testid="onboard.success">
-        You've joined{" "}
-        <span className="font-medium text-foreground">{redeemed.organizationName}</span> for{" "}
-        {redeemed.eventName}.
+        {t("auth.onboard.joinedLine", {
+          organization: redeemed.organizationName,
+          event: redeemed.eventName,
+        })}
       </span>
     );
 
@@ -183,11 +201,11 @@ function OnboardPage() {
       return (
         <AuthPanel
           icon={<CheckCircleIcon />}
-          title="You're in"
+          title={t("auth.onboard.success.title")}
           titleTestId="onboard.heading"
           description={joinedLine}
         >
-          <StepProgress steps={JOIN_STEPS} current={2} testId="onboard.progress" />
+          <StepProgress steps={joinSteps} current={2} testId="onboard.progress" />
           <DisplayNameStep
             initialName={accountCreated ? "" : (session?.user.name ?? "")}
             onDone={() => setNameDone(true)}
@@ -204,7 +222,11 @@ function OnboardPage() {
     return (
       <AuthPanel
         icon={<CheckCircleIcon />}
-        title={onboardConfig.links?.next === undefined ? "Ready to start building?" : "You're in"}
+        title={
+          onboardConfig.links?.next === undefined
+            ? t("auth.onboard.success.readyTitle")
+            : t("auth.onboard.success.title")
+        }
         titleTestId="onboard.heading"
         description={joinedLine}
       >
@@ -221,13 +243,15 @@ function OnboardPage() {
             <DesktopIcon />
           </ItemMedia>
           <ItemContent>
-            <ItemTitle>Continue on your computer</ItemTitle>
+            <ItemTitle>{t("auth.onboard.continue.title")}</ItemTitle>
             <ItemDescription>
-              On your computer, open{" "}
-              <span className="font-mono text-foreground" data-testid="onboard.gateway-origin">
+              {t("auth.onboard.continue.description")}
+              <span
+                className="mt-1 block font-mono text-foreground"
+                data-testid="onboard.gateway-origin"
+              >
                 {gatewayHost}/login?method=phone
-              </span>{" "}
-              — a QR code appears. Scan it with this phone's camera and tap Approve.
+              </span>
             </ItemDescription>
           </ItemContent>
           <ItemActions className="w-full sm:w-auto">
@@ -240,7 +264,7 @@ function OnboardPage() {
               data-testid="onboard.continue-copy-link"
             >
               {linkCopied ? <CheckIcon /> : <CopyIcon />}
-              {linkCopied ? "Copied" : "Copy link"}
+              {linkCopied ? t("auth.onboard.copied") : t("auth.onboard.copyLink")}
             </Button>
           </ItemActions>
         </Item>
@@ -299,8 +323,8 @@ function OnboardPage() {
   if (!code) {
     return (
       <StatusPanel
-        title="Invalid invitation"
-        description="This link is missing its code. Ask the organizer for a new QR code."
+        title={t("auth.onboard.invalid.title")}
+        description={t("auth.onboard.invalid.description")}
         testId="onboard.invalid"
         explore={explore}
       />
@@ -315,7 +339,7 @@ function OnboardPage() {
           data-testid="onboard.loading"
         >
           <Spinner />
-          Loading invitation…
+          {t("auth.onboard.loading")}
         </p>
       </div>
     );
@@ -324,8 +348,8 @@ function OnboardPage() {
   if (info === null) {
     return (
       <StatusPanel
-        title="Invitation not found"
-        description="This onboarding code is invalid. Ask the organizer for a new QR code."
+        title={t("auth.onboard.notFound.title")}
+        description={t("auth.onboard.notFound.description")}
         testId="onboard.not-found"
         explore={explore}
       />
@@ -335,13 +359,13 @@ function OnboardPage() {
   if (info.revoked || info.expired || info.usedUp) {
     return (
       <StatusPanel
-        title="Invitation unavailable"
+        title={t("auth.onboard.unavailable.title")}
         description={
           info.revoked
-            ? "This onboarding code was revoked by the organizer."
+            ? t("auth.onboard.error.codeRevoked")
             : info.expired
-              ? "This onboarding code has expired. Ask the organizer for a new one."
-              : "This onboarding code has reached its limit. Ask the organizer for a new one."
+              ? t("auth.onboard.error.codeExpired")
+              : t("auth.onboard.error.codeExhausted")
         }
         testId="onboard.unavailable"
         explore={explore}
@@ -352,7 +376,7 @@ function OnboardPage() {
   if (redeemError) {
     return (
       <StatusPanel
-        title="Could not join"
+        title={t("auth.onboard.error.title")}
         description={redeemError}
         testId="onboard.error"
         explore={explore}
@@ -364,16 +388,16 @@ function OnboardPage() {
     return (
       <AuthPanel
         icon={<TicketIcon />}
-        title={`Joining ${info.organizationName}`}
+        title={t("auth.onboard.joining", { organization: info.organizationName })}
         titleTestId="onboard.heading"
       >
-        <StepProgress steps={JOIN_STEPS} current={1} testId="onboard.progress" />
+        <StepProgress steps={joinSteps} current={1} testId="onboard.progress" />
         <p
           className="flex items-center justify-center gap-2 text-sm text-muted-foreground"
           data-testid="onboard.status"
         >
           <Spinner />
-          Adding you to {info.eventName}…
+          {t("auth.onboard.adding", { event: info.eventName ?? "" })}
         </p>
       </AuthPanel>
     );
@@ -382,18 +406,24 @@ function OnboardPage() {
   return (
     <AuthPanel
       icon={<TicketIcon />}
-      eyebrow={info.inviterName ? `${info.inviterName} invited you` : "You're invited"}
-      title={`Join ${info.organizationName}`}
+      eyebrow={
+        info.inviterName
+          ? t("auth.onboard.invitedBy", { inviter: info.inviterName })
+          : t("auth.onboard.invited")
+      }
+      title={t("auth.onboard.joinTitle", { organization: info.organizationName })}
       titleTestId="onboard.heading"
       description={
         <>
-          {info.eventName} with{" "}
-          <span className="font-medium text-foreground">{info.organizationName}</span>
+          {t("auth.onboard.inviteDescription", {
+            event: info.eventName ?? "",
+            organization: info.organizationName,
+          })}
         </>
       }
       descriptionTestId="onboard.invite"
     >
-      <StepProgress steps={JOIN_STEPS} current={0} testId="onboard.progress" />
+      <StepProgress steps={joinSteps} current={0} testId="onboard.progress" />
       <OnboardSignUp
         networkId={runtimeConfig?.networkId ?? "mainnet"}
         onAccountCreated={() => setAccountCreated(true)}

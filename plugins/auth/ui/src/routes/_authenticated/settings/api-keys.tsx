@@ -33,6 +33,7 @@ import {
   ItemTitle,
 } from "@/components/ui/item";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useLoginTranslation } from "@/i18n/runtime";
 import { ApiKeyCreateDialog, type ApiKeyFormValues } from "./-api-key-create-dialog";
 import { ApiKeyRevealDialog, type CreatedApiKey } from "./-api-key-reveal-dialog";
 
@@ -58,18 +59,19 @@ type ApiKeyItem = {
   expiresAt?: string | Date | null;
 };
 
-async function copyText(value: string, message: string) {
+async function copyText(value: string, successMessage: string, failureMessage: string) {
   try {
     await navigator.clipboard.writeText(value);
-    toast.success(message);
+    toast.success(successMessage);
   } catch {
-    toast.error("Failed to copy");
+    toast.error(failureMessage);
   }
 }
 
 const userApiKeysQueryKey = ["user-api-keys"] as const;
 
 function ApiKeysSettings() {
+  const t = useLoginTranslation();
   const auth = useAuthClient();
   const queryClient = useQueryClient();
   const { data: session } = useQuery(sessionQueryOptions(auth));
@@ -102,11 +104,11 @@ function ApiKeysSettings() {
     onSuccess: async (data) => {
       setCreating(false);
       if (data) setCreatedApiKey(data as CreatedApiKey);
-      toast.success("API key created");
+      toast.success(t("settings.apiKeys.created"));
       await queryClient.invalidateQueries({ queryKey: userApiKeysQueryKey });
     },
     onError: (error: Error) => {
-      toast.error(error.message || "Failed to create API key");
+      toast.error(error.message || t("settings.apiKeys.createFailed"));
     },
   });
 
@@ -125,14 +127,14 @@ function ApiKeysSettings() {
     },
     onSuccess: async () => {
       setKeyToDelete(null);
-      toast.success("API key deleted");
+      toast.success(t("settings.apiKeys.deleted"));
       await queryClient.invalidateQueries({ queryKey: userApiKeysQueryKey });
     },
     onError: (error: Error, _keyId, context) => {
       if (context?.previousKeys) {
         queryClient.setQueryData(userApiKeysQueryKey, context.previousKeys);
       }
-      toast.error(error.message || "Failed to delete API key");
+      toast.error(error.message || t("settings.apiKeys.deleteFailed"));
     },
   });
 
@@ -143,19 +145,14 @@ function ApiKeysSettings() {
   return (
     <section className="flex flex-col gap-6">
       <SectionHeader
-        title="API keys"
-        description={
-          <>
-            For MCP clients and scripts. Send it as the{" "}
-            <code className="font-mono text-foreground">x-api-key</code> header.
-          </>
-        }
+        title={t("settings.apiKeys.title")}
+        description={t("settings.apiKeys.description", { header: "x-api-key" })}
         sectionTestId="api-keys.heading"
         action={
           hasKeys ? (
             <Button onClick={() => setCreating(true)} data-testid="api-keys.create-button">
               <PlusIcon data-icon="inline-start" />
-              Create key
+              {t("settings.apiKeys.create")}
             </Button>
           ) : null
         }
@@ -170,18 +167,21 @@ function ApiKeysSettings() {
               </ItemMedia>
               <ItemContent className="basis-0">
                 <ItemTitle className="max-w-full">
-                  <span className="min-w-0 truncate">{key.name ?? "Unnamed key"}</span>
+                  <span className="min-w-0 truncate">
+                    {key.name ?? t("settings.apiKeys.unnamed")}
+                  </span>
                 </ItemTitle>
                 <ItemDescription>
                   <span className="font-mono">
                     {key.prefix ?? "api_"}…{key.start ?? ""}
                   </span>
                   {" · "}
-                  Created <LocalDate value={key.createdAt} format="relative" />
+                  {t("settings.apiKeys.createdLabel")}{" "}
+                  <LocalDate value={key.createdAt} format="relative" />
                   {key.expiresAt ? (
                     <>
                       {" · "}
-                      Expires <LocalDate value={key.expiresAt} />
+                      {t("settings.apiKeys.expiresLabel")} <LocalDate value={key.expiresAt} />
                     </>
                   ) : null}
                 </ItemDescription>
@@ -193,7 +193,9 @@ function ApiKeysSettings() {
                       <Button
                         variant="ghost"
                         size="icon"
-                        aria-label={`Actions for ${key.name ?? "API key"}`}
+                        aria-label={t("settings.apiKeys.menuAria", {
+                          name: key.name ?? t("settings.apiKeys.menuNameFallback"),
+                        })}
                         data-testid={`api-keys.menu-${key.id}`}
                       />
                     }
@@ -202,15 +204,21 @@ function ApiKeysSettings() {
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
                     <DropdownMenuItem
-                      onClick={() => void copyText(key.start ?? "", "Key prefix copied")}
+                      onClick={() =>
+                        void copyText(
+                          key.start ?? "",
+                          t("settings.apiKeys.prefixCopied"),
+                          t("settings.copy.failed"),
+                        )
+                      }
                     >
                       <CopyIcon />
-                      Copy prefix
+                      {t("settings.apiKeys.copyPrefix")}
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem variant="destructive" onClick={() => setKeyToDelete(key)}>
                       <TrashIcon />
-                      Delete key
+                      {t("settings.apiKeys.deleteAction")}
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
@@ -226,27 +234,27 @@ function ApiKeysSettings() {
       ) : apiKeysQuery.isError ? (
         <EmptyState
           icon={WarningCircleIcon}
-          title="Couldn't load your API keys"
-          description="Check your connection and try again."
+          title={t("settings.apiKeys.loadError.title")}
+          description={t("settings.error.connection")}
           action={
             <Button
               variant="outline"
               onClick={() => void apiKeysQuery.refetch()}
               data-testid="api-keys.retry-button"
             >
-              Try again
+              {t("settings.error.retry")}
             </Button>
           }
         />
       ) : (
         <EmptyState
           icon={KeyIcon}
-          title="No API keys yet"
-          description="Create a key to call the API from scripts and agents."
+          title={t("settings.apiKeys.empty.title")}
+          description={t("settings.apiKeys.empty.description")}
           action={
             <Button onClick={() => setCreating(true)} data-testid="api-keys.create-button">
               <PlusIcon data-icon="inline-start" />
-              Create key
+              {t("settings.apiKeys.create")}
             </Button>
           }
         />
@@ -264,10 +272,12 @@ function ApiKeysSettings() {
         onOpenChange={(open: boolean) => {
           if (!open) setKeyToDelete(null);
         }}
-        title="Delete API key?"
-        description={`Anything using ${keyToDelete?.name ?? "this key"} will stop working immediately.`}
-        confirmLabel="Delete key"
-        cancelLabel="Cancel"
+        title={t("settings.apiKeys.deleteTitle")}
+        description={t("settings.apiKeys.deleteDescription", {
+          name: keyToDelete?.name ?? t("settings.apiKeys.deleteNameFallback"),
+        })}
+        confirmLabel={t("settings.apiKeys.deleteConfirm")}
+        cancelLabel={t("settings.cancel")}
         variant="destructive"
         onConfirm={() => {
           if (keyToDelete) deleteApiKeyMutation.mutate(keyToDelete.id);
