@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"sort"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -38,6 +40,11 @@ func TestPluginChurnAdopt(t *testing.T) {
 	time.Sleep(3 * time.Second)
 
 	offsets := regtest.LogOffsets(t, regtest.RegressionLogsWithMarks(t))
+	// The edit→serving clock (#1105): starts at the churn trigger — the
+	// source touch feeding the rebuild below — and stops when the poll first
+	// observes the serving generation moved. The 2s poll cadence quantizes
+	// the observation, so samples read as upper bounds at that granularity.
+	churnStartedAt := time.Now()
 	marker := regtest.EditVotesSourceWithMarker(t)
 	regtest.DevShapeRebuildPlugin(t, "plugins/votes")
 
@@ -49,6 +56,7 @@ func TestPluginChurnAdopt(t *testing.T) {
 	for time.Now().Before(deadline) {
 		if pluginVoteCount(t, client, entityID, "post-churn", marker) == marker {
 			swapped = true
+			recordChurnElapsed(t, "plugin", time.Since(churnStartedAt))
 			break
 		}
 		time.Sleep(2 * time.Second)
@@ -157,6 +165,7 @@ func TestApiChurnAdopt(t *testing.T) {
 	}
 	time.Sleep(3 * time.Second)
 
+	churnStartedAt := time.Now()
 	marker := regtest.EditApiSourceWithMarker(t, baseURL)
 	regtest.DevShapeRebuildPlugin(t, "api")
 
@@ -166,6 +175,7 @@ func TestApiChurnAdopt(t *testing.T) {
 		served := apiPingStatus(t, client, baseURL, "post-churn")
 		if served == fmt.Sprintf("ok-%d", marker) {
 			swapped = true
+			recordChurnElapsed(t, "api", time.Since(churnStartedAt))
 			break
 		}
 		if served != "ok" {
@@ -201,6 +211,7 @@ func TestApiChurnAdopt(t *testing.T) {
 		t.Fatalf("/health never reported a dev-adopt generation for api — the serving plane did not commit the adopt")
 	}
 }
+
 // apiPingStatus GETs the api shell's ping route through the host's composed
 // /api surface and returns the served `status` — the churn poll's
 // coherence signal: "ok" (boot generation) or "ok-<marker>" (adopted). Any
@@ -230,4 +241,53 @@ func apiPingStatus(t *testing.T, client *http.Client, baseURL string, phase stri
 		t.Fatalf("[%s] response carries no status — unexpected shape\nBody: %s", phase, body)
 	}
 	return served
+}
+
+// churnElapsedSample is one leg's edit→serving observation: elapsed from the
+// churn trigger (source touch + dev-shape rebuild) to the poll's first sight
+// of the new generation served.
+type churnElapsedSample struct {
+	leg     string
+	elapsed time.Duration
+}
+
+var (
+	churnElapsedMu      sync.Mutex
+	churnElapsedSamples []churnElapsedSample
+)
+
+// recordChurnElapsed appends one leg's sample and prints the running
+// distribution (n, min, p50, p90, max, per-leg) — issue #1105's
+// baseline-recording instrument: a distribution across legs, not a single
+// run. Measurement only: nothing here gates on a latency, and each later leg
+// re-prints the aggregate so the final churn line carries every leg observed.
+func recordChurnElapsed(t *testing.T, leg string, elapsed time.Duration) {
+	t.Helper()
+	churnElapsedMu.Lock()
+	churnElapsedSamples = append(churnElapsedSamples, churnElapsedSample{leg: leg, elapsed: elapsed})
+	samples := append([]churnElapsedSample(nil), churnElapsedSamples...)
+	churnElapsedMu.Unlock()
+
+	t.Logf("[churn-elapsed] %s leg: edit→serving %dms", leg, elapsed.Milliseconds())
+
+	values := make([]float64, 0, len(samples))
+	perLeg := make([]string, 0, len(samples))
+	for _, s := range samples {
+		values = append(values, float64(s.elapsed.Milliseconds()))
+		perLeg = append(perLeg, fmt.Sprintf("%s=%dms", s.leg, s.elapsed.Milliseconds()))
+	}
+	minMs, maxMs := values[0], values[0]
+	for _, v := range values[1:] {
+		if v < minMs {
+			minMs = v
+		}
+		if v > maxMs {
+			maxMs = v
+		}
+	}
+	sort.Strings(perLeg)
+	t.Logf("[churn-elapsed] distribution: n=%d min=%dms p50=%.0fms p90=%.0fms max=%dms legs[%s]",
+		len(values), int64(minMs),
+		regtest.Percentile(values, 50), regtest.Percentile(values, 90), int64(maxMs),
+		strings.Join(perLeg, ", "))
 }
