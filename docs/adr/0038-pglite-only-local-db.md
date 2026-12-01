@@ -61,7 +61,9 @@ retired entirely (dev and test).**
   multiple instances **inside one process** on one data dir do not coordinate
   at all — they silently corrupt. The shared-dir topology was wrong; every
   workspace now opens its own `.bos/db/<slug>` and the driver refuses
-  double-opens.)*
+  double-opens.)* *(Correction, ADR 0044 amendment, 2026-12-01: the lockfile
+  is a kernel flock — a dead holder's lock is released by the OS, so nothing
+  is stolen; the hand-rolled steal could double-hold the dir.)*
 - **drizzle-kit configs are static postgres.** The original version of this ADR
   claimed drizzle-kit needs a `pglite` dialect — wrong: drizzle-kit 0.31
   validates `dialect` against `postgresql|mysql|sqlite|turso|singlestore|gel`
