@@ -87,14 +87,14 @@ issue/PR (same disposition rules as 068).
 
 - Per-issue: the composition sprint's acceptance criteria (#1019–#1026), each
   verified in its own PR.
-- **#1026 the consumer receipt (2026-12-02)**: runtime map shows a single ui
-  source and zero plugins with no auth backend; boot logs carry zero plugin
-  loads and zero plugin secret warnings, with the composition audit declining
-  all nine rc.46-recorded remotes (`auth`, `auth.ui`, `ai`, `ai.ui`,
-  `agent-connect`, `proposals`, `registry`, `template`, `votes`) as
-  informational; the link tree renders from the child's SSR router module
-  (200 home — title "Elliot Braem", three link cards with exact hrefs,
-  built-on credit; `/docs`, `/login`, `/chat` all 404 not-found). The
+- **#1026 the consumer receipt (2026-12-02)**: a spawned consumer authored to
+  compose nothing — runtime map shows a single ui source and zero plugins with
+  no auth backend; boot logs carry zero plugin loads and zero plugin secret
+  warnings, with the composition audit declining
+  all nine rc.46-recorded remotes as
+  informational; the child's own authored page renders from its SSR router
+  module (200 home; the parent's plugin routes — docs, login, chat — all 404
+  not-found). The
   remote-host document server was the one leg the inter-release window
   blocked (068 row 18). End-to-end (the plan's done criteria) remains:
   one prompt spawns a fresh tenant that
