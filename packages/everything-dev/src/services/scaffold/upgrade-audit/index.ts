@@ -1,5 +1,5 @@
 /**
- * v1 → v2 upgrade train (NEARBuilders/everything-dev#455).
+ * v1 → v2 upgrade train (everything-project/everything-dev#455).
  *
  * Audits an everything-dev v1 child app for upgrade readiness (hardline
  * mount-conformance gate, config surface, legacy imports) and applies the

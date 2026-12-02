@@ -407,7 +407,7 @@
   ],
   "repository": {
     "type": "git",
-    "url": "https://github.com/NEARBuilders/everything-dev",
+    "url": "https://github.com/everything-project/everything-dev",
     "directory": "packages/everything-dev"
   },
   "scripts": {

@@ -64,7 +64,7 @@ export * from "./upgrade-packages";
 export * from "./upgrade-phases";
 export * from "./upgrade-source";
 
-export const UPSTREAM_ISSUE_URL = "https://github.com/NEARBuilders/everything-dev/issues";
+export const UPSTREAM_ISSUE_URL = "https://github.com/everything-project/everything-dev/issues";
 
 /** The interactive upgrade's post-step (`bos clean`): prune the regenerable
  * sediment an upgrade leaves behind — never the sync backups this run just

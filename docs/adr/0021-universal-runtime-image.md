@@ -45,7 +45,7 @@ the identity selects the tier at boot.**
    instead of serving stale baked platform bytes. The route chain is deleted
    entirely once ADR 0020's URL migration lands.
 4. **Distribution:** the deploy train pushes the `runtime` stage to
-   `ghcr.io/nearbuilders/everything-dev:sha-<short>` (`packages: write`).
+   `ghcr.io/everything-project/everything-dev:sha-<short>` (`packages: write`).
    Railway deploys the pushed image (pinned to the validated SHA) instead of
    rebuilding the Dockerfile. The existing GHCR package must grant this repo
    push access (one-time package-settings step). Floating tags: `:latest`

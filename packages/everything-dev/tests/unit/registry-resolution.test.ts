@@ -19,7 +19,7 @@ function manifest(frameworkVersion: string): Manifest {
     kind: "everything-dev/platform-manifest",
     frameworkVersion,
     everyPluginVersion: "1.0.0",
-    image: { ref: "ghcr.io/nearbuilders/everything-dev", tags: [`v${frameworkVersion}`] },
+    image: { ref: "ghcr.io/everything-project/everything-dev", tags: [`v${frameworkVersion}`] },
     catalog: { effect: "4.0.0" },
     sharedDeps: {},
     templateInventory: [],

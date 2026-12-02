@@ -113,7 +113,7 @@ test.describe("Docs", () => {
     ).toBeVisible();
     await expect(
       markdown.locator(
-        'a[href="https://github.com/nearbuilders/everything-dev/blob/HEAD/bos.app.ts"]',
+        'a[href="https://github.com/everything-project/everything-dev/blob/HEAD/bos.app.ts"]',
       ),
     ).toBeVisible();
 

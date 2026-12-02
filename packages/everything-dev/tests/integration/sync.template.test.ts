@@ -123,7 +123,7 @@ describe("syncTemplate", () => {
       manifest: platformManifestModule.composePlatformManifest({
         frameworkVersion: "9.9.9-test",
         everyPluginVersion: "9.9.9-test",
-        imageRef: "ghcr.io/nearbuilders/everything-dev",
+        imageRef: "ghcr.io/everything-project/everything-dev",
         catalog: {},
         templateInventory: [],
         compatMinChild: "9.9.9-test",

@@ -18,7 +18,7 @@ const resolvedConfig = {
   account: "dev.everything.near",
   domain: "everything.dev",
   title: "everything.dev",
-  repository: "https://github.com/nearbuilders/everything-dev",
+  repository: "https://github.com/everything-project/everything-dev",
   ci: { railway: { service: "app" } },
   cdn: { origin: "https://cdn.everything.dev" },
   app: {

@@ -35,7 +35,7 @@ export const publishedPointerFixture = {
   account: "dev.everything.near",
   domain: "everything.dev",
   title: "everything.dev",
-  repository: "https://github.com/nearbuilders/everything-dev",
+  repository: "https://github.com/everything-project/everything-dev",
   app: {
     host: { production: `${base}/host/`, digest: pin("host") },
     ui: {

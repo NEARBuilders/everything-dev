@@ -190,7 +190,7 @@ describe("deriveImageRefFromPlatformManifest", () => {
       fetchRecord: async () => manifest,
     });
     expect(derived).toEqual({
-      image: "ghcr.io/nearbuilders/everything-dev",
+      image: "ghcr.io/everything-project/everything-dev",
       tag: "v2.0.0-rc.14",
       digest: undefined,
     });

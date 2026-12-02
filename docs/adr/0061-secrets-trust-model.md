@@ -1,6 +1,6 @@
 # 0061 — The secrets trust model: the namespace is the unit of ownership
 
-Date: 2026-12-01. Status: accepted (via [#1120](https://github.com/NEARBuilders/everything-dev/issues/1120)).
+Date: 2026-12-01. Status: accepted (via [#1120](https://github.com/everything-project/everything-dev/issues/1120)).
 
 ## Context
 

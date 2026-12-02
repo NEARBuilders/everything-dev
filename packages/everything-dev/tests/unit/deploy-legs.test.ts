@@ -23,14 +23,17 @@ vi.mock("../../src/services/registry/pointer", async (importOriginal) => {
 });
 
 const digest64 = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
-const imageRef = { image: "ghcr.io/nearbuilders/everything-dev", source: "repository" as const };
+const imageRef = {
+  image: "ghcr.io/everything-project/everything-dev",
+  source: "repository" as const,
+};
 
 function thinTag(version: string) {
   return { schemaVersion: 1, version, digest: digestOfManifest(JSON.stringify({ version })) };
 }
 
 const pin: ChildImagePin = {
-  image: "ghcr.io/nearbuilders/everything-dev",
+  image: "ghcr.io/everything-project/everything-dev",
   tag: "v2.0.0-rc.14",
   digest: digest64,
 };
@@ -386,7 +389,7 @@ describe("resolveChildImagePin", () => {
     kind: "everything-dev/platform-manifest",
     frameworkVersion: "2.0.0-rc.14",
     everyPluginVersion: "1.0.0",
-    image: { ref: "ghcr.io/nearbuilders/everything-dev", tags: ["v2.0.0-rc.14"] },
+    image: { ref: "ghcr.io/everything-project/everything-dev", tags: ["v2.0.0-rc.14"] },
     catalog: {},
     sharedDeps: {},
     templateInventory: [],
@@ -409,12 +412,12 @@ describe("resolveChildImagePin", () => {
       fetchTag: async () => tag,
       fetchRecord: async () => manifest,
       fetchDigest: async ({ ref }) => {
-        expect(ref).toBe("ghcr.io/nearbuilders/everything-dev:v2.0.0-rc.14");
+        expect(ref).toBe("ghcr.io/everything-project/everything-dev:v2.0.0-rc.14");
         return digest64;
       },
     });
     expect(resolved).toEqual({
-      image: "ghcr.io/nearbuilders/everything-dev",
+      image: "ghcr.io/everything-project/everything-dev",
       tag: "v2.0.0-rc.14",
       digest: digest64,
     });
@@ -850,7 +853,7 @@ describe("runPostPublishLegs", () => {
         runtimeConfig: null,
         account: "acct",
         domain: "gw",
-        repository: "https://github.com/NEARBuilders/everything-dev",
+        repository: "https://github.com/everything-project/everything-dev",
       },
       deps,
     );
@@ -860,7 +863,7 @@ describe("runPostPublishLegs", () => {
     expect(outcome.legs.image?.status).toBe("ok");
     expect(outcome.legs.image?.detail).toContain("pre-pushed");
     expect(deps.runSmoke).toHaveBeenCalledWith(
-      expect.objectContaining({ image: `ghcr.io/nearbuilders/everything-dev@${digest64}` }),
+      expect.objectContaining({ image: `ghcr.io/everything-project/everything-dev@${digest64}` }),
     );
     expect(deps.deployImageToRailway).toHaveBeenCalled();
   });
@@ -883,18 +886,18 @@ describe("runPostPublishLegs", () => {
         runtimeConfig: null,
         account: "acct",
         domain: "gw",
-        repository: "https://github.com/NEARBuilders/everything-dev",
+        repository: "https://github.com/everything-project/everything-dev",
       },
       deps,
     );
 
     expect(outcome.failure).toBeUndefined();
     expect(deps.runSmoke).toHaveBeenCalledWith(
-      expect.objectContaining({ image: `ghcr.io/nearbuilders/everything-dev@${digest64}` }),
+      expect.objectContaining({ image: `ghcr.io/everything-project/everything-dev@${digest64}` }),
     );
     expect(deps.repointServiceSource).toHaveBeenCalledWith({
       service: "app",
-      image: `ghcr.io/nearbuilders/everything-dev@${digest64}`,
+      image: `ghcr.io/everything-project/everything-dev@${digest64}`,
       configDir: sessionRoot,
     });
     expect(deps.deployImageToRailway).toHaveBeenCalledWith({
@@ -902,7 +905,7 @@ describe("runPostPublishLegs", () => {
       configDir: sessionRoot,
     });
     expect(outcome.legs.railway?.detail).toBe(
-      `pinned ghcr.io/nearbuilders/everything-dev@${digest64}, redeployed app`,
+      `pinned ghcr.io/everything-project/everything-dev@${digest64}, redeployed app`,
     );
   });
 
@@ -928,7 +931,7 @@ describe("runPostPublishLegs", () => {
         runtimeConfig: null,
         account: "acct",
         domain: "gw",
-        repository: "https://github.com/NEARBuilders/everything-dev",
+        repository: "https://github.com/everything-project/everything-dev",
       },
       deps,
     );

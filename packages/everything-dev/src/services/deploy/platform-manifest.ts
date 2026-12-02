@@ -25,7 +25,7 @@ import { readFrameworkVersion } from "./image";
 import { computeSriHash } from "./integrity";
 
 /** The universal image (ADR 0020/0021) — the release manifest's image ref. */
-export const PLATFORM_IMAGE_REF = "ghcr.io/nearbuilders/everything-dev";
+export const PLATFORM_IMAGE_REF = "ghcr.io/everything-project/everything-dev";
 
 export interface ReleaseRemoteRef extends RemoteRecord {
   remote: string;

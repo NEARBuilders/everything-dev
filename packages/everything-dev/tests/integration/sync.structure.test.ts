@@ -343,7 +343,7 @@ describe("platform release manifest guardrail (ADR 0034)", () => {
     const manifest = composePlatformManifest({
       frameworkVersion: "0.0.0-test",
       everyPluginVersion: "0.0.0-test",
-      imageRef: "ghcr.io/nearbuilders/everything-dev",
+      imageRef: "ghcr.io/everything-project/everything-dev",
       catalog: {},
       templateInventory: computeTemplateInventory(REPO_ROOT),
       compatMinChild: "0.0.0-test",

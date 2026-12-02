@@ -23,7 +23,7 @@ function makeManifest(frameworkVersion: string): Manifest {
   return composePlatformManifest({
     frameworkVersion,
     everyPluginVersion: "3.0.0-rc.9",
-    imageRef: "ghcr.io/nearbuilders/everything-dev",
+    imageRef: "ghcr.io/everything-project/everything-dev",
     catalog: {},
     templateInventory: [],
     compatMinChild: frameworkVersion,

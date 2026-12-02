@@ -39,7 +39,7 @@ comments it no longer needs — no cleanup PR required. Two exemptions:
 - **`KEEP:`** — a comment survives only with a `KEEP:` prefix, and only when it states what no code
   confesses (the why, the gotcha, the invariant). Unmarked comments are deletable on sight.
 - **`TODO(#<issue>)`** — allowed only with a reference to a tracked GitHub issue in
-  `NEARBuilders/everything-dev`. A bare `TODO:` is a review violation: attach the issue or delete it.
+  `everything-project/everything-dev`. A bare `TODO:` is a review violation: attach the issue or delete it.
 
 Both markers are greppable contracts: `KEEP` means *this comment was argued for*, `TODO` means *this
 debt has an issue*. Any other comment in a diff is a removal candidate. The budget is enforced:

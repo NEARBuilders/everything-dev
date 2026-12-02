@@ -36,8 +36,8 @@ describe("train invariant — URL shape", () => {
   });
 
   it("registryManifestUrl splits host and repository path", () => {
-    expect(registryManifestUrl("ghcr.io/nearbuilders/everything-dev", "v2.0.0")).toBe(
-      "https://ghcr.io/v2/nearbuilders/everything-dev/manifests/v2.0.0",
+    expect(registryManifestUrl("ghcr.io/everything-project/everything-dev", "v2.0.0")).toBe(
+      "https://ghcr.io/v2/everything-project/everything-dev/manifests/v2.0.0",
     );
     expect(registryManifestUrl("no-slash", "v1")).toBeNull();
   });
@@ -145,7 +145,7 @@ describe("train invariant — image leg", () => {
             new Response(null, {
               status: 401,
               headers: {
-                "www-authenticate": `Bearer realm="https://ghcr.io/token",service="ghcr.io",scope="repository:nearbuilders/everything-dev:pull"`,
+                "www-authenticate": `Bearer realm="https://ghcr.io/token",service="ghcr.io",scope="repository:everything-project/everything-dev:pull"`,
               },
             }),
           );
@@ -162,7 +162,7 @@ describe("train invariant — image leg", () => {
   it("green when the version tag resolves to the pushed digest (after the token dance)", async () => {
     const result = await imageLeg(
       registryFetch(digest64),
-      "ghcr.io/nearbuilders/everything-dev",
+      "ghcr.io/everything-project/everything-dev",
       "v2.0.0-rc.21",
       digest64,
     );
@@ -172,7 +172,7 @@ describe("train invariant — image leg", () => {
   it("fails when the tag resolves elsewhere or is absent", async () => {
     const moved = await imageLeg(
       registryFetch(`sha256:${"b".repeat(64)}`),
-      "ghcr.io/nearbuilders/everything-dev",
+      "ghcr.io/everything-project/everything-dev",
       "v2.0.0-rc.21",
       digest64,
     );
@@ -180,7 +180,7 @@ describe("train invariant — image leg", () => {
     expect(moved.detail).toContain("!=");
     const absent = await imageLeg(
       registryFetch(null, 404),
-      "ghcr.io/nearbuilders/everything-dev",
+      "ghcr.io/everything-project/everything-dev",
       "v2.0.0-rc.21",
       digest64,
     );

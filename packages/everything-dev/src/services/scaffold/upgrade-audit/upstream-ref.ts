@@ -2,7 +2,7 @@
  * Upstream snapshot pin for the route-guard fixtures.
  *
  * The vendored files under fixtures/upstream/routes/ come from
- * NEARBuilders/everything-dev at this ref — chosen because it is the
+ * everything-project/everything-dev at this ref — chosen because it is the
  * gitHead commit of the exact package version this repo installs
  * (everything-dev@2.0.0-rc.10, per `npm view ... dist-tarball.gitHead`),
  * so the guard patterns in the snapshots compile against the installed

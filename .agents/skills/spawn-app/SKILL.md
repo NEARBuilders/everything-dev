@@ -128,7 +128,7 @@ Every spawn is a consumer test of the default app. Keep a ledger
    nothing.
 2. **Starter/template gap** — the default canvas itself is wrong (dead route,
    parent-coupled content, missing prune). File an issue at
-   https://github.com/NEARBuilders/everything-dev/issues, or fix it here when
+   https://github.com/everything-project/everything-dev/issues, or fix it here when
    this repo *is* the framework home (PR + changeset per AGENTS.md).
 3. **CLI/scaffold bug** — init misbehaved. Same destination, label it clearly.
 

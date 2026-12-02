@@ -8,7 +8,7 @@ metadata:
 # bos upgrade --from v1 (v1 → v2 upgrade train)
 
 Adopted from the original `scripts/v2-upgrade` tooling
-(NEARBuilders/feedback.nearbuilders.org#180, NEARBuilders/everything-dev#455).
+(NEARBuilders/feedback.nearbuilders.org#180, everything-project/everything-dev#455).
 The audit reads `bos.config.json` and maps its surface; the apply consumes the
 v1 tree and rewrites it in place.
 

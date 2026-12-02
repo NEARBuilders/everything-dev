@@ -150,7 +150,7 @@ function publishRootRelease(previousVersion?: string): Manifest {
   registry.set(entry!.tag.key, JSON.parse(entry!.tag.value));
   registry.set(entry!.record.key, JSON.parse(entry!.record.value));
   registry.set(CONFIG_KEY, {
-    repository: "https://github.com/NEARBuilders/everything-dev",
+    repository: "https://github.com/everything-project/everything-dev",
   });
   return entry!.manifest;
 }
@@ -210,7 +210,7 @@ describe("platform upgrade e2e — publish, pin, stale, re-pin, skew", () => {
     expect(manifest.image.tags).toEqual(["v2.0.0-rc.1"]);
     expect(registry.get(PLATFORM_KEY)).toMatchObject({ version: "2.0.0-rc.1" });
     expect(registry.get(CONFIG_KEY)).toMatchObject({
-      repository: "https://github.com/NEARBuilders/everything-dev",
+      repository: "https://github.com/everything-project/everything-dev",
     });
   });
 
@@ -219,7 +219,7 @@ describe("platform upgrade e2e — publish, pin, stale, re-pin, skew", () => {
     expect(source.platform.manifest.frameworkVersion).toBe("2.0.0-rc.1");
     expect(source.catalog.react).toBe("19.2.4");
     expect(source.extendsChain).toEqual([`bos://${ROOT_ACCOUNT}/${ROOT_GATEWAY}`]);
-    expect(source.repository).toBe("https://github.com/NEARBuilders/everything-dev");
+    expect(source.repository).toBe("https://github.com/everything-project/everything-dev");
 
     const stampedFile = await applyRelease(childDir, source);
     expect(stampedFile).toBe("bos.app.ts");
@@ -1047,7 +1047,7 @@ describe("upgrade coherence — the mixed-tree replay (caret rows cannot float)"
       } as never;
     });
     vi.spyOn(initSourceModule, "fetchParentConfig").mockResolvedValue({
-      repository: "https://github.com/NEARBuilders/everything-dev",
+      repository: "https://github.com/everything-project/everything-dev",
     } as never);
     vi.spyOn(sessionModule, "openResolution").mockResolvedValue({
       config: { account: "child.near", domain: "child.example" },
@@ -1084,7 +1084,7 @@ describe("upgrade coherence — the mixed-tree replay (caret rows cannot float)"
     registry.set(entry!.tag.key, JSON.parse(entry!.tag.value));
     registry.set(entry!.record.key, JSON.parse(entry!.record.value));
     registry.set(`apps/${ACCOUNT}/${GATEWAY}/bos.config.json`, {
-      repository: "https://github.com/NEARBuilders/everything-dev",
+      repository: "https://github.com/everything-project/everything-dev",
     });
   });
 
