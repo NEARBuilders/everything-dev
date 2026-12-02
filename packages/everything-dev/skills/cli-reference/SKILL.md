@@ -17,7 +17,7 @@ metadata:
 
 Start a development session. Runs host, API, auth, and UI processes with hot reload.
 
-**Flags:** `--host <local|remote>` `--ui <local|remote>` `--api <local|remote>` `--auth <local|remote>` `--remote-plugins <ids>` `--proxy` `--ssr` `--port <n>`
+**Flags:** `--host <local|remote>` `--ui <local|remote>` `--api <local|remote>` `--auth <local|remote>` `--remote-plugins <ids>` `--proxy` `--ssr` / `--no-ssr` `--port <n>`
 
 ```bash
 bos dev                   # full local (all services)
@@ -26,6 +26,8 @@ bos dev --ui remote       # API-only mode, use remote UI
 bos dev --proxy           # local host proxies to remote API/UI
 bos dev --remote-plugins auth,registry  # force specific plugins remote
 ```
+
+A ui-local session renders through SSR without a flag (web + node build; +0.59s median per keystroke, measured — plan 078). `--no-ssr` opts out to a web-only build + CSR shell; `--ssr` is a compat no-op. Remote ui sessions keep the CSR shell — production renders unpinned remotes client-side too.
 
 → [`dev-workflow`](.) skill for port assignments, service-descriptor architecture, hot reload, and debugging.
 

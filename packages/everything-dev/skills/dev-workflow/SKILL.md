@@ -75,7 +75,7 @@ The orchestrator:
 - **UI changes**: Rsbuild HMR — instant at :3003, no rebuild
 - **API changes**: Rspack HMR — instant at :3001, no rebuild
 - **Auth / Plugin changes**: No HMR — require full restart (`bos kill && bos dev`)
-- **SSR (`bos dev --ssr`)**: source-composed SSR in the host dev process — manifests read from disk; restart not required
+- **SSR**: ui-local dev sessions render through SSR by default — source-composed in the host dev process, manifests read from disk; restart not required. `--no-ssr` opts out (web-only build + CSR shell); `--ssr` is a compat no-op. Remote ui sessions keep the CSR shell — production does the same for unpinned remotes. The always-node-env build costs +0.59s median per keystroke vs web-only (measured 2026-12-01, plan 078 phase 0; acceptance bar <1s)
 - **Config changes**: Require host restart (`bos kill && bos dev`)
 
 ## Contract Sync & Type Generation

@@ -462,6 +462,11 @@ For full per-request host/plugin/auth/api swapping, see `docs/plans/` for design
 3. Check `.bos/logs/` for process logs if issues occur
 4. Use `bos kill` to clean up processes when done
 
+**SSR:** dev sessions with local ui render through SSR — no flag needed;
+`--no-ssr` opts a session out (web-only build + CSR shell); `--ssr` is a compat
+no-op. Remote ui sessions keep the CSR shell (production does the same for
+unpinned remotes) and say so in a startup notice.
+
 **Seeding:** declare a `seed` block (`version`, `auth.ownerAdmin`, idempotent `steps`)
 in `bos.app.ts` — `bos dev` seeds automatically before services spawn (marker-gated,
 version-bump re-runs); production is explicit only: `bos seed --env production`.
