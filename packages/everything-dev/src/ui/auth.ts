@@ -258,8 +258,9 @@ export interface AuthClientContextInput {
   cspNonce?: string;
 }
 
-export function authClientFromContext(context: AuthClientContextInput): AuthClient {
+export function authClientFromContext(context: AuthClientContextInput): AuthClient | undefined {
   if (context.authClient) return context.authClient as AuthClient;
+  if (!hasAuthVariables(readRuntimeConfig(context.runtimeConfig)?.auth)) return undefined;
   if (typeof window !== "undefined") {
     browserAuthClient ??= createAuthClient({
       runtimeConfig: context.runtimeConfig,
