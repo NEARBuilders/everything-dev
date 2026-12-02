@@ -607,8 +607,10 @@ export interface RuntimeBackendEntry {
   location: string;
   origin?: "app" | "declared";
   digest?: string;
+  pluginManifestUrl?: string;
   pluginVersion?: string;
   contractSha256?: string;
+  integrity?: string;
 }
 
 export const RUNTIME_SOURCES: readonly RuntimeSourceEntry[] = ${json(map.sources)};
