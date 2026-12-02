@@ -112,7 +112,6 @@ describe("PortAllocator.acquireBlock", () => {
         {
           pid: process.pid,
           configDir: tempDir,
-          role: "standalone",
           ports: { host: 5300 },
           startedAt: Date.now(),
           processStart: "proc:999999999",
@@ -163,7 +162,6 @@ describe("PortAllocator.acquireBlock", () => {
         {
           pid: process.pid,
           configDir: tempDir,
-          role: "standalone",
           ports: { host: 5300 },
           startedAt: Date.now(),
           description: "legacy",

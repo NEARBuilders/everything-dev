@@ -315,7 +315,7 @@ export function requireSsrEntryUrl(entry: RemoteEntry, env: BosEnv): string {
       remoteName: entry.name,
       remoteUrl: entry.localPath ?? entry.ssrUrl,
       cause: new Error(
-        `Ui source "${entry.name}" has no SSR entry URL — set the ui ssr field in production, or run the dev stack with --ssr`,
+        `Ui source "${entry.name}" has no SSR entry URL — set the ui ssr field for a remote (the production pin); a ui-local dev session emits its own SSR container unless started with --no-ssr`,
       ),
     });
   }

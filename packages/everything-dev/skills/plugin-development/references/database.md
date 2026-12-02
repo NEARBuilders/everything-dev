@@ -57,7 +57,7 @@ const MyDatabaseLive = Layer.effect(DatabaseTag, myOwnBackend())
 
 Migrations run inside `DatabaseLive`'s scoped layer. The critical rule is to **build the DB-backed service via `buildScoped`** so the scope (and the pool) lives for the plugin's lifetime. Do NOT call `DatabaseLive` directly in `initialize` and extract the driver — that creates a transient scope that releases the pool immediately:
 
-```ts
+```ts no-check
 // CORRECT — buildScoped binds the scope to the plugin lifecycle
 initialize: (config, _plugins) =>
   Effect.gen(function* () {
@@ -65,7 +65,7 @@ initialize: (config, _plugins) =>
     const serviceLayer = MyServiceLive.pipe(Layer.provide(database));
     const myService = yield* buildScoped(MyServiceTag, serviceLayer);
 
-    return { myService };
+    return Layer.succeed(MyServiceTag, myService);
   }),
 
 // WRONG — transient scope: pool.end() fires immediately, migrations fail

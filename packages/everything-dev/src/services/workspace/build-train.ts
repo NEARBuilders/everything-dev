@@ -178,8 +178,8 @@ export interface BuildTargetsResult {
 
 /**
  * The train's build-mode env contract (ADR 0018, #940): NODE_ENV/DEPLOY carry
- * the shape, MF_BUILD_VERSION stamps deploy bundles, BOS_SSR never rides, and
- * BOS_DEV_SERVER passes through as the dev-shape rebuild escape hatch.
+ * the shape, MF_BUILD_VERSION stamps deploy bundles, the supervisor-owned
+ * intent wires never ride, and BOS_DEV_SERVER is the dev-shape escape hatch.
  */
 export function trainBuildEnv(
   input: { configDir: string; deploy: boolean },
@@ -192,7 +192,8 @@ export function trainBuildEnv(
   // Dist-first deploy builds (ADR 0018): never inherit DEPLOY from the shell.
   if (input.deploy) env.DEPLOY = "true";
   else delete env.DEPLOY;
-  delete env.BOS_SSR;
+  delete env.BOS_UI_SSR_BUILD;
+  delete env.BOS_DEV_SSR_INTENT;
   // MF_BUILD_VERSION (#546): stamp the installed platform version; the
   // toolchain's workspace fallback made bundles advertise a stale identity.
   if (input.deploy) {

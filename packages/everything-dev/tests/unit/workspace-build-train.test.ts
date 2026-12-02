@@ -393,22 +393,24 @@ function makeRealTargetRoot(): string {
 
 describe("trainBuildEnv (#940)", () => {
   const ambient = {
-    BOS_SSR: "1",
+    BOS_UI_SSR_BUILD: "1",
+    BOS_DEV_SSR_INTENT: "1",
     BOS_DEV_SERVER: "1",
     DEPLOY: "true",
     PATH: "/bin",
   };
 
-  it("a dev-shape train build strips BOS_SSR and DEPLOY, keeps the dev-server escape hatch", () => {
+  it("a dev-shape train build strips the session intent wires and DEPLOY, keeps the dev-server escape hatch", () => {
     const env = trainBuildEnv({ configDir, deploy: false }, ambient);
     expect(env.NODE_ENV).toBe("development");
-    expect(env.BOS_SSR).toBeUndefined();
+    expect(env.BOS_UI_SSR_BUILD).toBeUndefined();
+    expect(env.BOS_DEV_SSR_INTENT).toBeUndefined();
     expect(env.DEPLOY).toBeUndefined();
     expect(env.BOS_DEV_SERVER).toBe("1");
     expect(env.MF_BUILD_VERSION).toBeUndefined();
   });
 
-  it("a deploy train build stamps production shape without the dev-session SSR flag", () => {
+  it("a deploy train build stamps production shape without the dev-session intent wires", () => {
     const root = mkdtempSync(join(tmpdir(), "train-env-"));
     tmpRoots.push(root);
     writeFileSync(join(root, "package.json"), "{}\n");
@@ -421,7 +423,8 @@ describe("trainBuildEnv (#940)", () => {
     const env = trainBuildEnv({ configDir: root, deploy: true }, ambient);
     expect(env.NODE_ENV).toBe("production");
     expect(env.DEPLOY).toBe("true");
-    expect(env.BOS_SSR).toBeUndefined();
+    expect(env.BOS_UI_SSR_BUILD).toBeUndefined();
+    expect(env.BOS_DEV_SSR_INTENT).toBeUndefined();
     expect(env.MF_BUILD_VERSION).toBe("2.0.0-rc.18");
   });
 

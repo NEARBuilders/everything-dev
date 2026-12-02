@@ -47,7 +47,7 @@ ui/src/routes/
 
 ### Basic Route
 
-```tsx
+```tsx expect-error="TS2345"
 import { createFileRoute } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/about")({
@@ -61,7 +61,7 @@ function AboutPage() {
 
 ### Route with Loader
 
-```tsx
+```tsx expect-error="TS2345"
 import { createFileRoute } from "@tanstack/react-router";
 import { useApiClient } from "@/app";
 
@@ -139,7 +139,7 @@ It uses `RPCLink` with `credentials: "include"` and a global error interceptor t
 
 ### In Route Components
 
-```ts
+```ts no-check
 import { useApiClient, useOrpc } from "@/app";
 
 function Component() {
@@ -243,7 +243,7 @@ Configured with Better-Auth plugins: SIWN (NEAR), passkey, organization, admin, 
 ```ts
 import { useAuthClient, sessionQueryOptions } from "@/app";
 
-function LoginPage() {
+async function LoginPage() {
   const authClient = useAuthClient();
 
   // Sign in with email
@@ -269,7 +269,9 @@ Use `sessionQueryOptions()` for standardized session fetching with TanStack Quer
 const session = await queryClient.ensureQueryData(
   sessionQueryOptions(authClient, context.session),
 );
+```
 
+```ts
 // In a component:
 const { data: session } = useQuery(sessionQueryOptions(authClient));
 ```
@@ -282,7 +284,7 @@ The `_authenticated.tsx` mount protects routes that require a session. The guard
 logic lives in the framework's `requireSession` / `requireAdmin`, re-exported from
 `@/app`:
 
-```ts
+```ts expect-error="TS2345"
 import { createFileRoute, Outlet } from "@tanstack/react-router";
 import { requireSession } from "@/app";
 
@@ -451,7 +453,7 @@ The context type is `BaseRouterContextWithApi<ApiClient, SessionData>` plus `api
 
 Use theme-aware classes — never hardcoded colors:
 
-```tsx
+```tsx no-check
 <div className="bg-background text-foreground">      // ✅ correct
 <div className="bg-blue-600 text-white">                 // ❌ wrong
 <div className="text-muted-foreground">                  // ✅ muted text

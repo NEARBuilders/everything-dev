@@ -1,5 +1,6 @@
 import { Effect } from "effect";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { parseDevGeneration } from "../../src/dev/generation";
 import {
   loadRemoteWithRetry,
   purgeRemoteEntryCache,
@@ -267,6 +268,99 @@ describe("loadRemoteWithRetry (marker integration)", () => {
       }),
     );
 
+    expect(warn).not.toHaveBeenCalled();
+  });
+});
+
+describe("the post-load drift race (#1213)", () => {
+  const FIRST_DIGEST = "a".repeat(32);
+  const SECOND_DIGEST = "b".repeat(32);
+
+  const markerDoc = (status: "ready" | "building", digest: string | null) =>
+    JSON.stringify({
+      status,
+      digest,
+      builtAt: status === "ready" ? "2026-01-01T00:00:00.000Z" : null,
+    });
+
+  const gatedLoad = () => {
+    let startLoad: () => void = () => {};
+    let releaseLoad: () => void = () => {};
+    const loadStarted = new Promise<void>((resolve) => {
+      startLoad = resolve;
+    });
+    const loadGate = new Promise<string>((resolve) => {
+      releaseLoad = () => resolve("loaded");
+    });
+    const load = vi.fn(() => {
+      startLoad();
+      return loadGate;
+    });
+    return {
+      load,
+      loadStarted,
+      release: () => releaseLoad(),
+    };
+  };
+
+  it("a rebuild completing while the load is in flight races the boot load — the warn fires and the done-signal reads ready", async () => {
+    let servedMarkerBody = markerDoc("ready", FIRST_DIGEST);
+    let lastServedMarkerBody = servedMarkerBody;
+    const fetchMock = fetchRouted({
+      [MARKER_URL]: () => {
+        lastServedMarkerBody = servedMarkerBody;
+        return { ok: true, text: async () => servedMarkerBody };
+      },
+      [ENTRY_URL]: servedEntry,
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const gated = gatedLoad();
+
+    const resultPromise = Effect.runPromise(
+      loadRemoteWithRetry({ label: "demo", remoteUrl: ENTRY_URL, load: gated.load }),
+    );
+    await gated.loadStarted;
+
+    servedMarkerBody = markerDoc("building", FIRST_DIGEST);
+    servedMarkerBody = markerDoc("ready", SECOND_DIGEST);
+    gated.release();
+
+    await resultPromise;
+
+    expect(gated.load).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0]?.[0]).toContain("raced a rebuild");
+    expect(warn.mock.calls[0]?.[0]).toContain(FIRST_DIGEST.slice(0, 8));
+    expect(warn.mock.calls[0]?.[0]).toContain(SECOND_DIGEST.slice(0, 8));
+    const postLoadProbe = parseDevGeneration(JSON.parse(lastServedMarkerBody));
+    expect(postLoadProbe?.status).toBe("ready");
+    expect(postLoadProbe?.digest).toBe(SECOND_DIGEST);
+  });
+
+  it("a rebuild still in flight (building, no done yet) at post-load stays silent — only a completed rebuild trips the warn", async () => {
+    let servedMarkerBody = markerDoc("ready", FIRST_DIGEST);
+    const fetchMock = fetchRouted({
+      [MARKER_URL]: () => ({ ok: true, text: async () => servedMarkerBody }),
+      [ENTRY_URL]: servedEntry,
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const gated = gatedLoad();
+
+    const resultPromise = Effect.runPromise(
+      loadRemoteWithRetry({ label: "demo", remoteUrl: ENTRY_URL, load: gated.load }),
+    );
+    await gated.loadStarted;
+
+    servedMarkerBody = markerDoc("building", FIRST_DIGEST);
+    gated.release();
+
+    await resultPromise;
+
+    expect(gated.load).toHaveBeenCalledTimes(1);
     expect(warn).not.toHaveBeenCalled();
   });
 });

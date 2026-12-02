@@ -22,7 +22,6 @@ function entry(overrides: Partial<PidEntry>): PidEntry {
   return {
     pid: process.pid,
     configDir: process.cwd(),
-    role: "standalone",
     ports: {},
     startedAt: Date.now(),
     description: "test process",

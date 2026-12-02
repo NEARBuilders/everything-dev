@@ -28,7 +28,7 @@ import {
  */
 
 const mocks = vi.hoisted(() => ({
-  registry: [] as Array<{ pid: number; configDir: string; role: string }>,
+  registry: [] as Array<{ pid: number; configDir: string }>,
 }));
 
 vi.mock("../../src/services/processes/registry", () => ({
@@ -375,7 +375,7 @@ describe("runSeedPhase — migrations", () => {
 
 describe("guardAgainstLiveStack", () => {
   it("refuses to seed when the pid registry shows a live stack for this project", async () => {
-    mocks.registry = [{ pid: 424242, configDir: sandbox.root, role: "standalone" }];
+    mocks.registry = [{ pid: 424242, configDir: sandbox.root }];
     await expect(runSeedPhase(seedInput())).rejects.toThrow(/dev stack.*bos kill/s);
     expect(
       await rows(apiDbUrl, `SELECT to_regclass('public."${SEED_MARKER_TABLE}"') AS reg`),
@@ -383,9 +383,7 @@ describe("guardAgainstLiveStack", () => {
   });
 
   it("proceeds when the registry is empty or points elsewhere", async () => {
-    mocks.registry = [
-      { pid: 424242, configDir: path.join(repoRoot, "elsewhere"), role: "standalone" },
-    ];
+    mocks.registry = [{ pid: 424242, configDir: path.join(repoRoot, "elsewhere") }];
     const result = await runSeedPhase(seedInput());
     expect(result.status).toBe("seeded");
   });

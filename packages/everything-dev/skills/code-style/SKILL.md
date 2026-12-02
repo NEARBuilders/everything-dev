@@ -35,7 +35,7 @@ metadata:
 - **No magic spacing values** outside of Tailwind's scale
 - Dark mode is handled automatically by the theme system — do not add `dark:` variants
 
-```tsx
+```tsx no-check
 <div className="bg-background text-foreground">         // ✅ correct
 <div className="p-4 rounded-lg border border-border">   // ✅ correct
 <div className="bg-blue-600 text-white">                 // ❌ wrong

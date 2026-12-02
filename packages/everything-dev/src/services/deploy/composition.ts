@@ -45,6 +45,7 @@ export async function resolveReleaseManifestForDeploy(input: {
   const resolved = await resolvePlatformManifest({
     configDir: input.configDir,
     localConfig: input.authoredConfig,
+    platformVersion: readInstalledFrameworkVersion(input.configDir, "everything-dev"),
     ...input.resolveOptions,
   });
   return resolved?.manifest ?? null;

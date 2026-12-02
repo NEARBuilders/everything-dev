@@ -5,13 +5,20 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   authoredRemoteKeys,
   compositionSkewViolations,
+  resolveReleaseManifestForDeploy,
   runCompositionGate,
   stampRemotesFromRelease,
 } from "../../src/services/deploy/composition";
 import { computeManifestSri } from "../../src/services/deploy/manifest-verify";
 import { composePlatformManifestPublishEntry } from "../../src/services/deploy/platform-manifest";
 import { clearRemoteVersionCache } from "../../src/services/deploy/version-manifest";
-import { type Manifest, ManifestSchema } from "../../src/services/platform/manifest";
+import {
+  composePlatformManifest,
+  type Manifest,
+  ManifestSchema,
+  serializePlatformManifest,
+} from "../../src/services/platform/manifest";
+import { manifestTagOf } from "../../src/services/platform/manifest-schema";
 import { walkRemotes } from "../../src/services/remotes";
 import { versionManifestFetcher, versionManifestText } from "../helpers/version-manifests";
 
@@ -621,5 +628,89 @@ describe("composePlatformManifestPublishEntry — release remotes", () => {
     });
     const parsed = ManifestSchema.parse(JSON.parse(entry!.record.value));
     expect(parsed.remotes).toBeUndefined();
+  });
+});
+
+describe("resolveReleaseManifestForDeploy — floor-aware range picks (plan 079 phase 2)", () => {
+  function scaffoldChildWorkspace(): string {
+    writeFileSync(
+      join(tmpRoot, "pnpm-workspace.yaml"),
+      [
+        "packages:",
+        "  - packages/*",
+        "catalog:",
+        '  "everything-dev": "2.0.0-rc.16"',
+        '  react: "19.2.4"',
+        "",
+      ].join("\n"),
+    );
+    writeFileSync(join(tmpRoot, "package.json"), "{}\n");
+    return tmpRoot;
+  }
+
+  function record(frameworkVersion: string, compatMinChild: string): Manifest {
+    return composePlatformManifest({
+      frameworkVersion,
+      everyPluginVersion: "3.0.0-rc.9",
+      imageRef: "ghcr.io/nearbuilders/everything-dev",
+      catalog: {},
+      templateInventory: [],
+      compatMinChild,
+    });
+  }
+
+  function chainSeams(): Partial<{
+    fetchTag: (account: string, gateway: string) => Promise<unknown>;
+    fetchRecord: (account: string, gateway: string, version: string) => Promise<unknown>;
+    listVersions: (account: string, gateway: string) => Promise<string[]>;
+    fetchParent: (account: string, gateway: string) => Promise<Record<string, unknown> | null>;
+  }> {
+    const records: Record<string, Manifest> = {
+      "2.0.0-rc.30": record("2.0.0-rc.30", "2.1.0"),
+      "2.0.0-rc.14": record("2.0.0-rc.14", "2.0.0-rc.14"),
+    };
+    return {
+      fetchTag: async () => null,
+      fetchRecord: async (_account, _gateway, version) => records[version] ?? null,
+      listVersions: async () => ["2.0.0-rc.30", "2.0.0-rc.14"],
+      fetchParent: async () => null,
+    };
+  }
+
+  it("a range pick skips the candidate whose compat floor exceeds the child's installed framework version", async () => {
+    const configDir = scaffoldChildWorkspace();
+    const manifest = await resolveReleaseManifestForDeploy({
+      configDir,
+      authoredConfig: { extends: "bos://root.near/root", release: "^2.0.0-rc.14" },
+      resolveOptions: chainSeams(),
+    });
+    expect(manifest?.frameworkVersion).toBe("2.0.0-rc.14");
+  });
+
+  it("without a knowable installed version the pick follows the recorded constraint alone (phase 1 behavior)", async () => {
+    const configDir = scaffoldChildWorkspace();
+    const manifest = await resolveReleaseManifestForDeploy({
+      configDir,
+      authoredConfig: { extends: "bos://root.near/root", release: "^2.0.0-rc.14" },
+      resolveOptions: { ...chainSeams(), platformVersion: undefined },
+    });
+    expect(manifest?.frameworkVersion).toBe("2.0.0-rc.30");
+  });
+
+  it("an exact pin ignores the floor wiring — the record resolves as authored", async () => {
+    const configDir = scaffoldChildWorkspace();
+    const manifest = await resolveReleaseManifestForDeploy({
+      configDir,
+      authoredConfig: { extends: "bos://root.near/root", release: "2.0.0-rc.30" },
+      resolveOptions: {
+        ...chainSeams(),
+        fetchTag: async () =>
+          manifestTagOf(
+            record("2.0.0-rc.30", "2.1.0"),
+            serializePlatformManifest(record("2.0.0-rc.30", "2.1.0")),
+          ),
+      },
+    });
+    expect(manifest?.frameworkVersion).toBe("2.0.0-rc.30");
   });
 });

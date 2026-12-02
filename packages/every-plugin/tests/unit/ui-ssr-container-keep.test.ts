@@ -40,13 +40,13 @@ describe("ssrContainerCleanKeep", () => {
 
 describe("createUiRsbuildConfig container preservation", () => {
   const originalNodeEnv = process.env.NODE_ENV;
-  const originalSsr = process.env.BOS_SSR;
+  const originalSsrBuild = process.env.BOS_UI_SSR_BUILD;
   const originalDeploy = process.env.DEPLOY;
 
   afterEach(() => {
     process.env.NODE_ENV = originalNodeEnv;
-    if (originalSsr === undefined) delete process.env.BOS_SSR;
-    else process.env.BOS_SSR = originalSsr;
+    if (originalSsrBuild === undefined) delete process.env.BOS_UI_SSR_BUILD;
+    else process.env.BOS_UI_SSR_BUILD = originalSsrBuild;
     if (originalDeploy === undefined) delete process.env.DEPLOY;
     else process.env.DEPLOY = originalDeploy;
   });
@@ -58,9 +58,9 @@ describe("createUiRsbuildConfig container preservation", () => {
     >;
   }
 
-  it("the plain train build (no BOS_SSR, dev NODE_ENV) excludes the node env and keeps dist/ssr", () => {
+  it("the plain train build (no intent wire, dev NODE_ENV) excludes the node env and keeps dist/ssr", () => {
     process.env.NODE_ENV = "development";
-    delete process.env.BOS_SSR;
+    delete process.env.BOS_UI_SSR_BUILD;
     delete process.env.DEPLOY;
 
     const config = createUiRsbuildConfig(options);
@@ -70,9 +70,21 @@ describe("createUiRsbuildConfig container preservation", () => {
     expect(keep?.keep[0]?.test(SSR_ROOT)).toBe(true);
   });
 
-  it("an SSR build includes the node env with no keep override — the container re-emits", () => {
+  it("an explicitly cleared intent wire stays web-only — ambient value is absent, not assumed", () => {
     process.env.NODE_ENV = "development";
-    process.env.BOS_SSR = "1";
+    process.env.BOS_UI_SSR_BUILD = "0";
+    delete process.env.DEPLOY;
+
+    const config = createUiRsbuildConfig(options);
+    const envs = environments(config);
+    expect(envs.node).toBeUndefined();
+    const keep = envs.web?.output?.cleanDistPath as { keep: RegExp[] } | undefined;
+    expect(keep?.keep[0]?.test(SSR_ROOT)).toBe(true);
+  });
+
+  it("the supervisor's SSR intent wire includes the node env with no keep override — the container re-emits", () => {
+    process.env.NODE_ENV = "development";
+    process.env.BOS_UI_SSR_BUILD = "1";
     delete process.env.DEPLOY;
 
     const config = createUiRsbuildConfig(options);
@@ -83,7 +95,7 @@ describe("createUiRsbuildConfig container preservation", () => {
 
   it("a deploy build includes the node env with no keep override", () => {
     process.env.NODE_ENV = "production";
-    delete process.env.BOS_SSR;
+    delete process.env.BOS_UI_SSR_BUILD;
     process.env.DEPLOY = "true";
 
     const config = createUiRsbuildConfig(options);

@@ -1,4 +1,4 @@
-import { DeviceMobileIcon, FingerprintIcon, UserPlusIcon, WalletIcon } from "@phosphor-icons/react";
+import { DeviceMobileIcon, FingerprintIcon, UserPlusIcon } from "@phosphor-icons/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, redirect, useNavigate, useRouterState } from "@tanstack/react-router";
 import { isPasskeyWalletAvailable } from "better-near-auth/client";
@@ -18,6 +18,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AuthPanel } from "@/components/auth-panel";
 import { ErrorDetail } from "@/components/error-detail";
+import { NearDetectedAccount } from "@/components/near-detected-account";
 import { Button } from "@/components/ui/button";
 import { FieldSeparator } from "@/components/ui/field";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -140,7 +141,6 @@ function LoginPageContent() {
 
   const [view, setView] = useState<View>(wantsPhone && isDesktop ? "phone" : "sign-in");
   const [pending, setPending] = useState<"passkey" | "near" | "create" | null>(null);
-  const [detectedAccount, setDetectedAccount] = useState<string | null>(null);
   const [passkeyMissing, setPasskeyMissing] = useState(false);
   const [unsupported, setUnsupported] = useState(false);
   const [error, setError] = useState<ErrorState | null>(null);
@@ -148,12 +148,6 @@ function LoginPageContent() {
   const sessionQuery = useQuery(sessionQueryOptions(auth));
   const session = sessionQuery.data;
   const signedIn = !!session?.user && !session.user.banned;
-
-  useEffect(() => {
-    void auth.near.detectNearAccount().then((result: { accountId?: string | null } | null) => {
-      if (result?.accountId) setDetectedAccount(result.accountId);
-    });
-  }, [auth.near]);
 
   useEffect(() => {
     if (!signedIn || pending !== null) return;
@@ -262,40 +256,13 @@ function LoginPageContent() {
   }
 
   const nearButton = (
-    <div className="flex flex-col items-center gap-1">
-      <Button
-        type="button"
-        variant="outline"
-        size="lg"
-        className="w-full"
-        onClick={() => void handleNear()}
-        disabled={pending !== null}
-        data-testid="near.signin-button"
-      >
-        {pending === "near" ? (
-          <Spinner data-icon="inline-start" />
-        ) : (
-          <WalletIcon data-icon="inline-start" />
-        )}
-        <span className="min-w-0 truncate">
-          {detectedAccount
-            ? t("auth.login.near.continueAs", { account: detectedAccount })
-            : t("auth.login.near.action")}
-        </span>
-      </Button>
-      {detectedAccount && (
-        <Button
-          type="button"
-          variant="link"
-          size="sm"
-          onClick={() => void handleNear(true)}
-          disabled={pending !== null}
-          data-testid="login.switch-wallet-button"
-        >
-          {t("auth.login.near.useAnother")}
-        </Button>
-      )}
-    </div>
+    <NearDetectedAccount
+      pending={pending}
+      onContinue={() => void handleNear()}
+      onSwitchWallet={() => void handleNear(true)}
+      signInTestId="near.signin-button"
+      switchTestId="login.switch-wallet-button"
+    />
   );
 
   if (view === "phone") {

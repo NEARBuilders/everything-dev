@@ -123,7 +123,7 @@ export const scaffoldChild = (opts: {
       parentConfig: {
         ...fixture,
         plugins: {
-          ...(fixture.plugins ?? {}),
+          ...fixture.plugins,
           template: { development: "local:plugins/_template" },
         },
       } as InitOptions["parentConfig"],
@@ -358,6 +358,7 @@ export const linkLocalFramework = (child: Scaffolded): Effect.Effect<GateReport,
   });
 
 export const BOOT_PORTS = { host: 4270, api: 4271, auth: 4272, ui: 4273, plugins: 4280 };
+export const BOOT_PORTS_ALT = { host: 4290, api: 4291, auth: 4292, ui: 4293, plugins: 4294 };
 
 export interface BootEvidence {
   /** Gate 6 — the ui answered before its budget elapsed. */
@@ -389,8 +390,8 @@ interface DevHandle {
  * zombie from the deleted fresh-init-dev run did exactly that). Best-effort
  * clear before spawning — same hygiene as the framework suite's port blocks.
  */
-const killStaleBootPorts = (): void => {
-  for (const port of Object.values(BOOT_PORTS)) {
+const killStaleBootPorts = (ports: Record<string, number> = BOOT_PORTS): void => {
+  for (const port of Object.values(ports)) {
     try {
       const result = spawnSync("lsof", ["-ti", `:${port}`], { encoding: "utf-8" });
       for (const pid of (result.stdout ?? "").split("\n")) {
@@ -411,9 +412,10 @@ const killStaleBootPorts = (): void => {
 
 export const bootChild = (
   child: Scaffolded,
-  ports: typeof BOOT_PORTS = BOOT_PORTS,
+  ports: Record<string, number> = BOOT_PORTS,
 ): Effect.Effect<BootEvidence, GateError, Scope> =>
   Effect.gen(function* () {
+    killStaleBootPorts(ports);
     const devArgs = [
       "dev",
       "--no-interactive",
@@ -437,7 +439,6 @@ export const bootChild = (
 
     yield* Effect.acquireRelease(
       Effect.gen(function* () {
-        killStaleBootPorts();
         const handle: DevHandle = {
           child: spawn(childBos(child.dir), devArgs, {
             cwd: child.dir,

@@ -14,6 +14,7 @@ import {
   type UnitEvent,
   type UnitSpec,
 } from "../../src/services/boot/units";
+import { remoteUiCsrNotice } from "../../src/services/dev/boot";
 import { DevRenderer } from "../../src/services/dev/render";
 import {
   DevGeneratedEnvLive,
@@ -490,5 +491,42 @@ describe("runDevSession quit correctness", () => {
     expect(latest).toHaveLength(2);
     expect(latest.every((timing) => timing.durationMs >= 0)).toBe(true);
     server.close();
+  });
+});
+
+describe("the remote-ui CSR startup notice (plan 078 phase 3)", () => {
+  beforeEach(() => {
+    mocks.view.addLog.mockClear();
+  });
+
+  it("a remote-ui session announces the CSR shell through the session log once startup settles", async () => {
+    const { program, getHandle } = runSession({}, remoteRuntimeConfig);
+    const exitPromise = Effect.runPromiseExit(program);
+    try {
+      await vi.waitFor(
+        () => {
+          expect(mocks.view.addLog).toHaveBeenCalledWith("dev", remoteUiCsrNotice("remote"), false);
+        },
+        { timeout: 3000 },
+      );
+    } finally {
+      getHandle().shutdown("graceful");
+    }
+    const exit = await exitPromise;
+    expect(Exit.isSuccess(exit)).toBe(true);
+  });
+
+  it("a ui-local session announces nothing — SSR is the default there", async () => {
+    const { program, getHandle } = runSession();
+    const exitPromise = Effect.runPromiseExit(program);
+    try {
+      await awaitStartupSettled();
+      const devSourcedLogs = mocks.view.addLog.mock.calls.filter(([source]) => source === "dev");
+      expect(devSourcedLogs).toEqual([]);
+    } finally {
+      getHandle().shutdown("graceful");
+    }
+    const exit = await exitPromise;
+    expect(Exit.isSuccess(exit)).toBe(true);
   });
 });

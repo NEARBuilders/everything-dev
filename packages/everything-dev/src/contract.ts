@@ -27,7 +27,12 @@ export const DevOptionsSchema = z.object({
     .describe("Comma-separated plugin IDs to force remote (e.g. --remote-plugins auth,registry)"),
 
   proxy: z.boolean().default(false),
-  ssr: z.boolean().default(false),
+  ssr: z
+    .boolean()
+    .optional()
+    .describe(
+      "Compat no-op when true; --no-ssr opts a ui-local dev session out of the SSR container (web-only build, CSR rendering)",
+    ),
   port: z.number().optional(),
   apiPort: z.number().optional(),
   uiPort: z.number().optional(),
@@ -973,7 +978,13 @@ export const UpgradeResultSchema = z.object({
        * target); pointer = the moving manifest.json thin tag (latest
        * resolution) — #574. */
       provenance: z.enum(["record", "pointer"]).optional(),
-      authoredRange: z.object({ range: z.string(), resolvesTo: z.string() }).optional(),
+      authoredRange: z
+        .object({
+          range: z.string(),
+          resolvesTo: z.string(),
+          installed: z.string().optional(),
+        })
+        .optional(),
     })
     .optional(),
   /** Dry-run/check only: whether any update is available. */
@@ -1151,13 +1162,10 @@ export const DbRepairResultSchema = z.object({
   error: z.string().optional(),
 });
 
-export const ProcessRoleSchema = z.enum(["standalone", "workspace-parent", "workspace-child"]);
-
 export const PidEntrySchema = z.object({
   pid: z.number(),
   configDir: z.string(),
   parentPid: z.number().optional(),
-  role: ProcessRoleSchema,
   ports: z
     .object({
       host: z.number().optional(),
@@ -1682,7 +1690,6 @@ export type DbDoctorResult = z.infer<typeof DbDoctorResultSchema>;
 export type DbRepairOptions = z.infer<typeof DbRepairOptionsSchema>;
 export type DbRepairResult = z.infer<typeof DbRepairResultSchema>;
 export type RuntimeOverrideTarget = z.infer<typeof RuntimeOverrideTargetSchema>;
-export type ProcessRole = z.infer<typeof ProcessRoleSchema>;
 export type PidEntry = z.infer<typeof PidEntrySchema>;
 export type PsResult = z.infer<typeof PsResultSchema>;
 export type LogsOptions = z.infer<typeof LogsOptionsSchema>;

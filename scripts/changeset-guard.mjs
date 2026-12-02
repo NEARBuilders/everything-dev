@@ -31,13 +31,29 @@ const publishable = new Set(
 );
 
 const offenders = [];
+const malformed = [];
 for (const file of files) {
   const body = readFileSync(join(changesetDir, file), "utf8");
+  if (!body.startsWith("---")) {
+    malformed.push(file);
+    continue;
+  }
   const frontMatter = /^---\n([\s\S]*?)\n---/.exec(body)?.[1] ?? "";
   const named = [...frontMatter.matchAll(/"([^"]+)":\s*(?:patch|minor|major)/g)].map((m) => m[1]);
   if (named.length > 0 && named.every((name) => !publishable.has(name))) {
     offenders.push(`${file}: ${named.join(", ")}`);
   }
+}
+
+if (malformed.length > 0) {
+  console.error(
+    [
+      'Changeset files must start with the opening "---" frontmatter fence:',
+      ...malformed.map((line) => `  ${line}`),
+      "",
+      "(Malformed frontmatter breaks `changeset status` and the Release version PR — #1126, #1208.)",
+    ].join("\n"),
+  );
 }
 
 if (offenders.length > 0) {
@@ -53,3 +69,4 @@ if (offenders.length > 0) {
   );
   process.exit(1);
 }
+if (malformed.length > 0) process.exit(1);

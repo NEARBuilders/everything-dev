@@ -99,6 +99,14 @@ export const authPgliteSeedUrl = (
   return `pglite:${resolve(authSlot.localPath, defaults.pgliteDefaultDir, "auth")}`;
 };
 
+export const sessionSsrIntent = (uiSource: SourceMode, requested: boolean | undefined): boolean =>
+  uiSource === "local" && requested !== false;
+
+export const remoteUiCsrNotice = (uiSource: SourceMode): string | null =>
+  uiSource === "remote"
+    ? "remote ui renders client-side (CSR) — production does the same for unpinned remotes; --no-ssr opts a local session out of SSR"
+    : null;
+
 export const devBootstrap = (deps: BootstrapDeps, input: DevOptions, timings: PhaseTiming[]) =>
   Effect.gen(function* () {
     const shell = yield* captureShellEnv;
@@ -133,18 +141,12 @@ export const devBootstrap = (deps: BootstrapDeps, input: DevOptions, timings: Ph
     const authSource: SourceMode = localPackageNames.has("auth")
       ? parseSourceMode(input.auth, "local")
       : "remote";
-    const ssr = input.ssr ?? false;
+    const ssr = sessionSsrIntent(uiSource, input.ssr);
     const proxy = input.proxy ?? false;
 
     if (input.logLevel) {
       yield* Effect.sync(() => {
         setProcessEnv("BOS_LOG_LEVEL", input.logLevel!);
-      });
-    }
-
-    if (ssr) {
-      yield* Effect.sync(() => {
-        setProcessEnv("BOS_SSR", "1");
       });
     }
 
