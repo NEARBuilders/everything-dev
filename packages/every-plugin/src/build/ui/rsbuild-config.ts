@@ -184,6 +184,7 @@ export function createUiRsbuildConfig(options: UiRsbuildConfigOptions): RsbuildC
           },
           resolve: {
             ...config.resolve,
+            extensionAlias: { ".js": [".js", ".ts", ".tsx"] },
             fallback: { bufferutil: false, "utf-8-validate": false },
           },
           infrastructureLogging: { level: "error" },
@@ -261,6 +262,7 @@ export function createUiRsbuildConfig(options: UiRsbuildConfigOptions): RsbuildC
           output: { ...config.output, uniqueName: `${normalizedName}_server` },
           resolve: {
             ...config.resolve,
+            extensionAlias: { ".js": [".js", ".ts", ".tsx"] },
             fallback: { bufferutil: false, "utf-8-validate": false },
           },
           externals: [/^node:/],

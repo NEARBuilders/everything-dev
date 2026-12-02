@@ -16,6 +16,41 @@ const options = {
   nodeExposes: {},
 } as const;
 
+type RsbuildConfig = ReturnType<typeof createUiRsbuildConfig>;
+type EnvironmentTools = {
+  tools?: {
+    rspack?: (config: Record<string, unknown>) => {
+      resolve?: { extensionAlias?: Record<string, string[]> };
+    };
+  };
+};
+
+describe("createUiRsbuildConfig source resolution", () => {
+  const originalNodeEnv = process.env.NODE_ENV;
+  const originalSsrBuild = process.env.BOS_UI_SSR_BUILD;
+
+  afterEach(() => {
+    process.env.NODE_ENV = originalNodeEnv;
+    if (originalSsrBuild === undefined) delete process.env.BOS_UI_SSR_BUILD;
+    else process.env.BOS_UI_SSR_BUILD = originalSsrBuild;
+  });
+
+  it("both environments map node-style .js specifiers onto TS sources (#1259)", () => {
+    process.env.NODE_ENV = "development";
+    process.env.BOS_UI_SSR_BUILD = "1";
+
+    const config = createUiRsbuildConfig(options) as {
+      environments: Record<string, EnvironmentTools | undefined>;
+    };
+    for (const key of ["web", "node"]) {
+      const rspack = config.environments[key]?.tools?.rspack;
+      expect(rspack, `environment ${key}`).toBeDefined();
+      const resolved = rspack!({ plugins: [] });
+      expect(resolved.resolve?.extensionAlias?.[".js"], `environment ${key}`).toContain(".ts");
+    }
+  });
+});
+
 describe("ssrContainerCleanKeep", () => {
   it("keeps the SSR container subtree for a web-only build (#940)", () => {
     const keep = ssrContainerCleanKeep(false, SSR_ROOT);
