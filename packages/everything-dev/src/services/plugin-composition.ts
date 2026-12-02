@@ -52,7 +52,10 @@ export const ENTRY_FIELDS: ReadonlySet<string> = new Set([
   ...PLUGIN_ATTACHMENT_FIELDS,
   "development",
   "extends",
+  "ui",
 ]);
+
+const UI_AUTHORED_FIELDS: ReadonlySet<string> = new Set(["name", "path", "development"]);
 
 export const targetedRef = (ref: string, targetPath: string): string =>
   ref.includes("#") ? ref : `${ref}#${targetPath}`;
@@ -85,10 +88,12 @@ export function expressChainEntry(
   if (declaringRef) {
     const rest = { ...entry };
     delete rest.development;
+    rest.ui = expressAuthoredUi(rest.ui);
     for (const field of PIPELINE_FIELDS) delete rest[field];
     return { entry: { ...rest, extends: targetedRef(declaringRef, targetPath) } };
   }
   const rest = { ...entry };
+  rest.ui = expressAuthoredUi(rest.ui);
   let pipeline = false;
   for (const field of PIPELINE_FIELDS) {
     if (rest[field] !== undefined) pipeline = true;
@@ -175,6 +180,14 @@ export async function resolvePluginEntryFromChain(
 
 export const looksLikePluginSource = (value: string | undefined): boolean =>
   typeof value === "string" && /^(local:|bos:|https?:\/\/)/.test(value);
+
+function expressAuthoredUi(ui: unknown): unknown {
+  if (!isPlainObject(ui)) return ui;
+  const authored = Object.fromEntries(
+    Object.entries(ui).filter(([field]) => UI_AUTHORED_FIELDS.has(field)),
+  );
+  return Object.keys(authored).length > 0 ? authored : undefined;
+}
 
 export function entryMountsAndSecrets(entry: unknown): { mounts: string[]; secrets: string[] } {
   if (!isPlainObject(entry)) return { mounts: [], secrets: [] };

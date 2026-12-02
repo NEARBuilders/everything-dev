@@ -203,6 +203,43 @@ export const PluginRemoveResultSchema = z.object({
   error: z.string().optional(),
 });
 
+export const CapabilityAddOptionsSchema = z.object({
+  capability: z
+    .enum(["auth", "i18n", "docs"])
+    .describe(
+      "Capability recipe to add (positional): auth (compose + sign-in affordance + secrets printout), i18n (catalogs + provider + language selector), docs (compose + content-source reminder) — ADR 0058",
+    ),
+  json: z.boolean().default(false).describe("Print the result as JSON"),
+});
+
+export const CapabilityAffordanceSchema = z.object({
+  status: z
+    .enum(["present", "scaffolded", "none"])
+    .describe(
+      "present: the authored chrome already carries the affordance; scaffolded: the recipe wrote it; none: the recipe has no affordance (docs)",
+    ),
+  files: z.array(z.string()).describe("Authored-surface files involved (read or written)"),
+});
+
+export const CapabilityAddResultSchema = z.object({
+  status: z.enum(["added", "unchanged", "error"]),
+  capability: z.string(),
+  delta: PluginCompositionDeltaSchema.optional(),
+  affordance: CapabilityAffordanceSchema.optional(),
+  mounts: z.array(z.string()).optional().describe("Declared routes the composed entry claims"),
+  secrets: z
+    .array(z.string())
+    .optional()
+    .describe("Secret names to set for the composed capability (values never printed)"),
+  env: z
+    .array(z.string())
+    .optional()
+    .describe("Additional environment/config variables the capability consumes"),
+  skill: z.string().optional().describe("Suggested intent skill to read next"),
+  notes: z.array(z.string()).optional().describe("Recipe-specific guidance lines"),
+  error: z.string().optional(),
+});
+
 export const PluginListResultSchema = z.object({
   status: z.enum(["listed", "error"]),
   plugins: z.array(
@@ -1454,6 +1491,7 @@ export const commandOptionSchemas = {
   pluginAdd: PluginAddOptionsSchema,
   pluginRemove: PluginRemoveOptionsSchema,
   pluginPublish: PluginPublishOptionsSchema,
+  capabilityAdd: CapabilityAddOptionsSchema,
   publish: PublishOptionsSchema,
   lock: LockOptionsSchema,
   clean: CleanOptionsSchema,
@@ -1513,6 +1551,10 @@ export const bosContract = oc.router({
     .route({ method: "POST", path: "/plugin/publish" })
     .input(PluginPublishOptionsSchema)
     .output(PluginPublishResultSchema),
+  capabilityAdd: oc
+    .route({ method: "POST", path: "/capability/add" })
+    .input(CapabilityAddOptionsSchema)
+    .output(CapabilityAddResultSchema),
   publish: oc
     .route({ method: "POST", path: "/publish" })
     .input(PublishOptionsSchema)
@@ -1639,6 +1681,9 @@ export type PluginAddResult = z.infer<typeof PluginAddResultSchema>;
 export type PluginRemoveOptions = z.infer<typeof PluginRemoveOptionsSchema>;
 export type PluginRemoveResult = z.infer<typeof PluginRemoveResultSchema>;
 export type PluginListResult = z.infer<typeof PluginListResultSchema>;
+export type CapabilityAddOptions = z.infer<typeof CapabilityAddOptionsSchema>;
+export type CapabilityAddResult = z.infer<typeof CapabilityAddResultSchema>;
+export type CapabilityAffordance = z.infer<typeof CapabilityAffordanceSchema>;
 export type PluginPublishOptions = z.infer<typeof PluginPublishOptionsSchema>;
 export type PluginPublishResult = z.infer<typeof PluginPublishResultSchema>;
 export type WorkspaceDeployResult = z.infer<typeof WorkspaceDeployResultSchema>;
@@ -1773,6 +1818,15 @@ export const cliCommandMeta = {
     commandPath: ["plugin", "publish"],
     summary: "Publish a single plugin",
     interactive: false,
+  },
+  capabilityAdd: {
+    commandPath: ["capability", "add"],
+    summary:
+      "Add a capability recipe (ADR 0058): auth — compose the auth plugin, verify/scaffold the public sign-in affordance, print AUTH_DATABASE_URL + social-provider variables; i18n — verify/scaffold the catalogs + AppI18nProvider seam and the language selector, print the catalog check command; docs — compose the docs plugin and print the content-source reminder. Prints `capability.added kind=<kind> mounts=<routes|none> secrets=<names|none> skill=<intent-skill>` (or capability.unchanged on a re-run)",
+    interactive: false,
+    fields: {
+      capability: { positional: true },
+    },
   },
   publish: {
     commandPath: ["publish"],
