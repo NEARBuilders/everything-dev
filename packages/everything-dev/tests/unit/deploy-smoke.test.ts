@@ -4,7 +4,6 @@ import { type DockerAdapter, type DockerResult, runSmoke } from "../../src/servi
 const ok = (stdout = "", stderr = ""): DockerResult => ({ status: 0, stdout, stderr });
 const fail = (stderr = "", status = 1): DockerResult => ({ status, stdout: "", stderr });
 
-/** Dispatches on the docker verb; tests override per verb. */
 const fakeDocker =
   (perVerb: Partial<Record<string, DockerResult>> = {}): DockerAdapter =>
   (args) => {
@@ -25,7 +24,6 @@ const fakeDocker =
     );
   };
 
-/** Refused-connection fetch: the smoke's HTTP pollers all fail fast. */
 const refusedFetch = async (): Promise<Response> => {
   throw new TypeError("fetch failed");
 };
@@ -168,7 +166,6 @@ function htmlFetchOf(html: string): typeof fetch {
   }) as unknown as typeof fetch;
 }
 
-/** The in-image legs (mf check, verify, platform manifest) answering green. */
 function greenInImageDocker(): DockerAdapter {
   return (args) => {
     if (args[0] === "exec" && args[4] === "mf") return ok("mf-compat: ✓ compatible\nlast line");

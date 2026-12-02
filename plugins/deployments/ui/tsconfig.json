@@ -22,6 +22,7 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true,
     "paths": {
+      "@/ui": ["./src/ui.gen.ts"],
       "@/*": ["./src/*"]
     }
   }

@@ -321,6 +321,7 @@ fabric.properties
 **/*.gen.ts
 **/*.gen.tsx
 **/*.gen.json
+**/ui-types.gen/
 .bos/generated/
 
 # Module Federation DTS artifacts

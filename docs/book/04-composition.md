@@ -161,9 +161,12 @@ is no longer the direction. Generic components stay **source-owned** by each app
 plugin under the shared token/accessibility/behavior contract; Module Federation is
 reserved for platform capabilities (runtime control, navigation, auth, i18n, an
 optional coarse `ui/components` export). What remains unbuilt today: each plugin UI
-still ships its own copies of the components it uses, the `remoteComponent` facades
-and the typed capability catalog that would let consumers resolve the active core-UI
-provider without build-time remote URLs, and the `bos routes` composition inspector.
+still ships its own copies of the components it uses (the `@/ui` facade and the
+`./components` expose are live — `bos types gen` emits the typed facade for local
+consumer UI workspaces, and migrating the existing copies is rollout work), the
+published type surface that would let a REMOTE core-ui provider type its consumers
+(today only a local provider emits the facade; remote providers skip with a note),
+and the `bos routes` composition inspector.
 
 ## Check it
 

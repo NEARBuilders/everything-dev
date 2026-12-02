@@ -137,10 +137,3 @@ export { Toggle, toggleVariants } from "./ui/toggle";
 export { ToggleGroup, ToggleGroupItem } from "./ui/toggle-group";
 export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./ui/tooltip";
 export { UnderConstruction } from "./under-construction";
-
-// KEEP: `ui/sidebar` is excluded — an application sidebar is core chrome
-// (ADR 0059 §2: the host provides no fixed application sidebar), not a
-// generic primitive for composed UIs.
-// KEEP: `ui/sonner` is excluded — the Toaster mounts once in the core root
-// (ADR 0037); consumers call `toast()` from the shared sonner singleton and
-// must not mount a second Toaster.

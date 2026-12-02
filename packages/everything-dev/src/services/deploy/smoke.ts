@@ -28,29 +28,21 @@ import { formatElapsed, stepFail, stepOk } from "./output";
  */
 
 export interface SmokeOptions {
-  /** Runtime image ref to boot — required. */
   readonly image: string;
-  /** Host port to publish the container on (default 3000). */
   readonly port?: number;
-  /** Keep the container after the run (debugging). */
   readonly keep?: boolean;
-  /** Registry identity the image boots under (defaults to the dev-everything identity). */
   readonly account?: string;
   readonly gateway?: string;
   readonly apiDatabaseUrl?: string;
   readonly authDatabaseUrl?: string;
   readonly authSecret?: string;
-  /** The docker CLI seam — defaults to the real CLI; tests inject an
-   * in-memory adapter. */
   readonly docker?: DockerAdapter;
 }
 
 export interface SmokeResult {
   readonly ok: boolean;
   readonly image: string;
-  /** One-line boot-surface summary on success. */
   readonly summary?: string;
-  /** The failure classification from the in-container CDN probe. */
   readonly diagnosis?: string;
   readonly error?: string;
 }
@@ -66,12 +58,6 @@ export interface DockerResult {
   readonly stderr: string;
 }
 
-/** The docker CLI seam: every call resolves to a result, never throws — a
- * spawn failure (ENOENT, permissions, EAGAIN) reads as `status: -1` with the
- * reason on stderr, so call sites treat it exactly like a failed command. A
- * throw mid-watch would masquerade as a boot verdict, and a rejection after
- * the gate's race has settled would crash the deploy as an unhandled
- * rejection. Tests inject an in-memory adapter through `SmokeOptions.docker`. */
 export type DockerAdapter = (args: readonly string[]) => DockerResult;
 
 const dockerCli: DockerAdapter = (args) => {
@@ -92,10 +78,6 @@ async function fetchStatusOk(url: string): Promise<Response> {
   return response;
 }
 
-/** Bounded poll: resolves with the check's result once it passes, rejects at
- * the deadline. Boot readiness reads as time, not attempt counts — the
- * container takes what it takes (image unpack, migrations, bundle fetch),
- * and a slow-but-green boot is not a failure. */
 async function pollUntil<T>(
   name: string,
   check: () => Promise<T>,
@@ -121,14 +103,6 @@ async function pollUntil<T>(
     `${name} did not pass within ${formatElapsed(deadlineMs)} — last failure: ${lastFailure}`,
   );
 }
-
-// KEEP: the exit watch IS the boot verdict — a production start session
-// fails non-zero when any service fails to start (DevStartFailure in
-// dev/session), so the container dying within seconds means a dead boot; the
-// captured container logs hold the cause. The watcher degrades a docker
-// spawn failure to a result and retries next tick, and the raced promise
-// additionally carries a .catch guard so nothing here can crash the deploy
-// as an unhandled rejection after the race has settled.
 function watchContainerExit(
   container: string,
   docker: DockerAdapter,
@@ -255,10 +229,6 @@ export async function runSmoke(options: SmokeOptions): Promise<SmokeResult> {
   const envPairs: Record<string, string> = {
     BOS_ACCOUNT: options.account ?? process.env.SMOKE_BOS_ACCOUNT ?? REGISTRY_NAMESPACE_MAINNET,
     BOS_GATEWAY: options.gateway ?? process.env.SMOKE_BOS_GATEWAY ?? "everything.dev",
-    // Boot-gate only: the container's own persistent-by-path PGlite defaults
-    // (in-container fs, one data dir per workspace) are enough — no external
-    // postgres involved. Distinct dirs: two live PGlite instances cannot share
-    // one data dir (ADR 0044).
     API_DATABASE_URL:
       options.apiDatabaseUrl ??
       process.env.SMOKE_API_DATABASE_URL ??
@@ -293,9 +263,6 @@ export async function runSmoke(options: SmokeOptions): Promise<SmokeResult> {
       pollUntil("health", () =>
         fetchStatusOk(`${baseUrl}/health`).then(async (r) => {
           const health = (await r.json()) as { snapshot?: { booted?: boolean } };
-          // A registry-sourced production boot must never claim snapshot
-          // provenance — the degraded rung (ADR 0041) only triggers when the
-          // registry is unreachable, which a healthy publish never is.
           if (health.snapshot?.booted) {
             throw new Error(
               "/health reports snapshot provenance on a registry-sourced boot — the degraded rung triggered on a healthy publish",
@@ -310,11 +277,6 @@ export async function runSmoke(options: SmokeOptions): Promise<SmokeResult> {
         if (!contentType.includes("text/html")) throw new Error(`/ content-type ${contentType}`);
         const body = await response.text();
         if (!/<html/i.test(body)) throw new Error("/ did not return an HTML document");
-        // The host falls back to the client shell — status 200, valid HTML —
-        // when the server render throws. Only the SSR-attempted-and-failed
-        // path renders this marker (no-SSR deployments serve the shell
-        // without it), so its presence is a red smoke on any deployment
-        // that promises SSR.
         if (body.includes("SSR unavailable")) {
           throw new Error("/ served the client-shell fallback — the server render failed");
         }
@@ -344,16 +306,6 @@ export async function runSmoke(options: SmokeOptions): Promise<SmokeResult> {
     }
     const [health, ssr, api] = await bootChecks;
     console.log(`  ℹ health: ${health}; ssr: ${ssr}; api: ${api}`);
-
-    // ADR 0059 §1 enforcement boundary: the deploy contract asserts the
-    // surface/control markers on the rendered document. The root route
-    // renders <HostSurface> (which mounts <RuntimeControl>) for every route,
-    // so a server-rendered document must carry both markers — a missing one
-    // fails the gate (red smoke → no promote). The CSR fallback shell is a
-    // static boot shell: both exist only after hydration, which a plain
-    // fetch cannot observe — their post-hydration assertions live in the
-    // browser regression spec (tests/regression/browser/specs/
-    // host-surface.spec.ts), the documented equivalent for that shape.
     console.log(`  … surface markers (ADR 0059 §1)`);
     const document = await fetchStatusOk(`${baseUrl}/`).then((r) => r.text());
     let surface: string;
@@ -395,12 +347,6 @@ export async function runSmoke(options: SmokeOptions): Promise<SmokeResult> {
       },
       60_000,
     );
-
-    // The chain walk as a pre-promotion leg (ADR 0046): the booted identity's
-    // published config walks at entries depth inside the container — pinned
-    // manifest documents and their remoteEntry/ssr bytes byte-for-byte. Rot
-    // here means the just-published config points at bytes the CDN does not
-    // serve; the promotion must not happen.
     console.log(`  … bos verify --depth entries (in-image)`);
     const chain = await pollUntil(
       "bos verify --depth entries",
@@ -423,10 +369,6 @@ export async function runSmoke(options: SmokeOptions): Promise<SmokeResult> {
       },
       120_000,
     );
-
-    // ADR 0034: the boot gate also self-describes — the in-image platform
-    // release manifest must exist and parse (the release contract ships in
-    // the same bytes the host boots from).
     console.log(`  … platform manifest (in-image)`);
     const platformResult = docker([
       "exec",

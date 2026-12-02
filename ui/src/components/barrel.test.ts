@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as barrel from "./index";
 
-// The barrel IS the federated `./components` expose (ADR 0059 §4): plugins
-// consume it through `remoteModule("ui", "./components")`, so a silently
-// dropped export breaks composed UIs at runtime. This pins the surface.
 describe("components barrel (the ./components expose surface)", () => {
   it("exports the primitive set plugins compose with", () => {
     const names = Object.keys(barrel);

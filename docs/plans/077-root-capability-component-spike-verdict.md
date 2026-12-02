@@ -100,6 +100,12 @@ production plan; this spike measures consumption cost only.
    without a hand-maintained props mirror only if facades re-export prop types from
    the provider's published types; unresolved, and the spike does not claim it.
 
+   Landed 2026-12-02 (#1249): `bos types gen` emits `src/ui.gen.ts` from the
+   provider's emitted declarations (no props mirror); the spike's unresolved
+   question is answered for local providers — remote providers skip until the
+   provider publishes a type surface (the book's 04-composition chapter names the
+   boundary).
+
 ## Recommendation
 
 **Revise, then merge the framework deltas; discard the preview route.**

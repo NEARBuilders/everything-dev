@@ -1926,6 +1926,7 @@ dist/
 .bos/
 *.gen.ts
 *.gen.tsx
+ui-types.gen/
 `;
 }
 
