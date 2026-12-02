@@ -6,10 +6,11 @@ Status: Accepted
 Supersedes: nothing. Amends the serving context [0007](./0007-runtime-composition-ssr.md)
 (runtime composition is the SSR model) and [0049](./0049-generation-scoped-ssr-composition.md)
 (the generation is the unit of coherence) built — the compose machinery stays; only the
-gate that decides whether a render SSRs changes. Ratified design:
-[docs/plans/ssr-composition-pin-design.md](../plans/ssr-composition-pin-design.md);
-implementation: plan [078](../plans/078-ssr-composition-pin-implementation.md), phases 0–3
-via #1204/#1211/#1221/#1226, phases 4–5 via the tenant-collapse PR.
+gate that decides whether a render SSRs changes. Ratified design and implementation
+plans (`docs/plans/ssr-composition-pin-design.md`, `docs/plans/078-ssr-composition-pin-implementation.md`)
+are retired from the queue — retrieve them from git history
+(`git show 5f8548ae:docs/plans/ssr-composition-pin-design.md`). Phases 0–3
+via #1204/#1211/#1221/#1226, phases 4–5 via the tenant-collapse PR (#1227).
 
 ## Context
 
