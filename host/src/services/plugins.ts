@@ -43,11 +43,7 @@ export class PluginBootstrapError extends Data.TaggedError("PluginBootstrapError
   execution: "local-host-process";
   cause: unknown;
 }> {
-  /**
-   * The failing runtime stage, when the cause is a stage-attributed
-   * `PluginRuntimeError` ("register-remote" | "load-remote" | ... |
-   * "initialize-plugin") — otherwise undefined.
-   */
+  /** The failing `PluginRuntimeError` stage ("register-remote" | … | "initialize-plugin"), when the cause carries one. */
   get operation(): string | undefined {
     return this.cause instanceof PluginRuntimeError ? this.cause.operation : undefined;
   }
@@ -400,6 +396,19 @@ export function planAttachments(config: RuntimeConfig): AttachmentPlan {
   };
 }
 
+/** The federation-loadable local slots whose boot load failed (no record; call-onlys carry records, the auth mirror is not loadable). */
+export const failedLoadableSlots = (
+  config: RuntimeConfig,
+  loaded: PluginResult["plugins"],
+): string[] =>
+  planAttachments(config)
+    .loadable.filter((entry) => entry.config.source === "local" && entry.config.localPath)
+    .map((entry) => entry.key)
+    .filter((key) => {
+      const record = loaded[key];
+      return !record || record.proxy;
+    });
+
 function unredactSecrets(
   secrets: Record<string, Redacted.Redacted<string>>,
 ): Record<string, string> {
@@ -557,7 +566,7 @@ export function pluginFailureCause(
   });
 }
 
-const loadPluginEntryEffect = Effect.fn("loadPluginEntryEffect")(function* (params: {
+export const loadPluginEntryEffect = Effect.fn("loadPluginEntryEffect")(function* (params: {
   runtime: any;
   entry: RuntimePluginEntry;
   integrityRegistry: IntegrityRegistry;
@@ -654,6 +663,42 @@ const loadPluginEntryEffect = Effect.fn("loadPluginEntryEffect")(function* (para
     },
   };
 });
+
+/** Retry load for one boot-failed slot — plan-recomputed entry, live siblings, throwaway registry (the boot registry already holds its integrity; ADR 0051). */
+export const loadFailedSlot = (
+  plugins: PluginResult,
+  config: RuntimeConfig,
+  key: string,
+): Effect.Effect<HostPluginEntry, unknown, ConfigService> =>
+  Effect.gen(function* () {
+    if (!plugins.runtime) {
+      return yield* Effect.fail(new Error(`no plugin runtime — ${key} cannot load`));
+    }
+    const plan = planAttachments(config);
+    const entry = plan.loadable.find((candidate) => candidate.key === key);
+    if (!entry) {
+      return yield* Effect.fail(new Error(`${key} is not a federation-loadable slot`));
+    }
+    const node = plan.dag.nodes.get(key);
+    const nodePluginsClient: Record<string, unknown> = {};
+    if (node) {
+      for (const dep of getDependenciesForNode(node, plan.dag.nodes)) {
+        const current = plugins.plugins[dep.key];
+        if (current && !current.proxy) {
+          nodePluginsClient[dep.key] = { client: current.createClient, router: current.router };
+        }
+      }
+    }
+    return yield* loadPluginEntryEffect({
+      runtime: plugins.runtime,
+      entry,
+      integrityRegistry: new IntegrityRegistry(),
+      env: config.env,
+      config,
+      corsOrigins: yield* readCorsOrigins,
+      pluginsClient: Object.keys(nodePluginsClient).length > 0 ? nodePluginsClient : undefined,
+    });
+  });
 
 export const initializePlugins = Effect.fn("initializePlugins")(
   function* () {
