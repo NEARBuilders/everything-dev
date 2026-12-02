@@ -209,39 +209,46 @@ describe("loadRouterModule cache", () => {
     expect(createInstanceMock).not.toHaveBeenCalled();
   });
 
-  it("bypasses the router module cache for remote ui without SSR integrity", async () => {
-    const routerOne = {
-      default: { renderToStream: vi.fn(), getRouteHead: vi.fn(), createRouter: vi.fn() },
-    };
-    const routerTwo = {
-      default: { renderToStream: vi.fn(), getRouteHead: vi.fn(), createRouter: vi.fn() },
-    };
-    loadRemoteMock.mockResolvedValueOnce(routerOne).mockResolvedValueOnce(routerTwo);
-
+  it("refuses a remote ui whose SSR entry carries no integrity — no load, no verification", async () => {
     const session = await openSession("https://cdn.example.com/ui-ssr/remoteEntry.server.aaa.js");
-    const first = await runLoaded(
-      loadRouterModule(
-        createRuntimeConfig({
-          ssrEntryUrl: "https://cdn.example.com/ui-ssr/remoteEntry.server.aaa.js",
-        }),
-        undefined,
-        session,
+    await expect(
+      runLoaded(
+        loadRouterModule(
+          createRuntimeConfig({
+            ssrEntryUrl: "https://cdn.example.com/ui-ssr/remoteEntry.server.aaa.js",
+          }),
+          undefined,
+          session,
+        ),
       ),
-    );
-    const second = await runLoaded(
-      loadRouterModule(
-        createRuntimeConfig({
-          ssrEntryUrl: "https://cdn.example.com/ui-ssr/remoteEntry.server.aaa.js",
-        }),
-        undefined,
-        session,
-      ),
-    );
+    ).rejects.toThrow(/no integrity digest/);
+    expect(loadRemoteMock).not.toHaveBeenCalled();
+    expect(verifySriForUrlMock).not.toHaveBeenCalled();
+  });
 
-    expect(first).toBe(routerOne.default);
-    expect(second).toBe(routerTwo.default);
-    expect(createInstanceMock).toHaveBeenCalledTimes(1);
-    expect(loadRemoteMock).toHaveBeenCalledTimes(2);
+  it("loads a dev local container without integrity — the loopback pin needs no digest", async () => {
+    const router = {
+      default: { renderToStream: vi.fn(), getRouteHead: vi.fn(), createRouter: vi.fn() },
+    };
+    loadRemoteMock.mockResolvedValue(router);
+
+    const config = {
+      ...createRuntimeConfig({ source: "local" }),
+      env: "development",
+    } as RuntimeConfig;
+    const localEntry = {
+      name: "ui",
+      localPath: "/local/ui",
+      ssrUrl: "http://127.0.0.1:4599/ssr",
+      containerVersion: "1700000000000",
+    };
+    const session = await openSession(
+      "http://127.0.0.1:4599/ssr/remoteEntry.server.js?v=1700000000000",
+    );
+    const loaded = await runLoaded(loadRouterModule(config, localEntry, session));
+
+    expect(loaded).toBe(router.default);
+    expect(loadRemoteMock).toHaveBeenCalledWith("ui/Router", { from: "build" });
     expect(verifySriForUrlMock).not.toHaveBeenCalled();
   });
 

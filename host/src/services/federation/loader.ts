@@ -414,9 +414,19 @@ export const loadRouterModule = Effect.fn("loadRouterModule")(
     session: CompositionSession,
   ) {
     const loader = yield* FederationLoader;
-    const useCache = config.ui.source !== "local" && Boolean(config.ui.ssrIntegrity) && !localEntry;
+    const useCache = config.ui.source !== "local" && !localEntry;
     const ssrEntryUrl = requireSsrEntryUrl(localEntry ?? config.ui, config.env);
     const ssrIntegrity = localEntry ? localEntry.ssrIntegrity : config.ui.ssrIntegrity;
+
+    if (!localEntry && !ssrIntegrity) {
+      return yield* new FederationError({
+        remoteName: config.ui.name,
+        remoteUrl: config.ui.ssrUrl,
+        cause: new Error(
+          `SSR entry has no integrity digest — an unverified SSR entry is not a pin, so the host refuses to load it (plan 078; the CSR shell is the documented fallback)`,
+        ),
+      });
+    }
 
     if (ssrIntegrity) {
       yield* loader.verifyIntegrity({

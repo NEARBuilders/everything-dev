@@ -168,17 +168,23 @@ The host boots once from the base runtime; each request resolves its own runtime
   localhost) short-circuits to the base runtime; a 404 from the endpoint means "no
   tenants configured", and every non-base hostname serves the base runtime rather than
   a sitewide 500.
-- A binding carries permissions, not bytes: `allowUiOverrides`,
-  `allowBackendOverrides`, `allowSsr`, and a status (`suspended` → 503,
-  `pending_deletion` → 410).
+- A binding carries **permissions and status, never capability**:
+  `allowUiOverrides`, `allowBackendOverrides`, `allowSsr`, and a status
+  (`suspended` → 503, `pending_deletion` → 410). Whether SSR is possible at all
+  is read from the tenant's effective config — a verified SSR pin — not from
+  the binding.
 - The tenant's own config is fetched from FastKV (`bos://<tenant>/<gateway>`) and must
   **extend the base runtime** — lineage is verified, not assumed.
 - The effective config is the base with the permitted overrides applied — the tenant
   UI, and the UI of plugins that already exist. Anything the tenant overrides is
   verified by SRI against the pins recorded in the tenant config before it is served,
   blocking by default.
-- `allowSsr: false` strips the SSR pins from the tenant's view: the tenant renders
-  client-side, on the same composed host.
+- SSR follows the one composition rule: the tenant renders server-side when its
+  effective config carries a verified SSR pin and the binding allows SSR.
+  `allowSsr: false` strips the SSR pins from the tenant's view — pin-removal-as-policy —
+  so the tenant renders client-side, on the same composed host. A config with an ssr URL
+  but no integrity digest is not a pin; it renders CSR like an absent one.
+  ([ADR 0061](../adr/0061-ssr-composition-pin.md))
 
 ## The hosting-provider contract
 
@@ -219,5 +225,6 @@ procedure at smaller scale.
 - [ADR 0021](../adr/0021-universal-runtime-image.md) — the universal image and its tier auto-detection.
 - [ADR 0040](../adr/0040-registry-wire-cutover.md) and [ADR 0001](../adr/0001-fastkv-registry-namespace-signer.md) — the registry wire and its namespace.
 - [ADR 0042](../adr/0042-composition-lockfile.md) — the pins the boot stamps.
+- [ADR 0061](../adr/0061-ssr-composition-pin.md) — SSR as a composition pin.
 - [ADR 0035](../adr/0035-deploy-console-hosting-adapter.md) — the hosting adapter seam.
 - Next: [12 · Tenancy and direction](12-tenancy-and-direction.md).
