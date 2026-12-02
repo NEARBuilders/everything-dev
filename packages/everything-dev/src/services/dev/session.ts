@@ -38,6 +38,7 @@ import {
   DEV_ADOPT_SETTLE_MS,
   initialAdoptState,
 } from "./adopt";
+import { remoteUiCsrNotice } from "./boot";
 import {
   createDevLogger,
   createLogPipeline,
@@ -740,6 +741,13 @@ export const runDevSession = (
         services: bootServices,
       });
     });
+
+    const csrNotice =
+      runtimeConfig.env === "development" ? remoteUiCsrNotice(runtimeConfig.ui.source) : null;
+    if (csrNotice) {
+      pipeline.ingest({ source: "dev", line: csrNotice, level: "warn" });
+      pipeline.flushSource("dev");
+    }
 
     yield* forkBackendAdopt({
       configDir,
