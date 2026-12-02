@@ -88,7 +88,11 @@ dev, prod, base, tenant.
   redeploys. The authored config schema is unchanged (the pins already exist in it).
 - "Why did this page SSR?" has one answer at every plane: a verified pin was present and
   (for tenants) policy allowed. Everything else is the CSR shell, a loud refusal, or a
-  loud 500 — there is no silent path left.
+  loud 500 — there is no silent path left. Amendment (#1259, 2026-12-02): the loud-500
+  is the CORE scope only — a plugin ui slot whose compose fails (manifest, SSR entry,
+  container, or route config) degrades that slot's routes with a loud warning while the
+  rest of the tree keeps rendering, extending ADR 0024 §5's per-source isolation to
+  local plugin sources and mirroring the backend plane's per-plugin degrade contract.
 - The dev loop gains a node-env build on every keystroke for ui-local sessions; the
   measured tax is recorded above and plan 078 phase 0 owns the re-baseline numbers.
   `--no-ssr` restores the web-only build for operators who want it.
