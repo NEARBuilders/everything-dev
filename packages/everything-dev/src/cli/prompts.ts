@@ -2,6 +2,7 @@ import process from "node:process";
 import * as p from "@clack/prompts";
 import type { OverrideSection } from "../contract";
 import { REGISTRY_NAMESPACE_MAINNET } from "../services/registry/client";
+import { starterPluginKeys } from "../services/scaffold/init";
 import type { StarterLevel } from "../types";
 
 function parseExtendsRef(ref: string): { account: string; gateway: string } | null {
@@ -93,10 +94,12 @@ export async function promptInitOverrides(input: {
   parentPluginKeys?: string[];
   overrides?: OverrideSection[];
   plugins?: string[];
+  compose?: string[];
   level?: StarterLevel;
 }): Promise<{
   overrides: OverrideSection[];
   plugins: string[];
+  compose: string[];
   level?: StarterLevel;
 }> {
   const level =
@@ -126,9 +129,33 @@ export async function promptInitOverrides(input: {
 
   if (p.isCancel(overrides)) process.exit(0);
 
+  const parentPlugins = input.parentPluginKeys ?? [];
+  const preChecked = [
+    ...new Set(
+      [
+        ...(input.compose ?? []),
+        ...(input.plugins ?? []),
+        ...starterPluginKeys(level ?? "simple", parentPlugins),
+      ].filter((key) => parentPlugins.includes(key)),
+    ),
+  ];
+
+  let compose = input.compose;
+  if (compose === undefined && parentPlugins.length > 0) {
+    const pluginOptions = parentPlugins.map((key) => ({ value: key, label: key }));
+    compose = (await p.multiselect({
+      message: "Which plugins should this app compose? (ADR 0057 — only declared plugins compose)",
+      options: pluginOptions,
+      initialValues: preChecked,
+      required: false,
+    })) as string[];
+    if (p.isCancel(compose)) process.exit(0);
+  }
+  compose = compose ?? preChecked;
+
   let plugins: string[] = [];
   if (overrides.includes("plugins")) {
-    const parentPlugins = input.parentPluginKeys ?? [];
+    const ownedDefaults = (input.plugins ?? compose).filter((key) => parentPlugins.includes(key));
     const pluginOptions =
       parentPlugins.length > 0 ? parentPlugins.map((key) => ({ value: key, label: key })) : [];
 
@@ -136,8 +163,9 @@ export async function promptInitOverrides(input: {
       input.plugins ??
       (pluginOptions.length > 0
         ? ((await p.multiselect({
-            message: "Select plugins to include:",
+            message: "Select plugins to own locally:",
             options: pluginOptions,
+            initialValues: ownedDefaults,
             required: false,
           })) as string[])
         : []);
@@ -152,5 +180,5 @@ export async function promptInitOverrides(input: {
 
   if (p.isCancel(go) || !go) process.exit(0);
 
-  return { overrides, plugins, level };
+  return { overrides, plugins, compose, level };
 }

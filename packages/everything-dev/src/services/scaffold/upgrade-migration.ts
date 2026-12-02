@@ -11,6 +11,7 @@ import { describeCleanoutItem, runCleanout } from "./cleanout";
 import { renameLegacyPluginDevOverlays } from "./dev-overlay-migration";
 import { runTypesGen } from "./init";
 import { convertLegacyJsonConfig } from "./json-config-migration";
+import { declareInheritedPlugins } from "./plugin-composition-migration";
 import { syncTemplate } from "./sync";
 import {
   FRAMEWORK_PACKAGES,
@@ -160,6 +161,14 @@ export const runMigrationPhaseEffect = Effect.fn("upgrade.migrationPhase")(funct
     convertLegacyJsonConfig(projectDir),
   );
 
+  const composition = yield* runTimedPhase(
+    "migrate",
+    timings,
+    "declare inherited plugins",
+    async () =>
+      declareInheritedPlugins(projectDir, (message) => console.error(`  [composition] ${message}`)),
+  );
+
   // KEEP: cleanout (#921, ADR 0047) deletes the legacy state "delete at
   // will" never deleted — absorb .bos/sync-snapshot.json into bos.lock.json's
   // template.sync (lock-verified; without a lock the file stays: it is
@@ -262,11 +271,18 @@ export const runMigrationPhaseEffect = Effect.fn("upgrade.migrationPhase")(funct
 
   const migratedFiles = [
     ...(releaseStamped ? [releaseStamped] : []),
+    ...(composition.status === "declared" ? ["bos.app.ts"] : []),
     ...(migratedRootPackageJson ? ["package.json"] : []),
     ...(cleanout.lockAbsorbed ? ["bos.lock.json"] : []),
   ];
 
   const cleanoutNotes = cleanout.items.map((item) => describeCleanoutItem(item, "done"));
+  const compositionNotes =
+    composition.status === "declared"
+      ? [
+          `declared the inherited plugins map in bos.app.ts (${composition.keys.join(", ")}) — plugin maps never inherit across extends (ADR 0057); delete lines in the map to slim the composition`,
+        ]
+      : [];
 
   const mainPkg = parentSource.catalog["everything-dev"];
   const changelogUrl = mainPkg
@@ -277,8 +293,10 @@ export const runMigrationPhaseEffect = Effect.fn("upgrade.migrationPhase")(funct
     status: "upgraded",
     packages: [],
     sync: syncResult,
-    migrated: migratedFiles.length > 0 ? migratedFiles : undefined,
-    ...(cleanoutNotes.length > 0 ? { notes: cleanoutNotes } : {}),
+    migrated: migratedFiles.length > 0 ? [...new Set(migratedFiles)] : undefined,
+    ...(cleanoutNotes.length > 0 || compositionNotes.length > 0
+      ? { notes: [...cleanoutNotes, ...compositionNotes] }
+      : {}),
     ...(realignment ? { realignment } : {}),
     timings,
     changelogUrl,

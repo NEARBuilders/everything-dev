@@ -17,7 +17,15 @@ Creates a new project from a published template:
 bos init                                                  # Interactive
 bos init -a my.near --domain my.dev --noInteractive       # Skip prompts
 bos init --overrides ui,api,host                          # Include host locally
+bos init --level simple --compose docs                    # Declare the composed set
 ```
+
+The child's `plugins` map is authored, never inherited (ADR 0057): init writes
+it per starter level — `simple` an empty map, `advanced` the parent's starter
+set (`ai`, `docs`) — and `--compose` names the exact set when given, so the
+composition is reviewable in `bos.app.ts` before first boot. Entries the child
+does not own locally are written as targeted `bos://<parent>#plugins.<key>`
+refs, the same shape `bos upgrade`'s composition migration writes.
 
 ### Flow
 1. Fetch parent config from FastKV (`bos://account/gateway`)

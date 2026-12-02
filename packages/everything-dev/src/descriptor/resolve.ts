@@ -56,7 +56,7 @@ export const ATTACHMENT_FIELDS = [
  * fills the strict host/ui/api slots (that is why this is a separate list
  * from ATTACHMENT_FIELDS, not a member of it).
  */
-export const PLUGIN_ATTACHMENT_FIELDS = ["contract"] as const;
+export const PLUGIN_ATTACHMENT_FIELDS = ["contract", "content"] as const;
 
 /** Fields the attachment slots carry beyond the shared attachment set. */
 export const SLOT_INPUT_FIELDS = ["development", "extends", "integrity"] as const;
@@ -143,7 +143,11 @@ export function toConfigInput(descriptor: AppDescriptor): BosConfigInput {
     const development = devRef(descriptor.ui);
     if (development) app.ui = { development };
   }
-  if (descriptor.auth) app.auth = attachmentToEntry(descriptor.auth);
+  if (descriptor.auth === null) {
+    app.auth = null;
+  } else if (descriptor.auth) {
+    app.auth = attachmentToEntry(descriptor.auth);
+  }
   if (Object.keys(app).length > 0) input.app = app;
 
   if (descriptor.plugins) {
@@ -332,7 +336,11 @@ export function configInputToDescriptor(input: BosConfigInput): AppDescriptor {
   // No `development` guard: a remote-only auth attachment (published plugin
   // with variables/secrets, no local path) must round-trip like the plugins
   // loop below — dropping it deleted authored auth config.
-  if (auth) descriptor.auth = entryToAttachment("auth", auth);
+  if (auth === null) {
+    descriptor.auth = null;
+  } else if (auth) {
+    descriptor.auth = entryToAttachment("auth", auth);
+  }
 
   const plugins: Record<string, unknown> = {};
   for (const [key, raw] of Object.entries((input.plugins ?? {}) as Record<string, unknown>)) {
@@ -342,7 +350,7 @@ export function configInputToDescriptor(input: BosConfigInput): AppDescriptor {
       plugins[key] = entryToAttachment(key, raw as Record<string, unknown>);
     }
   }
-  if (Object.keys(plugins).length > 0) descriptor.plugins = plugins;
+  if (input.plugins) descriptor.plugins = plugins;
 
   return AppDescriptorSchema.parse(descriptor);
 }

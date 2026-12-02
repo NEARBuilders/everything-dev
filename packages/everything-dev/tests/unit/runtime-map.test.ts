@@ -458,6 +458,60 @@ describe("generateRuntimeMapEffect — backend inventory (#594 review)", () => {
     expect(ts).toContain("RUNTIME_BACKENDS");
   });
 
+  it("plugin records carry their placement origin — app-level auth vs the declared plugins map (ADR 0057)", async () => {
+    const runtime = fixtureRuntime();
+    runtime.auth = {
+      ...runtime.auth!,
+      ui: {
+        name: "auth-ui",
+        url: "https://cdn.example.test/auth-ui/",
+        entry: "/manifest.gen.json",
+        source: "remote",
+      },
+    } as RuntimeConfig["auth"];
+    // the core ui route manifest — without it the ui source lands in `unresolved`
+    writeFileSync(join(tempDir, "ui", "src", "manifest.gen.json"), JSON.stringify(routeManifest));
+    runtime.plugins = {
+      votes: {
+        ...runtime.plugins!.votes,
+        ui: {
+          name: "votes-ui",
+          url: "http://localhost:3110",
+          entry: "/manifest.gen.json",
+          source: "local",
+          localPath: join(tempDir, "plugins", "votes"),
+        },
+      },
+    } as RuntimeConfig["plugins"];
+    vi.stubGlobal("fetch", (async (url: string | URL) => {
+      const href = url.toString();
+      if (href === "https://cdn.example.test/auth-ui/manifest.gen.json") {
+        return { ok: true, json: async () => routeManifest };
+      }
+      if (href.endsWith("/plugin.manifest.json")) {
+        return { ok: true, json: async () => pluginManifestAsset("2.0.0-rc.9", "sha256-x") };
+      }
+      throw new Error(`unexpected fetch ${href}`);
+    }) as typeof fetch);
+
+    const { Effect } = await vi.importActual<typeof import("effect")>("effect");
+    await Effect.runPromise(generateRuntimeMapEffect(tempDir, runtime, { env: "development" }));
+
+    const map = JSON.parse(readFileSync(join(tempDir, ".bos/generated/runtime-map.json"), "utf8"));
+    const sourcesByKey = Object.fromEntries(map.sources.map((s: { key: string }) => [s.key, s]));
+    expect(sourcesByKey.auth).toMatchObject({ kind: "auth-ui", origin: "app" });
+    expect(sourcesByKey.votes).toMatchObject({ kind: "plugin-ui", origin: "declared" });
+    expect(sourcesByKey.ui).toMatchObject({ kind: "core", origin: null });
+    const byKey = Object.fromEntries(map.backends.map((b: { key: string }) => [b.key, b]));
+    expect(byKey.auth).toMatchObject({ kind: "auth", origin: "app" });
+    expect(byKey.votes).toMatchObject({ kind: "plugin", origin: "declared" });
+    expect(byKey.host.origin).toBeUndefined();
+    expect(byKey.api.origin).toBeUndefined();
+    const ts = readFileSync(join(tempDir, "ui/src/lib/runtime-map.gen.ts"), "utf8");
+    expect(ts).toContain('"origin": "app"');
+    expect(ts).toContain('"origin": "declared"');
+  });
+
   it("a remote plugin manifest that fails to fetch degrades loudly, not silently", async () => {
     const runtime = fixtureRuntime();
     runtime.api!.url = "https://broken.example.test/api/";

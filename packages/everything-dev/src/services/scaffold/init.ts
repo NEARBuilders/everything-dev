@@ -4,7 +4,7 @@ import { execa } from "execa";
 import { glob } from "glob";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import { loadAppDescriptorConfig } from "../../config";
-import type { OverrideSection } from "../../contract";
+import type { InitComposition, OverrideSection } from "../../contract";
 import { serializeAppDescriptorSource } from "../../descriptor/serialize";
 import type { BosConfigInput, ParentStarterConfig, StarterLevel } from "../../types";
 import { saveBosConfig } from "../../utils/save-config";
@@ -232,6 +232,106 @@ const STARTER_SIMPLE_EXCLUSIONS = [
   "_admin.tsx",
   "_admin/**",
 ] as const;
+
+export const STARTER_PLUGIN_SET = ["ai", "docs"] as const;
+
+export function starterPluginKeys(level: StarterLevel, parentPluginKeys: string[]): string[] {
+  if (level === "simple") return [];
+  const declared = new Set(parentPluginKeys);
+  return STARTER_PLUGIN_SET.filter((key) => declared.has(key));
+}
+
+export interface DeclaredPluginExpression {
+  extendsRef: string;
+  ownedLocalDirs?: Set<string>;
+}
+
+export function expressDeclaredPluginEntry(
+  key: string,
+  entry: unknown,
+  opts: DeclaredPluginExpression,
+): Record<string, unknown> {
+  if (typeof entry === "string") {
+    return { extends: entry };
+  }
+  if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+    return {};
+  }
+  const copy = { ...(entry as Record<string, unknown>) };
+  stripProductionFields(copy);
+
+  const development = typeof copy.development === "string" ? copy.development : undefined;
+  const localDir = development?.startsWith("local:")
+    ? development.slice("local:".length).replace(/\/+$/, "")
+    : undefined;
+  const ownedDir =
+    localDir?.startsWith("plugins/") && localDir.length > "plugins/".length ? localDir : undefined;
+  if (ownedDir !== undefined && opts.ownedLocalDirs?.has(ownedDir)) {
+    return copy;
+  }
+  if (localDir !== undefined) {
+    delete copy.development;
+  }
+  const ui = copy.ui;
+  if (ui && typeof ui === "object" && !Array.isArray(ui)) {
+    const uiDev = (ui as Record<string, unknown>).development;
+    if (typeof uiDev === "string" && uiDev.startsWith("local:")) {
+      const uiCopy = { ...(ui as Record<string, unknown>) };
+      delete uiCopy.development;
+      if (Object.keys(uiCopy).length === 0) {
+        delete copy.ui;
+      } else {
+        copy.ui = uiCopy;
+      }
+    }
+  }
+  if (typeof copy.extends !== "string" || copy.extends.length === 0) {
+    copy.extends = `${opts.extendsRef}#plugins.${key}`;
+  }
+  return copy;
+}
+
+export function buildDeclaredPluginMap(
+  keys: string[],
+  parentConfig: { plugins?: Record<string, unknown> } | null | undefined,
+  opts: DeclaredPluginExpression,
+): Record<string, unknown> {
+  const declared: Record<string, unknown> = {};
+  const parentPlugins = parentConfig?.plugins;
+  for (const key of keys) {
+    const entry = parentPlugins?.[key];
+    if (entry === undefined || entry === null) continue;
+    declared[key] = expressDeclaredPluginEntry(key, entry, opts);
+  }
+  return declared;
+}
+
+export function buildCompositionSummary(
+  declaredPlugins: Record<string, unknown>,
+  parentConfig: { app?: Record<string, unknown> } | null | undefined,
+  overrides: OverrideSection[],
+): InitComposition {
+  const app = parentConfig?.app;
+  const inherited = ["core"];
+  for (const slot of ["host", "ui", "api"] as const) {
+    if (app?.[slot] && !overrides.includes(slot)) inherited.push(slot);
+  }
+  if (app?.auth) inherited.push("auth");
+
+  const declared = Object.entries(declaredPlugins).map(([key, entry]) => {
+    const record = (entry && typeof entry === "object" ? entry : {}) as Record<string, unknown>;
+    const secrets = Array.isArray(record.secrets)
+      ? record.secrets.filter((s): s is string => typeof s === "string")
+      : [];
+    return {
+      key,
+      source: typeof record.development === "string" ? ("local" as const) : ("extends" as const),
+      mounts: extractPluginRoutes(entry) ?? [],
+      secrets,
+    };
+  });
+  return { inherited, declared };
+}
 
 /**
  * Route-file globs (relative to the child's `ui/src/routes/`) that a starter
@@ -575,6 +675,7 @@ export async function personalizeConfig(
      * written onto the authored config; absent in sync mode, the child's
      * existing release is preserved. */
     release?: string;
+    declaredPlugins?: Record<string, unknown>;
   },
 ): Promise<void> {
   const has = (section: OverrideSection) => opts.overrides.includes(section);
@@ -615,6 +716,7 @@ export async function personalizeConfig(
             "existingConfig",
             "catalog",
             "release",
+            "declaredPlugins",
           ].includes(key),
       )
       .map(([key]) => key),
@@ -681,7 +783,9 @@ export async function personalizeConfig(
       }
     }
 
-    if (has("plugins")) {
+    if (opts.declaredPlugins !== undefined) {
+      config.plugins = structuredClone(opts.declaredPlugins);
+    } else if (has("plugins")) {
       if (config.plugins && typeof config.plugins === "object") {
         const plugins = config.plugins as Record<string, unknown>;
 
@@ -779,7 +883,9 @@ export async function personalizeConfig(
       }
     }
 
-    if (has("plugins")) {
+    if (opts.declaredPlugins !== undefined) {
+      config.plugins = structuredClone(opts.declaredPlugins);
+    } else if (has("plugins")) {
       if (config.plugins && typeof config.plugins === "object") {
         const plugins = config.plugins as Record<string, unknown>;
 
@@ -1267,6 +1373,7 @@ export async function scaffoldMinimalProject(
     catalog?: Record<string, string>;
     /** the framework version to stamp as the authored release (ADR 0034) */
     release?: string;
+    declaredPlugins?: Record<string, unknown>;
   },
 ): Promise<number> {
   mkdirSync(destination, { recursive: true });
@@ -1308,7 +1415,9 @@ export async function scaffoldMinimalProject(
     }
   }
 
-  if (has("plugins") && opts.plugins && opts.plugins.length > 0 && parentConfig.plugins) {
+  if (opts.declaredPlugins !== undefined) {
+    config.plugins = structuredClone(opts.declaredPlugins);
+  } else if (has("plugins") && opts.plugins && opts.plugins.length > 0 && parentConfig.plugins) {
     const plugins: Record<string, unknown> = {};
     for (const key of opts.plugins) {
       const parentPlugin = (parentConfig.plugins as Record<string, unknown>)?.[key];

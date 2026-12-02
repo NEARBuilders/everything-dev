@@ -1,4 +1,4 @@
-import { Effect, type Layer } from "effect";
+import { Effect, type Exit, type Layer } from "effect";
 import { buildScoped } from "every-plugin";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import DocsPlugin, { DocsServiceTag } from "../../src/index";
@@ -27,6 +27,21 @@ const serviceFromLayer = (layerEffect: unknown): Promise<any> =>
       ),
     ),
   );
+
+interface CauseLike {
+  readonly _tag?: string;
+  readonly message?: string;
+}
+
+const contentSourceFailure = async (run: Promise<Exit.Exit<unknown, unknown>>) => {
+  const exit = await run;
+  expect(exit._tag).toBe("Failure");
+  const causes = (exit as { cause?: { reasons?: Array<{ error?: { cause?: CauseLike } }> } }).cause
+    ?.reasons;
+  const cause = causes?.[0]?.error?.cause;
+  expect(cause).toBeInstanceOf(Object);
+  return cause as CauseLike;
+};
 
 describe("docs plugin sources variable", () => {
   it("serves fetched content artifacts instead of the baked corpus", async () => {
@@ -79,13 +94,35 @@ describe("docs plugin sources variable", () => {
     const fetchMock = vi.fn(async () => new Response("nope", { status: 404 }));
     vi.stubGlobal("fetch", fetchMock);
 
-    const exit = await Effect.runPromise(
-      Effect.exit(
+    const exit = await Effect.runPromiseExit(
+      Effect.scoped(
+        new DocsPlugin().initialize(
+          {
+            variables: {
+              sources: [{ name: "app", url: "https://cdn.example.test/missing.json" }],
+            },
+            secrets: {},
+          } as never,
+          {},
+        ) as never,
+      ),
+    );
+    expect(exit._tag).toBe("Failure");
+  });
+
+  it("rejects records field-by-field: a record without a slug fails loud", async () => {
+    const fetchMock = vi.fn(
+      async () => new Response(JSON.stringify([{ title: "No slug here" }]), { status: 200 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const cause = await contentSourceFailure(
+      Effect.runPromiseExit(
         Effect.scoped(
           new DocsPlugin().initialize(
             {
               variables: {
-                sources: [{ name: "app", url: "https://cdn.example.test/missing.json" }],
+                sources: [{ name: "app", url: "https://cdn.example.test/broken.json" }],
               },
               secrets: {},
             } as never,
@@ -94,6 +131,78 @@ describe("docs plugin sources variable", () => {
         ),
       ),
     );
-    expect(exit._tag).toBe("Failure");
+    expect(cause.message).toContain("record 0 failed validation");
+    expect(cause.message).toContain("slug");
+  });
+
+  it("rejects records field-by-field: a wrong-typed field fails loud", async () => {
+    const fetchMock = vi.fn(
+      async () => new Response(JSON.stringify([{ ...record, order: "first" }]), { status: 200 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const cause = await contentSourceFailure(
+      Effect.runPromiseExit(
+        Effect.scoped(
+          new DocsPlugin().initialize(
+            {
+              variables: {
+                sources: [{ name: "app", url: "https://cdn.example.test/broken.json" }],
+              },
+              secrets: {},
+            } as never,
+            {},
+          ) as never,
+        ),
+      ),
+    );
+    expect(cause._tag).toBe("ContentSourceError");
+    expect(cause.message).toContain("order");
+  });
+
+  it("rejects an artifact that is not an array of records", async () => {
+    const fetchMock = vi.fn(
+      async () => new Response(JSON.stringify({ docs: [record] }), { status: 200 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const cause = await contentSourceFailure(
+      Effect.runPromiseExit(
+        Effect.scoped(
+          new DocsPlugin().initialize(
+            {
+              variables: {
+                sources: [{ name: "app", url: "https://cdn.example.test/object.json" }],
+              },
+              secrets: {},
+            } as never,
+            {},
+          ) as never,
+        ),
+      ),
+    );
+    expect(cause.message).toContain("not an array");
+  });
+
+  it("rejects an artifact whose body is not JSON", async () => {
+    const fetchMock = vi.fn(async () => new Response("<html>500</html>", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const cause = await contentSourceFailure(
+      Effect.runPromiseExit(
+        Effect.scoped(
+          new DocsPlugin().initialize(
+            {
+              variables: {
+                sources: [{ name: "app", url: "https://cdn.example.test/garbage.json" }],
+              },
+              secrets: {},
+            } as never,
+            {},
+          ) as never,
+        ),
+      ),
+    );
+    expect(cause.message).toContain("invalid JSON");
   });
 });

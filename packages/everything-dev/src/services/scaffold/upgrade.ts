@@ -19,6 +19,7 @@ import {
 import { describeCleanoutItem, planCleanout } from "./cleanout";
 import { runPnpmApproveAll, runPnpmInstallForUpgrade } from "./init";
 import { installWithReleaseAgeRemediation } from "./install-remediation";
+import { planPluginComposition } from "./plugin-composition-migration";
 import { syncTemplate } from "./sync";
 import { checkWorkflowRefs } from "./upgrade-audit/checks/workflow-refs";
 import type { Finding } from "./upgrade-audit/domain";
@@ -252,7 +253,25 @@ export const upgradeTemplateEffect = Effect.fn("upgrade.templateEffect")(functio
       (finding) => `${finding.check}: ${finding.path} — ${finding.message}`,
     );
     if (workflowRefCheck.failed) workflowRefNotes.push(workflowRefCheck.failed);
-    const notes = [...cleanoutNotes, ...workflowRefNotes];
+    const pendingComposition = yield* runTimedPhase(
+      "report",
+      timings,
+      "check plugin composition",
+      async () => {
+        try {
+          const plan = await planPluginComposition(projectDir);
+          return plan?.pending ? plan.keys : undefined;
+        } catch {
+          return undefined;
+        }
+      },
+    );
+    const compositionNotes = pendingComposition
+      ? [
+          `composition migration pending — the authored config declares no plugins map while the chain declares ${pendingComposition.join(", ")}; \`bos upgrade\` writes the declared map first (ADR 0057)`,
+        ]
+      : [];
+    const notes = [...cleanoutNotes, ...workflowRefNotes, ...compositionNotes];
     if (rangeBehind && rangeTarget && parentSource.authoredRange) {
       notes.push(
         `range pin ${parentSource.authoredRange.range} resolves to ${rangeTarget} — installed ${installedFrameworkVersion ?? "unknown"}; run bos upgrade to move the tree to it`,
@@ -296,6 +315,7 @@ export const upgradeTemplateEffect = Effect.fn("upgrade.templateEffect")(functio
               message: finding.message,
             }))
           : undefined,
+      ...(pendingComposition ? { pendingPluginComposition: pendingComposition } : {}),
       ...(notes.length > 0 ? { notes } : {}),
       timings,
       changelogUrl,

@@ -261,6 +261,23 @@ describe("upgrade orchestration phase errors (the #1043 typed layer)", () => {
     expect(error.message).toContain("resolve phase did not finish within 10ms");
   });
 
+  it("the dry-run surfaces the pending composition migration for a child that declares no map", async () => {
+    vi.spyOn(initSourceModule, "fetchParentConfig").mockResolvedValue({
+      repository: "https://github.com/NEARBuilders/everything-dev",
+      plugins: { votes: { production: "https://cdn.example.test/votes/" } },
+    } as never);
+    const projectDir = makeProjectDir({
+      "everything-dev": "^2.0.0",
+      "every-plugin": "^2.0.0",
+    });
+
+    const result = await upgradeTemplate(projectDir, { dryRun: true, noInstall: true });
+
+    expect(result.status).toBe("dry-run");
+    expect(result.pendingPluginComposition).toEqual(["votes"]);
+    expect(result.notes?.some((note) => note.includes("composition migration pending"))).toBe(true);
+  });
+
   it("the preflight conflict stays a result, not a typed failure", async () => {
     mockRelease(
       makeManifest("3.0.0", {
