@@ -28,7 +28,8 @@ What it does, in order:
 2. **Affordance** — checks the authored public chrome (`ui/src/components/layout/*`,
    `ui/src/routes/_public.tsx`) for a sign-in affordance (a `pluginPath("/login")`
    link or the `public-header-signin` test id). Present → reported, nothing written.
-   Missing → scaffolds `ui/src/components/layout/sign-in-button.tsx` (session-aware:
+   Missing → scaffolds `sign-in-button.tsx` into the child's
+   `ui/src/components/layout/` (session-aware:
    renders only while signed out) and mounts it in `_public.tsx`. The composed
    auth ui claims the **authenticated mount** too (settings, orgs, admin routes) —
    if the child stripped `_authenticated` (the simple starter does), the recipe
