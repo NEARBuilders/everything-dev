@@ -28,6 +28,15 @@
       "import": "./dist/services/auth/near-signer.mjs",
       "require": "./dist/services/auth/near-signer.cjs"
     },
+    "./auth/custody": {
+      "development": {
+        "types": "./src/services/auth/custody-signer.ts",
+        "import": "./src/services/auth/custody-signer.ts"
+      },
+      "types": "./dist/services/auth/custody-signer.d.mts",
+      "import": "./dist/services/auth/custody-signer.mjs",
+      "require": "./dist/services/auth/custody-signer.cjs"
+    },
     "./config": {
       "development": {
         "types": "./src/config.ts",

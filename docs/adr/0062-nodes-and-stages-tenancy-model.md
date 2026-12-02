@@ -52,7 +52,13 @@ shipped.
 The namespace is the unit of ownership (ADR 0061): sessions manage the
 running runtime's own namespace; API keys manage their mint-time scope. The
 console's map/deploy/destroy actions and the secrets surface all carry the
-guard; organization/team roles refine it without rework.
+guard; organization/team roles refine it without rework. Sessions also manage
+the namespaces of their linked NEAR accounts, and — since the custody deploy
+loop (#1251) — the custody wallets the auth plugin registers for them: the
+session context carries `near.custodyAccounts`, and the guard's
+linked-account leg admits those machine identities, so a browser-only tenant
+can map a domain and deploy a stage under its custody account without ever
+holding a key.
 
 ## Consequences
 

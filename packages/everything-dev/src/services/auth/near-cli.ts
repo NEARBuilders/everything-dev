@@ -91,8 +91,8 @@ function base58Encode(input: Uint8Array): string {
 
 export function generateNearKeyPair(): NearKeyPair {
   const { publicKey, privateKey } = generateKeyPairSync("ed25519");
-  const publicJwk = publicKey.export({ format: "jwk" }) as JsonWebKey;
-  const privateJwk = privateKey.export({ format: "jwk" }) as JsonWebKey;
+  const publicJwk = publicKey.export({ format: "jwk" });
+  const privateJwk = privateKey.export({ format: "jwk" });
 
   if (!publicJwk.x || !privateJwk.d) {
     throw new Error("Failed to generate NEAR keypair");

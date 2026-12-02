@@ -114,6 +114,23 @@ interface CustodyWalletRegistration {
   handoffUrl: string | null;
 }
 
+export interface CustodyBalanceUnregistered {
+  registered: false;
+  network: string;
+}
+
+export interface CustodyBalanceStatus {
+  registered: true;
+  network: string;
+  walletId: string;
+  nearAccountId: string;
+  handoffUrl: string | null;
+  ok: boolean;
+  message: string;
+  unreachable: boolean;
+  fundUrl: string;
+}
+
 export interface ReferralDashboard {
   code: string;
   stats: { completed: number; joinedToday: number; pending: number; total: number };
@@ -178,11 +195,20 @@ function custodyClient() {
     $InferServerPlugin: {},
     getActions: ($fetch: BetterFetch) => ({
       custody: {
-        register: async (params: { network: "mainnet" | "testnet" }) => {
+        register: async (params?: { network?: "mainnet" | "testnet" }) => {
           return await $fetch<CustodyWalletRegistration>("/custody/register", {
             method: "POST",
-            body: params,
+            body: params ?? {},
           });
+        },
+        balance: async (params?: { network?: "mainnet" | "testnet" }) => {
+          return await $fetch<CustodyBalanceStatus | CustodyBalanceUnregistered>(
+            "/custody/balance",
+            {
+              method: "POST",
+              body: params ?? {},
+            },
+          );
         },
       },
     }),

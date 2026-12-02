@@ -135,3 +135,63 @@ describe("stages namespace ownership (#1120)", () => {
     );
   });
 });
+
+describe("custody-account self-service (#1251)", () => {
+  const CUSTODY = { account: "custody-wallet.testnet", gateway: "custody-wallet.dev" };
+  const custodySession = {
+    userId: "custody-user",
+    user: { id: "custody-user", email: "custody@example.com", name: "Custody" },
+    near: {
+      primaryAccountId: null,
+      linkedAccounts: [],
+      custodyAccounts: [CUSTODY.account],
+    },
+  };
+
+  it("a session passes the namespace guard for its custody wallet's namespace", async () => {
+    const client = await getPluginClient(custodySession);
+    await expect(
+      client.hosting.stages.deploy({
+        stage: `custody-guard-${process.pid}`,
+        ...CUSTODY,
+      }),
+    ).rejects.toThrow(/No image pin/i);
+  });
+
+  it("a custody session still cannot deploy someone else's namespace", async () => {
+    const client = await getPluginClient(custodySession);
+    await expect(client.hosting.stages.deploy({ stage: "hijack", ...FOREIGN })).rejects.toThrow(
+      /own namespace/i,
+    );
+    await expect(
+      client.secrets.set({ ...FOREIGN, name: "AI_API_KEY", value: "v" }),
+    ).rejects.toThrow(/own namespace/i);
+  });
+
+  it("a custody session maps a domain under the custody identity and removes it", async () => {
+    const client = await getPluginClient(custodySession);
+    const created = await client.nodes.create({
+      zone: OWN.gateway,
+      gateway: OWN.gateway,
+      tenantAccountId: CUSTODY.account,
+      tenancy: "dedicated",
+    });
+    expect(created.hostname).toBe("custody-wallet.vault-test.dev");
+    expect(created.status).toBe("active");
+
+    const removed = await client.nodes.remove({ hostname: created.hostname });
+    expect(removed.removed).toBe(true);
+  });
+
+  it("a custody session cannot map a domain for a foreign account", async () => {
+    const client = await getPluginClient(custodySession);
+    await expect(
+      client.nodes.create({
+        zone: "someone-else.dev",
+        gateway: "someone-else.dev",
+        tenantAccountId: "someone-else.near",
+        tenancy: "dedicated",
+      }),
+    ).rejects.toThrow(/requires it to be this runtime's own zone/i);
+  });
+});

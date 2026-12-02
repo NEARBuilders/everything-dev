@@ -12,10 +12,11 @@ export function formatUnknownError(error: unknown): string {
   }
   if (typeof error === "symbol") return error.description ?? "Symbol";
   if (error instanceof Error) {
-    const parts = [error.message || error.name];
+    const primary = error.message || error.name;
+    const parts = [primary];
     if (error.cause !== undefined && error.cause !== null) {
       const causeText = formatUnknownError(error.cause);
-      if (!parts[0].includes(causeText)) parts.push(`(cause: ${causeText})`);
+      if (!primary.includes(causeText)) parts.push(`(cause: ${causeText})`);
     }
     return parts.join(" ");
   }

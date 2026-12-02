@@ -13,6 +13,39 @@ exports[`public-surface guard > symbol list per entry matches the snapshot (upda
 ]
 `;
 
+exports[`public-surface guard > symbol list per entry matches the snapshot (update it in the same PR as the export change) > ./auth/custody 1`] = `
+[
+  {
+    "kind": "function",
+    "name": "checkCustodyBalance",
+  },
+  {
+    "kind": "interface",
+    "name": "CustodyBalanceStatus",
+  },
+  {
+    "kind": "function",
+    "name": "custodyFundUrl",
+  },
+  {
+    "kind": "interface",
+    "name": "CustodySubmitOptions",
+  },
+  {
+    "kind": "function",
+    "name": "ensureCustodyBalance",
+  },
+  {
+    "kind": "function",
+    "name": "signManifestPayloadCustody",
+  },
+  {
+    "kind": "function",
+    "name": "submitRegistryWriteCustody",
+  },
+]
+`;
+
 exports[`public-surface guard > symbol list per entry matches the snapshot (update it in the same PR as the export change) > ./auth/near-signer 1`] = `
 [
   {
@@ -1597,6 +1630,14 @@ exports[`public-surface guard > symbol list per entry matches the snapshot (upda
   {
     "kind": "reexport",
     "name": "createWorkspaceSynchronization",
+  },
+  {
+    "kind": "interface",
+    "name": "CustodyBalanceStatus",
+  },
+  {
+    "kind": "interface",
+    "name": "CustodyBalanceUnregistered",
   },
   {
     "kind": "function",

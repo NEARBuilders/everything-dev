@@ -272,6 +272,7 @@ export const buildSessionService = ({
           publicKey: string;
           isPrimary: boolean;
         }>,
+        custodyAccounts: [] as string[],
         hasNearAccount: false,
       };
 
@@ -295,7 +296,20 @@ export const buildSessionService = ({
           nearCapabilities = {
             primaryAccountId: primary?.accountId ?? null,
             linkedAccounts,
+            custodyAccounts: nearCapabilities.custodyAccounts,
             hasNearAccount: true,
+          };
+        }
+
+        const custodyWallets = yield* attemptDb(() =>
+          db.query.custodyWallet.findMany({
+            where: eq(schema.custodyWallet.userId, user.id),
+          }),
+        );
+        if (custodyWallets.length > 0) {
+          nearCapabilities = {
+            ...nearCapabilities,
+            custodyAccounts: custodyWallets.map((wallet) => wallet.nearAccountId),
           };
         }
       }

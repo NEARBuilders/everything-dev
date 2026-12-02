@@ -310,4 +310,25 @@ describe("getContext handler", () => {
     expect(result.near.primaryAccountId).toBeNull();
     expect(result.near.linkedAccounts).toHaveLength(0);
   });
+
+  it("lists custody wallet accounts alongside linked NEAR accounts", async () => {
+    const user = await createTestUser(services.services);
+
+    await services.services.db.insert(schema.custodyWallet).values({
+      id: crypto.randomUUID(),
+      userId: user.userId,
+      network: "mainnet",
+      walletId: "wal_ctx",
+      nearAccountId: "custody-ctx.near",
+      encryptedApiKey: "sealed",
+      handoffUrl: null,
+    });
+
+    const handlers = createTestHandlers(services.services);
+    const result = await handlers.session.getContext({
+      context: { reqHeaders: user.reqHeaders },
+    });
+
+    expect(result.near.custodyAccounts).toEqual(["custody-ctx.near"]);
+  });
 });
