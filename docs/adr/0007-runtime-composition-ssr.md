@@ -1,7 +1,7 @@
 # ADR 0007: Runtime composition is the SSR model — generic host, boot-time digest-cached compose, source manifests in dev
 
 Date: 2026-09-21
-Status: Accepted (amended 2026-09-22 — §8 self-probe is telemetry-only)
+Status: Accepted (amended 2026-09-22 — §8 self-probe is telemetry-only; 2026-11-28 — one instance per generation; 2026-12-01 — SSR is a composition pin)
 
 Supersedes: nothing (first SSR-model ADR). Related: ADR 0005 (`app.ts` authored descriptor), ADR 0008 (manifest composition + mount registry v2; its appendix carries the rework plan's integration notes). (The ui route-grafting-migration plan was never filed as a doc — its content is superseded by ADR 0008; see map issue citynode.app#108.)
 
@@ -46,6 +46,18 @@ Two architectural temptations were evaluated and rejected:
 "Exactly one MF composition instance per process" is superseded by ADR 0049: the unit
 of coherence is a generation, and a process may hold a live and a retired instance
 while a swap completes (`host/src/services/federation/instance.ts`, `lifecycle.ts`).
+
+## Amendment (2026-12-01): SSR is a composition pin
+
+The serving gate question "may this render SSR?" is answered by one rule
+([ADR 0063](./0063-ssr-composition-pin.md)): the host SSRs a ui source if and only if
+the active composition materializes a verified SSR entry pin for it — dev, prod, base,
+and tenant alike. The authored `ssr: false` flag-as-mode, the `BOS_SSR` env var, the
+dev locality heuristic (`ui.source === "local"`), and the three-field tenant AND
+collapse to pin presence (plus `allowSsr` as pure tenant policy). `BOS_SSR` is
+retired; `--ssr` is a compat no-op; the loader refuses unverified SSR entries by
+name. The composition machinery this ADR records is unchanged — only the gate
+changed.
 
 ## Appendix (2026-11-28): why the client stays on Module Federation
 

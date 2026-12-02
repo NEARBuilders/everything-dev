@@ -25,13 +25,13 @@ Execute in this order unless a plan's dependencies say otherwise.
 | Plan | Title | Priority | Depends on | Status |
 |---|---|---|---|---|
 | [067](./067-init-starter-quality-and-scaffold-regression.md) | `bos init` starter quality — the born-healthy matrix driving the real init flow | P1 | 016 | IN PROGRESS (phases 3–5 open) |
-| [068](./068-spawn-app-loop.md) | The spawn loop — reusable `bos init` spawn skill + prompt, exercised by the ejlbraem.com portfolio consumer (067 Phase 5) | P2 | 067 (Phase 5) | IN PROGRESS (PR #1018; composition policy → ADR 0057/0058; tickets #1019–#1026) |
-| [073](./073-host-surface-and-runtime-product-map.md) | HostSurface, federated capabilities, and runtime product map (design-first) | P1 | — | IN PROGRESS (ADR 0059 accepted via #1057; spike 071 verdict recorded; spike 072 pending) |
+| [068](./068-spawn-app-loop.md) | The spawn loop — reusable `bos init` spawn skill + prompt, exercised by the ejlbraem.com portfolio consumer (067 Phase 5) | P2 | 067 (Phase 5) | IN PROGRESS (spawn loop merged #1018; composition policy → ADR 0057/0058; tickets #1019–#1026 open; framework frictions ledgered in 068's rows 1–21) |
+| [073](./073-host-surface-and-runtime-product-map.md) | HostSurface, federated capabilities, and runtime product map (design-first) | P1 | — | IN PROGRESS (ADR 0059 accepted via #1057; spikes 071/072 merged — #1093/#1095; mf check capability gate #1197; RuntimeControl reads the runtime map #1190; remaining: product projections + discovery/remix wizard, steps 4–5) |
 | [069](./069-promote-adr-0059-host-surface-and-capabilities.md) | Promote ADR 0059 and publish the HostSurface/capability contracts | P1 | 073 | DONE (#1057) |
 | [070](./070-composed-route-hook-regression.md) | Regression-test composed route hooks and settle #684 | P1 | — | DONE (verdict [074](./074-composed-route-id-verdict.md); reproduced) |
 | [075](./075-align-composed-route-ids.md) | Align composed route IDs with authored file route IDs (#684) | P1 | 070 | DONE (#1072) |
-| [071](./071-host-surface-document-flow-runtime-control-spike.md) | HostSurface, normal document flow, and RuntimeControl spike | P1 | 069, 070, 075 | DONE — spike verdict [076](./076-host-surface-spike-verdict.md); production merge awaits local layouts + device checks |
-| [072](./072-root-capability-component-export-spike.md) | Root capability/component export and generated facade spike | P1 | 069 | DONE — spike verdict [077](./077-root-capability-component-spike-verdict.md); productize helper + payload change, discard preview route |
+| [071](./071-host-surface-document-flow-runtime-control-spike.md) | HostSurface, normal document flow, and RuntimeControl spike | P1 | 069, 070, 075 | DONE — spike merged (#1093; verdict [076](./076-host-surface-spike-verdict.md)); local layouts #1135; #1090 closed; RuntimeControl reads the runtime map (#1190). Residual: real-device verification → #1250 |
+| [072](./072-root-capability-component-export-spike.md) | Root capability/component export and generated facade spike | P1 | 069 | DONE — verdict [077](./077-root-capability-component-spike-verdict.md) executed: helper productized + payload carries the core ui (#1095); preview route discarded; generic-only surface split; mf check gate #1197. Facade residual → #1249 |
 | [boot-seam](./boot-seam.md) | The boot seam — stage 5, the remaining deletions | P1 | — | IN PROGRESS (ADR 0048 accepted; stages 1–4 landed) |
 | [004](./004-orpc-boundary-typing.md) | oRPC boundary typing — the `as any` chain at the contract edge | P1 | — | TODO |
 | [009](./009-error-taxonomy-unification.md) | Error taxonomy and `createRpcHandlerOptions` | P2 | 004 | TODO |
@@ -45,14 +45,13 @@ Execute in this order unless a plan's dependencies say otherwise.
 | [066](./066-effect-sql-db-layer-migration.md) | Migrate the DB connection layer to `effect/unstable/sql` — go/no-go spike owed | P3 | — | TODO |
 | [065](./065-prototype-redact.md) | TanStack Redact on the CSR default path (spike) | P3 | — | TODO |
 | [032](./032-sandbox-orchestrator-spike.md) | Sandbox orchestrator + gateway (spike) | P2 | — | DEFERRED (#922 — re-entered as [078](./078-silo-fly-spike.md) with alchemy vocabulary) |
-| [078](./078-silo-fly-spike.md) | Silo fly spike — tenant stages on Fly Machines + the #1046 binding slice | P1 | — | IN PROGRESS (shipped on branch, PR #1206 under CI; fly-credentials run + verdict pending) |
-| [079](./079-deployment-plane.md) | The deployment plane — `plugins/deployments` (the hosting concept designed out of the api shell) | P1 | #1206 | IN PROGRESS (stacked on #1206's branch) |
+| [078](./078-silo-fly-spike.md) | Silo fly spike — tenant stages on Fly Machines + the #1046 binding slice | P1 | — | IN PROGRESS (#1206 merged; remaining done-criteria: the measured morning-run numbers + the verdict row) |
+| [079](./079-deployment-plane.md) | The deployment plane — `plugins/deployments` (the hosting concept designed out of the api shell) | P1 | #1206 | IN PROGRESS (scope 1–4 shipped via #1222/#1234; the reconciler-loop migration + deeper api-slimming are explicitly deferred) |
 | [063](./063-prototype-import-map-plane.md) | Import-map browser composition plane (prototype) | P2 | — | DEFERRED (#922 — rides 064's eventual call) |
 | [064](./064-prototype-tanstack-start-host.md) | TanStack Start as host (prototype) | P2 | — | DEFERRED (#922 — re-enters when a real host limitation bites) |
-| [ssr-pin](./ssr-composition-pin-design.md) | SSR as a composition pin — collapse the four-plane SSR gate into pin presence (design-first; #472 rides it) | P2 | — | DONE — design ratified 2026-12-01; successor = [078](./078-ssr-composition-pin-implementation.md) |
-| [078](./078-ssr-composition-pin-implementation.md) | SSR composition pin implementation — measure → pin gate → always-emit → the flip (#472) → tenant collapse | P1 | ssr-pin (ratified), #1087 | DONE — phase 0 measured (#1204); 1 via #1211; 2 via #1221; 3 via #1226; 4–5 via PR — the gate reads materialized pins, dev defaults SSR for ui-local sessions (+0.59s median per keystroke, inside the <1s bar), tenant SSR collapses to verified-pin presence + `allowSsr` policy, and the loader refuses SSR entries without a digest; recorded in [ADR 0063](../adr/0063-ssr-composition-pin.md) |
 | [079](./079-manifest-resolution-v2.md) | Manifest resolution v2 — caret-tolerant pins + per-dep compat windows (#586) | P2 | #585 (landed) | DONE (phases 1–2 via #1199/#1202, 3–4 via PR) — `^`/`~` pins resolve to the highest published, floor-clearing release; `bos upgrade --check` is range-shaped (behind = newer valid target vs installed); ADR 0034 amended (no-ranges invariant superseded), publishing chapter records line-tracking |
 | [080](./080-tenant-loop.md) | The tenant loop — one prompt: init → compose → change → deploy → share (extends 068; north star for the composition sprint) | P1 | 068, ADR 0057/0058 | IN PROGRESS (composition sprint #1019–#1026 is the first turn) |
+| [081](./081-component-composition-consolidation.md) | Component composition consolidation — complete the `./components` barrel, build the `@/ui` typed facade, migrate plugin UIs off their byte-identical copies | P2 | — | TODO |
 
 Dependency notes:
 
@@ -138,6 +137,7 @@ decision is; everything else is history.
 
 | Plans | What they were | Lives in |
 |---|---|---|
+| `ssr-pin`, 078 | SSR as a composition pin (retired 2026-12-02) — the design (collapse the four-plane SSR gate into pin presence, ratified 2026-12-01) and its implementation (measure → pin gate → always-emit → the flip #472 → tenant collapse); all phases merged (#1204/#1211/#1221/#1226/#1227) | [ADR 0063](../adr/0063-ssr-composition-pin.md); phase-0 re-baseline bench numbers are in the deleted files — `git show 5f8548ae:docs/plans/078-ssr-composition-pin-implementation.md` |
 | 001, 002, 015, 021, 023 | buildScoped helper; effect-bridge dedupe; orchestrator characterization; landing the PR train; typed mount contract | `packages/every-plugin/src/effect-helpers.ts`; ADR 0007, 0008, 0048; `packages/everything-dev/tests/unit/dev-session-processes.test.ts` |
 | 003, 006, 007, 010, 011, 012, 039, 040, 041, 042 (watcher kill), 061 | SRI fetch hook; stale-surface purge; auth-middleware consolidation; shared-deps unification; CLI help; sync codemod (moot); security hardening; verification and speed; CLI hygiene; watcher kill escalation; `bos verify` | ADR 0036, 0046; `packages/everything-dev/src/api/auth-middleware.ts`, `packages/everything-dev/src/cli/help.ts`; `packages/every-plugin/src/dev/watch-kill.ts`; the package CHANGELOGs |
 | 005, 022, 038 | UI cast fixes; framework UI client factories; env and port truth | ADR 0006, 0012; `packages/everything-dev/tests/unit/origin-truth.test.ts` |

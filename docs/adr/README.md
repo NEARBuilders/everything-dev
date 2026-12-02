@@ -21,7 +21,7 @@ One row per record; the status column restates the record's own `Status` line.
 | [0004](./0004-dev-serve-entry-resolution.md) | Dev serve resolves source — no dist fallback | Accepted |
 | [0005](./0005-app-ts-authored-descriptor.md) | The authored descriptor (`app.ts`, now `bos.app.ts`) — phase 1 operative | Accepted (phase 1) |
 | [0006](./0006-client-factories-phantom-typed.md) | Client factories live in `everything-dev/ui/api` + `ui/auth` — phantom-typed, endpoint-keyed | Accepted |
-| [0007](./0007-runtime-composition-ssr.md) | Runtime composition is the SSR model | Accepted (amended 2026-09-22, 2026-11-28) |
+| [0007](./0007-runtime-composition-ssr.md) | Runtime composition is the SSR model | Accepted (amended 2026-09-22, 2026-11-28, 2026-12-01) |
 | [0008](./0008-manifest-composition.md) | Manifest composition — host owns the route graph, mounts are gates | Accepted |
 | [0009](./0009-regression-prod-mode-fixture.md) | Regression stacks run production mode | Accepted (amended 2026-11-28) |
 | [0010](./0010-composition-contracts-kit-and-precedence.md) | Composition contracts kit and precedence | Accepted (parts decided, not implemented — see amendment) |
@@ -62,7 +62,7 @@ One row per record; the status column restates the record's own `Status` line.
 | [0046](./0046-verification-spine.md) | The verification spine — one Verifier engine, one chain walker, `Verified<T>` | Accepted |
 | [0047](./0047-one-committed-artifact.md) | One committed artifact — `bos.lock.json` absorbs the sync baseline | Accepted |
 | [0048](./0048-the-boot-seam.md) | The boot seam — one supervision core, policy as data | Accepted |
-| [0049](./0049-generation-scoped-ssr-composition.md) | Generation-scoped SSR composition — the generation is the unit of coherence | Accepted (amended 2026-11-28) |
+| [0049](./0049-generation-scoped-ssr-composition.md) | Generation-scoped SSR composition — the generation is the unit of coherence | Accepted (amended 2026-11-28, 2026-11-29, 2026-12-01) |
 | [0050](./0050-renderer-agnostic-ui-readiness.md) | UI renderer-agnostic readiness — Standard Schema contracts, logic seams, no renderer abstraction | Accepted |
 | [0051](./0051-dev-plugin-adopt.md) | Dev plugin adopt — rebuilt backend generations load without a restart in dev | Accepted |
 | [0053](./0053-docs-content-sources.md) | Docs content sources and the mount-qualified slug scheme | Accepted |
