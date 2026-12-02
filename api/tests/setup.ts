@@ -31,7 +31,7 @@ let lastEffectContext: unknown = null;
 
 export async function getPluginClient(
   context?: Record<string, unknown>,
-  plugins?: Record<string, () => unknown>,
+  plugins?: Record<string, unknown>,
 ) {
   if (!server) {
     const testConfig = {

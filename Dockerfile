@@ -57,6 +57,7 @@ COPY plugins/_template/package.json plugins/_template/package.json
 COPY plugins/agent-connect/package.json plugins/agent-connect/package.json
 COPY plugins/ai/package.json plugins/ai/package.json
 COPY plugins/auth/package.json plugins/auth/package.json
+COPY plugins/deployments/package.json plugins/deployments/package.json
 COPY plugins/docs/package.json plugins/docs/package.json
 COPY plugins/proposals/package.json plugins/proposals/package.json
 COPY plugins/registry/package.json plugins/registry/package.json

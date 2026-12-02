@@ -115,14 +115,6 @@ export function buildNavItems(context: NavContext = {}): SidebarItem[] {
     },
     {
       icon: CubeIcon,
-      label: "Deploys",
-      slug: "deploys",
-      to: "/deploys",
-      roleRequired: "member",
-      section: "organization",
-    },
-    {
-      icon: CubeIcon,
       label: "Things",
       slug: "things",
       to: "/things",
