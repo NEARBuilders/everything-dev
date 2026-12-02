@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { authedContext, getPluginClient } from "./setup";
+import { authedContext, daoContext, getPluginClient } from "./setup";
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
 
@@ -98,5 +98,30 @@ describe("byo domain verification", () => {
         domain: hostname,
       }),
     ).rejects.toThrow(/No image pin/i);
+  });
+
+  it("a linked tenant maps, proves, and unmaps their own domain self-served", async () => {
+    const client = await getPluginClient(daoContext("tenant-user", "org-1", "efiz.near"));
+
+    const created = await client.nodes.create({
+      zone: OWN.gateway,
+      gateway: OWN.gateway,
+      tenantAccountId: "efiz.near",
+      hostname: `self.${BYO}`,
+    });
+    expect(created.status).toBe("pending");
+    const token = created.verificationToken as string;
+
+    const mine = await client.nodes.list({ tenantAccountId: "efiz.near" });
+    expect(mine.nodes.some((row) => row.hostname === `self.${BYO}`)).toBe(true);
+
+    const verified = await client.nodes.verify({ hostname: `self.${BYO}` });
+    expect(verified.status).toBe("pending");
+    txtRecords[`_bos-verify.self.${BYO}`] = [[token]];
+    const proven = await client.nodes.verify({ hostname: `self.${BYO}` });
+    expect(proven.status).toBe("verified");
+
+    const removed = await client.nodes.remove({ hostname: `self.${BYO}` });
+    expect(removed.removed).toBe(true);
   });
 });

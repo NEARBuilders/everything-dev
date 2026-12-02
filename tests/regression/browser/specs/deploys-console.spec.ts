@@ -32,6 +32,21 @@ test.describe("Deploys console — stages, domains, secrets", () => {
     expectNoHydrationFailure(pageErrors);
   });
 
+  test("your-domains section renders with the NEAR-link hint for a non-NEAR session", async ({
+    page,
+  }) => {
+    await page.goto("/deploys", { waitUntil: "domcontentloaded" });
+    await waitForApp(page);
+    await expect(page.getByTestId("deploys.section.your-domains")).toBeVisible({
+      timeout: 10000,
+    });
+
+    await expect(page.getByText(/Sign in with NEAR to map your own domains/i)).toBeVisible();
+    await expect(page.getByTestId("your-domains-form")).toHaveCount(0);
+
+    expectNoHydrationFailure(pageErrors);
+  });
+
   test("mapping an auto-assigned domain creates an active node row", async ({ page }) => {
     await page.goto("/deploys", { waitUntil: "domcontentloaded" });
     await waitForApp(page);
