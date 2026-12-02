@@ -183,6 +183,7 @@ export function isFolderFormUiSource(uiLocalPath: string | undefined): boolean {
   );
 }
 
+export const isHostPathSlotUrl = (url: string): boolean => url.includes("/__dev/slots/");
 export function buildServiceDescriptorMap(
   runtimeConfig: RuntimeConfig,
   options?: { ssr?: boolean; proxy?: boolean },

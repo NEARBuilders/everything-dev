@@ -106,9 +106,33 @@ addon stays out of every bundler graph. The refusal message, the dev
 preflight, the driver's in-process registry, and the PID registry are
 unchanged.
 
+## Amendment (2026-12-02): the preflight tripwire counts openers, not just secrets (#1259)
+
+The secrets-per-dir tripwire models one corrupting shape: two secrets on one
+dir. A dev session can corrupt without it — one secret, two live openers. The
+zero-config auth seed (#1076) hands the auth workspace's absolute dir to every
+spawned unit and the host alike, so the auth dev child and the host's
+in-process auth slot load both opened `plugins/auth/.bos/db/auth`; the kernel
+flock correctly refused the second, but the refusal surfaced as a runtime
+plugin-load error after boot, the session marked the slot failure permanent,
+and every composed page 500'd (#1259). Closures:
+
+- **Dev topology rule:** in a `bos dev` session the host's in-process
+  app-slot load is the sole opener of the seeded auth data dir. The auth dev
+  child runs its full runtime against a throwaway in-memory database — its
+  standalone port serves artifacts and nothing authoritative (the child is
+  the artifact server, ADR 0051).
+- **The preflight tripwire grows an opener check:** when a composition would
+  put two or more live openers on one file-backed pglite dir (counted per
+  process from each opener's effective URL, relative URLs resolved against
+  the opener's cwd), `bos dev` fails preflight with the opener labels instead
+  of discovering the flock refusal mid-boot. In-memory dirs are exempt, and
+  postgres URLs never enter the check (a server coordinates its clients).
+
 ## References
 
 - Issue #787 (repro, corruption signature, fix tiers).
 - Issue #1180 (the steal's double-hold window, found by the model).
+- Issue #1259 (one seed, two openers — the opener-counting tripwire).
 - ADR 0038 (pglite-only local db — the data-dir topology is superseded
   here), ADR 0033 (db seam), ADR 0019 (migration journal locking).
