@@ -52,7 +52,7 @@ describe("constructTree core-over-plugin precedence (ADR 0010 decision #1)", () 
       { key: "auth", mfName: "auth-ui" },
       manifestOf("auth", [mountLayout("_public", "public"), loginRoute("_public/login")]),
     );
-    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const _log = vi.spyOn(console, "log").mockImplementation(() => {});
 
     const tree = await constructTree({
       name: "server",

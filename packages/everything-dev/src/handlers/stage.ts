@@ -116,7 +116,7 @@ export function registerStage(builder: BosBuilder) {
       };
     }),
 
-    stageList: builder.stageList.effect(function* (_opts, input) {
+    stageList: builder.stageList.effect(function* (_opts, _input) {
       const session = yield* ResolutionSessionService;
       const sessions = yield* SessionStore;
       const siteClient = yield* SiteClient;

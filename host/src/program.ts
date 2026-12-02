@@ -183,7 +183,7 @@ export const createStartServer = (onReady?: () => void, platform?: PlatformBuild
         const distDir = joinPath(localPath, "dist");
         slotHandlers.set(key, async (relPath: string) => {
           const filePath = joinPath(distDir, relPath);
-          if (filePath !== distDir && !filePath.startsWith(distDir + "/")) {
+          if (filePath !== distDir && !filePath.startsWith(`${distDir}/`)) {
             return new Response("Not Found", { status: 404 });
           }
           try {
