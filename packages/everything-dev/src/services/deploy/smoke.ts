@@ -11,8 +11,9 @@ import { formatElapsed, stepFail, stepOk } from "./output";
 /**
  * The runtime-image boot gate: boots a runtime image the way production
  * boots — identity from BOS_ACCOUNT/BOS_GATEWAY env and the published config
- * from the registry — and asserts the boot surface: /health, one SSR page,
- * the OpenAPI spec, `bos mf check` in-image, and the
+ * from the registry — and asserts the boot surface: /health, one SSR page
+ * (including the HostSurface/RuntimeControl markers on rendered documents —
+ * ADR 0059 §1), the OpenAPI spec, `bos mf check` in-image, and the
  * entries-depth chain walk in-image. Health/SSR/API polls run
  * concurrently against a shared boot deadline; a container that exits early
  * fails fast (the start stack exits non-zero when a service fails to boot),
@@ -344,6 +345,35 @@ export async function runSmoke(options: SmokeOptions): Promise<SmokeResult> {
     const [health, ssr, api] = await bootChecks;
     console.log(`  ℹ health: ${health}; ssr: ${ssr}; api: ${api}`);
 
+    // ADR 0059 §1 enforcement boundary: the deploy contract asserts the
+    // surface/control markers on the rendered document. The root route
+    // renders <HostSurface> (which mounts <RuntimeControl>) for every route,
+    // so a server-rendered document must carry both markers — a missing one
+    // fails the gate (red smoke → no promote). The CSR fallback shell is a
+    // static boot shell: both exist only after hydration, which a plain
+    // fetch cannot observe — their post-hydration assertions live in the
+    // browser regression spec (tests/regression/browser/specs/
+    // host-surface.spec.ts), the documented equivalent for that shape.
+    console.log(`  … surface markers (ADR 0059 §1)`);
+    const document = await fetchStatusOk(`${baseUrl}/`).then((r) => r.text());
+    let surface: string;
+    if (document.includes('data-everything-ssr="true"')) {
+      if (!document.includes("data-host-surface")) {
+        throw new Error(
+          "SSR document is missing the data-host-surface marker — the root route must render <HostSurface> (ADR 0059 §1)",
+        );
+      }
+      if (!document.includes('data-testid="runtime-control"')) {
+        throw new Error(
+          'SSR document is missing the RuntimeControl mount (data-testid="runtime-control") — HostSurface must mount it (ADR 0059 §1)',
+        );
+      }
+      surface = "host surface + runtime control asserted";
+    } else {
+      surface = "client shell — markers hydrate client-side (asserted by the browser spec)";
+    }
+    console.log(`  ℹ surface: ${surface}`);
+
     console.log(`  … bos mf check (in-image)`);
     const mf = await pollUntil(
       "bos mf check",
@@ -417,7 +447,7 @@ export async function runSmoke(options: SmokeOptions): Promise<SmokeResult> {
     const mb = (Number(sizeResult.stdout.trim()) / (1024 * 1024)).toFixed(1);
     console.log(`  ℹ image size: ${mb} MB (${image})`);
 
-    const summary = `health: ${health}; ssr: ${ssr}; api: ${api}; mf compat: ${mf}; chain: ${chain}; platform: ${platformVersion}`;
+    const summary = `health: ${health}; ssr: ${ssr}; api: ${api}; surface: ${surface}; mf compat: ${mf}; chain: ${chain}; platform: ${platformVersion}`;
     stepOk("boot gate passed");
     return { ok: true, image, summary };
   } catch (error) {
