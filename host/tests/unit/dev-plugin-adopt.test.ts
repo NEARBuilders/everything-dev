@@ -543,13 +543,13 @@ describe("runSlotRecoveryTick (#1259 done-when 2 — one recovery tick)", () => 
       }),
       logRecovered: vi.fn((line: string) => order.push(`recovered:${line}`)),
       logFailure: vi.fn((line: string) => order.push(`fail:${line}`)),
-      now: vi.fn(() => 0),
+      elapsedMs: vi.fn(() => 0),
     } as SlotRecoveryTickDeps & {
       order: string[];
       attempt: ReturnType<typeof vi.fn>;
       logFailure: ReturnType<typeof vi.fn>;
       buildReady: (key: string) => Promise<boolean | undefined>;
-      now: () => number;
+      elapsedMs: () => number;
     };
     return deps;
   };
@@ -595,11 +595,20 @@ describe("runSlotRecoveryTick (#1259 done-when 2 — one recovery tick)", () => 
 
   it("past the deadline every pending key gives up with one loud line each", async () => {
     const deps = makeDeps();
-    deps.now = () => Number.MAX_SAFE_INTEGER;
+    deps.elapsedMs = () => Number.MAX_SAFE_INTEGER;
     const state = await runTick(deps, { pending: ["auth", "api"], announced: new Set() });
     expect(state.pending).toEqual([]);
     expect(deps.attempt).not.toHaveBeenCalled();
     expect(deps.logFailure).toHaveBeenCalledTimes(2);
     expect(deps.order.some((line) => line.includes("gave up"))).toBe(true);
+  });
+
+  it("wall-clock time never trips the budget — only elapsed milliseconds do", async () => {
+    const deps = makeDeps();
+    deps.elapsedMs = () => 0;
+    const state = await runTick(deps, { pending: ["auth"], announced: new Set() });
+    expect(state.pending).toEqual([]);
+    expect(deps.logFailure).not.toHaveBeenCalled();
+    expect(deps.attempt).toHaveBeenCalled();
   });
 });

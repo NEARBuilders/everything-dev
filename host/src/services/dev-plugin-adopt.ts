@@ -200,24 +200,24 @@ export interface SlotRecoveryTickDeps {
   readonly attempt: (key: string) => Promise<void>;
   readonly logRecovered: (line: string) => void;
   readonly logFailure: (line: string) => void;
-  readonly now?: () => number;
+  readonly elapsedMs?: () => number;
   readonly deadlineMs?: number;
 }
 
 /**
  * One boot-recovery tick (#1259 done-when 2): attempt each pending slot once
  * its child dist reports ready (`false` defers — mid-build); a failure logs
- * once per key and retries quietly; past the deadline everything gives up
- * with one loud line. The move state machine is untouched.
+ * once per key and retries quietly; past the budget everything gives up with
+ * one loud line. The move state machine is untouched.
  */
 export const runSlotRecoveryTick = (
   deps: SlotRecoveryTickDeps,
   state: SlotRecoveryState,
 ): Effect.Effect<SlotRecoveryState> =>
   Effect.gen(function* () {
-    const now = (deps.now ?? Date.now)();
+    const elapsed = (deps.elapsedMs ?? (() => 0))();
     const deadlineMs = deps.deadlineMs ?? DEV_SLOT_RECOVERY_DEADLINE_MS;
-    if (now >= deadlineMs) {
+    if (elapsed >= deadlineMs) {
       for (const key of state.pending) {
         deps.logFailure(
           `[DevPluginAdopt] ${key} boot recovery gave up after ${Math.round(deadlineMs / 1000)}s of failed attempts — fix the slot and restart bos dev`,
@@ -454,6 +454,9 @@ export const forkDevPluginAdopt = (input: {
       const status = input.plugins.status;
       status.failures = status.failures.filter((failure) => failure.pluginKey !== key);
       if (!status.loadedPlugins.includes(key)) status.loadedPlugins.push(key);
+      const remaining = status.failures.map((failure) => failure.message);
+      status.error = remaining.length > 0 ? remaining.join("; ") : null;
+      status.errorDetails = remaining.length > 0 ? remaining.join("\n") : null;
       for (const warning of result.warnings) {
         logger.warn(
           `[Plugins][${warning.pluginKey}] ⚠ ${warning.message}${warning.hint ? ` — ${warning.hint}` : ""}`,
@@ -541,6 +544,7 @@ export const forkDevPluginAdopt = (input: {
         pending: [...recoverySignals.keys()],
         announced: new Set(),
       };
+      const recoveryStartedAt = Date.now();
       yield* Effect.forkScoped(
         Effect.gen(function* () {
           while (recoveryState.pending.length > 0) {
@@ -556,6 +560,7 @@ export const forkDevPluginAdopt = (input: {
                 attempt: recoverSlot,
                 logRecovered: (line) => logger.info(line),
                 logFailure: (line) => logger.warn(line),
+                elapsedMs: () => Date.now() - recoveryStartedAt,
               },
               recoveryState,
             ).pipe(
