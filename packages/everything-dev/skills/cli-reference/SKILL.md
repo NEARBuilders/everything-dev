@@ -17,7 +17,7 @@ metadata:
 
 Start a development session. Runs host, API, auth, and UI processes with hot reload.
 
-**Flags:** `--host <local|remote>` `--ui <local|remote>` `--api <local|remote>` `--auth <local|remote>` `--remote-plugins <ids>` `--proxy` `--ssr` `--port <n>`
+**Flags:** `--host <local|remote>` `--ui <local|remote>` `--api <local|remote>` `--auth <local|remote>` `--remote-plugins <ids>` `--proxy` `--ssr` / `--no-ssr` `--port <n>`
 
 ```bash
 bos dev                   # full local (all services)
@@ -26,6 +26,8 @@ bos dev --ui remote       # API-only mode, use remote UI
 bos dev --proxy           # local host proxies to remote API/UI
 bos dev --remote-plugins auth,registry  # force specific plugins remote
 ```
+
+A ui-local session renders through SSR without a flag (web + node build; +0.59s median per keystroke, measured — plan 078). `--no-ssr` opts out to a web-only build + CSR shell; `--ssr` is a compat no-op. Remote ui sessions keep the CSR shell — production renders unpinned remotes client-side too.
 
 → [`dev-workflow`](.) skill for port assignments, service-descriptor architecture, hot reload, and debugging.
 
@@ -80,7 +82,7 @@ bos config --full # print fully resolved config (extends + deep merge)
 
 Scaffold a new project from a deployed app or template. Interactive by default.
 
-**Flags:** `--extends <ref>` `--directory <dir>` `--account <id>` `--domain <d>` `--source <dir>` `--plugins <list>` `--overrides <sections>` `--no-interactive` `--no-install`
+**Flags:** `--extends <ref>` `--directory <dir>` `--account <id>` `--domain <d>` `--source <dir>` `--plugins <list>` `--compose <list>` `--overrides <sections>` `--level <simple|advanced>` `--no-interactive` `--no-install`
 
 ```bash
 bos init                                       # interactive wizard
@@ -88,7 +90,16 @@ bos init mysite.everything.dev                 # quick scaffold from current con
 bos init --extends bos://account/gateway       # from a specific parent
 bos init --overrides ui,api,host,plugins       # customise local sections
 bos init --source ./my-app --no-interactive    # from local source, skip prompts
+bos init --level simple --compose docs         # declare the composed plugin set (ADR 0057)
 ```
+
+Init writes the child's declared `plugins` map per starter level — `simple` an
+empty map (pure static shell), `advanced` the parent's starter set (`ai`,
+`docs`) — and `--compose` names the exact set when given. Spawn output prints
+the composition: inherited app-level slots (core, host, ui, api, auth), the
+declared plugins, their mounts, and their declared secret names. See ADR 0057:
+plugin maps never inherit across `extends` — the declared map is the whole
+composition; delete lines to slim it.
 
 → [`init-upgrade`](.) skill for template download, file selection, snapshots, and conflict wiring.
 

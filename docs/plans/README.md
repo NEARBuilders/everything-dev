@@ -50,8 +50,9 @@ Execute in this order unless a plan's dependencies say otherwise.
 | [063](./063-prototype-import-map-plane.md) | Import-map browser composition plane (prototype) | P2 | — | DEFERRED (#922 — rides 064's eventual call) |
 | [064](./064-prototype-tanstack-start-host.md) | TanStack Start as host (prototype) | P2 | — | DEFERRED (#922 — re-enters when a real host limitation bites) |
 | [ssr-pin](./ssr-composition-pin-design.md) | SSR as a composition pin — collapse the four-plane SSR gate into pin presence (design-first; #472 rides it) | P2 | — | DONE — design ratified 2026-12-01; successor = [078](./078-ssr-composition-pin-implementation.md) |
-| [078](./078-ssr-composition-pin-implementation.md) | SSR composition pin implementation — measure → pin gate → always-emit → the flip (#472) → tenant collapse | P1 | ssr-pin (ratified), #1087 | TODO |
-| [079](./079-manifest-resolution-v2.md) | Manifest resolution v2 — caret-tolerant pins + per-dep compat windows (#586) | P2 | #585 (landed) | TODO |
+| [078](./078-ssr-composition-pin-implementation.md) | SSR composition pin implementation — measure → pin gate → always-emit → the flip (#472) → tenant collapse | P1 | ssr-pin (ratified), #1087 | DONE — phase 0 measured (#1204); 1 via #1211; 2 via #1221; 3 via #1226; 4–5 via PR — the gate reads materialized pins, dev defaults SSR for ui-local sessions (+0.59s median per keystroke, inside the <1s bar), tenant SSR collapses to verified-pin presence + `allowSsr` policy, and the loader refuses SSR entries without a digest; recorded in [ADR 0061](../adr/0061-ssr-composition-pin.md) |
+| [079](./079-manifest-resolution-v2.md) | Manifest resolution v2 — caret-tolerant pins + per-dep compat windows (#586) | P2 | #585 (landed) | DONE (phases 1–2 via #1199/#1202, 3–4 via PR) — `^`/`~` pins resolve to the highest published, floor-clearing release; `bos upgrade --check` is range-shaped (behind = newer valid target vs installed); ADR 0034 amended (no-ranges invariant superseded), publishing chapter records line-tracking |
+| [080](./080-tenant-loop.md) | The tenant loop — one prompt: init → compose → change → deploy → share (extends 068; north star for the composition sprint) | P1 | 068, ADR 0057/0058 | IN PROGRESS (composition sprint #1019–#1026 is the first turn) |
 
 Dependency notes:
 

@@ -1,4 +1,6 @@
 import * as p from "@clack/prompts";
+import { formatCapabilityLine } from "../../services/capability-recipes";
+import { formatCompositionDelta } from "../../services/plugin-composition";
 import { colors, frames, gradients, icons } from "../../utils/theme";
 import { exitCodeFor } from "../exit-codes";
 import { failedDeployLegs, renderDeployLegs, renderTrainFailure } from "../render/deploy";
@@ -50,18 +52,72 @@ export const rollbackPreCall = async (ctx: CommandContext): Promise<void> => {
 };
 
 export const publishRenderers: Record<string, ResultRenderer> = {
+  capabilityAdd: async (result, ctx) => {
+    const input = ctx.input as { json?: boolean };
+    if (input.json) {
+      console.log(JSON.stringify(result, null, 2));
+      return;
+    }
+    console.log();
+    if (result.status === "error") {
+      console.error(colors.error(`${icons.err} ${result.capability} recipe failed`));
+      if (result.error) console.error(`[CLI] ${result.error}`);
+      process.exit(1);
+    }
+    const headline =
+      result.status === "added"
+        ? colors.green(`${icons.ok} Added capability ${result.capability}`)
+        : colors.cyan(
+            `${icons.ok} Capability ${result.capability} already in place — nothing to do`,
+          );
+    console.log(headline);
+    if (result.delta) console.log(colors.dim(formatCompositionDelta(result.delta)));
+    console.log(colors.dim(formatCapabilityLine(result)));
+    if (result.affordance && result.affordance.files.length > 0) {
+      console.log(`  ${colors.dim("Affordance files:")}`);
+      for (const file of result.affordance.files) console.log(`    ${file}`);
+    }
+    if (result.secrets && result.secrets.length > 0) {
+      console.log(`  ${colors.dim("Secrets to set:")}`);
+      for (const secret of result.secrets)
+        console.log(`    ${secret} ${colors.dim("(bos secrets set / .env in dev)")}`);
+    }
+    if (result.env && result.env.length > 0) {
+      console.log(`  ${colors.dim("Config variables / env:")}`);
+      for (const name of result.env) console.log(`    ${name}`);
+    }
+    if (result.skill) {
+      console.log(
+        `  ${colors.dim("Next skill:")} pnpm dlx @tanstack/intent@latest load ${result.skill}`,
+      );
+    }
+    for (const note of result.notes ?? []) console.log(`  ${colors.dim(note)}`);
+    console.log();
+    return;
+  },
+
   pluginAdd: async (result, _ctx) => {
     console.log();
-    console.log(colors.green(`${icons.ok} Added plugin ${result.key}`));
-    if (result.development) console.log(`  ${colors.dim("Development:")} ${result.development}`);
-    if (result.production) console.log(`  ${colors.dim("Production:")} ${result.production}`);
+    if (result.status === "already-composed") {
+      console.log(colors.cyan(`${icons.ok} ${result.key} is already composed — nothing to do`));
+    } else {
+      console.log(colors.green(`${icons.ok} Added plugin ${result.key}`));
+      if (result.development) console.log(`  ${colors.dim("Development:")} ${result.development}`);
+      if (result.production) console.log(`  ${colors.dim("Production:")} ${result.production}`);
+    }
+    if (result.delta) console.log(colors.dim(formatCompositionDelta(result.delta)));
     console.log();
     return;
   },
 
   pluginRemove: async (result, _ctx) => {
     console.log();
-    console.log(colors.green(`${icons.ok} Removed plugin ${result.key}`));
+    if (result.status === "not-composed") {
+      console.log(colors.cyan(`${icons.ok} ${result.key} is not composed — nothing to do`));
+    } else {
+      console.log(colors.green(`${icons.ok} Removed plugin ${result.key}`));
+    }
+    if (result.delta) console.log(colors.dim(formatCompositionDelta(result.delta)));
     console.log();
     return;
   },

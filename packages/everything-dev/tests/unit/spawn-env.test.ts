@@ -59,6 +59,24 @@ describe("mergeGeneratedOverFileEnv", () => {
     expect(merged.NODE_OPTIONS).toBe("--smol");
     expect(merged.BASE_URL).toBe("http://localhost:4100");
   });
+
+  it("supervisor-owned intent wires beat the shell tier — an ambient export cannot flip the session's shape (plan 078 phase 2)", () => {
+    const descriptorEnv = {
+      BOS_UI_SSR_BUILD: "0",
+      BOS_DEV_SSR_INTENT: "0",
+      BOS_DEV_SERVER: "1",
+    };
+    const shellEnv = {
+      BOS_UI_SSR_BUILD: "1",
+      BOS_DEV_SSR_INTENT: "1",
+    };
+
+    const merged = mergeGeneratedOverFileEnv(descriptorEnv, {}, shellEnv);
+
+    expect(merged.BOS_UI_SSR_BUILD).toBe("0");
+    expect(merged.BOS_DEV_SSR_INTENT).toBe("0");
+    expect(merged.BOS_DEV_SERVER).toBe("1");
+  });
 });
 
 describe("composeSpawnEnv", () => {

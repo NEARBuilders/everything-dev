@@ -12,6 +12,7 @@ import { DrizzleKit, makeDrizzleKitLive } from "./db/drizzle-kit";
 import { migrateLegacyComposeState } from "./env/legacy-databases";
 import { ProjectEnv, ProjectEnvLive } from "./env/project-env";
 import { registerBuild } from "./handlers/build";
+import { registerCapability } from "./handlers/capability";
 import { registerClean } from "./handlers/clean";
 import { registerConfig } from "./handlers/config";
 import { registerDb } from "./handlers/db";
@@ -154,6 +155,7 @@ export default createPlugin({
   createRouter: (builder) => ({
     ...registerConfig(builder),
     ...registerPlugins(builder),
+    ...registerCapability(builder),
     ...registerDev(builder),
     ...registerBuild(builder),
     ...registerDeploy(builder),

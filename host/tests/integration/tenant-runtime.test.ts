@@ -452,7 +452,7 @@ describe("resolveRequestRuntime", () => {
     expect(result.config.ui.ssrIntegrity).toBeUndefined();
   });
 
-  it("disables SSR for SSR-enabled bindings when ssrIntegrity is missing", async () => {
+  it("treats an ssr URL without a digest as no pin — even a policy-allowed tenant renders CSR", async () => {
     const baseConfig = createBaseRuntimeConfig();
 
     setRemoteConfigs(ROOT_CONFIG, {
@@ -499,9 +499,10 @@ describe("resolveRequestRuntime", () => {
     expect(result.ssrAllowed).toBe(false);
     expect(result.config.ui.ssrUrl).toBeUndefined();
     expect(result.config.ui.ssrIntegrity).toBeUndefined();
+    expect(result.config.ui.ssrEntryUrl).toBeUndefined();
   });
 
-  it("disables SSR for SSR-enabled bindings when ssrUrl is missing", async () => {
+  it("treats a missing pin as CSR regardless of policy", async () => {
     const baseConfig = createBaseRuntimeConfig();
 
     setRemoteConfigs(ROOT_CONFIG, ALICE_CONFIG);
@@ -536,7 +537,7 @@ describe("resolveRequestRuntime", () => {
     expect(result.config.ui.ssrIntegrity).toBeUndefined();
   });
 
-  it("allows SSR when the binding enables SSR and both ssrUrl and ssrIntegrity are present", async () => {
+  it("serves a verified pin — policy allowed with ssrUrl and ssrIntegrity present renders SSR", async () => {
     const baseConfig = createBaseRuntimeConfig();
 
     setRemoteConfigs(ROOT_CONFIG, {
@@ -584,6 +585,45 @@ describe("resolveRequestRuntime", () => {
 
     expect(result.ssrAllowed).toBe(true);
     expect(result.config.ui.ssrUrl).toBe("https://cdn.example.com/alice-ui-ssr");
+    expect(result.config.ui.ssrIntegrity).toBe("sha384-alice-ssr");
+  });
+
+  it("recognizes a pin by its entryUrl coordinate — ssrEntryUrl + integrity serve SSR without ssrUrl", async () => {
+    const baseConfig = createBaseRuntimeConfig();
+
+    setRemoteConfigs(ROOT_CONFIG, ALICE_CONFIG);
+
+    buildRuntimeConfigMock.mockResolvedValue({
+      ...baseConfig,
+      account: "alice.linktree.near",
+      ui: {
+        name: "ui",
+        url: "https://cdn.example.com/alice-ui",
+        entry: "https://cdn.example.com/alice-ui/mf-manifest.json",
+        source: "remote",
+        integrity: "sha384-alice",
+        ssrEntryUrl: "https://cdn.example.com/alice-ui-ssr/remoteEntry.server.aaa.js",
+        ssrIntegrity: "sha384-alice-ssr",
+      },
+    });
+
+    const result = await resolveRequestRuntime(
+      baseConfig,
+      new Request("https://alice.linktree.com/"),
+      {
+        bindingResolver: createMockBindingResolver({
+          hostname: "alice.linktree.com",
+          allowUiOverrides: true,
+          allowSsr: true,
+        }),
+        io: createInMemoryIo(),
+      },
+    );
+
+    expect(result.ssrAllowed).toBe(true);
+    expect(result.config.ui.ssrEntryUrl).toBe(
+      "https://cdn.example.com/alice-ui-ssr/remoteEntry.server.aaa.js",
+    );
     expect(result.config.ui.ssrIntegrity).toBe("sha384-alice-ssr");
   });
 

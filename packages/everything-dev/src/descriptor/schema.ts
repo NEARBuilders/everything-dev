@@ -70,6 +70,7 @@ export type AttachmentInput = AttachmentRef;
  */
 export const PluginAttachmentRefSchema = AttachmentRefSchema.extend({
   contract: z.string().optional(),
+  content: z.enum(["repository"]).optional(),
 });
 export type PluginAttachmentRef = z.infer<typeof PluginAttachmentRefSchema>;
 
@@ -169,8 +170,17 @@ export const AppDescriptorSchema = z
     host: HostRefSchema.optional(),
     api: ApiRefSchema.optional(),
     ui: UiRefSchema.optional(),
-    /** attachment landing in the `app.auth` slot; null omits (ADR 0057) */
+    /**
+     * App composition (ADR 0057 rule 1): placement is the taxonomy — entries
+     * beside `host`/`ui`/`api` flow to children through ordinary app-section
+     * inheritance, exactly as `app.ui`/`app.api` do. `null` omits.
+     */
     auth: AttachmentRefSchema.nullable().optional(),
+    /**
+     * Declared composition (ADR 0057 rule 1): the declaring runtime's
+     * `plugins` map is its composition — entries compose only when declared
+     * here, never inherited across `extends`. `null` omits a declared entry.
+     */
     plugins: z.record(z.string(), PluginAttachmentRefSchema).optional(),
   })
   .strict();

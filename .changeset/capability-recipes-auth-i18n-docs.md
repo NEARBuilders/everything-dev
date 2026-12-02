@@ -1,0 +1,5 @@
+---
+"everything-dev": minor
+---
+
+Capability recipes — `bos capability add auth|i18n|docs` (ADR 0058 §2–3): a recipe composes the capability (auth/docs reuse the plugin add's extends-chain resolution and delta printer), verifies or scaffolds the authored-surface affordance (public sign-in button; language selector + the AppI18nProvider seam via the i18n-seam maintenance step), prints the declared secrets/env (`AUTH_DATABASE_URL` + social-provider client IDs; docs prints the ADR 0053 content-source reminder and the `content: "repository"` option), and names the intent skill to read next. Zero prompts — flags only, `--json` for machine output, idempotent re-runs report `capability.unchanged … reason=already-in-place` and change nothing. Ship intent skills `everything-dev#capability-auth` and `everything-dev#i18n`. Also fixes `expressChainEntry` to carry the `ui` attachment through composition (auth-ui travels with a composed `app.auth` entry as authored `{ name }`; pipeline-stamped ui fields re-merge from the targeted `bos://` ref at resolve).

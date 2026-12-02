@@ -70,6 +70,12 @@ import {
   runCompositionGate,
   stampRemotesFromRelease,
 } from "./composition";
+import {
+  type ContentLegDeps,
+  realContentLegDeps,
+  runContentSourcesLeg,
+  wireContentSources,
+} from "./content-leg";
 import { BundleStorage, PreflightService, RegistryStore, type RegistryStoreShape } from "./deps";
 import {
   digestsFromPublishedConfig,
@@ -156,6 +162,7 @@ export interface TrainDeps {
   /** the preflight's outbound probe seam (issue #783) — real in production,
    * faked in tests so train suites stay hermetic */
   preflight: PreflightDeps;
+  content?: ContentLegDeps;
   /** presentation seam (#431) — sections render; the train never prints */
   render?: DeployTrainRender;
   buildTrain: {
@@ -625,6 +632,38 @@ export async function runPublishTrain(
         "Cannot read the currently published config from the registry — a config-only publish would overwrite live bundle URLs. Retry when the registry is reachable, or run a full deploy.",
     });
   }
+  if (input.exactPayload !== true) {
+    const contentNotes: string[] = [];
+    try {
+      const wirings = await runContentSourcesLeg({
+        configDir,
+        rawConfig: publishRawConfig,
+        account,
+        gateway,
+        urlOrigin,
+        storageOrigin,
+        ...(storageApiKey ? { storageApiKey } : {}),
+        localWorkspaceOf: (key) =>
+          resolveWorkspaceTarget(key, bosConfig, runtimeConfig, configDir)?.path ?? null,
+        notes: contentNotes,
+        deps: deps.content ?? realContentLegDeps,
+      });
+      for (const note of contentNotes) {
+        console.log(colors.dim(`  ${note}`));
+      }
+      publishRawConfig = wireContentSources(publishRawConfig, wirings);
+    } catch (error) {
+      throw new PublishTrainError({
+        kind: "content",
+        registryUrl,
+        built,
+        skipped,
+        deployResults,
+        error: `repository-content leg failed: ${error instanceof Error ? error.message : String(error)}`,
+      });
+    }
+  }
+
   let publishPayload: BosConfigInput =
     input.exactPayload === true
       ? // The rollback payload is a previous snapshot: Zod-parsed form, already

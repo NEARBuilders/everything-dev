@@ -391,6 +391,10 @@ function buildEffectiveRuntimeConfig(
   return effectiveConfig;
 }
 
+function hasSsrPin(ui: RuntimeConfig["ui"]): boolean {
+  return Boolean((ui.ssrEntryUrl || ui.ssrUrl) && ui.ssrIntegrity);
+}
+
 export async function resolveRequestRuntime(
   baseConfig: RuntimeConfig,
   request: Request,
@@ -494,10 +498,7 @@ export async function resolveRequestRuntime(
     }
   }
 
-  const ssrAllowed =
-    (Boolean(effectiveConfig.ui.ssrEntryUrl) || Boolean(effectiveConfig.ui.ssrUrl)) &&
-    Boolean(effectiveConfig.ui.ssrIntegrity) &&
-    binding.allowSsr;
+  const ssrAllowed = hasSsrPin(effectiveConfig.ui) && binding.allowSsr;
 
   return {
     config: ssrAllowed

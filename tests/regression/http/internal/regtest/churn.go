@@ -17,10 +17,11 @@ import (
 
 // DevShapeRebuildUi rebuilds the ui workspace exactly the way the dev stack
 // does at boot: `every-plugin build` stamped with the dev server's env
-// (BOS_DEV_SERVER=1) and the SSR container flag (BOS_SSR=1). Without those
-// stamps the build emits hashed build-train artifacts and WIPES
-// dist/ssr/remoteEntry.server.js — a running dev stack then loses its SSR
-// container (the poll URL 404s until the dev-shape build runs again).
+// (BOS_DEV_SERVER=1) and the supervisor's SSR intent wire (BOS_UI_SSR_BUILD=1
+// — what the dev supervisor stamps on ui builds from the computed session
+// intent). Without those stamps the build emits hashed build-train artifacts
+// and WIPES dist/ssr/remoteEntry.server.js — a running dev stack then loses
+// its SSR container (the poll URL 404s until the dev-shape build runs again).
 //
 // The invocation goes through the ui workspace's own build script the way
 // the dev stack's prerequisite train does (`pnpm run build` in ui/ —
@@ -39,7 +40,7 @@ func DevShapeRebuildUi(t *testing.T) {
 	cmd.Dir = filepath.Join(RepoRoot(), "ui")
 	cmd.Env = append(os.Environ(),
 		"BOS_DEV_SERVER=1",
-		"BOS_SSR=1",
+		"BOS_UI_SSR_BUILD=1",
 	)
 	var out bytes.Buffer
 	cmd.Stdout = &out
@@ -76,16 +77,18 @@ func DevShapeRebuildUi(t *testing.T) {
 
 // PlainTrainBuildUi runs the plain build train scoped to the ui target —
 // `pnpm run build ui` from the repo root, the repro shape from the issue:
-// NO BOS_SSR and NO BOS_DEV_SERVER in the child env (both are stripped even
-// if the operator's shell carries them, pinning the exact scenario under
-// test). It returns an error instead of Fatal so it can run in a goroutine
-// while the harness polls the serving stack.
+// NO session-intent wires and NO BOS_DEV_SERVER in the child env (all are
+// stripped even if the operator's shell carries them, pinning the exact
+// scenario under test). It returns an error instead of Fatal so it can run in
+// a goroutine while the harness polls the serving stack.
 func PlainTrainBuildUi() error {
 	cmd := exec.Command("pnpm", "run", "build", "ui")
 	cmd.Dir = RepoRoot()
 	env := []string{}
 	for _, entry := range os.Environ() {
-		if strings.HasPrefix(entry, "BOS_SSR=") || strings.HasPrefix(entry, "BOS_DEV_SERVER=") {
+		if strings.HasPrefix(entry, "BOS_UI_SSR_BUILD=") ||
+			strings.HasPrefix(entry, "BOS_DEV_SSR_INTENT=") ||
+			strings.HasPrefix(entry, "BOS_DEV_SERVER=") {
 			continue
 		}
 		env = append(env, entry)

@@ -38,6 +38,7 @@ import {
   DEV_ADOPT_SETTLE_MS,
   initialAdoptState,
 } from "./adopt";
+import { remoteUiCsrNotice } from "./boot";
 import {
   createDevLogger,
   createLogPipeline,
@@ -202,37 +203,31 @@ export const runDevSession = (
 
     const effectContext = yield* Effect.context();
 
-    const isWorkspaceChild = getProcessEnv("BOS_WORKSPACE_CHILD") === "1";
     let ownedPorts: number[] = [];
-    if (!isWorkspaceChild) {
-      const regPorts: Record<string, number> = {};
-      const addPort = (key: string, value: number | undefined | null) => {
-        if (value != null) regPorts[key] = value;
-      };
-      addPort("host", runtimeConfig.host.port);
-      if (runtimeConfig.api.source === "local") addPort("api", runtimeConfig.api.port);
-      if (runtimeConfig.ui.source === "local") addPort("ui", runtimeConfig.ui.port);
-      if (runtimeConfig.auth?.source === "local") addPort("auth", runtimeConfig.auth.port);
-      if (runtimeConfig.plugins) {
-        for (const [id, plugin] of Object.entries(runtimeConfig.plugins)) {
-          if (
-            plugin.source === "local" &&
-            !isAuthMirrorPluginEntry(runtimeConfig.auth, id, plugin)
-          ) {
-            addPort(`plugin:${id}`, plugin.port);
-          }
-          if (plugin.ui?.source === "local") addPort(`plugin-ui:${id}`, plugin.ui.port);
+    const regPorts: Record<string, number> = {};
+    const addPort = (key: string, value: number | undefined | null) => {
+      if (value != null) regPorts[key] = value;
+    };
+    addPort("host", runtimeConfig.host.port);
+    if (runtimeConfig.api.source === "local") addPort("api", runtimeConfig.api.port);
+    if (runtimeConfig.ui.source === "local") addPort("ui", runtimeConfig.ui.port);
+    if (runtimeConfig.auth?.source === "local") addPort("auth", runtimeConfig.auth.port);
+    if (runtimeConfig.plugins) {
+      for (const [id, plugin] of Object.entries(runtimeConfig.plugins)) {
+        if (plugin.source === "local" && !isAuthMirrorPluginEntry(runtimeConfig.auth, id, plugin)) {
+          addPort(`plugin:${id}`, plugin.port);
         }
+        if (plugin.ui?.source === "local") addPort(`plugin-ui:${id}`, plugin.ui.port);
       }
-      registerStandalone({
-        pid: process.pid,
-        configDir,
-        ports: regPorts,
-        startedAt: yield* Clock.currentTimeMillis,
-        description: orchestrator.description,
-      });
-      ownedPorts = Object.values(regPorts);
     }
+    registerStandalone({
+      pid: process.pid,
+      configDir,
+      ports: regPorts,
+      startedAt: yield* Clock.currentTimeMillis,
+      description: orchestrator.description,
+    });
+    ownedPorts = Object.values(regPorts);
 
     let view: DevRendererHandle | null = null;
     let shouldExportLogs = false;
@@ -297,11 +292,9 @@ export const runDevSession = (
           reap(handle.pid);
         } catch {}
       }
-      if (!isWorkspaceChild) {
-        try {
-          unregisterPid(process.pid);
-        } catch {}
-      }
+      try {
+        unregisterPid(process.pid);
+      } catch {}
       void Effect.runPromiseWith(effectContext)(Deferred.succeed(shutdown, undefined));
       exit(0);
     };
@@ -371,15 +364,13 @@ export const runDevSession = (
           }
         }
 
-        if (!isWorkspaceChild) {
-          yield* Effect.sync(() => {
-            try {
-              unregisterPid(process.pid);
-            } catch {
-              // best-effort; pruneDead cleans stale entries on next ps/kill
-            }
-          });
-        }
+        yield* Effect.sync(() => {
+          try {
+            unregisterPid(process.pid);
+          } catch {
+            // best-effort; pruneDead cleans stale entries on next ps/kill
+          }
+        });
 
         pipeline.flush();
 
@@ -639,7 +630,6 @@ export const runDevSession = (
       });
 
     const syncChildPids = (): void => {
-      if (isWorkspaceChild) return;
       const childPids = [...handles.values()]
         .map((handle) => Number(handle.pid))
         .filter((pid) => Number.isFinite(pid) && pid > 1 && pid !== process.pid);
@@ -745,12 +735,19 @@ export const runDevSession = (
       void writeBootMetrics(configDir, {
         mode: runtimeConfig.env,
         startedAt: DateTime.formatIso(DateTime.makeUnsafe(bootStartedAtMs)),
-        ssr: getProcessEnv("BOS_SSR") === "1",
+        ssr: services.get("ui")?.ssr === true,
         totalToReadyMs: readyAtMs - bootStartedAtMs,
         phases: [...(bootstrapTimings ?? []), ...startupPhases],
         services: bootServices,
       });
     });
+
+    const csrNotice =
+      runtimeConfig.env === "development" ? remoteUiCsrNotice(runtimeConfig.ui.source) : null;
+    if (csrNotice) {
+      pipeline.ingest({ source: "dev", line: csrNotice, level: "warn" });
+      pipeline.flushSource("dev");
+    }
 
     yield* forkBackendAdopt({
       configDir,

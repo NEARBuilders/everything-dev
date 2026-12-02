@@ -77,6 +77,15 @@ and everything derives: the dependencies, the image, the sync source, and the ex
 bytes of every inherited remote. A root publish cannot move what a pinned app runs;
 `bos upgrade` is the only thing that moves it.
 
+A pin may also track a **release line**: `release: "^2.0.0-rc.14"` (caret) or
+`~2.0.0-rc.14` (tilde) resolves to the newest published release inside the window
+whose compat floor the installed tree clears — an exact pin still wins over
+everything, an unknown grammar fails loud, and nothing ever downgrades silently.
+The pin's *resolution* moves when a new release publishes in the window; the tree
+itself does not. `bos upgrade` is still what moves the install — an upgrade is a
+rebuild, not a reconfig — and `bos upgrade --check` exits non-zero exactly when
+that is owed (the same ADR, amended 2026-12-01).
+
 Releases are cut with changesets. A changeset against `everything-dev` means "cut a
 release including everything merged so far"; the version PR it opens is merged by
 hand, and that merge *is* the release.

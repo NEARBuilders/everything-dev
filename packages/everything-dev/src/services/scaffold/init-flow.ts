@@ -15,6 +15,8 @@ import { parseRuntimeRef } from "../registry/keys";
 import { openResolution } from "../resolution/session";
 import { syncResolvedSharedDeps } from "../workspace/shared-deps";
 import {
+  buildCompositionSummary,
+  buildDeclaredPluginMap,
   buildInitPatterns,
   buildPluginRouteExclusions,
   buildStarterRouteExclusions,
@@ -32,6 +34,7 @@ import {
   runPnpmInstall,
   runTypesGen,
   scaffoldMinimalProject,
+  starterPluginKeys,
   writeDevOverlayTemplate,
   writeInitSnapshot,
 } from "./init";
@@ -146,10 +149,34 @@ export class InitFlowService extends Context.Service<
 
             overrides = overrides?.length ? overrides : (["ui", "api"] as OverrideSection[]);
             const level: StarterLevel = input.level ?? "simple";
-            if (overrides.includes("plugins") && plugins === undefined) {
+            const composeInput = input.compose;
+            const pluginsInput = input.plugins;
+            if (composeInput !== undefined) {
+              const unknown = composeInput.filter((key) => !parentPluginKeys.includes(key));
+              if (unknown.length > 0) {
+                return {
+                  status: "error" as const,
+                  directory,
+                  extendsRef,
+                  account,
+                  domain,
+                  extends: extendsRef,
+                  plugins,
+                  overrides,
+                  filesCopied: 0,
+                  timings,
+                  error: `--compose names plugins the parent does not declare: ${unknown.join(", ")} (the parent composes ${parentPluginKeys.join(", ") || "nothing"})`,
+                };
+              }
+            }
+            const explicitSelection = composeInput !== undefined || pluginsInput !== undefined;
+            if (overrides.includes("plugins") && pluginsInput === undefined) {
               plugins = parentPluginKeys;
             }
             plugins = plugins ?? [];
+            const declaredKeys = explicitSelection
+              ? [...new Set([...(composeInput ?? []), ...plugins])]
+              : [...new Set([...starterPluginKeys(level, parentPluginKeys), ...plugins])];
 
             const pluginDirMap: Record<string, string> = {};
             if (parentConfig?.plugins) {
@@ -230,6 +257,30 @@ export class InitFlowService extends Context.Service<
 
             parentConfig = resolvedParentConfig;
 
+            const ownedPluginDirs: Record<string, string> = {};
+            if (parentConfig?.plugins) {
+              for (const plugin of plugins) {
+                const entry = (parentConfig.plugins as Record<string, unknown>)?.[plugin];
+                if (entry && typeof entry === "object") {
+                  const dev = (entry as Record<string, unknown>).development;
+                  if (typeof dev === "string") {
+                    const match = dev.match(/^local:plugins\/(.+)$/);
+                    if (match?.[1] && match[1] !== plugin) ownedPluginDirs[plugin] = match[1];
+                  }
+                }
+              }
+            }
+            const ownedLocalDirs = new Set<string>(
+              overrides.includes("plugins")
+                ? plugins.map((plugin) => `plugins/${ownedPluginDirs[plugin] ?? plugin}`)
+                : [],
+            );
+            const declaredPlugins = buildDeclaredPluginMap(declaredKeys, parentConfig, {
+              extendsRef,
+              ownedLocalDirs,
+            });
+            const composition = buildCompositionSummary(declaredPlugins, parentConfig, overrides);
+
             const workflowPin = releaseRef
               ? resolveWorkflowReleasePin(releaseRef, resolvedRef, resolvedSha)
               : undefined;
@@ -255,6 +306,7 @@ export class InitFlowService extends Context.Service<
                     starter: level,
                     catalog: platform?.manifest.catalog,
                     release: platform?.manifest.frameworkVersion,
+                    declaredPlugins,
                   }),
                 );
 
@@ -275,6 +327,7 @@ export class InitFlowService extends Context.Service<
                     starter: level,
                     catalog: platform?.manifest.catalog,
                     release: platform?.manifest.frameworkVersion,
+                    declaredPlugins,
                   }),
                 );
 
@@ -339,6 +392,7 @@ export class InitFlowService extends Context.Service<
                     starter: level,
                     catalog: platform?.manifest.catalog,
                     release: platform?.manifest.frameworkVersion,
+                    declaredPlugins,
                   }),
                 );
 
@@ -441,6 +495,7 @@ export class InitFlowService extends Context.Service<
                 filesCopied,
                 timings,
                 targetDir,
+                composition,
               };
             } finally {
               await cleanup();
@@ -476,6 +531,7 @@ export type InitOptions = {
   domain?: string | undefined;
   extends?: string | undefined;
   plugins?: string[] | undefined;
+  compose?: string[] | undefined;
   overrides?: OverrideSection[] | undefined;
   level?: StarterLevel | undefined;
   source?: string | undefined;

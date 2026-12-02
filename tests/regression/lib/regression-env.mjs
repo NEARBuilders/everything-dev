@@ -232,10 +232,11 @@ export function regressionStackOptions(config, mode, env = process.env) {
           "packages/everything-dev/src/cli.ts",
           "dev",
           "--no-interactive",
-          // `dev:ssr` exercises source-composed SSR; `dev:csr` boots the
-          // default no-SSR stack so the client-side compose path is
-          // covered too.
+          // `dev:ssr` passes `--ssr` — a compat no-op; the computed intent
+          // (ui-local → SSR) is what serves. `dev:csr` is the explicit
+          // `--no-ssr` opt-out (web-only build, CSR shell) — load-bearing now.
           ...(mode === "dev:ssr" ? ["--ssr"] : []),
+          ...(mode === "dev:csr" ? ["--no-ssr"] : []),
           "--port",
           String(basePort),
           "--api-port",

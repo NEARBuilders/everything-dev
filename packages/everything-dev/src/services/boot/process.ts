@@ -62,6 +62,8 @@ export function composeSpawnEnv(
  */
 const GENERATED_OWNED_KEYS = new Set(["BASE_URL", "CORS_ORIGIN"]);
 
+const SUPERVISOR_OWNED_KEYS = new Set(["BOS_UI_SSR_BUILD", "BOS_DEV_SSR_INTENT"]);
+
 export function mergeGeneratedOverFileEnv(
   generatedEnv: Record<string, string>,
   processEnv: Record<string, string>,
@@ -69,7 +71,7 @@ export function mergeGeneratedOverFileEnv(
 ): Record<string, string> {
   const result: Record<string, string> = { ...processEnv };
   for (const [key, value] of Object.entries(generatedEnv)) {
-    if (!GENERATED_OWNED_KEYS.has(key) && key in shellEnv) {
+    if (!GENERATED_OWNED_KEYS.has(key) && !SUPERVISOR_OWNED_KEYS.has(key) && key in shellEnv) {
       result[key] = shellEnv[key]!;
     } else {
       result[key] = value;

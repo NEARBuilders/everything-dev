@@ -49,7 +49,7 @@ Gates a route on the caller's **effective permissions** — the map the auth plu
 `getContext` returns (session principals: the active organization's role grants;
 API-key principals: the key's declared permissions; anonymous: null, denied).
 
-```ts
+```ts no-check
 const { requirePermission } = createAuthMiddleware(builder);
 
 builder.createProposal
@@ -65,7 +65,7 @@ map lacks the grant.
 `permissions` map (the caller's `team_member.role` grants unioned per team). Pass a
 team resolver to gate on the team resolved from the route input:
 
-```ts
+```ts no-check
 builder.updateTeamTask
   .use(requireAuth)
   .use(requirePermission("team", "update", { scope: "team", teamId: (input) => input.teamId }))

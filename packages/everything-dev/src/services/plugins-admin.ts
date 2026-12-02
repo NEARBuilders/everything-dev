@@ -1,4 +1,3 @@
-import { existsSync } from "node:fs";
 import { basename, join } from "node:path";
 import { Context, Data, Effect, Layer } from "effect";
 import { MISSING_CONFIG_MESSAGE } from "../config";
@@ -13,6 +12,16 @@ import { formatUnknownError } from "../utils/errors";
 import { saveBosConfig } from "../utils/save-config";
 import { generateCodeArtifacts } from "./codegen/artifacts";
 import { DeployTrainService } from "./deploy/train";
+import {
+  entryMountsAndSecrets,
+  expressChainEntry,
+  intentSkillFor,
+  isAppLevelPluginKey,
+  isPlainObject,
+  looksLikePluginSource,
+  resolvePluginEntryFromChain,
+  type Scope,
+} from "./plugin-composition";
 import { fetchRemotePluginManifest } from "./registry/fastkv";
 import { openResolution, type ResolutionSession } from "./resolution/session";
 import { getPluginRef } from "./workspace/build-train";
@@ -28,12 +37,30 @@ const persisted = <A>(thunk: () => Promise<A>): Effect.Effect<A, PluginAdminErro
     catch: (cause) => new PluginAdminError({ message: formatUnknownError(cause), cause }),
   });
 
+const stringField = (value: unknown): string | undefined =>
+  typeof value === "string" ? value : undefined;
+
+const entryRef = (entry: Record<string, unknown>): string | undefined =>
+  stringField(entry.extends) ?? stringField(entry.production) ?? stringField(entry.development);
+
+const composedEntryFields = (entry: unknown) => ({
+  development: stringField(isPlainObject(entry) ? entry.development : undefined),
+  production: stringField(isPlainObject(entry) ? entry.production : undefined),
+  integrity: stringField(isPlainObject(entry) ? entry.integrity : undefined),
+  version: stringField(isPlainObject(entry) ? entry.version : undefined),
+});
+
 export class PluginAdminService extends Context.Service<
   PluginAdminService,
   {
     add: (
       session: ResolutionSession | null,
-      input: { source: string; as?: string | undefined; production?: string | undefined },
+      input: {
+        key?: string | undefined;
+        source?: string | undefined;
+        as?: string | undefined;
+        production?: string | undefined;
+      },
     ) => Effect.Effect<PluginAddResult, PluginAdminError>;
     remove: (
       session: ResolutionSession | null,
@@ -55,21 +82,156 @@ export class PluginAdminService extends Context.Service<
             if (!session?.config) {
               return {
                 status: "error" as const,
-                key: "",
+                key: input.as ?? input.key ?? input.source ?? "",
                 error: MISSING_CONFIG_MESSAGE,
               };
             }
 
-            const isBosRef = input.source.startsWith("bos://");
-            const isLocal = input.source.startsWith("local:");
+            const config = session.config;
+            const root = session.root;
+            const authored = session.rawConfig;
+
+            const namedKey =
+              input.key !== undefined && !looksLikePluginSource(input.key) ? input.key : undefined;
+            const sourceInput =
+              input.source ??
+              (input.key !== undefined && looksLikePluginSource(input.key) ? input.key : undefined);
+            if (!namedKey && !sourceInput) {
+              return {
+                status: "error" as const,
+                key: "",
+                error: "specify a plugin key (bos plugin add <key>) or an explicit --source",
+              };
+            }
             const key = sanitizePluginKey(
-              input.as ??
-                (isBosRef
-                  ? (input.source.split("/").pop() ?? "plugin")
-                  : defaultPluginKey(input.source)),
+              input.as ?? namedKey ?? (sourceInput ? defaultPluginKey(sourceInput) : ""),
             );
-            const existing = session.config.plugins?.[key];
-            const existingEntry = existing && typeof existing === "object" ? existing : {};
+            const scope: Scope = isAppLevelPluginKey(key) ? "app" : "plugins";
+
+            const regenerate = () =>
+              persisted(async () => {
+                await generateCodeArtifacts(root, config);
+              }).pipe(
+                Effect.catch((failure) => Effect.succeed(failure)),
+                Effect.map((result) => (result instanceof PluginAdminError ? result : null)),
+              );
+
+            const saveAuthoredEntry = (entry: Record<string, unknown>) =>
+              persisted(() =>
+                saveBosConfig(
+                  root,
+                  authored
+                    ? scope === "app"
+                      ? { ...authored, app: { ...(authored.app ?? {}), auth: entry } }
+                      : {
+                          ...authored,
+                          plugins: { ...(authored.plugins ?? {}), [key]: entry },
+                        }
+                    : scope === "app"
+                      ? { ...config, app: { ...config.app, auth: entry } }
+                      : {
+                          ...config,
+                          plugins: { ...config.plugins, [key]: entry },
+                        },
+                ),
+              );
+
+            const addedResult = (
+              entry: Record<string, unknown>,
+              mounts: string[],
+              secrets: string[],
+            ): PluginAddResult => ({
+              status: "added" as const,
+              key,
+              scope,
+              development: stringField(entry.development),
+              production: stringField(entry.production),
+              integrity: stringField(entry.integrity),
+              version: stringField(entry.version),
+              delta: {
+                event: "added" as const,
+                key,
+                scope,
+                mounts,
+                secrets,
+                ref: entryRef(entry),
+                skill: intentSkillFor(key),
+              },
+            });
+
+            const regenerationFailed = (
+              cause: PluginAdminError,
+              delta: PluginAddResult["delta"],
+            ) => ({
+              status: "error" as const,
+              key,
+              scope,
+              delta,
+              error: `composition saved, but types regeneration failed — run \`bos types gen\` and retry: ${formatUnknownError(cause)}`,
+            });
+
+            if (!sourceInput) {
+              const composed = scope === "app" ? config.app?.auth : config.plugins?.[key];
+              if (composed) {
+                return {
+                  status: "already-composed" as const,
+                  key,
+                  scope,
+                  ...composedEntryFields(composed),
+                  delta: {
+                    event: "unchanged" as const,
+                    key,
+                    scope,
+                    reason: "already-composed" as const,
+                    skill: intentSkillFor(key),
+                  },
+                };
+              }
+
+              const lookup = yield* persisted(() => resolvePluginEntryFromChain(root, key));
+              if (lookup.status === "not-found") {
+                const lookedIn =
+                  lookup.lookedIn.length > 0 ? lookup.lookedIn.join(", ") : "no extends chain";
+                return {
+                  status: "error" as const,
+                  key,
+                  error: `plugin '${key}' is not declared by this config or any runtime in its extends chain (${lookedIn}) — pass --source to compose it from an explicit source (ADR 0058)`,
+                };
+              }
+              const match = lookup.match;
+              const expressed = expressChainEntry(
+                match.targetPath,
+                match.entry,
+                match.declaringRef,
+              );
+              if (expressed.unexpressible || !expressed.entry) {
+                return {
+                  status: "error" as const,
+                  key,
+                  error: `cannot compose '${key}' from ${
+                    match.declaringRef ?? "the extends chain"
+                  }: ${expressed.unexpressible ?? "entry could not be expressed"}`,
+                };
+              }
+              const { mounts, secrets } = entryMountsAndSecrets(match.entry);
+              yield* saveAuthoredEntry(expressed.entry);
+              const genFailure = yield* regenerate();
+              if (genFailure) {
+                return regenerationFailed(genFailure, {
+                  event: "added",
+                  key,
+                  scope,
+                  mounts,
+                  secrets,
+                  ref: entryRef(expressed.entry),
+                  skill: intentSkillFor(key),
+                });
+              }
+              return addedResult(expressed.entry, mounts, secrets);
+            }
+
+            const isBosRef = sourceInput.startsWith("bos://");
+            const isLocal = sourceInput.startsWith("local:");
             // Adding a source is a switch, not an additive patch: a remote URL (or
             // bos:// ref) replaces a conflicting local development ref. Dual-mode
             // (local in dev, production URL in prod) remains expressible by
@@ -77,61 +239,43 @@ export class PluginAdminService extends Context.Service<
             const applyEntryDelta = (base: Record<string, unknown>): Record<string, unknown> => {
               if (isBosRef) {
                 const { development: _dropped, ...rest } = base;
-                return { ...rest, extends: input.source };
+                return { ...rest, extends: sourceInput };
               }
               if (isLocal) {
                 const { extends: _dropped, ...rest } = base;
-                return { ...rest, development: input.source };
+                return { ...rest, development: sourceInput };
               }
               const { development: _dropped, ...rest } = base;
-              return { ...rest, production: input.production ?? input.source };
-            };
-            const nextPlugins = { ...session.config.plugins };
-            nextPlugins[key] = applyEntryDelta(existingEntry);
-
-            const nextConfig: BosConfig = {
-              ...session.config,
-              plugins: nextPlugins,
+              return { ...rest, production: input.production ?? sourceInput };
             };
 
-            const authored = session.rawConfig;
-            if (authored) {
-              // Authoring-surface save: the authored leaf input + delta, never the
-              // resolved config (which would bake inherited values into the file).
-              const authoredExisting = authored.plugins?.[key];
-              const authoredBase: Record<string, unknown> =
-                typeof authoredExisting === "string"
-                  ? { extends: authoredExisting }
-                  : authoredExisting && typeof authoredExisting === "object"
-                    ? (authoredExisting as Record<string, unknown>)
-                    : {};
-              yield* persisted(() =>
-                saveBosConfig(session.root, {
-                  ...authored,
-                  plugins: {
-                    ...authored.plugins,
-                    [key]: applyEntryDelta(authoredBase),
-                  },
-                }),
-              );
-            } else {
-              yield* persisted(() => saveBosConfig(session.root, nextConfig));
+            const authoredBase = (): Record<string, unknown> => {
+              if (!authored) return {};
+              const existing =
+                scope === "app"
+                  ? isPlainObject(authored.app)
+                    ? authored.app.auth
+                    : undefined
+                  : authored.plugins?.[key];
+              if (typeof existing === "string") return { extends: existing };
+              return isPlainObject(existing) ? existing : {};
+            };
+
+            const entry = applyEntryDelta(authoredBase());
+            yield* saveAuthoredEntry(entry);
+            const genFailure = yield* regenerate();
+            if (genFailure) {
+              return regenerationFailed(genFailure, {
+                event: "added",
+                key,
+                scope,
+                ...entryMountsAndSecrets(entry),
+                ref: entryRef(entry),
+                skill: intentSkillFor(key),
+              });
             }
-            yield* persisted(async () => {
-              await generateCodeArtifacts(session.root, nextConfig);
-            });
-
-            const stored = nextConfig.plugins?.[key];
-            const storedObj = stored && typeof stored === "object" ? stored : {};
-
-            return {
-              status: "added" as const,
-              key,
-              development: storedObj.development,
-              production: storedObj.production,
-              integrity: storedObj.integrity,
-              version: storedObj.version,
-            };
+            const { mounts, secrets } = entryMountsAndSecrets(entry);
+            return addedResult(entry, mounts, secrets);
           }),
 
         remove: (session, input) =>
@@ -144,56 +288,109 @@ export class PluginAdminService extends Context.Service<
               };
             }
 
-            if (!session.config.plugins?.[input.key]) {
-              return {
-                status: "error" as const,
-                key: input.key,
-                error: `Plugin '${input.key}' is not configured`,
-              };
-            }
-
-            const nextPlugins = { ...session.config.plugins };
-            delete nextPlugins[input.key];
-            const nextConfig: BosConfig = {
-              ...session.config,
-              plugins: Object.keys(nextPlugins).length > 0 ? nextPlugins : undefined,
-            };
-
+            const config = session.config;
+            const root = session.root;
             const authored = session.rawConfig;
-            if (authored) {
-              const authoredPlugins: Record<string, unknown> = { ...authored.plugins };
-              if (authoredPlugins[input.key] === undefined) {
-                // Inherited from the parent runtime. JSON-form children can express
-                // removal with a null sentinel (dropped by the extends merge); the
-                // TS descriptor schema cannot, so only those error out.
-                if (existsSync(join(session.root, "bos.app.ts"))) {
-                  return {
-                    status: "error" as const,
-                    key: input.key,
-                    error: `'${input.key}' is inherited from the parent runtime — remove it in the parent config or override it there (the authored descriptor cannot express removal)`,
-                  };
-                }
-                authoredPlugins[input.key] = null;
-              } else {
-                delete authoredPlugins[input.key];
-              }
-              yield* persisted(() =>
-                saveBosConfig(session.root, {
-                  ...authored,
-                  plugins: Object.keys(authoredPlugins).length > 0 ? authoredPlugins : undefined,
-                }),
-              );
-            } else {
-              yield* persisted(() => saveBosConfig(session.root, nextConfig));
-            }
-            yield* persisted(async () => {
-              await generateCodeArtifacts(session.root, nextConfig);
+            const key = input.key;
+            const scope: Scope = isAppLevelPluginKey(key) ? "app" : "plugins";
+
+            const notComposed = (): PluginRemoveResult => ({
+              status: "not-composed" as const,
+              key,
+              scope,
+              delta: {
+                event: "unchanged" as const,
+                key,
+                scope,
+                reason: "not-composed" as const,
+                skill: intentSkillFor(key),
+              },
             });
 
-            return {
-              status: "removed" as const,
-              key: input.key,
+            const removedResult = (removed: unknown, error?: string): PluginRemoveResult => {
+              const { mounts, secrets } = entryMountsAndSecrets(removed);
+              return {
+                status: error ? ("error" as const) : ("removed" as const),
+                key,
+                scope,
+                delta: {
+                  event: "removed" as const,
+                  key,
+                  scope,
+                  mounts,
+                  secrets,
+                  skill: intentSkillFor(key),
+                },
+                ...(error ? { error } : {}),
+              };
             };
+
+            const regenerate = () =>
+              persisted(async () => {
+                await generateCodeArtifacts(root, config);
+              }).pipe(
+                Effect.catch((failure) => Effect.succeed(failure)),
+                Effect.map((result) => (result instanceof PluginAdminError ? result : null)),
+              );
+
+            if (scope === "app") {
+              const authoredAuth =
+                authored && isPlainObject(authored.app) ? authored.app.auth : undefined;
+              const resolvedAuth = config.app?.auth;
+              if (!authoredAuth && !resolvedAuth) {
+                return notComposed();
+              }
+              const removed = authoredAuth ?? resolvedAuth;
+              if (authored) {
+                yield* persisted(() =>
+                  saveBosConfig(root, {
+                    ...authored,
+                    app: { ...(isPlainObject(authored.app) ? authored.app : {}), auth: null },
+                  }),
+                );
+              } else {
+                yield* persisted(() =>
+                  saveBosConfig(root, {
+                    ...config,
+                    app: { ...config.app, auth: undefined },
+                  }),
+                );
+              }
+              const genFailure = yield* regenerate();
+              return genFailure
+                ? removedResult(removed, formatUnknownError(genFailure))
+                : removedResult(removed);
+            }
+
+            const authoredEntry =
+              authored && isPlainObject(authored.plugins) ? authored.plugins[key] : undefined;
+            if (authoredEntry === null) {
+              return notComposed();
+            }
+            if (authoredEntry === undefined && !config.plugins?.[key]) {
+              return notComposed();
+            }
+            const removed = authoredEntry ?? config.plugins?.[key];
+
+            if (authored) {
+              const authoredPlugins: Record<string, unknown> = { ...authored.plugins };
+              if (authoredEntry === undefined) {
+                authoredPlugins[key] = null;
+              } else {
+                delete authoredPlugins[key];
+              }
+              yield* persisted(() =>
+                saveBosConfig(root, { ...authored, plugins: authoredPlugins }),
+              );
+            } else {
+              const nextPlugins = { ...config.plugins };
+              delete nextPlugins[key];
+              yield* persisted(() => saveBosConfig(root, { ...config, plugins: nextPlugins }));
+            }
+            const genFailure = yield* regenerate();
+            return genFailure
+              ? removedResult(removed, formatUnknownError(genFailure))
+              : removedResult(removed);
           }),
 
         list: (session) => Effect.succeed(listPluginAttachments(session?.config ?? null)),

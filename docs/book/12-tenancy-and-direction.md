@@ -37,9 +37,11 @@ tenant per request:
 | The UI (`app.ui`) | The host, the API, auth |
 | An existing plugin's UI and sidebar entry | Server-side plugin loading and route mounting |
 
-Tenant SSR is granted per tenant, and the host reads each tenant's bindings from the
-API, cached briefly. The alternative — an own-instance child on its own domain —
-overrides anything, because it is its own runtime.
+Tenant SSR follows the one composition rule: the capability is a verified SSR pin in the
+tenant's effective config, and the binding's `allowSsr` is only the policy that permits
+or strips it. The host reads each tenant's bindings from the API, cached briefly. The
+alternative — an own-instance child on its own domain — overrides anything, because it is
+its own runtime. ([ADR 0061](../adr/0061-ssr-composition-pin.md))
 
 Because passkeys are bound to the gateway origin, a tenant on a custom domain signs
 users in with a NEAR wallet or device link rather than a passkey; the cross-app
