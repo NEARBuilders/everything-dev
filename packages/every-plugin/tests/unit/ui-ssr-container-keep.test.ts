@@ -16,7 +16,6 @@ const options = {
   nodeExposes: {},
 } as const;
 
-type RsbuildConfig = ReturnType<typeof createUiRsbuildConfig>;
 type EnvironmentTools = {
   tools?: {
     rspack?: (config: Record<string, unknown>) => {
