@@ -339,18 +339,28 @@ nav declaration names it as a string (`icon: "cube"`).
 
 ### Capability exports and the core UI provider
 
-- Generic components (Button, Input, Dialog, Card) are **source-owned**: each
-  app/plugin keeps its own copies under `components/ui/`, styled with semantic
-  tokens plus `data-slot`/state classes (ADR 0059). Copy the reference
-  implementation, generate a variant, or build custom — the token, accessibility,
-  and behavior contract is what stays shared.
+- Plugin UIs compose against the active core-UI provider through the generated
+  typed facade **`@/ui`** — the preferred import for generic primitives (Button,
+  Card, Input, Select, Dialog, Table, ...). `bos types gen` emits `src/ui.gen.ts`
+  and the tsconfig maps `@/ui`; components resolve the provider through the
+  runtime compose payload, arrive fully typed, and render client-side (SSR shows
+  nothing for them — keep facade usage out of the critical first paint). Hooks,
+  helpers, and variant factories ride `loadComponents()`; types re-export
+  directly.
+- Source ownership stays available and is the customization path: copy the
+  reference implementation from the provider's `components/ui/` (or `bos import`
+  it), import from your own `@/components`, and restyle against the shared
+  semantic tokens plus `data-slot`/state classes (ADR 0059). Own source when a
+  component needs real customization; use `@/ui` when the primitive as-shipped
+  fits. Never hand-write `loadRemote` or a build-time remote URL.
 - Platform capabilities that must stay coherent at runtime (runtime control,
-  navigation, auth, i18n, an optional coarse `ui/components` module) are exported
-  from the core `ui` root and consumed through **generated typed facades** — never
-  a manual `loadRemote` or a build-time remote URL.
+  navigation, auth, i18n, the coarse `ui/components` module) are exported from
+  the core `ui` root and consumed through the generated facades.
 - `bos.app.ts`'s `ui` slot selects the active provider: a child that omits `ui`
-  inherits its parent's; a child that declares `ui: UI({ path: "ui" })` replaces it
-  and must satisfy the required capability exports (`bos mf check` verifies).
+  inherits its parent's; a child that declares `ui: UI({ path: "ui" })` replaces
+  it and must satisfy the required capability exports (`bos mf check` verifies).
+  `@/ui` resolves the replacement without consumer changes — a provider re-skin
+  is not a consumer migration.
 
 ## SSR Architecture
 
