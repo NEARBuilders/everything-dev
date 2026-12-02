@@ -16,6 +16,7 @@ const federationMocks = vi.hoisted(() => ({
   loadUiRouteConfig: vi.fn(),
   loadRouterModule: vi.fn(),
   localUiRemoteEntry: vi.fn(),
+  waitForLocalContainer: vi.fn(),
 }));
 
 vi.mock("../../src/services/federation/loader", async (importOriginal) => {
@@ -41,12 +42,14 @@ vi.mock("../../src/services/federation/containers", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../src/services/federation/containers")>();
   const containersService = {
     localUiRemoteEntry: (...args: unknown[]) => federationMocks.localUiRemoteEntry(...args),
+    waitForLocalContainer: (...args: unknown[]) => federationMocks.waitForLocalContainer(...args),
   };
   const mutable = actual.FederationContainers as unknown as { layer: Layer.Layer<never, never> };
   mutable.layer = Layer.succeed(actual.FederationContainers, containersService as never);
   return {
     ...actual,
-    waitForLocalContainer: () => Effect.void,
+    waitForLocalContainer: (...args: unknown[]) => federationMocks.waitForLocalContainer(...args),
+    localUiRemoteEntry: (...args: unknown[]) => federationMocks.localUiRemoteEntry(...args),
   };
 });
 
@@ -239,6 +242,7 @@ beforeEach(async () => {
         catch: (cause) => new Error(`localUiRemoteEntry stub failed: ${String(cause)}`),
       }),
   );
+  federationMocks.waitForLocalContainer.mockImplementation(() => Effect.void);
 });
 
 afterEach(async () => {
@@ -431,6 +435,20 @@ describe("composeUi", () => {
     expect(construct.mock.calls[0]![0].plugins).toEqual([{ key: "ui", mfName: "ui" }]);
   });
 
+  it("drops a plugin whose route config cannot load and composes the core (#1259)", async () => {
+    const config = configWithPlugin();
+    federationMocks.loadUiRouteConfig.mockImplementation(() =>
+      Effect.fail(new Error("route config broken")),
+    );
+
+    const variant = await compose(config);
+
+    expect(construct).toHaveBeenCalledTimes(1);
+    expect(construct.mock.calls[0]![0].plugins).toEqual([{ key: "ui", mfName: "ui" }]);
+    expect(variant.clientPayload.remotes).toEqual([CORE_REMOTE]);
+    expect(variant.routeTree).toEqual({ id: "composed-tree" });
+  });
+
   it("drops a plugin whose manifest names itself something else (identity mismatch)", async () => {
     const config = configWithPlugin();
     fetchMock.mockImplementation(async (url: unknown) => {
@@ -452,7 +470,7 @@ describe("composeUi", () => {
     expect(variant.clientPayload.manifests).toEqual([CORE_MANIFEST]);
   });
 
-  it("fails loudly when a local plugin ui source has no usable manifest", async () => {
+  it("drops a local plugin ui source with no usable manifest and composes the core (#1259)", async () => {
     const localRoot = await mkdtemp(path.join(tmpdir(), "ui-compose-local-missing-manifest-"));
     await mkdir(path.join(localRoot, "src"), { recursive: true });
 
@@ -466,14 +484,18 @@ describe("composeUi", () => {
       localPath: localRoot,
     } as never;
 
-    const result = await composeExit(config);
-    expect(Exit.isFailure(result)).toBe(true);
-    expect(construct).not.toHaveBeenCalled();
+    const variant = await compose(config);
+    expect(construct).toHaveBeenCalledTimes(1);
+    const constructInput = construct.mock.calls[0]![0] as {
+      plugins: Array<{ key: string }>;
+    };
+    expect(constructInput.plugins).toEqual([{ key: "ui", mfName: "ui" }]);
+    expect(variant.clientPayload.remotes).toEqual([CORE_REMOTE]);
 
     await rm(localRoot, { recursive: true, force: true });
   });
 
-  it("fails loudly when a local plugin ui manifest names itself something else", async () => {
+  it("drops a local plugin ui source whose manifest names itself something else (#1259)", async () => {
     const localRoot = await mkdtemp(path.join(tmpdir(), "ui-compose-local-mismatch-"));
     await mkdir(path.join(localRoot, "src"), { recursive: true });
     await writeFile(
@@ -491,21 +513,45 @@ describe("composeUi", () => {
       localPath: localRoot,
     } as never;
 
-    const result = await composeExit(config);
-    expect(Exit.isFailure(result)).toBe(true);
-    if (result._tag !== "Failure") throw new Error("unreachable");
-    const reasons = result.cause.reasons;
-    expect(reasons).toHaveLength(1);
-    const reason = reasons[0]!;
-    expect(reason._tag).toBe("Fail");
-    if (reason._tag === "Fail") {
-      expect(reason.error).toMatchObject({
-        operation: expect.stringMatching(/Failed to load UI manifest for local ui source "auth"/),
-        cause: expect.objectContaining({
-          operation: expect.stringMatching(/manifest names itself "not-auth" — expected "auth"/),
-        }),
-      });
-    }
+    const variant = await compose(config);
+    expect(construct).toHaveBeenCalledTimes(1);
+    const constructInput = construct.mock.calls[0]![0] as {
+      plugins: Array<{ key: string }>;
+    };
+    expect(constructInput.plugins).toEqual([{ key: "ui", mfName: "ui" }]);
+    expect(variant.clientPayload.remotes).toEqual([CORE_REMOTE]);
+
+    await rm(localRoot, { recursive: true, force: true });
+  });
+
+  it("drops a local plugin ui source whose SSR container never becomes ready (#1259)", async () => {
+    const localRoot = await mkdtemp(path.join(tmpdir(), "ui-compose-local-container-down-"));
+    await mkdir(path.join(localRoot, "src"), { recursive: true });
+    await mkdir(path.join(localRoot, "dist", "ssr"), { recursive: true });
+    await writeFile(
+      path.join(localRoot, "src", "manifest.gen.json"),
+      JSON.stringify({ ...AUTH_MANIFEST, name: "auth" }),
+    );
+
+    const config = {
+      ...configWithPlugin(),
+      env: "development",
+    } as RuntimeConfig;
+    config.plugins!.auth!.ui = {
+      name: "auth-ui",
+      source: "local",
+      localPath: localRoot,
+    } as never;
+    federationMocks.waitForLocalContainer.mockImplementation(() =>
+      Effect.fail(new Error("container never ready")),
+    );
+
+    await compose(config);
+    expect(construct).toHaveBeenCalledTimes(1);
+    const constructInput = construct.mock.calls[0]![0] as {
+      plugins: Array<{ key: string }>;
+    };
+    expect(constructInput.plugins).toEqual([{ key: "ui", mfName: "ui" }]);
 
     await rm(localRoot, { recursive: true, force: true });
   });

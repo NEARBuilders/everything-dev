@@ -362,12 +362,12 @@ export function sharedSingletonSkew(
 }
 
 /**
- * Per-source isolation (ADR 0024 §5): a plugin source that cannot produce a
- * usable manifest — fetch failure with no last-good snapshot, unparsable
- * content, or an identity mismatch with its config key — drops itself with a
- * warning instead of failing the whole composition. The core source failing
- * stays loud. composeUi and composeClientPayload digest the same healthy set,
- * so their payloads stay in parity by construction.
+ * Per-source isolation (ADR 0024 §5, extended to local plugin sources by
+ * #1259): a plugin source that cannot produce a usable manifest — fetch
+ * failure, unparsable content, or an identity mismatch with its config key —
+ * drops itself with a loud warning instead of failing the whole composition.
+ * Only the core source failing stays loud; composeUi and
+ * composeClientPayload digest the same healthy set, keeping parity.
  */
 const resolveComposableSources = Effect.fn("resolveComposableSources")(function* (
   sources: UiSource[],
@@ -385,30 +385,21 @@ const resolveComposableSources = Effect.fn("resolveComposableSources")(function*
             cause: new Error("identity mismatch (ADR 0008 §2)"),
           });
         }
-        // A local ui source is authored into this runtime — a manifest that
-        // names another plugin is a configuration bug, not a transient remote
-        // failure: fail loud instead of silently dropping the remote.
-        if (source.localRoot) {
-          return yield* new UiComposeError({
-            operation: `[Compose] local ui source "${source.key}" manifest names itself "${manifest.name}" — expected "${source.key}"`,
-            cause: new Error("identity mismatch (ADR 0008 §2)"),
-          });
-        }
         yield* Effect.logWarning(
-          `[Compose] dropping ui source "${source.key}" — its manifest names itself "${manifest.name}" (identity mismatch, ADR 0008 §2)`,
+          `[Compose] dropping ui source "${source.key}" — its manifest names itself "${manifest.name}" (identity mismatch, ADR 0008 §2); its routes leave the composed tree`,
         );
         return null;
       }).pipe(
         Effect.catch((error) =>
-          source.localRoot || source.key === CORE_UI_KEY
+          source.key === CORE_UI_KEY
             ? Effect.fail(
                 new UiComposeError({
-                  operation: `Failed to load UI manifest for ${source.localRoot ? "local" : "core"} ui source "${source.key}"`,
+                  operation: `Failed to load UI manifest for the core ui source "${source.key}"`,
                   cause: error,
                 }),
               )
             : Effect.logWarning(
-                `[Compose] dropping ui source "${source.key}" — no usable manifest (${error.message})`,
+                `[Compose] dropping ui source "${source.key}" — no usable manifest; its routes leave the composed tree (${error.message})`,
               ).pipe(Effect.as(null)),
         ),
       ),
@@ -565,28 +556,59 @@ export const composeUi = Effect.fn("composeUi")(function* (
   // invariant 4).
   const loader = yield* FederationLoader;
   const nonCore = composable.filter(({ source }) => source.key !== CORE_UI_KEY);
-  const pluginEntries = yield* Effect.forEach(
+  // Per-source container isolation (#1259): a plugin whose SSR entry or
+  // container cannot load drops itself; a last-good generation still serves
+  // the whole plane (#940 floor).
+  const pluginEntries: Array<{ source: UiSource; manifest: PluginManifest; entry: RemoteEntry }> =
+    [];
+  const recoveredVariants: ComposedUi[] = [];
+  yield* Effect.forEach(
     nonCore,
-    ({ source }) =>
-      source.localRoot
-        ? containers.localUiRemoteEntry({ name: source.mfName, localRoot: source.localRoot! })
-        : Effect.succeed(source.remote!),
+    ({ source, manifest }) =>
+      Effect.gen(function* () {
+        const resolved = yield* (
+          source.localRoot
+            ? containers.localUiRemoteEntry({ name: source.mfName, localRoot: source.localRoot! })
+            : Effect.succeed(source.remote!)
+        ).pipe(
+          Effect.catch((error) =>
+            Effect.logWarning(
+              `[Compose] dropping ui source "${source.key}" — no usable SSR entry; its routes leave the composed tree (${error.message})`,
+            ).pipe(Effect.as(null)),
+          ),
+        );
+        if (!resolved) return;
+        if (source.localRoot) {
+          const outcome = yield* Effect.result(waitOrLastGood(resolved, config.env, cache));
+          const failure = Result.match(outcome, {
+            onSuccess: () => null,
+            onFailure: (error) => error as { detail?: string; message: string },
+          });
+          if (failure) {
+            yield* Effect.logWarning(
+              `[Compose] dropping ui source "${source.key}" — SSR container unavailable with no last-good generation; its routes leave the composed tree (${failure.detail ?? failure.message})`,
+            );
+            return;
+          }
+          const recovered = Result.match(outcome, {
+            onSuccess: (variant) => variant,
+            onFailure: () => null,
+          });
+          if (recovered) {
+            recoveredVariants.push(recovered);
+            return;
+          }
+        }
+        pluginEntries.push({ source, manifest, entry: resolved });
+      }),
     { concurrency: "unbounded" },
   );
-  const recoveredVariant = yield* Effect.forEach(
-    nonCore,
-    ({ source }, i) =>
-      source.localRoot
-        ? waitOrLastGood(pluginEntries[i]!, config.env, cache)
-        : Effect.succeed(null),
-    { concurrency: "unbounded" },
-  ).pipe(Effect.map((results) => results.find((result): result is ComposedUi => result !== null)));
-  if (recoveredVariant) return recoveredVariant;
+  if (recoveredVariants.length > 0) return recoveredVariants[0]!;
   const session: CompositionSession = loader.ensureSession([
     { name: core.mfName, entry: requireSsrEntryUrl(coreEntry, config.env) },
-    ...nonCore.map(({ source }, i) => ({
+    ...pluginEntries.map(({ source, entry }) => ({
       name: source.mfName,
-      entry: requireSsrEntryUrl(pluginEntries[i]!, config.env),
+      entry: requireSsrEntryUrl(entry, config.env),
     })),
   ]);
 
@@ -597,33 +619,31 @@ export const composeUi = Effect.fn("composeUi")(function* (
   ]);
   const coreRouteConfig: RouteConfigModule = routeConfig;
 
-  // Per-source route-config isolation: a plugin whose container/config
-  // cannot load drops itself (warn); the core stays loud. The digest is
-  // computed over the final healthy set — after drops — so the engine's
-  // parity check and the client payload agree by construction. Plugin
-  // route-configs load in parallel through the pinned session.
+  // Per-source route-config isolation: a plugin whose route config cannot
+  // load drops itself with a loud warning — its routes leave the composed
+  // tree while core and siblings keep rendering. The digest runs over the
+  // final healthy set, so parity and the client payload agree by
+  // construction. Plugin route-configs load in parallel through the session.
   const healthy: ComposableSource[] = [{ source: core, manifest: corePair.manifest }];
   const routeConfigByName = new Map<string, RouteConfigModule>([
     [corePair.manifest.name, coreRouteConfig],
   ]);
   const loaded = yield* Effect.forEach(
     pluginEntries,
-    (entry, i) =>
+    ({ source, entry }) =>
       loadUiRouteConfig(entry, config.env, session).pipe(
         Effect.catch((error) =>
-          nonCore[i]!.source.localRoot
-            ? Effect.fail(error)
-            : Effect.logWarning(
-                `[Compose] dropping ui source "${nonCore[i]!.source.key}" — route config unavailable (${error.message})`,
-              ).pipe(Effect.as(null)),
+          Effect.logWarning(
+            `[Compose] dropping ui source "${source.key}" — route config unavailable; its routes leave the composed tree (${error.message})`,
+          ).pipe(Effect.as(null)),
         ),
       ),
     { concurrency: "unbounded" },
   );
   for (let i = 0; i < loaded.length; i++) {
     if (loaded[i]) {
-      healthy.push(nonCore[i]!);
-      routeConfigByName.set(nonCore[i]!.manifest.name, loaded[i]!);
+      healthy.push(pluginEntries[i]!);
+      routeConfigByName.set(pluginEntries[i]!.manifest.name, loaded[i]!);
     }
   }
   const healthySources = healthy.map(({ source }) => source);
