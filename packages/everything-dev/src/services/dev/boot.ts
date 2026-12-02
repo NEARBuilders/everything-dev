@@ -12,7 +12,11 @@ import {
 } from "../../env/project-env";
 import { materializeViaLayer } from "../../infra/materializer";
 import { planInfra } from "../../infra/planner";
-import { preflightLocalInfra } from "../../infra/preflight";
+import {
+  type PgliteOpener,
+  pgliteOpenerCollisions,
+  preflightLocalInfra,
+} from "../../infra/preflight";
 import {
   checkEnvironmentStaleness,
   formatStalenessFinding,
@@ -99,6 +103,25 @@ export const authPgliteSeedUrl = (
   return `pglite:${resolve(authSlot.localPath, defaults.pgliteDefaultDir, "auth")}`;
 };
 
+/** #1259: the child is the artifact server (ADR 0051) — two live openers refuse each other's flock (ADR 0044). */
+export const AUTH_DEV_CHILD_DATABASE_URL = "pglite::memory:";
+
+/** Prospective openers of the auth slot's database; empty unless the zero-config seed is active. */
+export const authSlotDbOpeners = (
+  authSeedUrl: string | null,
+  child: { localPath?: string; env?: Record<string, string> } | undefined,
+): PgliteOpener[] => {
+  if (!authSeedUrl) return [];
+  return [
+    {
+      label: "the auth dev child (every-plugin dev)",
+      url: child?.env?.AUTH_DATABASE_URL ?? authSeedUrl,
+      cwd: child?.localPath,
+    },
+    { label: "the host's in-process auth slot", url: authSeedUrl },
+  ];
+};
+
 export const sessionSsrIntent = (uiSource: SourceMode, requested: boolean | undefined): boolean =>
   uiSource === "local" && requested !== false;
 
@@ -175,10 +198,8 @@ export const devBootstrap = (deps: BootstrapDeps, input: DevOptions, timings: Ph
       });
       if (report.rebuilt.some((member) => member.name === "everything-dev")) {
         // Only the bos process itself runs the everything-dev dist (plugin
-        // children spawn after this step and load the fresh build). A source
-        // run (node --import tsx src/cli.ts) never imported dist, so nothing
-        // is stale for it — warn only where the previously imported build
-        // matters.
+        // children spawn after this step); a source run never imported dist,
+        // so nothing is stale for it — warn only where the previous build matters.
         const runningFromDist = import.meta.url.includes("/dist/");
         if (runningFromDist) {
           console.log(
@@ -279,6 +300,22 @@ export const devBootstrap = (deps: BootstrapDeps, input: DevOptions, timings: Ph
     if (authSeedUrl) {
       plan.envGenerated.AUTH_DATABASE_URL = authSeedUrl;
     }
+
+    const services = buildServiceDescriptorMapFromPlan(plan, { ssr, proxy });
+
+    const authDescriptor = authSeedUrl ? services.get("auth") : undefined;
+    if (
+      authSeedUrl &&
+      authDescriptor &&
+      authDescriptor.source === "local" &&
+      authDescriptor.env?.BOS_DEV_STATIC !== "1"
+    ) {
+      authDescriptor.env = {
+        ...authDescriptor.env,
+        AUTH_DATABASE_URL: AUTH_DEV_CHILD_DATABASE_URL,
+      };
+    }
+
     const mergedEnv = yield* Effect.sync(() => {
       if (needsEphemeralSecret) {
         plan.envGenerated.BETTER_AUTH_SECRET = randomBytes(32).toString("base64url");
@@ -287,7 +324,9 @@ export const devBootstrap = (deps: BootstrapDeps, input: DevOptions, timings: Ph
     });
     if (authSeedUrl) {
       yield* Effect.logInfo(
-        "[env] AUTH_DATABASE_URL seeded for zero-config auth — the in-process host load binds the auth workspace's own pglite dir (dev-only, not persisted)",
+        "[env] AUTH_DATABASE_URL seeded for zero-config auth — the host's in-process auth load " +
+          "is the session's sole opener of the auth workspace's pglite dir; the auth dev child " +
+          "runs against a throwaway in-memory database (dev-only, not persisted)",
       );
     }
     if (needsEphemeralSecret) {
@@ -300,7 +339,10 @@ export const devBootstrap = (deps: BootstrapDeps, input: DevOptions, timings: Ph
         if (key === "BASE_URL" || key === "CORS_ORIGIN") setProcessEnv(key, value);
       }
     });
-    const preflightFailures = yield* preflightLocalInfra(plan.envGenerated, mergedEnv);
+    const preflightFailures = [
+      ...(yield* preflightLocalInfra(plan.envGenerated, mergedEnv)),
+      ...pgliteOpenerCollisions(authSlotDbOpeners(authSeedUrl, authDescriptor)),
+    ];
     const stalenessReport: StalenessReport = yield* Effect.tryPromise(() =>
       checkEnvironmentStaleness(session.root),
     ).pipe(Effect.orElseSucceed(() => ({ findings: [] })));
@@ -317,9 +359,8 @@ export const devBootstrap = (deps: BootstrapDeps, input: DevOptions, timings: Ph
       return yield* new DevPreflightFailed({ messages: preflightMessages });
     }
 
-    // Seed phase (#865): when the authored config declares a `seed` block,
-    // run it before any service spawns — the services hold their PGlite data
-    // dirs open for their lifetime, so nothing here can run after them.
+    // Seed before any service spawns — services hold their PGlite dirs open
+    // for their lifetime, so nothing here can run after them (#865).
     if (bosConfig.seed) {
       const authVariables = plan.runtimeConfig.auth?.variables as
         | { siwn?: { recipient?: string; recipients?: Record<string, string> } }
@@ -345,11 +386,8 @@ export const devBootstrap = (deps: BootstrapDeps, input: DevOptions, timings: Ph
       }
     }
 
-    const services = buildServiceDescriptorMapFromPlan(plan, { ssr, proxy });
-
     // The unit list is the spawnable set — the session looks every unit up in
-    // this map (`unitSpecFor`), so the planner's phantom keys (folder-form
-    // plugin ui, which the plugin's own process builds) must never ride.
+    // this map; the planner's phantom keys (folder-form plugin ui) never ride.
     const packages = [...services.keys()];
     if (isDebug(getProcessEnv("DEBUG"))) {
       yield* Effect.logError(`[DEBUG dev] services keys: ${packages.join(", ")}`);
