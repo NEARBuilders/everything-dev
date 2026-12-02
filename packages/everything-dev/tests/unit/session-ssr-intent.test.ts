@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { commandCatalog } from "../../src/cli/catalog";
 import { parseCommandInput } from "../../src/cli/parse";
-import { sessionSsrIntent } from "../../src/services/dev/boot";
+import { remoteUiCsrNotice, sessionSsrIntent } from "../../src/services/dev/boot";
 import { buildServiceDescriptorMap } from "../../src/services/dev/service-descriptor";
 import type { RuntimeConfig } from "../../src/types";
 
@@ -107,5 +107,19 @@ describe("the ssr flag wiring (--ssr / --no-ssr)", () => {
   it("no flag leaves ssr undefined — the default intent applies", () => {
     const input = parseCommandInput(devDescriptor!, ["--port", "3100"]) as { ssr?: boolean };
     expect(input.ssr).toBeUndefined();
+  });
+});
+
+describe("remoteUiCsrNotice (plan 078 phase 3 — the remote-ui CSR startup notice)", () => {
+  it("remote ui announces the CSR shell — production parity and the --no-ssr opt-out in one line", () => {
+    const notice = remoteUiCsrNotice("remote");
+    expect(notice).toContain("client-side");
+    expect(notice).toContain("unpinned remotes");
+    expect(notice).toContain("--no-ssr");
+    expect(notice?.split("\n")).toHaveLength(1);
+  });
+
+  it("a ui-local session announces nothing — SSR is the default and needs no notice", () => {
+    expect(remoteUiCsrNotice("local")).toBeNull();
   });
 });

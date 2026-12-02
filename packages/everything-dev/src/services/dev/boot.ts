@@ -102,6 +102,11 @@ export const authPgliteSeedUrl = (
 export const sessionSsrIntent = (uiSource: SourceMode, requested: boolean | undefined): boolean =>
   uiSource === "local" && requested !== false;
 
+export const remoteUiCsrNotice = (uiSource: SourceMode): string | null =>
+  uiSource === "remote"
+    ? "remote ui renders client-side (CSR) — production does the same for unpinned remotes; --no-ssr opts a local session out of SSR"
+    : null;
+
 export const devBootstrap = (deps: BootstrapDeps, input: DevOptions, timings: PhaseTiming[]) =>
   Effect.gen(function* () {
     const shell = yield* captureShellEnv;
