@@ -604,6 +604,7 @@ export const composeUi = Effect.fn("composeUi")(function* (
     { concurrency: "unbounded" },
   );
   if (recoveredVariants.length > 0) return recoveredVariants[0]!;
+  pluginEntries.sort((a, b) => a.source.key.localeCompare(b.source.key));
   const session: CompositionSession = loader.ensureSession([
     { name: core.mfName, entry: requireSsrEntryUrl(coreEntry, config.env) },
     ...pluginEntries.map(({ source, entry }) => ({
