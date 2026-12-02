@@ -36,7 +36,11 @@ import { syncResolvedSharedDeps } from "../workspace/shared-deps";
 import { ensureFreshDeps, findWorkspaceRoot } from "../workspace/workspace";
 import { isDebug } from "./logs";
 import { timedPhase } from "./progress";
-import { buildDescription, buildServiceDescriptorMapFromPlan } from "./service-descriptor";
+import {
+  buildDescription,
+  buildServiceDescriptorMapFromPlan,
+  isHostPathSlotUrl,
+} from "./service-descriptor";
 import type { DevSessionData } from "./session";
 export interface BootstrapDeps {
   readonly session: ResolutionSession | null;
@@ -106,20 +110,23 @@ export const authPgliteSeedUrl = (
 /** #1259: the child is the artifact server (ADR 0051) — two live openers refuse each other's flock (ADR 0044). */
 export const AUTH_DEV_CHILD_DATABASE_URL = "pglite::memory:";
 
-/** Prospective openers of the auth slot's database; empty unless the zero-config seed is active. */
+/** Prospective openers of the auth slot's database; empty without the seed. `childDbUrl` is the child's effective URL — null when it runs no runtime. */
 export const authSlotDbOpeners = (
   authSeedUrl: string | null,
-  child: { localPath?: string; env?: Record<string, string> } | undefined,
+  childDbUrl: string | null | undefined,
+  childCwd?: string,
 ): PgliteOpener[] => {
   if (!authSeedUrl) return [];
-  return [
-    {
+  const openers: PgliteOpener[] = [];
+  if (childDbUrl) {
+    openers.push({
       label: "the auth dev child (every-plugin dev)",
-      url: child?.env?.AUTH_DATABASE_URL ?? authSeedUrl,
-      cwd: child?.localPath,
-    },
-    { label: "the host's in-process auth slot", url: authSeedUrl },
-  ];
+      url: childDbUrl,
+      cwd: childCwd,
+    });
+  }
+  openers.push({ label: "the host's in-process auth slot", url: authSeedUrl });
+  return openers;
 };
 
 export const sessionSsrIntent = (uiSource: SourceMode, requested: boolean | undefined): boolean =>
@@ -198,8 +205,7 @@ export const devBootstrap = (deps: BootstrapDeps, input: DevOptions, timings: Ph
       });
       if (report.rebuilt.some((member) => member.name === "everything-dev")) {
         // Only the bos process itself runs the everything-dev dist (plugin
-        // children spawn after this step); a source run never imported dist,
-        // so nothing is stale for it — warn only where the previous build matters.
+        // children spawn after this step); a source run never imported dist.
         const runningFromDist = import.meta.url.includes("/dist/");
         if (runningFromDist) {
           console.log(
@@ -304,16 +310,21 @@ export const devBootstrap = (deps: BootstrapDeps, input: DevOptions, timings: Ph
     const services = buildServiceDescriptorMapFromPlan(plan, { ssr, proxy });
 
     const authDescriptor = authSeedUrl ? services.get("auth") : undefined;
-    if (
-      authSeedUrl &&
+    // The child opens nothing when it runs no plugin runtime (static slot, watcher).
+    const childRunsRuntime = Boolean(
       authDescriptor &&
-      authDescriptor.source === "local" &&
-      authDescriptor.env?.BOS_DEV_STATIC !== "1"
-    ) {
+        authDescriptor.source === "local" &&
+        authDescriptor.env?.BOS_DEV_STATIC !== "1" &&
+        !isHostPathSlotUrl(authDescriptor.url),
+    );
+    let authChildDbUrl: string | null = null;
+    if (authSeedUrl && authDescriptor && childRunsRuntime) {
       authDescriptor.env = {
         ...authDescriptor.env,
         AUTH_DATABASE_URL: AUTH_DEV_CHILD_DATABASE_URL,
       };
+      // The child's effective URL — losing the override falls back to the seed, which the preflight rejects.
+      authChildDbUrl = authDescriptor.env.AUTH_DATABASE_URL ?? authSeedUrl;
     }
 
     const mergedEnv = yield* Effect.sync(() => {
@@ -341,7 +352,9 @@ export const devBootstrap = (deps: BootstrapDeps, input: DevOptions, timings: Ph
     });
     const preflightFailures = [
       ...(yield* preflightLocalInfra(plan.envGenerated, mergedEnv)),
-      ...pgliteOpenerCollisions(authSlotDbOpeners(authSeedUrl, authDescriptor)),
+      ...pgliteOpenerCollisions(
+        authSlotDbOpeners(authSeedUrl, authChildDbUrl, authDescriptor?.localPath),
+      ),
     ];
     const stalenessReport: StalenessReport = yield* Effect.tryPromise(() =>
       checkEnvironmentStaleness(session.root),
@@ -386,8 +399,7 @@ export const devBootstrap = (deps: BootstrapDeps, input: DevOptions, timings: Ph
       }
     }
 
-    // The unit list is the spawnable set — the session looks every unit up in
-    // this map; the planner's phantom keys (folder-form plugin ui) never ride.
+    // The unit list is the spawnable set — the planner's phantom keys never ride.
     const packages = [...services.keys()];
     if (isDebug(getProcessEnv("DEBUG"))) {
       yield* Effect.logError(`[DEBUG dev] services keys: ${packages.join(", ")}`);
