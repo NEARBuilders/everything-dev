@@ -456,6 +456,8 @@ describe("generateRuntimeMapEffect — backend inventory (#594 review)", () => {
     // the TS surface carries the backends
     const ts = readFileSync(join(tempDir, "ui/src/lib/runtime-map.gen.ts"), "utf8");
     expect(ts).toContain("RUNTIME_BACKENDS");
+    expect(ts).toContain("pluginManifestUrl?: string;");
+    expect(ts).toContain("integrity?: string;");
   });
 
   it("plugin records carry their placement origin — app-level auth vs the declared plugins map (ADR 0057)", async () => {
