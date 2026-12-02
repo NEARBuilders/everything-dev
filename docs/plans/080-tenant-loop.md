@@ -56,8 +56,8 @@ The system guarantees:
 
 | Leg | State | Work |
 |---|---|---|
-| **init** | solid (068's contract) | #1021 declared maps + spawn composition print; `--link-framework` (068 rows 3/6); `bos ui prune` (row 5); ui readiness budget (row 13) |
-| **compose** | policy accepted; enforcement landing | the composition sprint #1019–#1026: #1019/#1025 running; #1020+#1022 the merge+migration pair; #1021/#1023; #1024; #1026 the consumer receipt |
+| **init** | solid (068's contract) | #1021 declared maps + spawn composition print; `--link-framework` (068 rows 3/6/14–16); `bos ui prune` (row 5); ui readiness budget (row 13) |
+| **compose** | policy accepted; **consumer receipt landed (#1026)** | the composition sprint #1019–#1026: #1019/#1025 running; #1020+#1022 the merge+migration pair; #1021/#1023; #1024; #1026 the consumer receipt |
 | **add-back** | missing → ADR 0058 is the design | #1023 `bos plugin add/remove` extends resolution + delta; #1024 capability recipes + intent skills |
 | **change** | exists (authored surface) | — |
 | **verify** | gates exist; baseline red | 068 row 11: 16 pre-existing suite failures — a green baseline is a prerequisite for trusting the gates in an unattended flow |
@@ -81,13 +81,23 @@ issue/PR (same disposition rules as 068).
 
 | # | Friction | Disposition |
 |---|---|---|
-| 1 | *open — first end-to-end turn runs after the composition sprint lands* | |
+| 1 | **The composition receipt (#1026) ran before the first full tenant turn and proved the compose plane end to end**: authored (`auth: null`, `plugins: {}`) → resolved config (`app: host/ui/api`, `plugins: {}`) → runtime map (1 ui source, 0 plugins, no auth backend) → boot audit declining all 9 rc.46-recorded remotes by name → SSR document of the link tree. The deploy leg is still unexercised (custody login out of scope for the receipt). Framework frictions from the turn are filed as 068 ledger rows 14–21: the inter-release window blocks both init's install (row 14) and the remote host boot (row 18) until the train publishes rc.47, and the receipt caught the first ui-only-render crash (row 19, fixed here) plus the runtime-map emission skew (row 17, fixed here) | Compose plane: **verified**. Deploy leg: first tenant turn |
 
 ## Verification
 
 - Per-issue: the composition sprint's acceptance criteria (#1019–#1026), each
   verified in its own PR.
-- End to end (the plan's done criteria): one prompt spawns a fresh tenant that
+- **#1026 the consumer receipt (2026-12-02)**: runtime map shows a single ui
+  source and zero plugins with no auth backend; boot logs carry zero plugin
+  loads and zero plugin secret warnings, with the composition audit declining
+  all nine rc.46-recorded remotes (`auth`, `auth.ui`, `ai`, `ai.ui`,
+  `agent-connect`, `proposals`, `registry`, `template`, `votes`) as
+  informational; the link tree renders from the child's SSR router module
+  (200 home — title "Elliot Braem", three link cards with exact hrefs,
+  built-on credit; `/docs`, `/login`, `/chat` all 404 not-found). The
+  remote-host document server was the one leg the inter-release window
+  blocked (068 row 18). End-to-end (the plan's done criteria) remains:
+  one prompt spawns a fresh tenant that
   declares nothing → deploys → the runtime map shows `ui` only → the prompt adds
   auth via `bos plugin add` / the capability recipe → redeploy → `/login`
   reachable and the map shows auth with `origin: "declared"`. Record measured
