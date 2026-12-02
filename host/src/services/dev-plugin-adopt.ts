@@ -1,6 +1,6 @@
 import { type FSWatcher, watch } from "node:fs";
 import path from "node:path";
-import { Deferred, Effect, type Scope } from "effect";
+import { Deferred, Effect, Option, type Scope } from "effect";
 import {
   type AdoptState,
   advanceAdopt,
@@ -17,16 +17,15 @@ import type { RuntimeConfig } from "everything-dev/types";
 import type { PluginRpcServing } from "../routes/api";
 import { mergedEffectContextOf } from "../routes/api";
 import { logger } from "../utils/logger";
+import { ConfigService } from "./config";
 import type { HostPluginEntry, PluginResult } from "./plugins";
+import { failedLoadableSlots, loadFailedSlot } from "./plugins";
 import { describeCauseChain } from "./snapshot-watch";
 
 /**
- * The dev serving plane's adopt set (issue #942): plugin children the host
- * federation-loads in-process. Since #1032 the adopt set also covers the
- * `api` and `auth` app slots — their serving seams (the api slot cell, the
- * auth rpc cell, the session middleware's per-request factory read, the
- * per-request auth services resolution) read live entries, so a reload can
- * swap them like any plugin. Call-only attachments never load.
+ * The dev serving plane's adopt set (#942): local plugin slots with a loaded
+ * record — call-only attachments never load; since #1032 the api/auth app
+ * slots' serving seams read live entries and swap like any plugin.
  */
 export const localPluginSlots = (
   config: RuntimeConfig,
@@ -188,6 +187,80 @@ const workspaceLabel = (localPath: string, rootHint?: string): string => {
   return path.basename(localPath);
 };
 
+/** The recovery budget for one boot-failed slot's retry loop. */
+export const DEV_SLOT_RECOVERY_DEADLINE_MS = 120_000;
+
+export interface SlotRecoveryState {
+  readonly pending: readonly string[];
+  readonly announced: ReadonlySet<string>;
+}
+
+export interface SlotRecoveryTickDeps {
+  readonly buildReady: (key: string) => Promise<boolean | undefined>;
+  readonly attempt: (key: string) => Promise<void>;
+  readonly logRecovered: (line: string) => void;
+  readonly logFailure: (line: string) => void;
+  readonly now?: () => number;
+  readonly deadlineMs?: number;
+}
+
+/**
+ * One boot-recovery tick (#1259 done-when 2): attempt each pending slot once
+ * its child dist reports ready (`false` defers — mid-build); a failure logs
+ * once per key and retries quietly; past the deadline everything gives up
+ * with one loud line. The move state machine is untouched.
+ */
+export const runSlotRecoveryTick = (
+  deps: SlotRecoveryTickDeps,
+  state: SlotRecoveryState,
+): Effect.Effect<SlotRecoveryState> =>
+  Effect.gen(function* () {
+    const now = (deps.now ?? Date.now)();
+    const deadlineMs = deps.deadlineMs ?? DEV_SLOT_RECOVERY_DEADLINE_MS;
+    if (now >= deadlineMs) {
+      for (const key of state.pending) {
+        deps.logFailure(
+          `[DevPluginAdopt] ${key} boot recovery gave up after ${Math.round(deadlineMs / 1000)}s of failed attempts — fix the slot and restart bos dev`,
+        );
+      }
+      return { pending: [], announced: state.announced };
+    }
+    const pending: string[] = [];
+    const announced = new Set(state.announced);
+    for (const key of state.pending) {
+      const ready = yield* Effect.tryPromise({
+        try: () => deps.buildReady(key),
+        catch: (cause) => cause,
+      }).pipe(Effect.option);
+      if (Option.getOrNull(ready) === false) {
+        pending.push(key);
+        continue;
+      }
+      const committed = yield* Effect.tryPromise(() => deps.attempt(key)).pipe(
+        Effect.match({
+          onSuccess: () => true,
+          onFailure: (cause) => {
+            if (!announced.has(key)) {
+              announced.add(key);
+              deps.logFailure(
+                `[DevPluginAdopt] ${key} boot recovery failed — retrying every poll until the ${Math.round(deadlineMs / 1000)}s budget ends: ${describeCauseChain(cause)}`,
+              );
+            }
+            return false;
+          },
+        }),
+      );
+      if (committed) {
+        deps.logRecovered(
+          `[DevPluginAdopt] ${key} recovered — the boot-failed slot loaded and swapped into serving`,
+        );
+      } else {
+        pending.push(key);
+      }
+    }
+    return { pending, announced };
+  });
+
 /** The trailing window that collapses one rebuild's fs.watch burst into one tick (issue #1068). */
 export const DEV_ADOPT_EVENT_COALESCE_MS = 75;
 
@@ -235,31 +308,28 @@ export interface DevAdoptHandle {
 }
 
 /**
- * The dev host's adopt loop (issue #942): the host federation-loads plugin
- * children in-process, so a plugin rebuild reaches serving only through a
- * reload HERE (dev only, never proxy mode). The loop owns the generation
- * state; each tick reloads moved plugins sequentially and swaps the serving
- * cell atomically — old handler or new, never a mix (#941's production
- * analogue; the two never arm together). Event-driven since #1068: fs.watch
- * on every sampled dist owes one coalesced tick per rebuild burst; the
- * digest-verified settle machine (ADR 0051) is untouched; the slow
- * poll (floored at 2s) is the only recurring cadence, draining settle
- * windows and covering watcher gaps — watcher failure degrades that dist
- * to poll-only, never to no-adoption. A disarmed arm returns an empty map
- * (/health reports `devAdopt` only when non-empty).
+ * The dev host's adopt loop (#942; the shape lives in ADR 0051): a plugin
+ * rebuild reaches serving only through a reload here — dev only, never proxy
+ * mode, never armed alongside the production reconciler. Event-driven since
+ * #1068, digest-verified settle, slow poll as the only recurring cadence.
+ * Boot recovery (#1259): boot-failed federation slots get a deadline-bounded
+ * retry loop — a success wires the entry into serving and graduates the slot
+ * into the move machinery. Production never retries.
  */
 export const forkDevPluginAdopt = (input: {
   readonly config: RuntimeConfig;
   readonly plugins: PluginResult;
   readonly serving: PluginRpcServing;
   readonly intervalMs?: number;
-}): Effect.Effect<DevAdoptHandle, never, Scope.Scope> =>
+}): Effect.Effect<DevAdoptHandle, never, Scope.Scope | ConfigService> =>
   Effect.gen(function* () {
     if (input.config.env !== "development") return { generations: new Map() };
     if (!input.plugins.runtime) return { generations: new Map() };
 
     const slots = adoptSlotKeys(input.config, input.plugins.plugins);
-    if (slots.length === 0) return { generations: new Map() };
+    const recoveryKeys = failedLoadableSlots(input.config, input.plugins.plugins);
+    if (slots.length === 0 && recoveryKeys.length === 0) return { generations: new Map() };
+    const configService = yield* ConfigService;
 
     const localPathOf = (key: string): string | undefined =>
       key === "api"
@@ -280,7 +350,15 @@ export const forkDevPluginAdopt = (input: {
       samplers.set(key, createBackendDistSampler(localPath));
       buildSignals.set(key, () => readDevBuildSignal(localPath));
     }
-    if (samplers.size === 0) return { generations: new Map() };
+    if (samplers.size === 0 && recoveryKeys.length === 0) return { generations: new Map() };
+
+    // Boot-failed slots join the move machinery's maps only once recovery succeeds.
+    const recoverySignals = new Map<string, () => Promise<DevBuildSignal>>();
+    for (const key of recoveryKeys) {
+      const localPath = localPathOf(key);
+      if (!localPath) continue;
+      recoverySignals.set(key, () => readDevBuildSignal(localPath));
+    }
 
     const sampleSlot = async (key: string): Promise<DevAdoptSample | null> => {
       const sample = samplers.get(key);
@@ -319,8 +397,7 @@ export const forkDevPluginAdopt = (input: {
       if (!record || !loadArgs) {
         throw new Error(`no captured load args for ${key} — cannot reload`);
       }
-      // Sibling clients re-bind to the CURRENT entries — the boot-captured
-      // map would re-bind old generations into the fresh initialize.
+      // Sibling clients re-bind to the CURRENT entries, never boot-captured generations.
       const freshSiblings = Object.fromEntries(
         Object.entries(loadArgs.plugins ?? {}).map(([depKey, captured]) => {
           const current = input.plugins.plugins[depKey];
@@ -359,11 +436,49 @@ export const forkDevPluginAdopt = (input: {
       input.serving.swap(key, updated.router, fresh.initialized?.effectContext);
     };
 
+    const recoverSlot = async (key: string): Promise<void> => {
+      const result = (await Effect.runPromise(
+        loadFailedSlot(input.plugins, input.config, key).pipe(
+          Effect.provideService(ConfigService, configService),
+        ),
+      )) as unknown as HostPluginEntry;
+      input.plugins.plugins[key] = result;
+      if (key === "auth") {
+        input.plugins.auth = result;
+        input.plugins.authClient = result.createClient;
+      }
+      if (key === "api") {
+        input.plugins.api = result;
+        input.plugins.status.available = true;
+      }
+      const status = input.plugins.status;
+      status.failures = status.failures.filter((failure) => failure.pluginKey !== key);
+      if (!status.loadedPlugins.includes(key)) status.loadedPlugins.push(key);
+      for (const warning of result.warnings) {
+        logger.warn(
+          `[Plugins][${warning.pluginKey}] ⚠ ${warning.message}${warning.hint ? ` — ${warning.hint}` : ""}`,
+        );
+      }
+      input.serving.swap(key, result.router, result.initialized?.effectContext);
+      // Graduate into the move machinery — later rebuilds adopt like any slot.
+      const localPath = localPathOf(key);
+      if (localPath) {
+        samplers.set(key, createBackendDistSampler(localPath));
+        buildSignals.set(key, () => readDevBuildSignal(localPath));
+        attachFsWatch(key);
+      }
+      // A sibling arriving after boot invalidates the composed router — refresh api.
+      if (key !== "api" && input.plugins.api && samplers.has("api")) await reload("api");
+      const apiRouter = input.plugins.api?.router;
+      if (apiRouter) {
+        input.serving.swapApi(apiRouter, input.config, mergedEffectContextOf(input.plugins));
+      }
+    };
+
     const apiAdopted = samplers.has("api");
     const afterMoves = async (committedKeys: readonly string[]): Promise<void> => {
-      // A sibling move invalidates the composed router (it embeds the sibling
-      // procedures captured at initialize) — reload api when adopted, then
-      // refresh the merged context cell.
+      // A sibling move invalidates the composed router — reload api when adopted,
+      // then refresh the merged context cell.
       if (apiAdopted && committedKeys.some((key) => key !== "api")) {
         await reload("api");
       }
@@ -382,9 +497,9 @@ export const forkDevPluginAdopt = (input: {
       scheduler.onDistEvent(Date.now());
       notifyWake?.();
     };
-    for (const key of samplers.keys()) {
+    const attachFsWatch = (key: string): void => {
       const localPath = localPathOf(key);
-      if (!localPath) continue;
+      if (!localPath) return;
       try {
         const watcher = watch(path.join(localPath, "dist"), { recursive: true }, onDistEvent);
         watcher.on("error", (cause) => {
@@ -399,7 +514,8 @@ export const forkDevPluginAdopt = (input: {
           `[DevPluginAdopt] ${labelOf(key)} fs.watch unavailable — the slow poll covers this dist: ${describeCauseChain(cause)}`,
         );
       }
-    }
+    };
+    for (const key of samplers.keys()) attachFsWatch(key);
     yield* Effect.addFinalizer(() =>
       Effect.sync(() => {
         for (const watcher of watchers) watcher.close();
@@ -414,6 +530,46 @@ export const forkDevPluginAdopt = (input: {
           : `fs.watch unavailable, slow poll ${fallbackPollMs}ms`
       })`,
     );
+
+    if (recoveryKeys.length > 0) {
+      logger.info(
+        `[DevPluginAdopt] ${recoveryKeys.join(", ")} failed at boot — retrying the load ` +
+          `every ${fallbackPollMs}ms while the child dist reports ready ` +
+          `(${Math.round(DEV_SLOT_RECOVERY_DEADLINE_MS / 1000)}s budget)`,
+      );
+      let recoveryState: SlotRecoveryState = {
+        pending: [...recoverySignals.keys()],
+        announced: new Set(),
+      };
+      yield* Effect.forkScoped(
+        Effect.gen(function* () {
+          while (recoveryState.pending.length > 0) {
+            yield* Effect.sleep(`${fallbackPollMs} millis`);
+            recoveryState = yield* runSlotRecoveryTick(
+              {
+                buildReady: async (key) => {
+                  const signal = recoverySignals.get(key);
+                  if (!signal) return undefined;
+                  const signalStatus = await signal();
+                  return signalStatus === null ? undefined : signalStatus === "ready";
+                },
+                attempt: recoverSlot,
+                logRecovered: (line) => logger.info(line),
+                logFailure: (line) => logger.warn(line),
+              },
+              recoveryState,
+            ).pipe(
+              Effect.catchDefect((defect) =>
+                Effect.logError(
+                  "[DevPluginAdopt] recovery tick defect — the loop continues:",
+                  defect,
+                ).pipe(Effect.as(recoveryState)),
+              ),
+            );
+          }
+        }),
+      );
+    }
 
     const generations = new Map<string, number>();
     let state = initialAdoptState;

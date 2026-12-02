@@ -13,7 +13,11 @@ import {
   devAdoptFallbackPollMs,
   localPluginSlots,
   runDevAdoptTick,
+  runSlotRecoveryTick,
+  type SlotRecoveryState,
+  type SlotRecoveryTickDeps,
 } from "../../src/services/dev-plugin-adopt";
+import { failedLoadableSlots } from "../../src/services/plugins";
 
 const dist = (digest: string) => ({
   digest,
@@ -484,5 +488,118 @@ describe("PluginRpcServing (the dev adopt's swap seam)", () => {
     expect(first.router).toBe("router-gen-2");
     expect(first.rpcHandler).toEqual({ router: "router-gen-2" });
     expect(first.effectContext).toBe("ctx-2");
+  });
+});
+
+describe("failedLoadableSlots (#1259 done-when 2 — the boot-recovery set)", () => {
+  it("local loadable slots without a loaded record are the recovery set", () => {
+    const config = {
+      auth: { source: "local", localPath: "/repo/plugins/auth", url: "http://l:3002" },
+      api: { source: "local", localPath: "/repo/api", url: "http://l:3001" },
+      plugins: {
+        votes: { source: "local", localPath: "/repo/plugins/votes", url: "http://l:3010" },
+      },
+    } as unknown as RuntimeConfig;
+    const loaded = {
+      votes: { loadArgs: { runtimeId: "votes", config: {} } },
+    } as never;
+    expect(failedLoadableSlots(config, loaded)).toEqual(["auth", "api"]);
+  });
+
+  it("remote slots, call-only records, and loaded slots never join", () => {
+    const config = {
+      auth: { source: "local", localPath: "/repo/plugins/auth", url: "http://l:3002" },
+      api: { source: "remote", localPath: undefined, url: "https://x" },
+      plugins: {
+        remote: {
+          source: "remote",
+          url: "https://x",
+          localPath: undefined,
+        },
+        votes: {
+          source: "local",
+          localPath: "/repo/plugins/votes",
+          url: "http://l:3010",
+          contractUrl: "https://x/contract",
+        },
+      },
+    } as unknown as RuntimeConfig;
+    const loaded = {
+      auth: { loadArgs: { runtimeId: "auth", config: {} } },
+      votes: { proxy: { target: "https://x" } },
+    } as never;
+    expect(failedLoadableSlots(config, loaded)).toEqual([]);
+  });
+});
+
+describe("runSlotRecoveryTick (#1259 done-when 2 — one recovery tick)", () => {
+  const makeDeps = () => {
+    const order: string[] = [];
+    const deps = {
+      order,
+      buildReady: vi.fn(async () => true as boolean | undefined),
+      attempt: vi.fn(async (key: string) => {
+        order.push(`attempt:${key}`);
+      }),
+      logRecovered: vi.fn((line: string) => order.push(`recovered:${line}`)),
+      logFailure: vi.fn((line: string) => order.push(`fail:${line}`)),
+      now: vi.fn(() => 0),
+    } as SlotRecoveryTickDeps & {
+      order: string[];
+      attempt: ReturnType<typeof vi.fn>;
+      logFailure: ReturnType<typeof vi.fn>;
+      buildReady: (key: string) => Promise<boolean | undefined>;
+      now: () => number;
+    };
+    return deps;
+  };
+
+  const runTick = (deps: SlotRecoveryTickDeps, state: SlotRecoveryState) =>
+    Effect.runPromise(runSlotRecoveryTick(deps, state) as Effect.Effect<SlotRecoveryState>);
+
+  it("a ready slot attempts, logs one recovered line, and leaves the pending set", async () => {
+    const deps = makeDeps();
+    const state = await runTick(deps, { pending: ["auth"], announced: new Set() });
+    expect(state.pending).toEqual([]);
+    expect(deps.attempt).toHaveBeenCalledWith("auth");
+    expect(deps.logRecovered).toHaveBeenCalledTimes(1);
+  });
+
+  it("a mid-build child defers without attempting; a missing signal still attempts", async () => {
+    const deps = makeDeps();
+    deps.buildReady = vi.fn(async () => false);
+    const deferred = await runTick(deps, { pending: ["auth"], announced: new Set() });
+    expect(deferred.pending).toEqual(["auth"]);
+    expect(deps.attempt).not.toHaveBeenCalled();
+
+    deps.buildReady = vi.fn(async () => undefined);
+    const noSignal = await runTick(deps, { pending: ["auth"], announced: new Set() });
+    expect(noSignal.pending).toEqual([]);
+    expect(deps.attempt).toHaveBeenCalled();
+  });
+
+  it("a failed attempt logs once per key and retries quietly", async () => {
+    const deps = makeDeps();
+    deps.attempt = vi.fn(async () => {
+      throw new Error("still broken");
+    });
+    const first = await runTick(deps, { pending: ["auth"], announced: new Set() });
+    expect(first.pending).toEqual(["auth"]);
+    expect(first.announced.has("auth")).toBe(true);
+    expect(deps.logFailure).toHaveBeenCalledTimes(1);
+
+    const second = await runTick(deps, { pending: first.pending, announced: first.announced });
+    expect(second.pending).toEqual(["auth"]);
+    expect(deps.logFailure).toHaveBeenCalledTimes(1);
+  });
+
+  it("past the deadline every pending key gives up with one loud line each", async () => {
+    const deps = makeDeps();
+    deps.now = () => Number.MAX_SAFE_INTEGER;
+    const state = await runTick(deps, { pending: ["auth", "api"], announced: new Set() });
+    expect(state.pending).toEqual([]);
+    expect(deps.attempt).not.toHaveBeenCalled();
+    expect(deps.logFailure).toHaveBeenCalledTimes(2);
+    expect(deps.order.some((line) => line.includes("gave up"))).toBe(true);
   });
 });
