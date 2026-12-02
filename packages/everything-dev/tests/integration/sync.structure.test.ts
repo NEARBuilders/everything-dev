@@ -156,8 +156,9 @@ describe("framework-owned marker guardrail (ADR 0032)", () => {
       join(REPO_ROOT, "packages/everything-dev/src/services/scaffold/ownership.ts"),
       "utf-8",
     );
+    expect(ownership).toContain("FRAMEWORK_OWNED_HEADER");
+    expect(ownership).toContain("frameworkIssueUrl()");
     for (const line of FRAMEWORK_OWNED_HEADER.split("\n")) {
-      expect(ownership).toContain(line);
       expect(frameworkOwnedHeaderComment("block")).toContain(line);
       expect(frameworkOwnedHeaderComment("hash")).toContain(line);
     }

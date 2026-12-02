@@ -113,6 +113,9 @@ jobs:
       - name: Guard — changesets target publishable packages only (#572)
         run: node scripts/changeset-guard.mjs
 
+      - name: Guard — framework-home identity is single-sourced (#1256)
+        run: node scripts/framework-home-guard.mjs
+
       - name: Guard — Dockerfile manifest COPY lists match the workspace importers (#1138)
         run: node scripts/dockerfile-importer-guard.mjs
 

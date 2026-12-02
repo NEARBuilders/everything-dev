@@ -8,6 +8,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse as parseYaml } from "yaml";
 import { compareSemver, satisfiesConstraint } from "../../utils/semver";
+import { frameworkImageRef } from "../framework-home";
 import { readInstalledFrameworkVersion } from "../framework-version";
 import {
   composePlatformManifest,
@@ -24,8 +25,8 @@ import { readWorkspaceCatalog } from "../workspace/catalog";
 import { readFrameworkVersion } from "./image";
 import { computeSriHash } from "./integrity";
 
-/** The universal image (ADR 0020/0021) — the release manifest's image ref. */
-export const PLATFORM_IMAGE_REF = "ghcr.io/everything-project/everything-dev";
+/** The universal image (ADR 0020/0021) — `ghcr.io/<frameworkHome>` (#1256). */
+export const PLATFORM_IMAGE_REF = frameworkImageRef();
 
 export interface ReleaseRemoteRef extends RemoteRecord {
   remote: string;
@@ -201,7 +202,7 @@ export function composePlatformManifestPublishEntry(opts: {
     frameworkVersion,
     everyPluginVersion,
     ...(opts.gitSha ? { gitSha: opts.gitSha } : {}),
-    imageRef: opts.imageRef ?? PLATFORM_IMAGE_REF,
+    ...(opts.imageRef ? { imageRef: opts.imageRef } : {}),
     catalog: resolveExactCatalog(opts.configDir),
     templateInventory: computeTemplateInventory(opts.configDir),
     compatMinChild,

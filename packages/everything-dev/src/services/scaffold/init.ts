@@ -14,6 +14,7 @@ import {
   buildAuthExportStub,
   buildAuthTypesGenContent,
 } from "../codegen/auth-types";
+import { frameworkIssueUrl, frameworkRepoUrl } from "../framework-home";
 import {
   loadManifestNormalizationSpec,
   normalizePackageManifestsInTree,
@@ -980,6 +981,11 @@ export async function personalizeConfig(
     delete pkg.module;
     delete pkg.peerDependencies;
     delete pkg.patchedDependencies;
+    if (opts.repository && opts.repository !== frameworkRepoUrl()) {
+      pkg.repository = { type: "git", url: opts.repository };
+    } else {
+      delete pkg.repository;
+    }
 
     const childWorkspaces: string[] = [];
     if (has("host")) childWorkspaces.push("host");
@@ -1620,7 +1626,7 @@ This document provides operational guidance for AI agents working in this everyt
 
 ## Quick Reference
 
-**Never use bun.** CI fails on any \`bun.lock\` artifact — bun re-migrates the workspace (framework ADR 0026, see https://github.com/everything-project/everything-dev). Run package managers and executables as \`pnpm …\` / \`pnpm exec …\`.
+**Never use bun.** CI fails on any \`bun.lock\` artifact — bun re-migrates the workspace (framework ADR 0026, see ${frameworkRepoUrl()}). Run package managers and executables as \`pnpm …\` / \`pnpm exec …\`.
 
 **Start Development:**
 \`\`\`bash
@@ -1745,7 +1751,7 @@ Review-time rules — the write-once goal, type-safety patterns, the workaround 
 
 The files carrying the \`FRAMEWORK-OWNED\` header (build configs, db/lib plumbing, workflows) are reconciled from the parent template by \`bos upgrade\`: template wins on the next upgrade, local copies are backed up under \`.bos/sync-backup/\`, and **same-version upgrades never touch them** (only the framework version change reconciles them).
 
-**Editing them is allowed.** When the work needs it, edit a framework-owned file, keep the build/typecheck/tests green — then **file an accompanying issue at https://github.com/everything-project/everything-dev/issues** describing the change so it gets implemented in the framework and shipped in package versions. A local edit without an upstream issue is an undocumented fork that the next upgrade will quietly clobber.
+**Editing them is allowed.** When the work needs it, edit a framework-owned file, keep the build/typecheck/tests green — then **file an accompanying issue at ${frameworkIssueUrl()}** describing the change so it gets implemented in the framework and shipped in package versions. A local edit without an upstream issue is an undocumented fork that the next upgrade will quietly clobber.
 
 When the need is a **bug**, a **missing capability**, or a **pattern improvement**, follow [\`docs/agents/change-placement.md\`](docs/agents/change-placement.md) — including its first rule: sync-owned files are a contribution channel, not a fence. A human-facing diagram tour of the whole runtime lives in [\`docs/agents/how-it-fits.md\`](docs/agents/how-it-fits.md); \`/teach\` builds lessons from it.`);
 
@@ -1972,7 +1978,7 @@ The \`x-api-key\` header works for \`/api/*\` (REST), \`/api/rpc/*\` (oRPC), and
 
 ## Source
 
-- [Repository](https://github.com/everything-project/everything-dev): Clone and read \`AGENTS.md\` for full development instructions, TanStack Intent skills, and workflow guidance.
+- [Repository](${frameworkRepoUrl()}): Clone and read \`AGENTS.md\` for full development instructions, TanStack Intent skills, and workflow guidance.
 `;
 }
 

@@ -5,6 +5,7 @@
  * considered. Consumers: sync (destToSource), prune (protection), and the
  * structure guardrail test.
  */
+import { frameworkIssueUrl } from "../framework-home";
 
 export const FRAMEWORK_OWNED_SYNC_FILES = new Set([
   ".env.example",
@@ -69,7 +70,7 @@ export const FRAMEWORK_OWNED_HEADER = [
   "FRAMEWORK-OWNED — reconciled from the parent template by `bos upgrade`.",
   "Local edits are allowed: on the next upgrade the template version wins and your",
   "copy is backed up under `.bos/sync-backup/`. To make a change permanent, file an",
-  "issue: https://github.com/everything-project/everything-dev/issues",
+  `issue: ${frameworkIssueUrl()}`,
 ].join("\n");
 
 export function frameworkOwnedHeaderComment(syntax: "block" | "hash"): string {
