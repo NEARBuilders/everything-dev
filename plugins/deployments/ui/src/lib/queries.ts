@@ -20,6 +20,7 @@ export const stageQueryKeys = {
 export const nodeQueryKeys = {
   all: ["nodes"] as const,
   byZone: (zone: string) => ["nodes", "zone", zone] as const,
+  byTenant: (tenantAccountId: string) => ["nodes", "tenant", tenantAccountId] as const,
 };
 
 export const secretQueryKeys = {
@@ -55,6 +56,14 @@ export function nodesListQueryOptions(apiClient: ApiClient, zone: string) {
   return queryOptions({
     queryKey: nodeQueryKeys.byZone(zone),
     queryFn: () => apiClient.nodes.list({ zone }),
+    staleTime: NODES_STALE_TIME,
+  });
+}
+
+export function yourDomainsQueryOptions(apiClient: ApiClient, tenantAccountId: string) {
+  return queryOptions({
+    queryKey: nodeQueryKeys.byTenant(tenantAccountId),
+    queryFn: () => apiClient.nodes.list({ tenantAccountId }),
     staleTime: NODES_STALE_TIME,
   });
 }
