@@ -73,6 +73,20 @@ frozen at boot until the stack restarts.
 ([ADR 0049](../adr/0049-generation-scoped-ssr-composition.md),
 [ADR 0051](../adr/0051-dev-plugin-adopt.md))
 
+## SSR in dev
+
+A ui-local session renders through SSR by default — no flag. The supervisor decides per
+session (local ui → SSR build and the loopback SSR container; `--no-ssr` → web-only
+build + CSR shell; remote ui → CSR shell, with a startup notice saying so, because
+production renders unpinned remotes client-side too). `--ssr` is accepted as a compat
+no-op. The serving side obeys the same rule production does: the host renders server-side
+when the composition materializes a verified SSR entry — the dev pin over loopback for a
+local ui, the deployed pin for a remote one — and falls to the CSR shell otherwise. The
+always-node-env build costs +0.59s of the ~2–3s rebuild (median, measured; plan 078
+phase 0), which is why the default is on and the opt-out exists.
+([ADR 0049](../adr/0049-generation-scoped-ssr-composition.md),
+[ADR 0061](../adr/0061-ssr-composition-pin.md))
+
 ## Two resolution rules
 
 Stale build output is the classic way for a monorepo to lie to itself. Two rules
@@ -104,5 +118,5 @@ whether it still reproduces against the pinned release.
 
 - The [`everything-dev#dev-workflow`](../../packages/everything-dev/skills/dev-workflow/SKILL.md) skill — starting servers, hot reload, the service-descriptor architecture.
 - [Seed phase](../seed-phase.md) — declaring idempotent seed steps.
-- ADRs [0012](../adr/0012-ports-as-scoped-resources.md), [0016](../adr/0016-unified-log-pipeline.md), [0048](../adr/0048-the-boot-seam.md) — the dev session's three mechanisms; [0049](../adr/0049-generation-scoped-ssr-composition.md) and [0051](../adr/0051-dev-plugin-adopt.md) — hot reload; [0018](../adr/0018-session-single-owner.md) — the resolution rules.
+- ADRs [0012](../adr/0012-ports-as-scoped-resources.md), [0016](../adr/0016-unified-log-pipeline.md), [0048](../adr/0048-the-boot-seam.md) — the dev session's three mechanisms; [0049](../adr/0049-generation-scoped-ssr-composition.md) and [0051](../adr/0051-dev-plugin-adopt.md) — hot reload; [0018](../adr/0018-session-single-owner.md) — the resolution rules; [0061](../adr/0061-ssr-composition-pin.md) — the SSR default and its opt-out.
 - Next: [07 · Data](07-data.md).

@@ -88,7 +88,7 @@ operator's shell, not `BOS_SSR`, decides the csr build shape today.
   question is the dev delta, the image-boot legs stay for the next
   re-baseline).
 
-## Phase 1 — the pin-presence gate (behavior-neutral)
+## Phase 1 — the pin-presence gate (behavior-neutral) — DONE 2026-12-01 (#1211)
 
 1. Replace the `isSsrAvailable` ternary (`ui-compose.ts:101-104`) with a
    materialized-pin check: the core ui source must resolve an SSR entry
@@ -105,7 +105,7 @@ operator's shell, not `BOS_SSR`, decides the csr build shape today.
 `grep -rn "isSsrAvailable" host/src` returns only the new predicate's definition
 site (or nothing, if the predicate is inline).
 
-## Phase 2 — always-emit for ui-local dev; retire the env var
+## Phase 2 — always-emit for ui-local dev; retire the env var — DONE 2026-12-01 (#1221)
 
 1. Session intent becomes supervisor-owned: dev boot computes `sessionSsr`
    (ui-local stacks → true; `--no-ssr` → false; remote ui → false) and carries it in
@@ -128,7 +128,7 @@ site (or nothing, if the predicate is inline).
 bar) green; `grep -rn "BOS_SSR" packages host tests` returns only historical
 mentions in docs/plans; phase-0's numbers hold (rebuild delta within tolerance).
 
-## Phase 3 — the flip (#472)
+## Phase 3 — the flip (#472) — DONE 2026-12-01 (#1226)
 
 1. Dev default: SSR on for ui-local stacks (any backend mix); CSR shell for remote
    ui with a one-line startup notice stating that remote ui renders client-side
@@ -153,17 +153,26 @@ to the operator if the median delta exceeds 1s.
 `start:csr`, backcompat); churn swap test asserts the marker in SSR HTML within
 budget; #472 closes.
 
-## Phase 4 — tenant collapse + the silent-skip fix
+## Phase 4 — tenant collapse + the silent-skip fix — DONE 2026-12-01 (tenant-collapse PR)
 
 1. `tenant-runtime.ts:477-480` collapses to pin presence + `binding.allowSsr` as
    pure policy; the three-field strip (`:483-493`) keeps its job as
    pin-removal-as-policy. Re-pin the `allowSsr` matrix
    (`host/tests/integration/tenant-runtime.test.ts:94-107, 335-826`).
+   **Survey verdict (the design's crux):** the version-manifest and tenant-draft
+   planes pair ssr coordinates by construction, but a hand-authored config can
+   carry an ssr URL with no digest — the authored schema declares the fields
+   independently and resolution maps them independently
+   (`resolution/runtime.ts:293-294`). So pin-ness keeps the digest:
+   `hasSsrPin = (ssrEntryUrl || ssrUrl) && ssrIntegrity` — pin = URL + digest,
+   the design's "verified pin", not URL-presence.
 2. `loader.ts:421-428` (`loadRouterModule`): no `ssrIntegrity` → no load — the
    request falls to the CSR shell path instead of silently skipping verification.
-   Fail-loud stays for present-but-mismatched digests.
+   Fail-loud stays for present-but-mismatched digests. Dev loopback containers
+   (the local entry) stay exempt — they carry no digest by construction.
 3. Book §7 (boot chain) and the #665 bindings-endpoint contract note: bindings carry
-   permissions and status, never capability.
+   permissions and status, never capability. Records:
+   [ADR 0061](../adr/0061-ssr-composition-pin.md).
 
 **Gates**: host integration suites green; the security-cors and binding-resolver
 tests re-pinned; `pnpm run docs:check` green.
