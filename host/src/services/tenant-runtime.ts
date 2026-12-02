@@ -17,6 +17,7 @@ import {
   clearBindingResolverCache,
   createBindingResolver,
 } from "./binding-resolver";
+import { type StageRoutingDirective, stageDirectiveFromBinding } from "./stage-routing";
 
 const REMOTE_CONFIG_TTL_MS = 30_000;
 const VERIFICATION_TTL_MS = 5 * 60_000;
@@ -54,6 +55,7 @@ export interface RequestRuntimeResolution {
   tenantAccountId: string | null;
   gatewayId: string;
   ssrAllowed: boolean;
+  stageRouting?: StageRoutingDirective | undefined;
 }
 
 export class TenantRuntimeError extends Data.TaggedError("TenantRuntimeError")<{
@@ -412,7 +414,25 @@ export async function resolveRequestRuntime(
     };
   }
 
+  if (binding.tenancy === "dedicated") {
+    return {
+      config: baseConfig,
+      tenantAccountId: binding.accountId,
+      gatewayId,
+      ssrAllowed: false,
+      stageRouting: stageDirectiveFromBinding(binding),
+    };
+  }
+
   const tenantAccountId = binding.accountId;
+  if (binding.status === "pending") {
+    return {
+      config: baseConfig,
+      tenantAccountId: null,
+      gatewayId,
+      ssrAllowed: Boolean(baseConfig.ui.ssrUrl),
+    };
+  }
   if (binding.status === "suspended") {
     throw new TenantRuntimeError("Tenant is suspended", 503);
   }

@@ -184,7 +184,7 @@ The host boots once from the base runtime; each request resolves its own runtime
   `allowSsr: false` strips the SSR pins from the tenant's view — pin-removal-as-policy —
   so the tenant renders client-side, on the same composed host. A config with an ssr URL
   but no integrity digest is not a pin; it renders CSR like an absent one.
-  ([ADR 0061](../adr/0061-ssr-composition-pin.md))
+  ([ADR 0063](../adr/0063-ssr-composition-pin.md))
 
 ## The hosting-provider contract
 
@@ -225,6 +225,6 @@ procedure at smaller scale.
 - [ADR 0021](../adr/0021-universal-runtime-image.md) — the universal image and its tier auto-detection.
 - [ADR 0040](../adr/0040-registry-wire-cutover.md) and [ADR 0001](../adr/0001-fastkv-registry-namespace-signer.md) — the registry wire and its namespace.
 - [ADR 0042](../adr/0042-composition-lockfile.md) — the pins the boot stamps.
-- [ADR 0061](../adr/0061-ssr-composition-pin.md) — SSR as a composition pin.
+- [ADR 0063](../adr/0063-ssr-composition-pin.md) — SSR as a composition pin.
 - [ADR 0035](../adr/0035-deploy-console-hosting-adapter.md) — the hosting adapter seam.
 - Next: [12 · Tenancy and direction](12-tenancy-and-direction.md).

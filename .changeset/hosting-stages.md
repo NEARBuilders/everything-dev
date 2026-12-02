@@ -1,0 +1,12 @@
+---
+"everything-dev": minor
+---
+
+Hosting stages — the runtime deployment concept, on the Fly substrate (plan 078, re-entry of plan 032; #1010 amendment vocabulary):
+
+- **One concept: a stage.** Every runtime deployment — the platform's own app, a dedicated tenant, a future preview — is a stage of a runtime's stack; the hosting adapter materializes stages (Docker in dev/CI, Fly in production) and the reconciler converges each watched runtime's stage to its published pointer. `RuntimeDescriptor.instance` → `RuntimeDescriptor.stage`; `SiloTeardown` → `StageTeardown`.
+- **Fly hosting substrate via `@alchemy.run/fly`** (catalog bumped to alchemy 2.0.0-beta.87): the fly adapter is an embedded alchemy stack — `Fly.App` + `Fly.Machine` running the universal image env-only with `deploy: { strategy: "bluegreen" }` (new machine healthy before the old retires). Observe/restart/stop go through the typed Machines-API client (`@distilled.cloud/fly-io`); teardown goes through alchemy `Destroy` so the state ledger stays truthful. The reconciler selects the substrate via `hosting.reconciler.substrate` ("docker" | "fly"); credentials resolve from `FLY_API_TOKEN` (env or alchemy profile), the org from the token.
+- **`bos stage deploy/status/stop/destroy`** — operate a runtime stage explicitly: `bos stage deploy <stage> --account <acct> --gateway <gw> --image <ref> --substrate fly`. Deploys generate a per-stage `BETTER_AUTH_SECRET` when none is supplied (printed once); the reconciler path delivers vault rows via `withSecrets`.
+- **Node bindings contract (#1046 slice)** — a `nodes` table in the api shell (a node is a binding row plus a published config), the self-gated `GET /api/tenants/bindings` the host resolver consumes (gated by `BOS_STAGE_ROUTING`-independent `BOS_TENANTS_TOKEN` when set), and `POST /api/nodes` + `/api/nodes/remove` (session/API-key gated; role and ownership hardening is #1120's surface).
+- **Host: longest-suffix binding lookup** — `<slug>.<zone>` hostnames resolve against the nearest bound ancestor suffix, and bindings may carry `tenancy: "dedicated"` with `hostingApp`/`hostingUrl`.
+- **Host: stage routing** — dedicated tenancy hands the request to the tenant's own stage through the substrate (`fly-replay` when the host runs on Fly, a 302 to the stage URL otherwise; `BOS_STAGE_ROUTING` overrides, default auto). The host never proxies request bodies. Shared tenancy still contributes browser code only — a dedicated binding short-circuits before any tenant server config is loaded on the shared host.

@@ -136,6 +136,15 @@
       "import": "./dist/services/hosting/docker.mjs",
       "require": "./dist/services/hosting/docker.cjs"
     },
+    "./hosting/fly": {
+      "development": {
+        "types": "./src/services/hosting/fly.ts",
+        "import": "./src/services/hosting/fly.ts"
+      },
+      "types": "./dist/services/hosting/fly.d.mts",
+      "import": "./dist/services/hosting/fly.mjs",
+      "require": "./dist/services/hosting/fly.cjs"
+    },
     "./hosting/secrets": {
       "development": {
         "types": "./src/services/hosting/secrets.ts",
@@ -442,7 +451,8 @@
     "zod": "catalog:"
   },
   "peerDependencies": {
-    "@alchemy.run/docker": ">=2.0.0-beta.85 <3.0.0",
+    "@alchemy.run/docker": ">=2.0.0-beta.87 <3.0.0",
+    "@alchemy.run/fly": ">=2.0.0-beta.87 <3.0.0",
     "@better-auth/api-key": "catalog:",
     "@better-auth/passkey": "catalog:",
     "@lingui/core": "catalog:",
@@ -459,7 +469,11 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "sonner": ">=2.0.0",
-    "zod": "catalog:"
+    "zod": "catalog:",
+    "@distilled.cloud/fly-io": ">=1.0.0-rc.20 <2.0.0",
+    "@alchemy.run/neon": ">=2.0.0-beta.87 <3.0.0",
+    "@alchemy.run/acme": ">=2.0.0-beta.87 <3.0.0",
+    "@alchemy.run/cloudflare": ">=2.0.0-beta.87 <3.0.0"
   },
   "peerDependenciesMeta": {
     "@alchemy.run/docker": {
@@ -503,10 +517,26 @@
     },
     "better-near-auth": {
       "optional": true
+    },
+    "@alchemy.run/fly": {
+      "optional": true
+    },
+    "@distilled.cloud/fly-io": {
+      "optional": true
+    },
+    "@alchemy.run/neon": {
+      "optional": true
+    },
+    "@alchemy.run/acme": {
+      "optional": true
+    },
+    "@alchemy.run/cloudflare": {
+      "optional": true
     }
   },
   "devDependencies": {
     "@alchemy.run/docker": "catalog:",
+    "@alchemy.run/fly": "catalog:",
     "@better-auth/api-key": "catalog:",
     "@better-auth/passkey": "catalog:",
     "@everything-dev/upload-app": "workspace:^",
@@ -535,6 +565,10 @@
     "tsdown": "^0.22.0",
     "typescript": "^7.0.2",
     "vite-tsconfig-paths": "^5.1.4",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "@distilled.cloud/fly-io": "catalog:",
+    "@alchemy.run/neon": "catalog:",
+    "@alchemy.run/acme": "catalog:",
+    "@alchemy.run/cloudflare": "catalog:"
   }
 }

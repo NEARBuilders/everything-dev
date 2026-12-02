@@ -66,3 +66,18 @@ The root runtime is unchanged and remains the advanced image-setting train (imag
   Docker hosting adapter exists (`packages/everything-dev/src/services/hosting/docker.ts`).
   Not built: adapters for production substrates and the fleet reconciler. The status
   stays Proposed until those land.
+
+## Amendment (2026-12-01): the Fly adapter shipped — the lineup's destination is live
+
+- The **Fly adapter** exists (`packages/everything-dev/src/services/hosting/fly.ts`):
+  an embedded per-stage alchemy stack (`Fly.App` + `Fly.Machine`, blue/green,
+  the universal image env-only) with observe/restart/stop through the typed
+  Machines client and teardown through alchemy `Destroy`. The Docker adapter
+  remains the dev/CI substrate; the Railway provider (adopting the root's live
+  service) is the remaining wiring.
+- Stage teardown is a seam service (`StageTeardown`); the reconciler and the
+  deployment console both actuate through `HostingAdapter` (plan
+  [078](../plans/078-silo-fly-spike.md), the tenancy model in
+  [0062](./0062-nodes-and-stages-tenancy-model.md)).
+- The status moves **Accepted**: the console, the reconciler, and two real
+  substrates are live; the per-stage trust model is ADR 0061.

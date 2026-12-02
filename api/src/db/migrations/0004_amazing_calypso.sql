@@ -1,0 +1,1 @@
+ALTER TABLE "stage_deployments" ADD COLUMN "domain" text;

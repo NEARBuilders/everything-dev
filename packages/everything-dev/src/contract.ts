@@ -1479,6 +1479,24 @@ export const SecretsListResultSchema = z.object({
   error: z.string().optional(),
 });
 
+export const SecretsRotateOptionsSchema = z.object({
+  previous: z
+    .string()
+    .optional()
+    .describe(
+      "The previous root secret (BETTER_AUTH_SECRET before the rotation) — prompted when omitted",
+    ),
+  site: z.string().optional(),
+});
+
+export const SecretsRotateResultSchema = z.object({
+  status: z.enum(["rotated", "error"]),
+  rotated: z.number().optional(),
+  failed: z.number().optional(),
+  message: z.string().optional(),
+  error: z.string().optional(),
+});
+
 export const SecretsRemoveOptionsSchema = z.object({
   name: z.string().describe("Secret name to remove"),
   yes: z.boolean().default(false).describe("Skip the confirmation prompt"),
@@ -1487,6 +1505,110 @@ export const SecretsRemoveOptionsSchema = z.object({
 export const SecretsRemoveResultSchema = z.object({
   status: z.enum(["removed", "not-found", "error"]),
   name: z.string().optional(),
+  error: z.string().optional(),
+});
+
+const StageSubstrateSchema = z
+  .enum(["docker", "fly"])
+  .describe("Hosting substrate (default: BOS_HOSTING_SUBSTRATE, else docker)");
+
+const StageNameSchema = z
+  .string()
+  .min(1)
+  .describe("Stage name — one stage of the runtime's stack (a dedicated tenant stage here)");
+
+const StageRefSchema = z.object({
+  stage: StageNameSchema,
+  substrate: StageSubstrateSchema.default("docker"),
+});
+
+export const StageDeployOptionsSchema = z.object({
+  stage: StageNameSchema.describe(
+    "Stage name — the alchemy stage that materializes this runtime deployment (one Fly app, one container)",
+  ),
+  account: z.string().min(1).describe("Runtime account (BOS_ACCOUNT)"),
+  gateway: z.string().min(1).describe("Runtime gateway (BOS_GATEWAY)"),
+  image: z
+    .string()
+    .min(1)
+    .describe("OCI image ref, digest-pinned in production (e.g. ghcr.io/<repo>@sha256:...)"),
+  substrate: StageSubstrateSchema.default("docker"),
+  region: z.string().optional().describe("Fly region (default: FLY_REGION, else iad)"),
+  domain: z
+    .string()
+    .optional()
+    .describe(
+      "Custom domain for the stage — publishes the DNS record (Cloudflare) + the certificate + BASE_URL; default *.fly.dev",
+    ),
+  data: z
+    .enum(["pglite", "neon"])
+    .default("pglite")
+    .describe(
+      "Stage data — pglite in-machine, or a Neon project with Api/Auth branches (needs NEON_API_KEY)",
+    ),
+  env: z.array(z.string()).default([]).describe("Extra identity env K=V entries (comma-separated)"),
+  secret: z
+    .string()
+    .optional()
+    .describe("BETTER_AUTH_SECRET for the stage (generated and printed when absent)"),
+});
+
+export const StageDeployResultSchema = z.object({
+  status: z.enum(["deployed", "error"]),
+  stage: z.string().optional(),
+  url: z.string().optional(),
+  app: z.string().optional(),
+  generatedSecret: z.string().optional(),
+  warning: z.string().optional(),
+  error: z.string().optional(),
+});
+
+export const StageStatusOptionsSchema = StageRefSchema;
+
+export const StageStatusResultSchema = z.object({
+  status: z.enum(["running", "stopped", "unknown", "error"]),
+  stage: z.string().optional(),
+  url: z.string().optional(),
+  image: z.string().optional(),
+  error: z.string().optional(),
+});
+
+export const StageStopOptionsSchema = StageRefSchema;
+
+export const StageStopResultSchema = z.object({
+  status: z.enum(["stopped", "error"]),
+  stage: z.string().optional(),
+  error: z.string().optional(),
+});
+
+export const StageDestroyOptionsSchema = StageRefSchema.extend({
+  yes: z.boolean().default(false).describe("Skip the confirmation prompt"),
+});
+
+export const StageDestroyResultSchema = z.object({
+  status: z.enum(["destroyed", "not-found", "error"]),
+  stage: z.string().optional(),
+  warning: z.string().optional(),
+  error: z.string().optional(),
+});
+
+export const StageListResultSchema = z.object({
+  status: z.enum(["listed", "error"]),
+  stages: z
+    .array(
+      z.object({
+        stage: z.string(),
+        account: z.string(),
+        gateway: z.string(),
+        url: z.string().nullish(),
+        image: z.string().nullish(),
+        domain: z.string().nullish(),
+        data: z.enum(["pglite", "neon"]),
+        lastStatus: z.string(),
+        lastDeployedAt: z.string(),
+      }),
+    )
+    .optional(),
   error: z.string().optional(),
 });
 
@@ -1521,11 +1643,17 @@ export const commandOptionSchemas = {
   secretsSet: SecretsSetOptionsSchema,
   secretsList: SecretsListOptionsSchema,
   secretsRemove: SecretsRemoveOptionsSchema,
+  secretsRotate: SecretsRotateOptionsSchema,
   dbStudio: DbStudioOptionsSchema,
   dbDoctor: DbDoctorOptionsSchema,
   dbRepair: DbRepairOptionsSchema,
   logs: LogsOptionsSchema,
   kill: KillOptionsSchema,
+  stageDeploy: StageDeployOptionsSchema,
+  stageStatus: StageStatusOptionsSchema,
+  stageList: StageListResultSchema,
+  stageStop: StageStopOptionsSchema,
+  stageDestroy: StageDestroyOptionsSchema,
 } satisfies Partial<Record<keyof typeof bosContract, z.ZodType>>;
 
 export const bosContract = oc.router({
@@ -1641,6 +1769,23 @@ export const bosContract = oc.router({
     .route({ method: "POST", path: "/kill" })
     .input(KillOptionsSchema)
     .output(KillResultSchema),
+  stageDeploy: oc
+    .route({ method: "POST", path: "/stage/deploy" })
+    .input(StageDeployOptionsSchema)
+    .output(StageDeployResultSchema),
+  stageStatus: oc
+    .route({ method: "GET", path: "/stage/status" })
+    .input(StageStatusOptionsSchema)
+    .output(StageStatusResultSchema),
+  stageList: oc.route({ method: "GET", path: "/stage/list" }).output(StageListResultSchema),
+  stageStop: oc
+    .route({ method: "POST", path: "/stage/stop" })
+    .input(StageStopOptionsSchema)
+    .output(StageStopResultSchema),
+  stageDestroy: oc
+    .route({ method: "POST", path: "/stage/destroy" })
+    .input(StageDestroyOptionsSchema)
+    .output(StageDestroyResultSchema),
   typecheck: oc
     .route({ method: "POST", path: "/typecheck" })
     .input(TypecheckOptionsSchema)
@@ -1676,6 +1821,10 @@ export const bosContract = oc.router({
     .route({ method: "POST", path: "/secrets/remove" })
     .input(SecretsRemoveOptionsSchema)
     .output(SecretsRemoveResultSchema),
+  secretsRotate: oc
+    .route({ method: "POST", path: "/secrets/rotate" })
+    .input(SecretsRotateOptionsSchema)
+    .output(SecretsRotateResultSchema),
 });
 
 export type DevOptions = z.infer<typeof DevOptionsSchema>;
@@ -1741,6 +1890,16 @@ export type LogsOptions = z.infer<typeof LogsOptionsSchema>;
 export type LogsResult = z.infer<typeof LogsResultSchema>;
 export type KillOptions = z.infer<typeof KillOptionsSchema>;
 export type KillResult = z.infer<typeof KillResultSchema>;
+
+export type StageDeployOptions = z.infer<typeof StageDeployOptionsSchema>;
+export type StageDeployResult = z.infer<typeof StageDeployResultSchema>;
+export type StageStatusOptions = z.infer<typeof StageStatusOptionsSchema>;
+export type StageStatusResult = z.infer<typeof StageStatusResultSchema>;
+export type StageListResult = z.infer<typeof StageListResultSchema>;
+export type StageStopOptions = z.infer<typeof StageStopOptionsSchema>;
+export type StageStopResult = z.infer<typeof StageStopResultSchema>;
+export type StageDestroyOptions = z.infer<typeof StageDestroyOptionsSchema>;
+export type StageDestroyResult = z.infer<typeof StageDestroyResultSchema>;
 export type TypecheckOptions = z.infer<typeof TypecheckOptionsSchema>;
 export type TypecheckResult = z.infer<typeof TypecheckResultSchema>;
 export type TypecheckWorkspaceResult = z.infer<typeof TypecheckWorkspaceResultSchema>;
@@ -1752,6 +1911,8 @@ export type SecretsListOptions = z.infer<typeof SecretsListOptionsSchema>;
 export type SecretsListResult = z.infer<typeof SecretsListResultSchema>;
 export type SecretsRemoveOptions = z.infer<typeof SecretsRemoveOptionsSchema>;
 export type SecretsRemoveResult = z.infer<typeof SecretsRemoveResultSchema>;
+export type SecretsRotateOptions = z.infer<typeof SecretsRotateOptionsSchema>;
+export type SecretsRotateResult = z.infer<typeof SecretsRotateResultSchema>;
 
 export type CliCommandMeta = {
   commandPath?: string[];
@@ -1963,6 +2124,12 @@ export const cliCommandMeta = {
       "List the runtime's secrets as names + set/missing status against the declared config (never values)",
     interactive: false,
   },
+  secretsRotate: {
+    commandPath: ["secrets", "rotate"],
+    summary:
+      "Re-seal the vault under the current root secret — every row is proven against the previous secret and re-sealed (idempotent)",
+    interactive: true,
+  },
   secretsRemove: {
     commandPath: ["secrets", "remove"],
     summary: "Remove a runtime secret from the vault",
@@ -2011,5 +2178,43 @@ export const cliCommandMeta = {
     commandPath: ["kill"],
     summary: "Stop tracked development processes",
     interactive: false,
+  },
+  stageDeploy: {
+    commandPath: ["stage", "deploy"],
+    summary:
+      "Deploy a runtime stage — one alchemy stage on the hosting substrate (fly machines or a local docker container), env-only boot of the universal image",
+    interactive: false,
+    fields: {
+      stage: { positional: true },
+    },
+  },
+  stageStatus: {
+    commandPath: ["stage", "status"],
+    summary: "Observe a deployed stage (running state, URL, image)",
+    interactive: false,
+    fields: {
+      stage: { positional: true },
+    },
+  },
+  stageList: {
+    commandPath: ["stage", "list"],
+    summary: "List the stages this runtime has deployed (the fleet inventory)",
+    interactive: false,
+  },
+  stageStop: {
+    commandPath: ["stage", "stop"],
+    summary: "Park a stage (redeploy it with `stage deploy` — the descriptor reconverges)",
+    interactive: false,
+    fields: {
+      stage: { positional: true },
+    },
+  },
+  stageDestroy: {
+    commandPath: ["stage", "destroy"],
+    summary: "Destroy a stage — release its fly machines and app (docker: remove the container)",
+    interactive: false,
+    fields: {
+      stage: { positional: true },
+    },
   },
 } as const satisfies Record<string, CliCommandMeta>;

@@ -12,3 +12,6 @@ if (process.env.TEST_DATABASE === "postgres") {
 } else {
   process.env.API_DATABASE_URL = process.env.API_TEST_DATABASE_URL ?? "pglite::memory:";
 }
+
+process.env.BOS_ACCOUNT ??= "vault-test.near";
+process.env.BOS_GATEWAY ??= "vault-test.dev";

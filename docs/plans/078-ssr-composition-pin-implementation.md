@@ -172,7 +172,7 @@ budget; #472 closes.
    (the local entry) stay exempt — they carry no digest by construction.
 3. Book §7 (boot chain) and the #665 bindings-endpoint contract note: bindings carry
    permissions and status, never capability. Records:
-   [ADR 0061](../adr/0061-ssr-composition-pin.md).
+   [ADR 0063](../adr/0063-ssr-composition-pin.md).
 
 **Gates**: host integration suites green; the security-cors and binding-resolver
 tests re-pinned; `pnpm run docs:check` green.

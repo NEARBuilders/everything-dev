@@ -962,4 +962,37 @@ describe("resolveRequestRuntime", () => {
     expect(result.config.ui.url).toBe(baseConfig.ui.url);
     expect(fetchVerifiedMock).not.toHaveBeenCalled();
   });
+
+  it("short-circuits stage bindings into a substrate routing directive", async () => {
+    const baseConfig = createBaseRuntimeConfig();
+    const stageResolver: BindingResolver = {
+      resolve: async () => ({
+        hostname: "app.acme.linktree.com",
+        tenantId: "node-1",
+        accountId: "acme.linktree.near",
+        allowUiOverrides: true,
+        allowBackendOverrides: true,
+        allowSsr: true,
+        status: "active",
+        tenancy: "dedicated",
+        hostingApp: "bos-acme-abc123",
+        hostingUrl: "https://bos-acme-abc123.fly.dev",
+      }),
+      clear: () => {},
+    };
+
+    const result = await resolveRequestRuntime(
+      baseConfig,
+      new Request("https://app.acme.linktree.com/some/path?x=1"),
+      { bindingResolver: stageResolver, io: createInMemoryIo() },
+    );
+
+    expect(result.stageRouting).toEqual({
+      mode: "redirect",
+      app: "bos-acme-abc123",
+      url: "https://bos-acme-abc123.fly.dev",
+    });
+    expect(result.tenantAccountId).toBe("acme.linktree.near");
+    expect(fetchBosConfigMock).not.toHaveBeenCalled();
+  });
 });

@@ -41,7 +41,7 @@ const stateDir = mkdtempSync(join(tmpdir(), "bos-hosting-secrets-"));
 
 describe("withSecrets (pure)", () => {
   const descriptor: RuntimeDescriptor = {
-    instance: "pure-test",
+    stage: "pure-test",
     image: TEST_IMAGE,
     identityEnv: { BOS_ACCOUNT: "runtime.near", BOS_GATEWAY: "runtime.dev" },
   };
@@ -68,7 +68,7 @@ describe.skipIf(!haveDocker)("secrets delivery into a docker instance", () => {
   let runtime: ManagedRuntime.ManagedRuntime<HostingAdapter, never>;
 
   const baseDescriptor: RuntimeDescriptor = {
-    instance: TEST_INSTANCE,
+    stage: TEST_INSTANCE,
     image: TEST_IMAGE,
     identityEnv: { BOS_ACCOUNT: "vaulted.near", BOS_GATEWAY: "vaulted.dev" },
   };
@@ -101,7 +101,7 @@ describe.skipIf(!haveDocker)("secrets delivery into a docker instance", () => {
     };
 
     const deployed = await runtime.runPromise(adapter.deploy(withSecrets(baseDescriptor, stored)));
-    expect(deployed.instance).toBe(TEST_INSTANCE);
+    expect(deployed.stage).toBe(TEST_INSTANCE);
 
     const env = dockerInspectEnv(CONTAINER);
     expect(env).toContain("AI_API_KEY=sk-from-vault");

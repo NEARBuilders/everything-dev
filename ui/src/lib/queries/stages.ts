@@ -1,0 +1,64 @@
+import { queryOptions } from "@tanstack/react-query";
+import type { ApiClient } from "@/app";
+
+const STAGE_STALE_TIME = 10 * 1000;
+const NODES_STALE_TIME = 30 * 1000;
+const SECRETS_STALE_TIME = 15 * 1000;
+
+export const stageQueryKeys = {
+  all: ["stages"] as const,
+  list: ["stages", "list"] as const,
+  status: (stage: string) => ["stages", "status", stage] as const,
+};
+
+export const nodeQueryKeys = {
+  all: ["nodes"] as const,
+  byZone: (zone: string) => ["nodes", "zone", zone] as const,
+};
+
+export const secretQueryKeys = {
+  all: ["secrets"] as const,
+  byNamespace: (account: string, gateway: string) => ["secrets", account, gateway] as const,
+};
+
+export function stageStatusQueryOptions(apiClient: ApiClient, stage: string) {
+  return queryOptions({
+    queryKey: stageQueryKeys.status(stage),
+    queryFn: () => apiClient.hosting.stages.status({ stage }),
+    staleTime: STAGE_STALE_TIME,
+  });
+}
+
+export function stagesListQueryOptions(apiClient: ApiClient) {
+  return queryOptions({
+    queryKey: stageQueryKeys.list,
+    queryFn: () => apiClient.hosting.stages.list(),
+    staleTime: STAGE_STALE_TIME,
+  });
+}
+
+export function nodesListQueryOptions(apiClient: ApiClient, zone: string) {
+  return queryOptions({
+    queryKey: nodeQueryKeys.byZone(zone),
+    queryFn: () => apiClient.nodes.list({ zone }),
+    staleTime: NODES_STALE_TIME,
+  });
+}
+
+export function secretsListQueryOptions(
+  apiClient: ApiClient,
+  account: string,
+  gateway: string,
+  declared: string[] | undefined,
+) {
+  return queryOptions({
+    queryKey: secretQueryKeys.byNamespace(account, gateway),
+    queryFn: () =>
+      apiClient.secrets.list({
+        account,
+        gateway,
+        ...(declared && declared.length > 0 ? { declared } : {}),
+      }),
+    staleTime: SECRETS_STALE_TIME,
+  });
+}

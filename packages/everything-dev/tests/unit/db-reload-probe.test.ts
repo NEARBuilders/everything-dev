@@ -1,5 +1,5 @@
 import { count, eq } from "drizzle-orm";
-import { Effect, Exit, Layer } from "effect";
+import { Effect, Exit, type Layer } from "effect";
 import { describe, expect, it } from "vitest";
 import { DatabaseLive, DatabaseTag } from "../../../../plugins/votes/src/db/layer";
 import { upvotes } from "../../../../plugins/votes/src/db/schema";

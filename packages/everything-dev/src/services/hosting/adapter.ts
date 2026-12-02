@@ -9,8 +9,8 @@ import { Context, type Effect, Schema } from "effect";
  */
 
 export interface RuntimeDescriptor {
-  /** Stable logical instance name, unique per hosting namespace. */
-  readonly instance: string;
+  /** Stable stage name, unique per hosting namespace (the alchemy stage). */
+  readonly stage: string;
   /** OCI image reference, digest-pinned in production. */
   readonly image: string;
   /**
@@ -21,13 +21,13 @@ export interface RuntimeDescriptor {
 }
 
 export interface DeployedInstance {
-  readonly instance: string;
+  readonly stage: string;
   /** Where the instance serves traffic after a health-gated boot. */
   readonly url: string;
 }
 
 export interface InstanceSnapshot {
-  readonly instance: string;
+  readonly stage: string;
   readonly running: boolean;
   /** Present only while the instance is running and health-known. */
   readonly url: string | undefined;
@@ -35,24 +35,24 @@ export interface InstanceSnapshot {
 }
 
 export class DeployFailed extends Schema.TaggedError<DeployFailed>()("DeployFailed", {
-  instance: Schema.String,
+  stage: Schema.String,
   reason: Schema.String,
 }) {}
 
 export class HealthTimeout extends Schema.TaggedError<HealthTimeout>()("HealthTimeout", {
-  instance: Schema.String,
+  stage: Schema.String,
   url: Schema.String,
   attempts: Schema.Finite,
 }) {}
 
 export class InstanceNotFound extends Schema.TaggedError<InstanceNotFound>()("InstanceNotFound", {
-  instance: Schema.String,
+  stage: Schema.String,
 }) {}
 
 export class HostingOperationFailed extends Schema.TaggedError<HostingOperationFailed>()(
   "HostingOperationFailed",
   {
-    instance: Schema.String,
+    stage: Schema.String,
     operation: Schema.String,
     reason: Schema.String,
   },
@@ -69,17 +69,25 @@ export class HostingAdapter extends Context.Service<
       descriptor: RuntimeDescriptor,
     ): Effect.Effect<DeployedInstance, DeployFailed | HealthTimeout>;
     /** Observe the instance without mutating it. Unknown instances report `running: false`. */
-    current(instance: string): Effect.Effect<InstanceSnapshot, HostingOperationFailed>;
+    current(stage: string): Effect.Effect<InstanceSnapshot, HostingOperationFailed>;
     /**
      * Restart the instance (starting it when stopped) and health-gate again.
      * Fails for an instance that has never been deployed.
      */
     restart(
-      instance: string,
+      stage: string,
     ): Effect.Effect<DeployedInstance, InstanceNotFound | HealthTimeout | HostingOperationFailed>;
     /** Stop the instance. Fails for an instance that has never been deployed. */
-    stop(instance: string): Effect.Effect<void, InstanceNotFound | HostingOperationFailed>;
+    stop(stage: string): Effect.Effect<void, InstanceNotFound | HostingOperationFailed>;
   }
 >()("hosting/HostingAdapter") {}
 
 export type HostingAdapterService = HostingAdapter["Service"];
+
+export interface StageTeardownShape {
+  destroy(instance: string): Effect.Effect<void, InstanceNotFound | HostingOperationFailed>;
+}
+
+export class StageTeardown extends Context.Service<StageTeardown, StageTeardownShape>()(
+  "hosting/StageTeardown",
+) {}

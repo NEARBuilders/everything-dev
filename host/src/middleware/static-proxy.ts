@@ -4,6 +4,7 @@ import type { AuthVariables } from "../lib/auth";
 import { STATIC_ASSET_PATTERN } from "../middleware/security";
 import type { RuntimeConfig } from "../services/config";
 import { seoResponse } from "../services/seo";
+import { stageRoutingResponse } from "../services/stage-routing";
 import { getTenantRuntimeErrorResponse, resolveRequestRuntime } from "../services/tenant-runtime";
 import { isClientAbortError } from "../utils/errors";
 import { logger } from "../utils/logger";
@@ -124,6 +125,8 @@ export function createStaticAssetProxyHandler(
       const runtime = await resolveRequestRuntime(baseConfig, c.req.raw, {
         verification: "stale-while-revalidate",
       });
+      const stageResponse = stageRoutingResponse(runtime, c.req.raw);
+      if (stageResponse) return stageResponse;
       return await proxyStaticAssetRequest(c.req.raw, runtime.config.ui.url);
     } catch (error) {
       if (isClientAbortError(error)) {

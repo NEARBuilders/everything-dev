@@ -47,7 +47,7 @@ describe.skipIf(!haveDocker)("DockerHostingAdapter", () => {
   let adapter: HostingAdapterService;
 
   const descriptor: RuntimeDescriptor = {
-    instance: TEST_INSTANCE,
+    stage: TEST_INSTANCE,
     image: TEST_IMAGE,
     identityEnv: { BOS_ACCOUNT: "adapter-test.near", BOS_GATEWAY: "adapter-test-gateway" },
   };
@@ -74,7 +74,7 @@ describe.skipIf(!haveDocker)("DockerHostingAdapter", () => {
 
   it("deploys a scratch runtime, forwards identity env verbatim, and serves traffic on the returned URL", async () => {
     const deployed = await runtime.runPromise(adapter.deploy(descriptor));
-    expect(deployed.instance).toBe(TEST_INSTANCE);
+    expect(deployed.stage).toBe(TEST_INSTANCE);
     expect(deployed.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
 
     const response = await fetch(`${deployed.url}/`);
@@ -122,7 +122,7 @@ describe.skipIf(!haveDocker)("DockerHostingAdapter", () => {
       adapter.restart("hosting-never-deployed").pipe(Effect.flip),
     );
     expect(failure._tag).toBe("InstanceNotFound");
-    expect(failure.instance).toBe("hosting-never-deployed");
+    expect(failure.stage).toBe("hosting-never-deployed");
   }, 60_000);
 
   it("fails stop of a never-deployed instance with InstanceNotFound", async () => {
@@ -148,7 +148,7 @@ describe.skipIf(!haveDocker)("DockerHostingAdapter", () => {
       const timeoutAdapter = await timeoutRuntime.runPromise(HostingAdapter);
       const failure = await timeoutRuntime.runPromise(
         timeoutAdapter
-          .deploy({ ...descriptor, instance: `${TEST_INSTANCE}-timeout` })
+          .deploy({ ...descriptor, stage: `${TEST_INSTANCE}-timeout` })
           .pipe(Effect.flip),
       );
       if (failure._tag !== "HealthTimeout") {

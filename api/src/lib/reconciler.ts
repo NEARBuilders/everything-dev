@@ -21,8 +21,9 @@ const clampPollInterval = (pollIntervalMs: number): number =>
 export interface ReconcilerWatchEntry {
   readonly account: string;
   readonly gateway: string;
-  readonly instance?: string | undefined;
+  readonly stage?: string | undefined;
   readonly image?: string | undefined;
+  readonly domain?: string | undefined;
 }
 
 export interface ReconcilerConfig {
@@ -33,12 +34,12 @@ export interface ReconcilerConfig {
 export interface NamespaceReconcileState {
   readonly account: string;
   readonly gateway: string;
-  readonly instance: string;
+  readonly stage: string;
   lastSeenDigest: string | undefined;
   convergedDigest: string | undefined;
   bootAssumed: boolean;
   drift: { reason: string; at: string } | undefined;
-  instanceUrl: string | undefined;
+  stageUrl: string | undefined;
   lastCheckedAt: string | undefined;
   lastConvergedAt: string | undefined;
 }
@@ -68,8 +69,8 @@ export function decideReconcile(
     : { action: "converge", pointerDigest: latest };
 }
 
-export const instanceNameFor = (entry: ReconcilerWatchEntry): string =>
-  entry.instance ?? `hosted-${entry.account}-${entry.gateway}`;
+export const stageNameFor = (entry: ReconcilerWatchEntry): string =>
+  entry.stage ?? `hosted-${entry.account}-${entry.gateway}`;
 
 const describeError = (error: unknown): string => {
   const record = error as { message?: unknown; reason?: unknown; _tag?: unknown } | null;
@@ -127,12 +128,12 @@ export function buildReconciler(
     states.set(namespaceKey(entry), {
       account: entry.account,
       gateway: entry.gateway,
-      instance: instanceNameFor(entry),
+      stage: stageNameFor(entry),
       lastSeenDigest: undefined,
       convergedDigest: undefined,
       bootAssumed: false,
       drift: undefined,
-      instanceUrl: undefined,
+      stageUrl: undefined,
       lastCheckedAt: undefined,
       lastConvergedAt: undefined,
     });
@@ -151,8 +152,7 @@ export function buildReconciler(
       .listDeploys({ account: entry.account, gateway: entry.gateway, limit: 1 })
       .pipe(Effect.map((rows) => rows[0]));
 
-  const observeInstance = (entry: ReconcilerWatchEntry) =>
-    deps.adapter.current(instanceNameFor(entry));
+  const observeStage = (entry: ReconcilerWatchEntry) => deps.adapter.current(stageNameFor(entry));
 
   const markDrift = (entry: ReconcilerWatchEntry, reason: string): void => {
     const state = states.get(namespaceKey(entry));
@@ -170,7 +170,7 @@ export function buildReconciler(
 
       let running: boolean | undefined;
       if (state.convergedDigest === undefined && row) {
-        const observed = yield* observeInstance(entry);
+        const observed = yield* observeStage(entry);
         running = observed.running;
       }
 
@@ -213,7 +213,7 @@ export function buildReconciler(
               )
           : {};
         const baseDescriptor: RuntimeDescriptor = {
-          instance: state.instance,
+          stage: state.stage,
           image,
           identityEnv: {
             BOS_ACCOUNT: entry.account,
@@ -229,7 +229,7 @@ export function buildReconciler(
         const deployed = yield* deps.adapter.deploy(descriptor);
         state.convergedDigest = pointerDigestValue;
         state.bootAssumed = false;
-        state.instanceUrl = deployed.url;
+        state.stageUrl = deployed.url;
         state.lastConvergedAt = now();
         state.drift = undefined;
         yield* Effect.logInfo(
@@ -238,13 +238,13 @@ export function buildReconciler(
         return;
       }
 
-      const observed = yield* observeInstance(entry);
+      const observed = yield* observeStage(entry);
       if (observed.running) {
         state.drift = undefined;
         return;
       }
-      const healed = yield* deps.adapter.restart(state.instance);
-      state.instanceUrl = healed.url;
+      const healed = yield* deps.adapter.restart(state.stage);
+      state.stageUrl = healed.url;
       state.drift = undefined;
     }).pipe(
       Effect.catch((error) =>

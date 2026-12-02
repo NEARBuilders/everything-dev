@@ -1,4 +1,4 @@
-# 0061 — SSR is a composition pin — one verified-entry rule for dev, prod, base, and tenant
+# 0063 — SSR is a composition pin — one verified-entry rule for dev, prod, base, and tenant
 
 Date: 2026-12-01
 Status: Accepted

@@ -28,6 +28,7 @@ import { registerProcesses } from "./handlers/processes";
 import { registerSecrets } from "./handlers/secrets";
 import { registerSeed } from "./handlers/seed";
 import { registerSmoke } from "./handlers/smoke";
+import { registerStage } from "./handlers/stage";
 import { registerTypesGen } from "./handlers/types-gen";
 import { registerUpgrade } from "./handlers/upgrade";
 import { registerVerify } from "./handlers/verify";
@@ -170,6 +171,7 @@ export default createPlugin({
     ...registerTypesGen(builder),
     ...registerVerify(builder),
     ...registerSeed(builder),
+    ...registerStage(builder),
     ...registerDb(builder),
     ...registerOps(builder),
   }),

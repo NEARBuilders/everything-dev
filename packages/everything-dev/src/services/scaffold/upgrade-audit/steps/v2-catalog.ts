@@ -3,12 +3,17 @@
 // edit by hand; regenerate via pnpm run sync-catalog.
 
 export const V2_CATALOG: Readonly<Record<string, string>> = {
-  "@alchemy.run/docker": "2.0.0-beta.85",
+  "@alchemy.run/acme": "2.0.0-beta.87",
+  "@alchemy.run/cloudflare": "2.0.0-beta.87",
+  "@alchemy.run/docker": "2.0.0-beta.87",
+  "@alchemy.run/fly": "2.0.0-beta.87",
+  "@alchemy.run/neon": "2.0.0-beta.87",
   "@ast-grep/napi": "0.51.3",
   "@better-auth/api-key": "1.7.28",
   "@better-auth/core": "1.7.28",
   "@better-auth/passkey": "1.7.28",
   "@better-fetch/fetch": "1.3.3",
+  "@distilled.cloud/fly-io": "1.0.0-rc.20",
   "@effect/platform-node": "4.1.4",
   "@effect/platform-node-shared": "4.1.4",
   "@electric-sql/pglite": "^0.6.1",
@@ -64,7 +69,7 @@ export const V2_CATALOG: Readonly<Record<string, string>> = {
   "@types/pg": "^8.11.6",
   "@types/react": "^19.3.0",
   "@types/react-dom": "^19.3.0",
-  alchemy: "2.0.0-beta.85",
+  alchemy: "2.0.0-beta.87",
   aws4fetch: "^1.0.20",
   "better-auth": "1.7.28",
   "better-near-auth": "^2.0.0-rc.9",

@@ -2,7 +2,12 @@ import process from "node:process";
 import * as p from "@clack/prompts";
 import { Effect } from "effect";
 import type { ResultRenderer } from "../cli/commands/context";
-import type { SecretsListResult, SecretsRemoveResult, SecretsSetResult } from "../contract";
+import type {
+  SecretsListResult,
+  SecretsRemoveResult,
+  SecretsRotateResult,
+  SecretsSetResult,
+} from "../contract";
 import { SessionStore } from "../services/auth/session-store";
 import { parseSiteErrorDetail, SiteClient } from "../services/auth/site-client";
 import { isReservedSecretName, isValidSecretName } from "../services/hosting/secrets";
@@ -129,6 +134,55 @@ export function registerSecrets(builder: BosBuilder) {
         warning:
           hostingRelationshipWarning(session?.config, siteUrl, account, gateway) ?? undefined,
       } satisfies SecretsSetResult;
+    }),
+
+    secretsRotate: builder.secretsRotate.effect(function* (_opts, input) {
+      const session = yield* ResolutionSessionService;
+      const sessions = yield* SessionStore;
+      const siteClient = yield* SiteClient;
+
+      const configDir = session?.root ?? process.cwd();
+      const credential = sessions.read(configDir)?.credential;
+      if (!credential?.apiKey) {
+        return { status: "error" as const, error: "No CLI credential — run `bos login` first" };
+      }
+      const siteUrl = input.site ?? credential.siteUrl;
+      if (!siteUrl) {
+        return {
+          status: "error" as const,
+          error: "No vault site — pass --site or re-run `bos login`",
+        };
+      }
+
+      const previous =
+        input.previous ??
+        (yield* Effect.promise(() =>
+          p.password({ message: "Previous BETTER_AUTH_SECRET (input hidden)" }),
+        ));
+      if (p.isCancel(previous)) process.exit(0);
+      if (!previous) {
+        return { status: "error" as const, error: "Empty previous secret — nothing rotated" };
+      }
+
+      const response = yield* Effect.promise(() =>
+        siteClient.rpcPost(
+          siteUrl,
+          "/api/rpc/secrets/rotate",
+          { previousSecret: previous },
+          undefined,
+          { "x-api-key": credential.apiKey },
+        ),
+      );
+      if (response.status !== 200) {
+        const detail = parseSiteErrorDetail(response.status, response.json);
+        return { status: "error" as const, error: detail ?? `Vault refused (${response.status})` };
+      }
+      const body = (response.json as { json?: { rotated?: number; failed?: number } }).json;
+      return {
+        status: "rotated" as const,
+        rotated: body?.rotated ?? 0,
+        failed: body?.failed ?? 0,
+      };
     }),
 
     secretsList: builder.secretsList.effect(function* (_opts, input) {
@@ -288,6 +342,22 @@ export const secretsRenderers: Record<string, ResultRenderer> = {
       );
     }
     console.log();
+  },
+
+  secretsRotate: async (result: SecretsRotateResult) => {
+    console.log();
+    if (result.status === "error") {
+      console.log(colors.error(`${icons.err} Rotation failed: ${result.error}`));
+      return;
+    }
+    console.log(colors.green(`${icons.ok} Rotated ${result.rotated ?? 0} secret(s)`));
+    if (result.failed) {
+      console.log(
+        colors.yellow(`  ⚠ ${result.failed} row(s) refused — they stay under the previous secret`),
+      );
+    }
+    console.log();
+    return;
   },
 
   secretsRemove: async (result: SecretsRemoveResult) => {

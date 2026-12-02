@@ -794,6 +794,14 @@ exports[`public-surface guard > symbol list per entry matches the snapshot (upda
     "kind": "interface",
     "name": "RuntimeDescriptor",
   },
+  {
+    "kind": "class",
+    "name": "StageTeardown",
+  },
+  {
+    "kind": "interface",
+    "name": "StageTeardownShape",
+  },
 ]
 `;
 
@@ -802,6 +810,39 @@ exports[`public-surface guard > symbol list per entry matches the snapshot (upda
   {
     "kind": "const",
     "name": "dockerHostingAdapterLayer",
+  },
+  {
+    "kind": "const",
+    "name": "dockerHostingLayers",
+  },
+  {
+    "kind": "const",
+    "name": "dockerStageTeardownLayer",
+  },
+]
+`;
+
+exports[`public-surface guard > symbol list per entry matches the snapshot (update it in the same PR as the export change) > ./hosting/fly 1`] = `
+[
+  {
+    "kind": "const",
+    "name": "flyAppName",
+  },
+  {
+    "kind": "const",
+    "name": "flyHostingAdapterLayer",
+  },
+  {
+    "kind": "const",
+    "name": "flyHostingLayers",
+  },
+  {
+    "kind": "interface",
+    "name": "FlyHostingOptions",
+  },
+  {
+    "kind": "const",
+    "name": "flyStageTeardownLayer",
   },
 ]
 `;

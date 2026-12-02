@@ -44,11 +44,13 @@ Execute in this order unless a plan's dependencies say otherwise.
 | [069](./069-single-runtime-dev-implementation.md) | Single-runtime dev implementation — shells (phase 1) → host paths (phase 2) | P1 | #1086 merged, #1087 | DONE — phase 1 merged (#1101: `BOS_DEV_SHELL` shells, serve-side initialize 0); phase 2 merged (#1110: `BOS_DEV_HOST_PATHS` host paths, builder units, dev topology = production topology). #1087 carries the concurrent-spawn re-attempt design |
 | [066](./066-effect-sql-db-layer-migration.md) | Migrate the DB connection layer to `effect/unstable/sql` — go/no-go spike owed | P3 | — | TODO |
 | [065](./065-prototype-redact.md) | TanStack Redact on the CSR default path (spike) | P3 | — | TODO |
-| [032](./032-sandbox-orchestrator-spike.md) | Sandbox orchestrator + gateway (spike) | P2 | — | DEFERRED (#922 — re-enters when a tenant needs its own instances) |
+| [032](./032-sandbox-orchestrator-spike.md) | Sandbox orchestrator + gateway (spike) | P2 | — | DEFERRED (#922 — re-entered as [078](./078-silo-fly-spike.md) with alchemy vocabulary) |
+| [078](./078-silo-fly-spike.md) | Silo fly spike — tenant stages on Fly Machines + the #1046 binding slice | P1 | — | IN PROGRESS (shipped on branch, PR #1206 under CI; fly-credentials run + verdict pending) |
+| [079](./079-fleet-plane.md) | The fleet plane — `plugins/fleet` (the hosting concept designed out of the api shell) | P1 | #1206 | DESIGN (stacked on #1206's branch) |
 | [063](./063-prototype-import-map-plane.md) | Import-map browser composition plane (prototype) | P2 | — | DEFERRED (#922 — rides 064's eventual call) |
 | [064](./064-prototype-tanstack-start-host.md) | TanStack Start as host (prototype) | P2 | — | DEFERRED (#922 — re-enters when a real host limitation bites) |
 | [ssr-pin](./ssr-composition-pin-design.md) | SSR as a composition pin — collapse the four-plane SSR gate into pin presence (design-first; #472 rides it) | P2 | — | DONE — design ratified 2026-12-01; successor = [078](./078-ssr-composition-pin-implementation.md) |
-| [078](./078-ssr-composition-pin-implementation.md) | SSR composition pin implementation — measure → pin gate → always-emit → the flip (#472) → tenant collapse | P1 | ssr-pin (ratified), #1087 | DONE — phase 0 measured (#1204); 1 via #1211; 2 via #1221; 3 via #1226; 4–5 via PR — the gate reads materialized pins, dev defaults SSR for ui-local sessions (+0.59s median per keystroke, inside the <1s bar), tenant SSR collapses to verified-pin presence + `allowSsr` policy, and the loader refuses SSR entries without a digest; recorded in [ADR 0061](../adr/0061-ssr-composition-pin.md) |
+| [078](./078-ssr-composition-pin-implementation.md) | SSR composition pin implementation — measure → pin gate → always-emit → the flip (#472) → tenant collapse | P1 | ssr-pin (ratified), #1087 | DONE — phase 0 measured (#1204); 1 via #1211; 2 via #1221; 3 via #1226; 4–5 via PR — the gate reads materialized pins, dev defaults SSR for ui-local sessions (+0.59s median per keystroke, inside the <1s bar), tenant SSR collapses to verified-pin presence + `allowSsr` policy, and the loader refuses SSR entries without a digest; recorded in [ADR 0063](../adr/0063-ssr-composition-pin.md) |
 | [079](./079-manifest-resolution-v2.md) | Manifest resolution v2 — caret-tolerant pins + per-dep compat windows (#586) | P2 | #585 (landed) | DONE (phases 1–2 via #1199/#1202, 3–4 via PR) — `^`/`~` pins resolve to the highest published, floor-clearing release; `bos upgrade --check` is range-shaped (behind = newer valid target vs installed); ADR 0034 amended (no-ranges invariant superseded), publishing chapter records line-tracking |
 | [080](./080-tenant-loop.md) | The tenant loop — one prompt: init → compose → change → deploy → share (extends 068; north star for the composition sprint) | P1 | 068, ADR 0057/0058 | IN PROGRESS (composition sprint #1019–#1026 is the first turn) |
 
@@ -59,8 +61,9 @@ Dependency notes:
   timings are the measurement surface for 062's before/after.)
 - **016 before 067** — 067's fixture consumes the helper convention 016 defines.
 - **004 before 009** — both reshape the same contract-edge code.
-- **032 needs a provisioner that does not exist** — its own prerequisite STOP fires
-  (see the plan's re-base note).
+- **032's provisioner premise is gone** — its own prerequisite STOP fired; the
+  re-entry is [078](./078-silo-fly-spike.md), which uses the hosting-adapter
+  seam instead.
 - **069/070/075 before 071/072** — the spikes implement ADR 0059's contract on top of
   the accepted ADR and the aligned composed route IDs.
 - **071 and 072 may run in parallel** — they prove independent halves of ADR 0059;

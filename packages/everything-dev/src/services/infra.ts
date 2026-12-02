@@ -243,6 +243,13 @@ function renderEnvFile(
   for (const group of rendered) {
     lines.push(`# ${group.section}`);
     for (const secret of group.secrets) {
+      if (options.forExample && secret === "CORS_ORIGIN") {
+        lines.push(
+          "# Origins allowed to call this runtime cross-origin (Better Auth trustedOrigins + the CORS allow-list). Globs are supported:",
+          "# for a deployed runtime cover the apex AND the node wildcard — https://*.x never matches the apex x (#1009).",
+          "# The gateway domain and its subdomains are auto-trusted without being listed.",
+        );
+      }
       if (
         options.forExample &&
         (secret.endsWith("_DATABASE_URL") || secret.endsWith("_REDIS_URL"))

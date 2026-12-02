@@ -1,5 +1,5 @@
 import { and, eq, sql } from "drizzle-orm";
-import { Context, Data, Effect, Layer } from "effect";
+import { Context, Data, Effect, Layer, Result } from "effect";
 import {
   isReservedSecretName,
   isValidSecretName,
@@ -62,6 +62,9 @@ export interface SecretsStoreService {
     gateway: string;
     names?: string[] | undefined;
   }) => Effect.Effect<Record<string, string>, SecretsStoreError>;
+  readonly rotate: (input: {
+    previousSecret: string;
+  }) => Effect.Effect<{ rotated: number; failed: number }, SecretsStoreError>;
 }
 
 export class SecretsStore extends Context.Service<SecretsStore, SecretsStoreService>()(
@@ -167,6 +170,77 @@ export function buildSecretsStore(db: Database, rootSecret: string): SecretsStor
           catch: (cause) => new SecretsStoreError({ message: `Failed to remove ${name}`, cause }),
         });
         return { removed: deleted.length > 0 };
+      }),
+
+    rotate: ({ previousSecret }) =>
+      Effect.gen(function* () {
+        const rows = yield* Effect.tryPromise({
+          try: () => db.select().from(runtimeSecrets),
+          catch: (cause) => new SecretsStoreError({ message: "Failed to read the vault", cause }),
+        });
+        let rotated = 0;
+        let failed = 0;
+        for (const row of rows) {
+          const currentBox = runtimeBox(rootSecret, row.account, row.gateway);
+          const alreadyCurrent = yield* Effect.orElseSucceed(
+            Effect.tryPromise({
+              try: () => currentBox.open(row.sealedValue),
+              catch: () => null,
+            }),
+            () => null,
+          );
+          if (alreadyCurrent !== null) {
+            rotated += 1;
+            continue;
+          }
+          const previousBox = runtimeBox(previousSecret, row.account, row.gateway);
+          const opened = yield* Effect.result(
+            Effect.tryPromise({
+              try: () => previousBox.open(row.sealedValue),
+              catch: (cause) =>
+                new SecretsStoreError({
+                  message: `${row.account}/${row.gateway}/${row.name}`,
+                  cause,
+                }),
+            }),
+          );
+          if (Result.isFailure(opened)) {
+            failed += 1;
+            continue;
+          }
+          const resealed = yield* Effect.result(
+            Effect.tryPromise({
+              try: () => currentBox.seal(opened.success),
+              catch: (cause) => sealError(row.name, cause),
+            }),
+          );
+          if (Result.isFailure(resealed)) {
+            failed += 1;
+            continue;
+          }
+          yield* Effect.tryPromise({
+            try: () =>
+              db
+                .update(runtimeSecrets)
+                .set({ sealedValue: resealed.success, updatedAt: sql`now()` })
+                .where(
+                  and(
+                    eq(runtimeSecrets.account, row.account),
+                    eq(runtimeSecrets.gateway, row.gateway),
+                    eq(runtimeSecrets.name, row.name),
+                  ),
+                ),
+            catch: (cause) =>
+              new SecretsStoreError({ message: `Failed to store ${row.name}`, cause }),
+          }).pipe(Effect.ignore);
+          rotated += 1;
+        }
+        if (failed > 0) {
+          return yield* new SecretsStoreError({
+            message: `Rotated ${rotated} row(s); ${failed} could not be opened under the previous secret — they are untouched`,
+          });
+        }
+        return { rotated, failed: 0 };
       }),
 
     resolve: ({ account, gateway, names }) =>

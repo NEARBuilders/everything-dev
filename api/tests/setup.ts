@@ -34,7 +34,14 @@ export async function getPluginClient(
   plugins?: Record<string, () => unknown>,
 ) {
   if (!server) {
-    const { router, initialized } = await runtime.usePlugin(TEST_PLUGIN_ID, TEST_CONFIG, plugins);
+    const testConfig = {
+      ...TEST_CONFIG,
+      secrets: {
+        ...TEST_CONFIG.secrets,
+        ...(process.env.API_DATABASE_URL ? { API_DATABASE_URL: process.env.API_DATABASE_URL } : {}),
+      },
+    };
+    const { router, initialized } = await runtime.usePlugin(TEST_PLUGIN_ID, testConfig, plugins);
     const rpcHandler = new RPCHandler(router);
     const effectContext = initialized.effectContext;
     lastEffectContext = effectContext;

@@ -34,7 +34,7 @@ interface Harness {
   failDeploy: (reason: string) => void;
   descriptorOf: (
     call: number,
-  ) => { instance: string; image: string; identityEnv: Record<string, string> } | undefined;
+  ) => { stage: string; image: string; identityEnv: Record<string, string> } | undefined;
   failHistory: (message: string) => void;
 }
 
@@ -55,7 +55,7 @@ function makeHarness(
   let deployCalls = 0;
 
   const descriptors: Array<{
-    instance: string;
+    stage: string;
     image: string;
     identityEnv: Record<string, string>;
   }> = [];
@@ -82,31 +82,31 @@ function makeHarness(
         if (deployError) {
           return Effect.fail({
             _tag: "DeployFailed",
-            instance: descriptor.instance,
+            stage: descriptor.stage,
             reason: deployError,
           });
         }
         deployCalls += 1;
         descriptors.push({
-          instance: descriptor.instance,
+          stage: descriptor.stage,
           image: descriptor.image,
           identityEnv: { ...descriptor.identityEnv },
         });
         return Effect.succeed({
-          instance: descriptor.instance,
+          stage: descriptor.stage,
           url: `http://127.0.0.1:${4000 + deployCalls}`,
         });
       }),
-      current: vi.fn((instance: string) =>
+      current: vi.fn((stage: string) =>
         Effect.succeed({
-          instance,
+          stage,
           running: current.running,
           url: current.running ? "http://127.0.0.1:3000" : undefined,
           image: current.image,
         }),
       ),
-      restart: vi.fn(() => Effect.fail({ _tag: "InstanceNotFound", instance: "unused" })),
-      stop: vi.fn(() => Effect.fail({ _tag: "InstanceNotFound", instance: "unused" })),
+      restart: vi.fn(() => Effect.fail({ _tag: "InstanceNotFound", stage: "unused" })),
+      stop: vi.fn(() => Effect.fail({ _tag: "InstanceNotFound", stage: "unused" })),
     },
     provisionDatabases: vi.fn((input: { account: string; gateway: string }) => {
       expect(input.account).toBe(NS.account);
@@ -232,11 +232,11 @@ describe("reconciler tick", () => {
     expect(status.namespaces[0]).toMatchObject({
       convergedDigest: "fp-1",
       bootAssumed: false,
-      instanceUrl: "http://127.0.0.1:4001",
+      stageUrl: "http://127.0.0.1:4001",
     });
     const descriptor = h.descriptorOf(1);
     expect(descriptor).toMatchObject({
-      instance: "hosted-app1.near-app1.dev",
+      stage: "hosted-app1.near-app1.dev",
       image: "ghcr.io/nearbuilders/everything-dev:v1",
       identityEnv: { BOS_ACCOUNT: "app1.near", BOS_GATEWAY: "app1.dev" },
     });

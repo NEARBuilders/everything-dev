@@ -20,6 +20,7 @@ import {
   cachedClientConfig,
   createClientConfigCacheState,
 } from "./serving-caches";
+import { stageRoutingResponse } from "./stage-routing";
 import { getTenantRuntimeErrorResponse, resolveRequestRuntime } from "./tenant-runtime";
 import {
   type ComposedUi,
@@ -173,6 +174,9 @@ export function createSsrRender(deps: SsrRenderDeps) {
     }
 
     const effectiveConfig = resolved.config;
+
+    const stageResponse = stageRoutingResponse(resolved, request);
+    if (stageResponse) return stageResponse;
 
     if (!isSsrAvailable(effectiveConfig)) {
       const activeRuntime = resolveActiveRuntime(effectiveConfig, request);
