@@ -1,6 +1,6 @@
 /**
  * Request context schema — the auth context the host injects per request.
- * Prefer upstream changes at https://github.com/nearbuilders/everything-dev
+ * Prefer upstream changes at https://github.com/everything-project/everything-dev
  */
 
 import { z } from "zod";

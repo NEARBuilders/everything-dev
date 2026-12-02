@@ -32,7 +32,6 @@ const manifest = composePlatformManifest({
   frameworkVersion,
   everyPluginVersion,
   gitSha: process.env.BOS_GIT_SHA || undefined,
-  imageRef: "ghcr.io/nearbuilders/everything-dev",
   catalog: resolveExactCatalog(configDir),
   templateInventory: computeTemplateInventory(configDir),
   compatMinChild: frameworkVersion,

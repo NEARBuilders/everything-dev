@@ -5,7 +5,7 @@ import {
   resolveDocHref,
 } from "../../ui/src/components/docs/doc-links";
 
-const REPOSITORY = "https://github.com/nearbuilders/everything-dev";
+const REPOSITORY = "https://github.com/everything-project/everything-dev";
 const corpus = new Set([
   "README",
   "glossary",
@@ -59,7 +59,7 @@ describe("resolveDocHref — documents in the corpus", () => {
     expect(resolveDocHref("../../../GLOSSARY.md", file, inCorpus)).toBe("/docs/glossary");
     expect(resolveDocHref("./contract.md", file, inCorpus)).toBe("/docs/plugins/auth/contract");
     expect(resolveDocHref("../src/index.ts", file, inCorpus)).toBe(
-      "https://github.com/nearbuilders/everything-dev/blob/HEAD/plugins/auth/src/index.ts",
+      "https://github.com/everything-project/everything-dev/blob/HEAD/plugins/auth/src/index.ts",
     );
   });
 
@@ -68,7 +68,7 @@ describe("resolveDocHref — documents in the corpus", () => {
       resolveDocHref("docs/adr/0007-runtime-composition-ssr.md", "docs/book/README.md", inCorpus),
     ).toBe("/docs/adr/0007-runtime-composition-ssr");
     expect(resolveDocHref("/AGENTS.md", "docs/book/README.md", inCorpus)).toBe(
-      "https://github.com/nearbuilders/everything-dev/blob/HEAD/AGENTS.md",
+      "https://github.com/everything-project/everything-dev/blob/HEAD/AGENTS.md",
     );
   });
 
@@ -86,7 +86,7 @@ describe("resolveDocHref — documents in the corpus", () => {
 describe("resolveDocHref — paths outside the corpus", () => {
   it("sends a markdown file the corpus does not include to the repository", () => {
     expect(resolveDocHref("../../AGENTS.md", "docs/book/02-anatomy.md", inCorpus)).toBe(
-      "https://github.com/nearbuilders/everything-dev/blob/HEAD/AGENTS.md",
+      "https://github.com/everything-project/everything-dev/blob/HEAD/AGENTS.md",
     );
   });
 
@@ -98,13 +98,13 @@ describe("resolveDocHref — paths outside the corpus", () => {
         inCorpus,
       ),
     ).toBe(
-      "https://github.com/nearbuilders/everything-dev/blob/HEAD/packages/everything-dev/src/contract.ts",
+      "https://github.com/everything-project/everything-dev/blob/HEAD/packages/everything-dev/src/contract.ts",
     );
   });
 
   it("sends a directory the corpus does not hold to the repository's tree view", () => {
     expect(resolveDocHref("../../host/", "docs/book/02-anatomy.md", inCorpus)).toBe(
-      "https://github.com/nearbuilders/everything-dev/tree/HEAD/host",
+      "https://github.com/everything-project/everything-dev/tree/HEAD/host",
     );
   });
 
@@ -136,7 +136,9 @@ describe("resolveDocHref — paths outside the corpus", () => {
         "docs/book/06-development-loop.md",
         inCorpus,
       ),
-    ).toBe("https://github.com/nearbuilders/everything-dev/blob/HEAD/AGENTS.md#troubleshooting");
+    ).toBe(
+      "https://github.com/everything-project/everything-dev/blob/HEAD/AGENTS.md#troubleshooting",
+    );
   });
 
   it("keeps the reader's own scheme when no repository is configured", () => {
@@ -183,28 +185,28 @@ describe("resolveDocHref — left alone", () => {
 describe("repositoryUrl", () => {
   it("addresses the default branch as HEAD so no branch name is guessed", () => {
     expect(repositoryUrl(REPOSITORY, "host/src/program.ts", false)).toBe(
-      "https://github.com/nearbuilders/everything-dev/blob/HEAD/host/src/program.ts",
+      "https://github.com/everything-project/everything-dev/blob/HEAD/host/src/program.ts",
     );
     expect(repositoryUrl(REPOSITORY, "docs/adr", true)).toBe(
-      "https://github.com/nearbuilders/everything-dev/tree/HEAD/docs/adr",
+      "https://github.com/everything-project/everything-dev/tree/HEAD/docs/adr",
     );
   });
 
   it("accepts .git suffixes, trailing slashes, and subpaths", () => {
     for (const repository of [
-      "https://github.com/nearbuilders/everything-dev.git",
-      "https://github.com/nearbuilders/everything-dev/",
-      "https://www.github.com/nearbuilders/everything-dev/tree/main/docs",
+      "https://github.com/everything-project/everything-dev.git",
+      "https://github.com/everything-project/everything-dev/",
+      "https://www.github.com/everything-project/everything-dev/tree/main/docs",
     ]) {
       expect(repositoryUrl(repository, "AGENTS.md", false)).toBe(
-        "https://github.com/nearbuilders/everything-dev/blob/HEAD/AGENTS.md",
+        "https://github.com/everything-project/everything-dev/blob/HEAD/AGENTS.md",
       );
     }
   });
 
   it("encodes each path segment", () => {
     expect(repositoryUrl(REPOSITORY, "docs/a b/notes & plans.md", false)).toBe(
-      "https://github.com/nearbuilders/everything-dev/blob/HEAD/docs/a%20b/notes%20%26%20plans.md",
+      "https://github.com/everything-project/everything-dev/blob/HEAD/docs/a%20b/notes%20%26%20plans.md",
     );
   });
 

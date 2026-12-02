@@ -20,7 +20,7 @@ afterEach(() => {
 const baseInputs = {
   frameworkVersion: "2.0.0-rc.14",
   everyPluginVersion: "3.0.0-rc.9",
-  imageRef: "ghcr.io/nearbuilders/everything-dev",
+  imageRef: "ghcr.io/everything-project/everything-dev",
   catalog: { react: "19.2.4", effect: "4.0.0-rc.112", zod: "4.6.5" } as Record<string, string>,
   templateInventory: [{ path: "package.json", sha256: "a".repeat(64) }],
   compatMinChild: "1.53.0",
@@ -35,7 +35,7 @@ describe("composePlatformManifest", () => {
     expect(manifest.everyPluginVersion).toBe("3.0.0-rc.9");
     // only the derivable version tag — sha-tags are git facts an image build
     // cannot see; derivation keys off ref@v<version> (ADR 0034 pt 2)
-    expect(manifest.image.ref).toBe("ghcr.io/nearbuilders/everything-dev");
+    expect(manifest.image.ref).toBe("ghcr.io/everything-project/everything-dev");
     expect(manifest.image.tags).toEqual(["v2.0.0-rc.14"]);
     expect(manifest.compat).toEqual({ minChild: "1.53.0" });
   });
@@ -187,7 +187,7 @@ describe("checkPlatformCompat — per-dep compat windows (plan 079 phase 2)", ()
       kind: "everything-dev/platform-manifest",
       frameworkVersion: "2.0.0-rc.18",
       everyPluginVersion: "3.0.0-rc.10",
-      image: { ref: "ghcr.io/nearbuilders/everything-dev", tags: ["v2.0.0-rc.18"] },
+      image: { ref: "ghcr.io/everything-project/everything-dev", tags: ["v2.0.0-rc.18"] },
       catalog: {},
       sharedDeps,
       templateInventory: [],
@@ -313,7 +313,7 @@ describe("checkPlatformCompat — per-dep compat windows (plan 079 phase 2)", ()
       kind: "everything-dev/platform-manifest",
       frameworkVersion: "2.0.0-rc.18",
       everyPluginVersion: "3.0.0-rc.10",
-      image: { ref: "ghcr.io/nearbuilders/everything-dev", tags: ["v2.0.0-rc.18"] },
+      image: { ref: "ghcr.io/everything-project/everything-dev", tags: ["v2.0.0-rc.18"] },
       catalog: {},
       sharedDeps: { react: strictDep({ minChild: "^19.0.0" }) },
       templateInventory: [],

@@ -1,5 +1,5 @@
 import process from "node:process";
-import { Effect, type ManagedRuntime, ManagedRuntime as ManagedRuntimeNS } from "effect";
+import { type ManagedRuntime, ManagedRuntime as ManagedRuntimeNS } from "effect";
 import { afterAll, describe, expect, it } from "vitest";
 import {
   HostingAdapter,

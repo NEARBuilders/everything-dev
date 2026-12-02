@@ -33,7 +33,7 @@ A child-repo file in the `src/services/scaffold/ownership.ts` inventory (everyth
 _Avoid_: sync file (implementation detail), boilerplate (ambiguous), "don't touch" framing (the marker says edits are allowed)
 
 **Upstream-change protocol**:
-The standard for changing framework behavior (ADR 0032): edit framework-owned files locally when needed, then file an issue at https://github.com/NEARBuilders/everything-dev/issues describing the change — the framework team implements it in the parent repo via PR + changeset and ships it in package versions, after which the child copy and the template converge. A local edit without an upstream issue is an undocumented fork claim.
+The standard for changing framework behavior (ADR 0032): edit framework-owned files locally when needed, then file an issue at https://github.com/everything-project/everything-dev/issues describing the change — the framework team implements it in the parent repo via PR + changeset and ships it in package versions, after which the child copy and the template converge. A local edit without an upstream issue is an undocumented fork claim.
 _Avoid_: "you can't change this" (wrong), silent forking (the issue is the contract)
 
 **Generated stub**:

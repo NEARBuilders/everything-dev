@@ -364,11 +364,11 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/NEARBuilders/everything-dev",
+    "url": "https://github.com/everything-project/everything-dev",
     "directory": "packages/every-plugin"
   },
   "bugs": {
-    "url": "https://github.com/nearbuilders/everything-dev/issues"
+    "url": "https://github.com/everything-project/everything-dev/issues"
   },
   "homepage": "https://everything.dev"
 }

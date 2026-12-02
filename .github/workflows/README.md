@@ -141,7 +141,7 @@ This is the [changesets/action](https://github.com/changesets/changesets) setup 
 **Purpose:** Run the same deployment against the staging env (`bos deploy --env staging`): account/gateway switch to the config's `staging.*` values, bundles and config publish under the staging namespace, and the Railway deploy targets the staging service (`RAILWAY_STAGING_TOKEN`).
 
 **Differences from production (intentional):**
-- The image is pushed under its own namespace — `BOS_IMAGE: ghcr.io/nearbuilders/everything-dev-staging` — so staging runs never move the production image tags
+- The image is pushed under its own namespace — `BOS_IMAGE: ghcr.io/everything-project/everything-dev-staging` — so staging runs never move the production image tags
 - No post-deploy verification parity yet: the bundle compatibility check and the remote smoke test assert production URLs and are production-only today
 - The staging train predates the single-train split (#575): it runs `bos deploy --env staging` directly, without the owed/regression/npm legs (staging never publishes npm)
 

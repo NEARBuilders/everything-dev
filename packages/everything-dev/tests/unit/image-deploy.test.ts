@@ -444,7 +444,7 @@ describe("repointServiceSource", () => {
 
     await repointServiceSource({
       service: "app",
-      image: "ghcr.io/nearbuilders/everything-dev:v2.0.0-rc.14",
+      image: "ghcr.io/everything-project/everything-dev:v2.0.0-rc.14",
       configDir,
     });
 
@@ -456,7 +456,7 @@ describe("repointServiceSource", () => {
         "source",
         "connect",
         "--image",
-        "ghcr.io/nearbuilders/everything-dev:v2.0.0-rc.14",
+        "ghcr.io/everything-project/everything-dev:v2.0.0-rc.14",
         "--service",
         "app",
         "--json",
@@ -496,9 +496,9 @@ describe("repointServiceSource", () => {
 
 describe("parseRegistryRef", () => {
   it("splits registry, repository, and tag", () => {
-    expect(parseRegistryRef("ghcr.io/nearbuilders/everything-dev:v2.0.0-rc.14")).toEqual({
+    expect(parseRegistryRef("ghcr.io/everything-project/everything-dev:v2.0.0-rc.14")).toEqual({
       registry: "ghcr.io",
-      repository: "nearbuilders/everything-dev",
+      repository: "everything-project/everything-dev",
       tag: "v2.0.0-rc.14",
       digest: undefined,
     });

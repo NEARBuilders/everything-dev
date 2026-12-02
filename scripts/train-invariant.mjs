@@ -176,7 +176,7 @@ async function main() {
       readFileSync(join(rootDir, "packages", "everything-dev", "package.json"), "utf8"),
     ).version;
   }
-  const repository = process.env.GITHUB_REPOSITORY ?? "NEARBuilders/everything-dev";
+  const repository = process.env.GITHUB_REPOSITORY ?? "everything-project/everything-dev";
   const image = flag("--image") ?? process.env.BOS_IMAGE ?? `ghcr.io/${repository.toLowerCase()}`;
   const expectDigest = flag("--expect-digest");
   const account = flag("--account") ?? process.env.BOS_ACCOUNT ?? "dev.everything.near";

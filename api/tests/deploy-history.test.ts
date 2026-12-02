@@ -27,7 +27,7 @@ import {
 const ACCOUNT = "app.near";
 const GATEWAY = "gateway.near";
 const REF = runtimeRefOf({ accountId: ACCOUNT, gatewayId: GATEWAY });
-const IMAGE_REF = "ghcr.io/nearbuilders/everything-dev";
+const IMAGE_REF = "ghcr.io/everything-project/everything-dev";
 const REGISTRY_URL =
   "https://kv.main.fastnear.com/v0/latest/dev.everything.near/app.near/apps%2Fapp.near%2Fgateway.near%2Fbos.config.json";
 

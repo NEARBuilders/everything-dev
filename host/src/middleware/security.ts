@@ -60,7 +60,7 @@ export function agentKeyOf(
   clientIdentity: string,
 ): string {
   const rawKey = headers["x-api-key"]?.trim();
-  const bearer = headers["authorization"]?.trim();
+  const bearer = headers.authorization?.trim();
   const apiKey = rawKey || (bearer?.startsWith("Bearer ") ? bearer.slice(7).trim() : "");
   if (apiKey) return `key:${createHash("sha256").update(apiKey).digest("hex")}`;
   return `ip:${clientIdentity}`;

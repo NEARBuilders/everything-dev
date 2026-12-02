@@ -14,7 +14,7 @@ export default App({
   description:
     "Open runtime for apps on NEAR, composed from published config and loaded through a shared host, UI, and API runtime.",
   staging: { domain: "dev.everything.dev" },
-  repository: "https://github.com/nearbuilders/everything-dev",
+  repository: "https://github.com/everything-project/everything-dev",
   ci: { railway: { service: "app" } },
   cdn: { origin: "https://cdn.everything.dev", upload: "https://upload.everything.dev" },
   host: { path: "host" },

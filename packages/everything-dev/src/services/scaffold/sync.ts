@@ -329,7 +329,7 @@ function toSourcePath(sourceDir: string, destPath: string): string | null {
  */
 export function applyReleaseRefs(content: string, releaseTag: string): string {
   return content.replace(
-    new RegExp(WORKFLOW_USES_PREFIX_SOURCE + "main\\b", "g"),
+    new RegExp(`${WORKFLOW_USES_PREFIX_SOURCE}main\\b`, "g"),
     `$1${releaseTag}`,
   );
 }
@@ -341,7 +341,7 @@ export function applyReleaseRefs(content: string, releaseTag: string): string {
 export const WORKFLOW_USES_PREFIX_SOURCE =
   "(uses:\\s*\\S*everything-dev/\\.github/workflows/[^\\s@]+@)";
 
-const UNPINNED_WORKFLOW_REF = new RegExp(WORKFLOW_USES_PREFIX_SOURCE + "main\\b");
+const UNPINNED_WORKFLOW_REF = new RegExp(`${WORKFLOW_USES_PREFIX_SOURCE}main\\b`);
 
 /** Init-side stamp (#1069): run sync's release-pin rewrite over the copied
  * wrappers before the init snapshot hashes them; returns files still @main. */

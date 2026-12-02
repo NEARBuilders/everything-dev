@@ -13,7 +13,7 @@ afterEach(() => {
 const WRAPPER = [
   "jobs:",
   "  ci:",
-  "    uses: NEARBuilders/everything-dev/.github/workflows/consumer-ci.yml@main",
+  "    uses: everything-project/everything-dev/.github/workflows/consumer-ci.yml@main",
   "  checkout:",
   "    uses: actions/checkout@main",
 ].join("\n");
@@ -44,9 +44,9 @@ describe("stampWorkflowRefs (init-side, #1069)", () => {
     scaffoldWrappers({
       "ci.yml": WRAPPER,
       "deploy.yml":
-        "jobs:\n  deploy:\n    uses: NEARBuilders/everything-dev/.github/workflows/consumer-deploy.yml@main\n",
+        "jobs:\n  deploy:\n    uses: everything-project/everything-dev/.github/workflows/consumer-deploy.yml@main\n",
       "staging.yml":
-        "jobs:\n  staging:\n    uses: NEARBuilders/everything-dev/.github/workflows/consumer-staging.yml@main\n",
+        "jobs:\n  staging:\n    uses: everything-project/everything-dev/.github/workflows/consumer-staging.yml@main\n",
     });
 
     expect(stampWorkflowRefs(tmpRoot, "v2.0.0-rc.46")).toEqual([]);

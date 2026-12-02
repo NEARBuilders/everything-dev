@@ -1,7 +1,7 @@
 name: Staging
 
 # Thin wrapper — the shared implementation lives in the base runtime repo
-# (NEARBuilders/everything-dev). This repo owns triggers, secret policy, and
+# (everything-project/everything-dev). This repo owns triggers, secret policy, and
 # working directory. The @main ref below is the template placeholder:
 # `bos init` stamps it with the release tag and `bos upgrade` re-points it
 # on every release move (ADR 0034) — never edit the ref by hand. The
@@ -29,7 +29,7 @@ permissions:
 jobs:
   deploy-staging:
     name: Deploy Staging
-    uses: NEARBuilders/everything-dev/.github/workflows/consumer-staging.yml@main
+    uses: everything-project/everything-dev/.github/workflows/consumer-staging.yml@main
     with:
       working_directory: .
       verbose: ${{ inputs.verbose == true }}

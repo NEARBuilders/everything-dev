@@ -290,6 +290,7 @@ export const BosConfigInputSchema: z.ZodType<BosConfigInput> = z.lazy(() =>
     extends: ExtendsSchema.optional(),
     account: z.string().optional(),
     domain: z.string().optional(),
+    repository: z.string().optional(),
     status: z.enum(["active", "suspended", "pending_deletion"]).optional(),
     testnet: z.string().optional(),
     staging: BosStagingSchema.optional(),
@@ -362,6 +363,7 @@ export interface BosConfigInput {
   extends?: string | ExtendsConfig;
   account?: string;
   domain?: string;
+  repository?: string;
   status?: "active" | "suspended" | "pending_deletion";
   title?: string;
   description?: string;

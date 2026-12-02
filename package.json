@@ -1,6 +1,10 @@
 {
   "name": "monorepo",
   "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/everything-project/everything-dev"
+  },
   "scripts": {
     "prepare": "node --import tsx scripts/check-effect-pin.ts && node scripts/ensure-effect-toolchain.mjs --as-prepare && lefthook install",
     "setup": "node scripts/setup.mjs",

@@ -2,7 +2,7 @@
  * HTML shell — head/scripts/styles, runtime config handoff.
  * Root boundary between the host-rendered document and the UI application.
  *
- * Prefer upstream changes at https://github.com/nearbuilders/everything-dev
+ * Prefer upstream changes at https://github.com/everything-project/everything-dev
  */
 
 import { TanStackDevtools } from "@tanstack/react-devtools";

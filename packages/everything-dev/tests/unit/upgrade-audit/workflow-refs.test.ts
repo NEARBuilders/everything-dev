@@ -23,7 +23,7 @@ const wrapper = (name: string, ref: string, extra = ""): string =>
     "  push:",
     "jobs:",
     `  ${name}:`,
-    `    uses: NEARBuilders/everything-dev/.github/workflows/consumer-${name}.yml@${ref}`,
+    `    uses: everything-project/everything-dev/.github/workflows/consumer-${name}.yml@${ref}`,
     "  checkout:",
     "    uses: actions/checkout@v5",
     extra,
@@ -66,9 +66,9 @@ describe("extractWorkflowRefs", () => {
     const content = [
       "jobs:",
       "  ci:",
-      `    uses: NEARBuilders/everything-dev/.github/workflows/consumer-ci.yml@${PIN}`,
+      `    uses: everything-project/everything-dev/.github/workflows/consumer-ci.yml@${PIN}`,
       "  deploy:",
-      "    uses: NEARBuilders/everything-dev/.github/workflows/consumer-deploy.yml@main",
+      "    uses: everything-project/everything-dev/.github/workflows/consumer-deploy.yml@main",
     ].join("\n");
     expect(extractWorkflowRefs(content)).toEqual([PIN, "main"]);
   });
@@ -241,7 +241,7 @@ const makeManifest = (frameworkVersion: string, catalog: Record<string, string>)
   manifest: platformManifestModule.composePlatformManifest({
     frameworkVersion,
     everyPluginVersion: frameworkVersion,
-    imageRef: "ghcr.io/nearbuilders/everything-dev",
+    imageRef: "ghcr.io/everything-project/everything-dev",
     catalog,
     templateInventory: [],
     compatMinChild: frameworkVersion,
@@ -264,7 +264,7 @@ describe("upgradeTemplate dry-run workflow-ref drift surfacing", () => {
       fromCache: false,
     } as never);
     vi.spyOn(initSourceModule, "fetchParentConfig").mockResolvedValue({
-      repository: "https://github.com/NEARBuilders/everything-dev",
+      repository: "https://github.com/everything-project/everything-dev",
     } as never);
   });
 

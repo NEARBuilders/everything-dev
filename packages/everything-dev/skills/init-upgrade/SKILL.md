@@ -130,7 +130,7 @@ Framework-owned files are updated when the template changes — build configs, s
 
 Generated files are regenerated separately and are not the source of truth for upgrade decisions.
 
-**Editing framework-owned files is allowed** (ADR 0032): when the template later changes, the template version is applied and your copy is backed up under `.bos/sync-backup/`. To make a local change permanent, file an issue at https://github.com/NEARBuilders/everything-dev/issues — the framework team implements it upstream and ships it in package versions.
+**Editing framework-owned files is allowed** (ADR 0032): when the template later changes, the template version is applied and your copy is backed up under `.bos/sync-backup/`. To make a local change permanent, file an issue at https://github.com/everything-project/everything-dev/issues — the framework team implements it upstream and ships it in package versions.
 
 ### Porting the vendored db trio (ADR 0033 prompt)
 
@@ -265,9 +265,9 @@ Imports a workspace subtree (e.g. `plugins/auth`) from an upstream GitHub repo o
 ```bash
 bos import plugins/auth                          # resolved through the extends chain
 bos import plugins/auth --from bos://base.near/base
-bos import plugins/auth --from NEARBuilders/everything-dev
-bos import plugins/auth --from NEARBuilders/everything-dev@v2.1.0
-bos import plugins/auth --from NEARBuilders/everything-dev@everything-dev@2.0.0-rc.8
+bos import plugins/auth --from everything-project/everything-dev
+bos import plugins/auth --from everything-project/everything-dev@v2.1.0
+bos import plugins/auth --from everything-project/everything-dev@everything-dev@2.0.0-rc.8
 bos import plugins/auth --from https://github.com/owner/repo@develop
 bos import plugins/auth --from ./local-checkout --dry-run
 bos import plugins/auth --from owner/repo --yes

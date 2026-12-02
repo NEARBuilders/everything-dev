@@ -43,7 +43,7 @@ const PUBLISHED = ManifestSchema.parse({
   kind: "everything-dev/platform-manifest",
   frameworkVersion: "2.0.0-rc.18",
   everyPluginVersion: "3.0.0-rc.10",
-  image: { ref: "ghcr.io/nearbuilders/everything-dev", tags: ["v2.0.0-rc.18"] },
+  image: { ref: "ghcr.io/everything-project/everything-dev", tags: ["v2.0.0-rc.18"] },
   catalog: {},
   sharedDeps: {},
   templateInventory: [],

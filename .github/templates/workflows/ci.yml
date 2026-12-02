@@ -1,7 +1,7 @@
 name: CI
 
 # Thin wrapper — the shared implementation lives in the base runtime repo
-# (NEARBuilders/everything-dev): lint/typecheck/test all run inside the
+# (everything-project/everything-dev): lint/typecheck/test all run inside the
 # pinned reusable call. The @main ref below is the template placeholder:
 # `bos init` stamps it with the release tag and `bos upgrade` re-points it
 # on every release move (ADR 0034) — never edit the ref by hand. The
@@ -28,7 +28,7 @@ permissions:
 jobs:
   ci:
     name: CI
-    uses: NEARBuilders/everything-dev/.github/workflows/consumer-ci.yml@main
+    uses: everything-project/everything-dev/.github/workflows/consumer-ci.yml@main
     with:
       working_directory: .
     secrets: inherit

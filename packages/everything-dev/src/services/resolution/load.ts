@@ -655,7 +655,10 @@ async function readConfigInput(configPath: string, baseDir: string): Promise<Bos
 
   const resolvedPath = isAbsolute(configPath) ? configPath : resolve(baseDir, configPath);
   if (isAppDescriptorPath(resolvedPath)) {
-    return loadAppDescriptorConfig(resolvedPath);
+    return applyRepositoryDefault(
+      await loadAppDescriptorConfig(resolvedPath),
+      dirname(resolvedPath),
+    );
   }
   if (basename(resolvedPath) === "bos.config.json") {
     throw new ConfigLoadError({
@@ -663,5 +666,22 @@ async function readConfigInput(configPath: string, baseDir: string): Promise<Bos
       message: LEGACY_JSON_CONFIG_MESSAGE,
     });
   }
-  return JSON.parse(readFileSync(resolvedPath, "utf-8")) as BosConfigInput;
+  return applyRepositoryDefault(
+    JSON.parse(readFileSync(resolvedPath, "utf-8")) as BosConfigInput,
+    dirname(resolvedPath),
+  );
+}
+
+function applyRepositoryDefault(config: BosConfigInput, dir: string): BosConfigInput {
+  if (config.repository !== undefined) return config;
+  try {
+    const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf-8")) as {
+      repository?: { url?: unknown } | string;
+    };
+    const url = typeof pkg.repository === "string" ? pkg.repository : pkg.repository?.url;
+    if (typeof url === "string" && url.length > 0) {
+      return { ...config, repository: url };
+    }
+  } catch {}
+  return config;
 }

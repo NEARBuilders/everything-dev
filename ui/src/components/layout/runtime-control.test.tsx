@@ -123,7 +123,7 @@ async function renderInRouter(ui: ReactNode, initialPath = "/") {
 
 const runtimeConfig = {
   account: "spike.near",
-  repository: "https://github.com/NEARBuilders/everything-dev",
+  repository: "https://github.com/everything-project/everything-dev",
   deploymentDigest: "secret-serving-digest-abc123",
   runtime: { title: "Spike Runtime", gatewayId: "spike.gateway" },
   ui: {
@@ -208,7 +208,7 @@ describe("RuntimeControl", () => {
     await renderInRouter(<RuntimeControl runtimeConfig={runtimeConfig} />);
     fireEvent.click(screen.getByTestId("runtime-control"));
     const link = screen.getByTestId("runtime-control-repository");
-    expect(link.getAttribute("href")).toBe("https://github.com/NEARBuilders/everything-dev");
+    expect(link.getAttribute("href")).toBe("https://github.com/everything-project/everything-dev");
     expect(screen.getByText("docs manifest").getAttribute("href")).toBe(
       "https://cdn.test/bundles/docs/manifest.gen.json",
     );

@@ -217,7 +217,7 @@ pnpm run format      # Format code
 
 ## Reporting Issues
 
-Use [GitHub Issues](https://github.com/NEARBuilders/everything-dev/issues) with:
+Use [GitHub Issues](https://github.com/everything-project/everything-dev/issues) with:
 
 - **Clear description** of the problem
 - **Steps to reproduce** the issue

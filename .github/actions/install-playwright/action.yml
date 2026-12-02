@@ -6,7 +6,7 @@ description: >-
   first (`install-deps --dry-run` — no apt-get update, no network) and the
   bounded real install only fires when a non-font package is missing — the
   pattern that killed the 2026-10-23 CI apt hangs. Reusable for child repos:
-  `uses: NEARBuilders/everything-dev/.github/actions/install-playwright@<ref>`
+  `uses: everything-project/everything-dev/.github/actions/install-playwright@<ref>`
   from their own CI jobs.
 inputs:
   browser:

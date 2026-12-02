@@ -52,16 +52,16 @@ bos deploy --smoke     # full deploy, then boot-gate the image before Railway
 
 Preflight (config, signing, upload credentials) fails before any build. The train then builds and uploads your local workspaces, publishes `bos://<account>/<domain>` to FastKV and confirms it by read-back, and runs the image, smoke, and Railway legs. `--no-build` publishes the config only.
 
-A child never builds an image: its image leg derives `ghcr.io/nearbuilders/everything-dev:v<version>` from the release manifest and resolves the digest. The Railway leg needs `RAILWAY_TOKEN` or `RAILWAY_API_TOKEN` plus a service (`ci.railway.service`, or `--service`). It skips a UI-only change unless you pass `--force-railway`, because the running host adopts that change without a restart.
+A child never builds an image: its image leg derives `ghcr.io/everything-project/everything-dev:v<version>` from the release manifest and resolves the digest. The Railway leg needs `RAILWAY_TOKEN` or `RAILWAY_API_TOKEN` plus a service (`ci.railway.service`, or `--service`). It skips a UI-only change unless you pass `--force-railway`, because the running host adopts that change without a restart.
 
 Signing mode resolves in this order (`preflightPublish` in `packages/everything-dev/src/services/deploy/preflight.ts`): `--private-key`; then `publish.auth` in `bos.app.ts`; then a local key (`NEAR_PRIVATE_KEY` or `~/.near-credentials/`), when one exists; otherwise the login session — only if it was created for your config's `account`.
 
 ## 5. Run the universal image
 
-Deploy `ghcr.io/nearbuilders/everything-dev` as an image-backed service; nothing builds on Railway. Connect the source once; `bos deploy` then redeploys it. Three tags matter to you: `v<version>`, which your `release:` resolves to; `:rc`, the prerelease train; and `:latest`, the last stable release.
+Deploy `ghcr.io/everything-project/everything-dev` as an image-backed service; nothing builds on Railway. Connect the source once; `bos deploy` then redeploys it. Three tags matter to you: `v<version>`, which your `release:` resolves to; `:rc`, the prerelease train; and `:latest`, the last stable release.
 
 ```bash
-railway service source connect --image ghcr.io/nearbuilders/everything-dev:v<version> --service <service> --json
+railway service source connect --image ghcr.io/everything-project/everything-dev:v<version> --service <service> --json
 ```
 
 Set these on the instance:

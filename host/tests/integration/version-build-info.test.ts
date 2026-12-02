@@ -9,7 +9,7 @@ const PLATFORM = {
   frameworkVersion: "2.0.0-rc.18",
   everyPluginVersion: "3.0.0-rc.10",
   gitSha: "553a9b21abcdef1234567890abcdef1234567890",
-  image: { ref: "ghcr.io/nearbuilders/everything-dev", tags: ["sha-553a9b2"] },
+  image: { ref: "ghcr.io/everything-project/everything-dev", tags: ["sha-553a9b2"] },
 };
 
 const UPSTREAM_PAYLOAD = JSON.stringify({ ok: true });

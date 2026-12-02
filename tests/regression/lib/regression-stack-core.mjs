@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 
 export const computeStamp = ({ headSha, diff, dockerfile, compose, lockfile, environment }) => {
   const hash = createHash("sha1");
-  hash.update([headSha, diff, dockerfile, compose, lockfile, environment].join("\n") + "\n");
+  hash.update(`${[headSha, diff, dockerfile, compose, lockfile, environment].join("\n")}\n`);
   return hash.digest("hex");
 };
 

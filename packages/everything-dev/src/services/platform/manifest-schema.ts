@@ -31,6 +31,7 @@ export const ManifestSchema = z.object({
   /** The serving build's repo HEAD (full sha) — omitted when the compose
    * context has no git (regression image builds, build-arg-less builds). */
   gitSha: z.string().min(7).optional(),
+  frameworkHome: z.string().min(1).optional(),
   image: z.object({
     ref: z.string().min(1),
     tags: z.array(z.string().min(1)),
