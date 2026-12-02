@@ -109,6 +109,27 @@ describe("remoteModule", () => {
   });
 });
 
+describe("remoteComponent", () => {
+  beforeEach(() => {
+    loadRemote.mockReset();
+    registerRemotes.mockReset();
+    vi.unstubAllGlobals();
+  });
+
+  it("renders nothing on the server and never suspends — the gate is the SSR shape", async () => {
+    vi.unstubAllGlobals();
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const { createElement } = await import("react");
+    const { remoteComponent } = await import("../../src/ui/remote");
+
+    const Button = remoteComponent<{ label: string }>("ui", "./components", "Button");
+    const html = renderToStaticMarkup(createElement(Button, { label: "hi" }));
+
+    expect(html).toBe("");
+    expect(loadRemote).not.toHaveBeenCalled();
+  });
+});
+
 describe("remoteComponentLoader", () => {
   beforeEach(() => {
     loadRemote.mockReset();

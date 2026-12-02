@@ -1,7 +1,7 @@
 import { MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { dedupeLeadingTitle } from "@/components/docs/doc-links";
 import { MarkdownRenderer } from "@/components/docs/markdown-renderer";
 import { NavTree } from "@/components/docs/nav-tree";
@@ -9,15 +9,8 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { isNotFound, repositoryOf, resolveDocsClient } from "@/lib/api";
 import { useDocLinks } from "@/lib/doc-links";
-import { Input } from "@/ui";
-
-function useMounted(): boolean {
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
-  return mounted;
-}
-
 import { docsNavQueryOptions } from "@/lib/queries";
+import { Input } from "@/ui";
 import type { DocOutput } from "../../../../../src/contract";
 
 const DOCUMENTATION_MAP_SLUG = "README";
@@ -105,7 +98,6 @@ function DocsIndexPage() {
   }, [debounced, client]);
 
   const showingResults = !searching && results !== null;
-  const mounted = useMounted();
 
   return (
     <div className="mx-auto w-full max-w-[42rem] min-w-0">
@@ -126,30 +118,14 @@ function DocsIndexPage() {
 
       <div className="relative mb-8" data-testid="docs.search-row">
         <MagnifyingGlassIcon className="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
-        {mounted ? (
-          <Suspense
-            fallback={
-              <div
-                className="h-10 animate-pulse rounded-md bg-muted"
-                data-testid="docs.search-pending"
-              />
-            }
-          >
-            <Input
-              type="search"
-              placeholder="Search docs…"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              className="pl-10"
-              data-testid="docs.search"
-            />
-          </Suspense>
-        ) : (
-          <div
-            className="h-10 animate-pulse rounded-md bg-muted"
-            data-testid="docs.search-pending"
-          />
-        )}
+        <Input
+          type="search"
+          placeholder="Search docs…"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          className="pl-10"
+          data-testid="docs.search"
+        />
       </div>
 
       {searching ? (

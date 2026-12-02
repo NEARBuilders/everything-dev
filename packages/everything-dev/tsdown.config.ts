@@ -118,7 +118,7 @@ export default defineConfig({
     "src/types.ts",
     "src/descriptor/index.ts",
     "src/config.ts",
-    "src/ui/remote.ts",
+    "src/ui/remote.tsx",
     "src/services/resolution/session.ts",
     "src/services/registry/index.ts",
     "src/services/registry/dag.ts",

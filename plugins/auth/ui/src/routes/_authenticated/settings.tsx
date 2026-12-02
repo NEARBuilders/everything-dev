@@ -5,18 +5,13 @@ import {
   UserCircleIcon,
   UserIcon,
 } from "@phosphor-icons/react";
-import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, useMatchRoute } from "@tanstack/react-router";
 import { sessionQueryOptions } from "everything-dev/ui/auth";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { PageContainer, PageHeader } from "@/components";
 import { LoginI18nProvider, useLoginTranslation } from "@/i18n/runtime";
 import { Button } from "@/ui";
 import "../../styles.css";
-function useMounted(): boolean {
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
-  return mounted;
-}
 
 export const Route = createFileRoute("/_authenticated/settings")({
   head: () => ({
@@ -64,15 +59,12 @@ function SettingsLayout() {
 
 function SettingsContent() {
   const t = useLoginTranslation();
-  const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const activeTab =
-    tabs.find((tab) => pathname === tab.to || pathname.startsWith(`${tab.to}/`))?.value ??
-    "profile";
+  const matchRoute = useMatchRoute();
+  const activeTab = tabs.find((tab) => matchRoute({ to: tab.to, fuzzy: true }))?.value;
   const activeRef = useRef<HTMLAnchorElement>(null);
-  const mounted = useMounted();
 
   useEffect(() => {
-    if (activeTab) activeRef.current?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    activeRef.current?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }, [activeTab]);
 
   return (
@@ -87,27 +79,23 @@ function SettingsContent() {
             const active = tab.value === activeTab;
             const Icon = tab.icon;
             return (
-              <span className="contents" key={tab.value}>
-                {mounted ? (
-                  <Suspense
-                    fallback={<span className="h-9 w-full animate-pulse rounded-md bg-muted" />}
-                  >
-                    <Button
-                      variant={active ? "secondary" : "ghost"}
-                      nativeButton={false}
-                      render={<Link to={tab.to} ref={active ? activeRef : undefined} />}
-                      aria-current={active ? "page" : undefined}
-                      data-testid={`settings-tab-${tab.value}`}
-                      className="shrink-0 md:w-full md:justify-start"
-                    >
-                      <Icon data-icon="inline-start" />
-                      <span className="flex-1 text-start">{t(tab.labelKey)}</span>
-                    </Button>
-                  </Suspense>
-                ) : (
-                  <span className="h-9 w-full animate-pulse rounded-md bg-muted" />
-                )}
-              </span>
+              <Button
+                key={tab.value}
+                variant={active ? "secondary" : "ghost"}
+                nativeButton={false}
+                render={
+                  <Link
+                    to={tab.to}
+                    activeProps={{ "aria-current": "page" }}
+                    ref={active ? activeRef : undefined}
+                  />
+                }
+                data-testid={`settings-tab-${tab.value}`}
+                className="shrink-0 md:w-full md:justify-start"
+              >
+                <Icon data-icon="inline-start" />
+                <span className="flex-1 text-start">{t(tab.labelKey)}</span>
+              </Button>
             );
           })}
         </nav>

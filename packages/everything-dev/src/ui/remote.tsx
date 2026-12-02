@@ -1,5 +1,6 @@
-import type { ComponentType, LazyExoticComponent } from "react";
-import { lazy } from "react";
+import { UI_REMOTE_ENTRY_FILENAME } from "every-plugin/ui/manifest/contract";
+import type { ComponentType, FunctionComponent } from "react";
+import { createElement, lazy, Suspense, useSyncExternalStore } from "react";
 
 const MF_MANIFEST_FILENAME = "mf-manifest.json";
 
@@ -10,7 +11,7 @@ type ComposeRemote = { key?: string; name: string; entry: string; manifestUrl?: 
 const isAbsoluteHttpUrl = (value: string): boolean =>
   value.startsWith("http://") || value.startsWith("https://");
 const deriveManifestUrl = (entry: string): string => {
-  if (!/\/remoteEntry\.js$/.test(entry)) {
+  if (!entry.endsWith(`/${UI_REMOTE_ENTRY_FILENAME}`)) {
     throw new Error(
       `remote entry "${entry}" is not a fixed-name remoteEntry.js — cannot derive the manifest URL; the compose payload must carry manifestUrl for hashed entries`,
     );
@@ -96,10 +97,26 @@ export function remoteComponentLoader<TProps>(
   };
 }
 
-export function remoteComponent<TProps>(
+const clientOnlySubscribe = () => () => {};
+
+function useClientOnly(): boolean {
+  return useSyncExternalStore(
+    clientOnlySubscribe,
+    () => true,
+    () => false,
+  );
+}
+
+export function remoteComponent<TProps extends object>(
   providerName: string,
   expose: string,
   namedExport: string,
-): LazyExoticComponent<ComponentType<TProps>> {
-  return lazy(remoteComponentLoader<TProps>(providerName, expose, namedExport));
+): ComponentType<TProps> {
+  const Inner = lazy(
+    remoteComponentLoader<TProps>(providerName, expose, namedExport),
+  ) as FunctionComponent<TProps>;
+  return function RemoteComponent(props: TProps) {
+    if (!useClientOnly()) return null;
+    return createElement(Suspense, { fallback: null }, createElement(Inner, props));
+  };
 }
