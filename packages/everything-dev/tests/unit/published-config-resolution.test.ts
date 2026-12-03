@@ -20,8 +20,8 @@ vi.mock("../../src/services/registry/fastkv", async (importOriginal) => {
 
 vi.mock("../../src/services/deploy/version-manifest", () => ({
   resolvedIntegrityMap: () => ({}),
-  resolveRemoteVersion: vi.fn(async () => ({
-    entryUrl: "https://cdn.published.test/remoteEntry.aaa.js",
+  resolveRemoteVersion: vi.fn(async (input: { base: string; digest: { manifest: string } }) => ({
+    entryUrl: `${input.base}/${input.digest.manifest.replace(/\.json$/, "")}/remoteEntry.hashed.js`,
     entryIntegrity: "sha384-entry",
   })),
   clearRemoteVersionCache: vi.fn(),
@@ -31,12 +31,24 @@ const PUBLISHED_CONFIG = {
   account: "root.near",
   domain: "root.dev",
   app: {
-    host: { production: "https://cdn.published.test/bundles/host/" },
-    ui: { production: "https://cdn.published.test/bundles/ui/" },
-    api: { production: "https://cdn.published.test/bundles/api/" },
+    host: {
+      production: "https://cdn.published.test/bundles/host/",
+      digest: { manifest: "versions/host-manifest.json", integrity: "sha384-host" },
+    },
+    ui: {
+      production: "https://cdn.published.test/bundles/ui/",
+      digest: { manifest: "versions/ui-manifest.json", integrity: "sha384-ui" },
+    },
+    api: {
+      production: "https://cdn.published.test/bundles/api/",
+      digest: { manifest: "versions/api-manifest.json", integrity: "sha384-api" },
+    },
   },
   plugins: {
-    template: { production: "https://cdn.published.test/bundles/template/" },
+    template: {
+      production: "https://cdn.published.test/bundles/template/",
+      digest: { manifest: "versions/template-manifest.json", integrity: "sha384-template" },
+    },
   },
 };
 
@@ -123,6 +135,41 @@ describe("forced-remote sources resolve production from the published config", (
     expect(runtime.api?.url).toBe("https://cdn.published.test/bundles/api");
     expect(runtime.auth?.source).toBe("local");
     expect(runtime.host?.source).toBe("local");
+  });
+
+  it("pins forced-remote slots from the published record so hashed entries load", async () => {
+    fetchBosConfigFromFastKvMock.mockResolvedValue(PUBLISHED_CONFIG);
+    serveRemotePluginNames();
+
+    const plugins = await buildPlugins(authoredRoot(), ["template"]);
+    const { buildRuntimeConfig } = await import("../../src/config");
+    const runtime = await buildRuntimeConfig(
+      {
+        ...authoredRoot(),
+        app: { ...authoredRoot().app, api: { development: "local:." } },
+      } as never,
+      fixtureRoot,
+      "development",
+      {
+        plugins: plugins as never,
+        uiSource: "remote",
+        apiSource: "remote",
+        authSource: "local",
+        hostSource: "local",
+      },
+    );
+
+    expect(runtime.ui?.entryUrl).toBe(
+      "https://cdn.published.test/bundles/ui/versions/ui-manifest/remoteEntry.hashed.js",
+    );
+    expect(runtime.ui?.integrity).toBe("sha384-entry");
+    expect(runtime.api?.entryUrl).toBe(
+      "https://cdn.published.test/bundles/api/versions/api-manifest/remoteEntry.hashed.js",
+    );
+    expect(runtime.plugins?.template?.entryUrl).toBe(
+      "https://cdn.published.test/bundles/template/versions/template-manifest/remoteEntry.hashed.js",
+    );
+    expect(runtime.plugins?.template?.integrity).toBe("sha384-entry");
   });
 
   it("keeps the authored production field over the published config", async () => {
