@@ -75,7 +75,7 @@ describe("provider replacement — a child ui is the active provider (verdict 07
                 const indexPath = join(child.dir, "ui", "src", "routes", "_public", "index.tsx");
                 const source = readFileSync(indexPath, "utf8");
                 const next = source.replace(
-                  'const HEADLINE = "Everything is a starting point.";',
+                  /const HEADLINE = "[^"]*";/,
                   `const HEADLINE = ${JSON.stringify(MARKER)};`,
                 );
                 if (next === source) {
