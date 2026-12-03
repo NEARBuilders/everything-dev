@@ -1,5 +1,6 @@
 import { createInstance } from "@module-federation/enhanced/runtime";
 import { Context, Effect, Layer, Semaphore } from "effect";
+import { recordCompositionEvent } from "../composition-events";
 import { FederationError } from "../errors";
 
 export type ModuleFederationInstance = ReturnType<typeof createInstance>;
@@ -106,8 +107,16 @@ export class CompositionRuntime extends Context.Service<
       const shareScopePermits = Semaphore.makeUnsafe(1);
 
       const createGeneration = (entries: Map<string, string>) => {
-        if (instance) retired.push(instance);
+        if (instance) {
+          retired.push(instance);
+          recordCompositionEvent("retire", `generation ${generation}`, "entry changed — retired");
+        }
         generation++;
+        recordCompositionEvent(
+          "join",
+          `generation ${generation}`,
+          `${entries.size} remote(s): ${[...entries.keys()].join(", ")}`,
+        );
         // The runtime core caches initialized containers keyed by the
         // INSTANCE name — a reused name collides a fresh generation into the
         // retired generation's containers (the Router load served boot-era
@@ -137,6 +146,7 @@ export class CompositionRuntime extends Context.Service<
           if (registered === undefined) {
             instance.registerRemotes([{ name, entry, alias: name }]);
             registeredEntries.set(name, entry);
+            recordCompositionEvent("join", name, `joined in place @ ${entry}`);
             continue;
           }
           changedNames.push(name);

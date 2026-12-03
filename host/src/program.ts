@@ -22,6 +22,7 @@ import type { AuthVariables } from "./lib/auth";
 import { getCspStrict, SecurityMiddleware } from "./middleware/security";
 import { createStaticAssetProxyHandler } from "./middleware/static-proxy";
 import { setupApiRoutes } from "./routes/api";
+import { createCompositionEventsRoute } from "./routes/composition-events";
 import { mountTlsAskRoute } from "./routes/edge";
 import { getSnapshotBootHealth, type HealthLoadingState } from "./routes/health";
 import { createSsrFallbackHandler } from "./routes/ssr";
@@ -331,6 +332,8 @@ export const createStartServer = (onReady?: () => void, platform?: PlatformBuild
     });
 
     mountTlsAskRoute(app, config);
+
+    app.route("/", createCompositionEventsRoute());
 
     const loadingState: HealthLoadingState = {
       status: "ready",

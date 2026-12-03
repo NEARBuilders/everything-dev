@@ -45,6 +45,33 @@ export function CompositionEventsPanel() {
     };
   }, []);
 
+  useEffect(() => {
+    if (typeof EventSource === "undefined") return;
+    const append = (type: string, label: string) => {
+      setEvents((previous) =>
+        [{ id: nextRowId(), type, label, timestamp: Date.now() }, ...previous].slice(0, 50),
+      );
+    };
+    const source = new EventSource("/composition-events");
+    const onHostEvent = (event: MessageEvent<string>) => {
+      try {
+        const parsed = JSON.parse(event.data) as {
+          type: string;
+          subject: string;
+          detail: string;
+        };
+        append(`host:${parsed.type}`, `${parsed.subject} — ${parsed.detail}`);
+      } catch {
+        return;
+      }
+    };
+    source.addEventListener("composition-event", onHostEvent as EventListener);
+    return () => {
+      source.removeEventListener("composition-event", onHostEvent as EventListener);
+      source.close();
+    };
+  }, []);
+
   return (
     <div
       className="flex flex-col gap-1 p-2 font-mono text-xs"
