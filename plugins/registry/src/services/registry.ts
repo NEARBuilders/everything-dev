@@ -292,17 +292,14 @@ export function createRegistryMethods(
   const resolvedRuntimeInflight = new Map<string, Promise<ResolvedPublishedRuntime>>();
 
   const listNamespaceConfigs = async (): Promise<DiscoveredConfig[]> => {
-    // Discovery lists the namespace's own network — the primitive derives
-    // the host from the account, so the old cross-host scan with a
-    // mismatched namespace string has no coherent primitive equivalent.
     const apps: DiscoveredConfig[] = [];
     let pageToken: string | undefined;
 
     for (;;) {
       const page = await client.list({
-        ref: runtimeRefOf({ accountId: namespace, gatewayId: namespace }),
         keyPrefix: DISCOVERY_PREFIX,
         limit: 200,
+        network: networkIdForAccount(namespace),
         ...(pageToken ? { pageToken } : {}),
       });
 

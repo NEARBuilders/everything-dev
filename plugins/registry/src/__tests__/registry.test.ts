@@ -333,6 +333,23 @@ describe("listRegistryApps resilience", () => {
     expect(console.warn).toHaveBeenCalledWith(expect.stringContaining("bad.near/bad.com"));
   });
 
+  it("discovery lists namespace-wide — no ref, the network from the configured namespace", async () => {
+    const list = discoveryList([]);
+    const client = fakeClient({ list });
+
+    const service = createRegistryMethods(registryConfig, client);
+    await service.listRegistryApps({});
+
+    const discoveryCalls = list.mock.calls.filter(
+      ([input]) => input?.keyPrefix === DISCOVERY_PREFIX,
+    );
+    expect(discoveryCalls.length).toBeGreaterThan(0);
+    for (const [input] of discoveryCalls) {
+      expect(input?.ref).toBeUndefined();
+      expect(input?.network).toBe("mainnet");
+    }
+  });
+
   it("dedupes concurrent discovery and caches resolved runtimes", async () => {
     const list = discoveryList([
       configEntry(
