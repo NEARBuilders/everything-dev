@@ -106,16 +106,7 @@ function LandingPage() {
           </a>{" "}
           from independently deployed plugins — each with its own UI and API — swap any piece
           without rebuilding the rest, extend the platform without forking, and publish signed,
-          verifiable config on{" "}
-          <a
-            href="https://near.org"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-foreground underline underline-offset-2 hover:no-underline"
-          >
-            NEAR Protocol
-          </a>
-          .
+          verifiable config.
         </p>
         <pre
           className="max-w-xl overflow-x-auto rounded-lg border border-border bg-card p-4 font-mono text-sm whitespace-pre-wrap text-foreground"

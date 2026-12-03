@@ -10,7 +10,7 @@ import { Card } from "@/components/ui/card";
 import { isNotFound, repositoryOf, resolveDocsClient } from "@/lib/api";
 import { useDocLinks } from "@/lib/doc-links";
 import { docsNavQueryOptions } from "@/lib/queries";
-import { Input } from "@/ui";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/ui";
 import type { DocOutput } from "../../../../../src/contract";
 
 const DOCUMENTATION_MAP_SLUG = "README";
@@ -116,17 +116,18 @@ function DocsIndexPage() {
         )}
       </header>
 
-      <div className="relative mb-8" data-testid="docs.search-row">
-        <MagnifyingGlassIcon className="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
+      <InputGroup className="mb-8" data-testid="docs.search-row">
+        <InputGroupAddon>
+          <MagnifyingGlassIcon />
+        </InputGroupAddon>
+        <InputGroupInput
           type="search"
           placeholder="Search docs…"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          className="pl-10"
           data-testid="docs.search"
         />
-      </div>
+      </InputGroup>
 
       {searching ? (
         <div className="py-16 text-sm text-muted-foreground" data-testid="docs.loading">
