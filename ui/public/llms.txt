@@ -12,6 +12,7 @@
 ## Skills
 
 - [For agents](/skill): task router — pick the one skill for the task in front of you. Load ONE skill, not all.
+- [Skill prompt](/skill.md): the same router as raw markdown — the fetchable form for an agent without a browser.
 - [Connect your agent](/connect): MCP setup, API keys, and `bos login`.
 - [Customize](/customize): change a page, swap a capability, or create a tenant variant.
 - [Talk to the app](/skills/everything-dev/talk-to-the-app/SKILL.md): MCP, REST, oRPC RPC, API keys, discovery — work the running app without cloning it.
