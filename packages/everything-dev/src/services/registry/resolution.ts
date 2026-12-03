@@ -35,7 +35,7 @@ import {
 } from "./cache";
 import { registryClientShape } from "./client";
 import { fetchConfigHistory, fetchRegistryKey, fetchRegistryKeyOrNull } from "./fastkv";
-import { parseRuntimeRef, type RuntimeRef, runtimeRefOf } from "./keys";
+import { parseRuntimeRef, type RuntimeRef, runtimeRefOf, versionsPrefixOf } from "./keys";
 import { getVersionKey, getVersionRelKey, MANIFEST_TAG_REL_KEY } from "./pointer";
 
 export interface ExtendsChainNode {
@@ -578,7 +578,7 @@ function productionSeams(configDir: string, now: () => number): ResolutionSeams 
     },
     async listVersionRecords(ref) {
       const { accountId, gatewayId } = parseRuntimeRef(ref);
-      const prefix = `apps/${accountId}/${gatewayId}/versions/`;
+      const prefix = versionsPrefixOf(ref);
       const versions: string[] = [];
       let pageToken: string | null = null;
       do {

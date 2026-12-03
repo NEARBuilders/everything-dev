@@ -18,7 +18,7 @@ import { frameworkIssueUrl, frameworkRepoUrl } from "../framework-home";
 import {
   loadManifestNormalizationSpec,
   normalizePackageManifestsInTree,
-} from "../registry/manifest-normalizer";
+} from "../release/manifest-normalizer";
 import { resolveCatalogChainSource } from "../resolution/init-source";
 import { writeSnapshot } from "./snapshot";
 

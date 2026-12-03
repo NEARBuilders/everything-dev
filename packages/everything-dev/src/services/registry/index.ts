@@ -74,7 +74,14 @@ export {
 } from "./deploy-record";
 export type { RegistryKey, RuntimeRef, RuntimeRefParts } from "./keys";
 // keys
-export { keyPathOf, parseRuntimeRef, RegistryRefError, runtimeRefOf } from "./keys";
+export {
+  keyPathOf,
+  MANIFEST_TAG_REL_KEY,
+  parseRuntimeRef,
+  RegistryRefError,
+  runtimeRefOf,
+  versionsPrefixOf,
+} from "./keys";
 export type {
   DeadEndContext,
   ExtendsChainNode,

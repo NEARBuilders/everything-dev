@@ -1,36 +1,24 @@
-/**
- * The release-pointer plane's pre-cutover wire (ADR 0040).
- * The key model (keys.ts) speaks the post-cutover wire —
- * `manifest.json`, `versions/<v>.json`, `deploys/<ts>.json` — but the train
- * still writes and the rollback still reads the old keys. Until the wire
- * cutover, THIS file is the only place the old wire keys are derived; every
- * consumer derives them through here so the flip is one file.
- *
- * TODO(cutover): delete the templates below and re-point the helpers onto
- * keyPathOf({ kind: "manifest" | "version" | "deployRecord", ... }).
- */
 import { deployRecordTsOf } from "./deploy-record";
 import { fetchRegistryKey } from "./fastkv";
-import { MANIFEST_TAG_REL_KEY } from "./keys";
+import { keyPathOf, MANIFEST_TAG_REL_KEY, runtimeRefOf } from "./keys";
 
 export { MANIFEST_TAG_REL_KEY };
 
 /** The pointer key relative to `apps/<account>/<gateway>/` — the form
  * `fetchRegistryKey` takes (it wraps with the runtime prefix) and the form
  * the history endpoint's `keyPath` parameter takes. The full-key helpers
- * below are derived from these — one derivation per wire key, so the wire
- * cutover flips this file and nothing else. */
+ * below derive through the typed key model — one derivation per wire key. */
 
 export function getVersionRelKey(version: string): string {
   return `versions/${version}.json`;
 }
 
 export function getManifestKey(accountId: string, gatewayId: string): string {
-  return `apps/${accountId}/${gatewayId}/${MANIFEST_TAG_REL_KEY}`;
+  return keyPathOf({ kind: "manifest", ref: runtimeRefOf({ accountId, gatewayId }) });
 }
 
 export function getVersionKey(accountId: string, gatewayId: string, version: string): string {
-  return `apps/${accountId}/${gatewayId}/${getVersionRelKey(version)}`;
+  return keyPathOf({ kind: "version", ref: runtimeRefOf({ accountId, gatewayId }), version });
 }
 
 /** The per-deploy audit record's key — the timestamp is munged into a
@@ -40,7 +28,11 @@ export function deployAuditKeyOf(
   gatewayId: string,
   publishedAt: string,
 ): string {
-  return `apps/${accountId}/${gatewayId}/deploys/${deployRecordTsOf(publishedAt)}.json`;
+  return keyPathOf({
+    kind: "deployRecord",
+    ref: runtimeRefOf({ accountId, gatewayId }),
+    ts: deployRecordTsOf(publishedAt),
+  });
 }
 
 /** The release classifier's pointer read: absent (null) means no release has

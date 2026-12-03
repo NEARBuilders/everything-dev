@@ -31,7 +31,6 @@
     "@rspack/core": "catalog:",
     "@types/node": "catalog:",
     "dotenv": "^17.2.3",
-    "@proj-airi/unplugin-drizzle-orm-migrations": "^0.1.4",
     "everything-dev": "workspace:^",
     "every-plugin": "workspace:^",
     "vite-tsconfig-paths": "^5.1.4",
