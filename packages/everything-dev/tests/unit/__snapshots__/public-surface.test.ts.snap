@@ -2087,6 +2087,10 @@ exports[`public-surface guard > symbol list per entry matches the snapshot (upda
     "kind": "function",
     "name": "remoteModule",
   },
+  {
+    "kind": "function",
+    "name": "warmComponents",
+  },
 ]
 `;
 

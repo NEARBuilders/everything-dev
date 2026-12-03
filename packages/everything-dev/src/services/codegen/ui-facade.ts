@@ -328,7 +328,9 @@ function facadeContent(
     "// server through the compose session's SSR expose resolver — the client",
     "// hydrates the same components once the expose lands; hooks and helpers",
     "// ride `loadComponents()` inside a client effect.",
-    'import { remoteComponent, remoteModule } from "everything-dev/ui/remote";',
+    'import { remoteComponent, remoteModule, warmComponents } from "everything-dev/ui/remote";',
+    "",
+    `warmComponents("${source.key}", "${source.expose}");`,
   ];
   if (surface.components.length > 0) {
     lines.push("import type {");

@@ -22,6 +22,22 @@ const deriveManifestUrl = (entry: string): string => {
 
 const registeredProviders = new Set<string>();
 
+const warmScheduled = new Set<string>();
+
+export function warmComponents(providerName: string, expose: string): void {
+  if (typeof window === "undefined") return;
+  const id = `${providerName}/${normalizeExpose(expose)}`;
+  if (warmScheduled.has(id)) return;
+  warmScheduled.add(id);
+  const schedule =
+    typeof window.requestIdleCallback === "function"
+      ? (cb: () => void) => window.requestIdleCallback(cb, { timeout: 3000 })
+      : (cb: () => void) => window.setTimeout(cb, 1500);
+  schedule(() => {
+    remoteModule(providerName, expose).catch(() => {});
+  });
+}
+
 const composeRemoteOf = (providerName: string): ComposeRemote => {
   const config = (
     window as { __RUNTIME_CONFIG__?: { ui?: { compose?: { remotes?: ComposeRemote[] } } } }
