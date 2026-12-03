@@ -13,7 +13,7 @@ import { ThemeToggle } from "./theme-toggle";
 import { UserNav } from "./user-nav";
 
 const PUBLIC_LINKS = [
-  { message: "nav.docs", to: "/about", icon: BookOpenIcon, slug: "docs" },
+  { message: "nav.docs", to: "/docs", icon: BookOpenIcon, slug: "docs" },
 ] as const;
 
 interface PublicHeaderProps {
@@ -22,7 +22,8 @@ interface PublicHeaderProps {
 }
 
 function isActive(pathname: string, to: string) {
-  if (to === "/about") return pathname === "/about" || pathname === "/skill";
+  if (to === "/docs")
+    return pathname === "/docs" || pathname.startsWith("/docs/") || pathname === "/skill";
   return pathname === to || pathname.startsWith(`${to}/`);
 }
 
