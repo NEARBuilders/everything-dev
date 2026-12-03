@@ -173,13 +173,7 @@ The types come from the auto-generated `api-types.gen.ts`, which merges every pl
 
 ### Error Handling
 
-Network/fetch errors are automatically caught by the `RPCLink` interceptor and shown as a toast:
-
-```
-"Unable to connect to API" — The API is currently unavailable.
-```
-
-Procedure-level errors (like `UNAUTHORIZED`, `NOT_FOUND`) are thrown as `ORPCError` instances and should be caught inline:
+Network/fetch errors are automatically caught by the `RPCLink` interceptor and shown as a toast ("Unable to connect to API" — The API is currently unavailable). Procedure-level errors (like `UNAUTHORIZED`, `NOT_FOUND`) are thrown as `ORPCError` instances and should be caught inline:
 
 ```ts
 try {
@@ -266,9 +260,7 @@ Use `sessionQueryOptions()` for standardized session fetching with TanStack Quer
 
 ```ts
 // In a route loader:
-const session = await queryClient.ensureQueryData(
-  sessionQueryOptions(authClient, context.session),
-);
+const session = await queryClient.ensureQueryData(sessionQueryOptions(authClient, context.session));
 ```
 
 ```ts
