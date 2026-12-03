@@ -35,7 +35,10 @@ interface PollCounter {
 const nextDigestOf = (digest: string) => `${digest}-published-next`;
 
 function isVersionWatchPoll(route: Route): boolean {
-  return route.request().headers().accept === "application/json";
+  return (
+    process.env.REGRESSION_MODE === "backcompat" ||
+    route.request().headers()["x-everything-version-watch"] === "1"
+  );
 }
 
 async function servingDigest(page: Page): Promise<string> {
@@ -49,9 +52,9 @@ async function servingDigest(page: Page): Promise<string> {
 }
 
 /** Publishes a simulated newer generation: every subsequent banner poll of
- * `/.well-known/version` reports the overridden payload; the host inspector's
- * wildcard-accept reads pass through untouched. The fulfilled response is
- * no-store so the endpoint's 30s browser cache can never mask a later poll. */
+ * `/.well-known/version` reports the overridden payload; other endpoint
+ * readers pass through untouched. The fulfilled response is no-store so the
+ * endpoint's 30s browser cache can never mask a later poll. */
 async function publishVersion(page: Page, polls: PollCounter, override: Partial<VersionPayload>) {
   await page.route(VERSION_ENDPOINT, async (route: Route) => {
     if (!isVersionWatchPoll(route)) {
