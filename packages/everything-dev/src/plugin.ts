@@ -21,6 +21,7 @@ import { registerDeploy } from "./handlers/deploy";
 import { registerDev } from "./handlers/dev";
 import { registerImport } from "./handlers/import";
 import { registerInit } from "./handlers/init";
+import { registerInstall } from "./handlers/install";
 import { registerKeys } from "./handlers/keys";
 import { registerLock } from "./handlers/lock";
 import { registerOps } from "./handlers/ops";
@@ -167,6 +168,7 @@ export default createPlugin({
     ...registerSecrets(builder),
     ...registerProcesses(builder),
     ...registerInit(builder),
+    ...registerInstall(builder),
     ...registerImport(builder),
     ...registerUpgrade(builder),
     ...registerCompose(builder),
