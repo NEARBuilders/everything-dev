@@ -60,14 +60,6 @@ export function PublicShellFooter() {
           <Link to="/skill" className="hover:text-foreground">
             {t("footer.skill")}
           </Link>
-          <a
-            href="https://nearbuilders.org"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="hover:text-foreground"
-          >
-            nearbuilders.org
-          </a>
           <ClientOnly>
             <LanguageSelector />
           </ClientOnly>
