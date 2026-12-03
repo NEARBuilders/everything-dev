@@ -161,10 +161,18 @@ export interface InspectorProps {
   runtimeMap?: RuntimeMapData;
   status: WindowStatus;
   version: VersionPayload | null;
+  composed?: readonly { key: string; name?: string }[];
   onClose: () => void;
 }
 
-export function Inspector({ runtimeConfig, runtimeMap, status, version, onClose }: InspectorProps) {
+export function Inspector({
+  runtimeConfig,
+  runtimeMap,
+  status,
+  version,
+  composed,
+  onClose,
+}: InspectorProps) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const health = useHostEndpoint<HealthPayload>("/health");
   const [tab, setTab] = useState<InspectorTab>("summary");
@@ -322,6 +330,25 @@ export function Inspector({ runtimeConfig, runtimeMap, status, version, onClose 
                 testId="inspect.summary.owner"
               />
             </dl>
+
+            <div className="flex flex-col gap-1.5">
+              <SectionLabel>Composed remotes</SectionLabel>
+              {(composed ?? []).length > 0 ? (
+                <ul className="flex flex-col gap-1">
+                  {(composed ?? []).map((remote) => (
+                    <li
+                      key={remote.key}
+                      className="font-mono text-xs text-muted-foreground"
+                      data-testid={`inspect.summary.remote.${remote.key}`}
+                    >
+                      {remote.key}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-xs text-muted-foreground">No composed remotes.</p>
+              )}
+            </div>
 
             <div className="flex flex-col gap-1.5">
               <SectionLabel>Composed sources</SectionLabel>
