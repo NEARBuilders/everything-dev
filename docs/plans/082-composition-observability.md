@@ -18,6 +18,7 @@
 - **Category**: implementation + direction
 - **Planned at**: commit `9601bbbf`, 2026-12-02
 - **Amended**: 2026-12-02 — phase 0 (the window) added; phase 1 renders the shared component; vocabulary purged — no `fabric`, no `negotiation` (the nouns: composition, recomposition, adoption, guard, inspector)
+- **Status**: phase 0 **landed** (`a086f6aa`, 2026-12-02) — `everything-dev/ui/host-surface` + `everything-dev/ui/inspect`; `RuntimeControl` retired; phases 1–5 open
 - **Tracking issue**: https://github.com/everything-project/everything-dev/issues/1235
 - **Context**: emerged from the Module Federation modernization review (catalog at `@module-federation/*` 2.9.5, upstream `feat/mf-deployment-sdk` / #5300 merged into `feat/enhanced-runtime-unification` 2026-12-01). The machinery to recompose live is all built; this plan makes it **visible** — a composition that changes under the running host should be watchable.
 
