@@ -38,6 +38,12 @@ function resolveLinkHref(
   const match = RELATIVE_HREF.exec(hrefValue);
   const pathPart = (match?.[1] ?? "").replace(/^\.?\//, "");
   const hashPart = match?.[2] ?? "";
+  // docs/ *.md links render in-app at /docs/<slug> (ADR 0064).
+  const docsPage = /^docs\/(.+)\.md$/.exec(pathPart);
+  if (docsPage) {
+    const slug = docsPage[1];
+    return { href: slug === "README" ? "/docs" : `/docs/${slug}`, external: false };
+  }
   const base = repositoryUrl.replace(/\/$/, "");
   return { href: `${base}/blob/HEAD/${pathPart}${hashPart}`, external: true };
 }
