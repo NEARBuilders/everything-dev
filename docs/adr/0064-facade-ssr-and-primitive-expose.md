@@ -93,6 +93,18 @@ Facades re-export only package specifiers (a workspace-alias `@/...` bare
 re-export would resolve against the consumer's tree), and the generated
 tsconfig mapping is `/$*` — a bare `/*` would shadow absolute-style imports.
 
+## Retired: config-driven profile sections
+
+`auth.profile.sections` (a config array of `{ remote, expose, namedExport }` rendered
+into the auth profile page through a hand-rolled `remoteComponent`) is retired in the
+same lane. It was the only config-driven, code-free component-injection surface —
+stringly typed, client-only, and carrying the loadRemote key-vs-container-name hazard
+class. Its supported successors: claim the route (core-over-plugin precedence) or
+consume a source's `ui-exports` through the reverse facade. Authored configs carrying
+the block fail config resolution loud. If config-driven slot injection re-emerges as a
+real need, rebuild it as a generated per-source registry over `/$key/ui` facades —
+typed and SSR-true — not as a return to stringly remotes.
+
 ## Consequences
 
 - Facade components render in the SSR document; the docs search input and settings tabs

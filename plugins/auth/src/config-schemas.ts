@@ -99,19 +99,11 @@ export const authVariablesSchema = z.object({
     .union([z.number().int().positive(), z.null(), z.literal(false)])
     .optional(),
   requireEmailVerificationOnInvitation: z.boolean().optional(),
+  /** Retired (ADR 0064) — present configs fail loud, not silent-strip. */
   profile: z
-    .object({
-      sections: z
-        .array(
-          z.object({
-            id: z.string().min(1),
-            title: z.string().optional(),
-            remote: z.string().min(1),
-            expose: z.string().min(1),
-            namedExport: z.string().min(1),
-          }),
-        )
-        .optional(),
+    .never({
+      message:
+        "auth profile.sections was retired — the reverse facade (/$[key]/ui) and core-over-plugin route claims are the supported patterns; remove the profile block",
     })
     .optional(),
   abuseControl: z
@@ -220,12 +212,10 @@ export const authSecretsSchema = z.object({
     .optional()
     .transform((value, ctx) => {
       if (value) return value;
-      // Fail closed in production (issues #803/#804): an unset URL here
-      // silently bound a deployed host to a fresh, empty PGlite auth DB —
-      // every user signs in as a brand-new identity and orgs/memberships
-      // appear missing. The zero-config default stays dev-only; an operator
-      // running pglite in production deliberately can set
-      // AUTH_ALLOW_PGLITE_DEFAULT=1.
+      // Fail closed in production (issues #803/#804): an unset URL silently
+      // bound a deployed host to a fresh, empty PGlite auth DB — every user
+      // signed in as a brand-new identity. The zero-config default stays
+      // dev-only; deliberate production pglite sets AUTH_ALLOW_PGLITE_DEFAULT=1.
       if (process.env.NODE_ENV === "production" && process.env.AUTH_ALLOW_PGLITE_DEFAULT !== "1") {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
