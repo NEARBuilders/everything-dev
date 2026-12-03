@@ -12,6 +12,7 @@ import {
   getProcessEnv,
   operatorEnvRecord,
   processEnvRecord,
+  setProcessEnv,
 } from "../../env/process-env";
 import { captureShellEnv, ProjectEnv } from "../../env/project-env";
 import { planInfra } from "../../infra/planner";
@@ -171,6 +172,13 @@ export const startBootstrap = (deps: BootstrapDeps, input: StartOptions) =>
       }
     }
     const baseConfig: BosConfig = config;
+
+    if (!getProcessEnv("BOS_ACCOUNT") && baseConfig.account) {
+      setProcessEnv("BOS_ACCOUNT", baseConfig.account);
+    }
+    if (!getProcessEnv("BOS_GATEWAY") && baseConfig.domain) {
+      setProcessEnv("BOS_GATEWAY", baseConfig.domain);
+    }
 
     const port = input.port ?? getHostDevelopmentPort(baseConfig.app.host.development);
     const isStaging = bosEnv === "staging";
