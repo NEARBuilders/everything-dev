@@ -6,15 +6,43 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 )
 
-// The pnpm-based image build + container boot outgrew the bun-era 2m budget
-// (the production host came up just past 2m in CI); 5m keeps headroom without
-// masking a wedged boot — an early process exit still fails fast.
+// Readiness budgets by boot class. The budget is a backstop, never the
+// detector: a failed fixture build fails the ensure step, a crashed target
+// fails through the early-exit check below, and a wedged boot fails the
+// stack script's own health probe (which dumps container logs first).
+//
+//   - dev (2m): source boot, no image build.
+//   - backcompat (5m): production-shape boot — the source host loads the
+//     published UI/API/plugin chain before it can answer; under CI load that
+//     crossed the 2m dev budget while still making progress (runs 46742597820
+//     and 47016187113), so it takes the production-class budget.
+//   - start (15m): fixture image build + production boot. On hosted CI
+//     runners the docker build is always cold (fresh daemon, no layer
+//     cache) — the install + dist stages alone run 4-6 minutes, which is
+//     what consumed the old 5m budget before the container ever detached.
+//
+// REGRESSION_READY_TIMEOUT_SECONDS overrides for deliberate triage.
 const readinessTimeoutDev = 120 * time.Second
-const readinessTimeoutProd = 300 * time.Second
+const readinessTimeoutBackcompat = 300 * time.Second
+const readinessTimeoutProd = 900 * time.Second
+
+func readinessTimeout(mode TargetMode) time.Duration {
+	if raw, err := strconv.Atoi(os.Getenv("REGRESSION_READY_TIMEOUT_SECONDS")); err == nil && raw > 0 {
+		return time.Duration(raw) * time.Second
+	}
+	switch mode {
+	case ModeStart:
+		return readinessTimeoutProd
+	case ModeBackcompat:
+		return readinessTimeoutBackcompat
+	}
+	return readinessTimeoutDev
+}
 
 type fatalf interface {
 	Fatalf(string, ...any)
@@ -22,10 +50,7 @@ type fatalf interface {
 
 func WaitForReady(f fatalf, proc *Process) {
 	mode := Mode()
-	deadline := readinessTimeoutDev
-	if mode == ModeStart {
-		deadline = readinessTimeoutProd
-	}
+	deadline := readinessTimeout(mode)
 	baseURL := proc.BaseURL
 
 	log.Printf("Waiting for %s to be ready at %s (timeout: %v)", mode, baseURL, deadline)

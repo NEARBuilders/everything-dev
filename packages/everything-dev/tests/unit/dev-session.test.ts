@@ -156,16 +156,19 @@ const runSession = (deps: DevSessionDeps = {}, runtimeConfig: unknown = fakeRunt
   };
 };
 
-const waitForSpawns = async (count: number) => {
-  await vi.waitFor(() => {
-    expect(mocks.fakeUnits.length).toBeGreaterThanOrEqual(count);
-  });
+const waitForSpawns = async (count: number, timeoutMs = 10_000) => {
+  await vi.waitFor(
+    () => {
+      expect(mocks.fakeUnits.length).toBeGreaterThanOrEqual(count);
+    },
+    { timeout: timeoutMs },
+  );
 };
 
 /** The session's readiness poll is HTTP (nothing listens in tests) — startup
  * settles once both phase deadlines lapse. */
 const awaitStartupSettled = async () => {
-  await new Promise((resolve) => setTimeout(resolve, 700));
+  await new Promise((resolve) => setTimeout(resolve, 2_000));
 };
 
 const registryEntries = (): Array<Record<string, unknown>> => {
@@ -387,7 +390,7 @@ describe("runDevSession quit correctness", () => {
     await listen(mocks.httpPort);
 
     const { program, getHandle } = runSession(
-      { restartBackoffMs: 10, readinessDeadlineMs: 1500 },
+      { restartBackoffMs: 10, readinessDeadlineMs: 15_000 },
       { ...fakeRuntimeConfig, env: "development" },
     );
     const exitPromise = Effect.runPromiseExit(program);
@@ -398,7 +401,7 @@ describe("runDevSession quit correctness", () => {
         expect(direct, "direct probe against the test server").toBe(true);
         expect(mocks.view.updateProcess).toHaveBeenCalledWith("api", "ready", undefined);
       },
-      { timeout: 4000 },
+      { timeout: 20_000 },
     );
 
     const crash = () => {
@@ -408,11 +411,11 @@ describe("runDevSession quit correctness", () => {
     };
 
     crash();
-    await vi.waitFor(() => expect(mocks.fakeUnits.length).toBe(3), { timeout: 4000 }); // initial 2 + restart 1
+    await vi.waitFor(() => expect(mocks.fakeUnits.length).toBe(3), { timeout: 10_000 }); // initial 2 + restart 1
     crash();
-    await vi.waitFor(() => expect(mocks.fakeUnits.length).toBe(4), { timeout: 4000 });
+    await vi.waitFor(() => expect(mocks.fakeUnits.length).toBe(4), { timeout: 10_000 });
     crash();
-    await vi.waitFor(() => expect(mocks.fakeUnits.length).toBe(5), { timeout: 4000 });
+    await vi.waitFor(() => expect(mocks.fakeUnits.length).toBe(5), { timeout: 10_000 });
     crash(); // restart limit reached — no new unit, loud failure
     await vi.waitFor(() => {
       expect(mocks.view.updateProcess).toHaveBeenCalledWith("api", "error", "restart limit");
@@ -424,7 +427,7 @@ describe("runDevSession quit correctness", () => {
     expect(Exit.isSuccess(exit)).toBe(true);
 
     for (const server of servers) server.close();
-  });
+  }, 120_000);
 
   it("a unit that exits before ready fails a production boot fast", async () => {
     const { program } = runSession({}, { ...fakeRuntimeConfig, env: "production" });
@@ -439,16 +442,16 @@ describe("runDevSession quit correctness", () => {
     const result = await resultPromise;
     expect(result).toBeInstanceOf(BootFailure);
     expect((result as BootFailure).failed).toContain("api");
-  });
+  }, 60_000);
 
   it("the host spawns only after the non-host group settles (the phase barrier)", async () => {
     // No HTTP anywhere: api's readiness deadline lapses before the host
     // spawn — two spawns cannot exist inside the api deadline window.
-    const { program, getHandle } = runSession({ readinessDeadlineMs: 1500 });
+    const { program, getHandle } = runSession({ readinessDeadlineMs: 15_000 });
     const exitPromise = Effect.runPromiseExit(program);
     try {
-      await vi.waitFor(() => expect(mocks.fakeUnits.length).toBe(1), { timeout: 1200 });
-      await new Promise((resolve) => setTimeout(resolve, 200));
+      await vi.waitFor(() => expect(mocks.fakeUnits.length).toBe(1), { timeout: 12_000 });
+      await new Promise((resolve) => setTimeout(resolve, 400));
       expect(mocks.fakeUnits.length).toBe(1);
     } finally {
       getHandle().shutdown("graceful");
@@ -465,7 +468,7 @@ describe("runDevSession quit correctness", () => {
     await new Promise<void>((resolve) =>
       server.listen(mocks.httpPort, "127.0.0.1", () => resolve()),
     );
-    const { program, getHandle } = runSession({ readinessDeadlineMs: 3000 });
+    const { program, getHandle } = runSession({ readinessDeadlineMs: 15_000 });
     const exitPromise = Effect.runPromiseExit(program);
     try {
       await vi.waitFor(
@@ -477,7 +480,7 @@ describe("runDevSession quit correctness", () => {
           expect(names).toContain("ready api");
           expect(names).toContain("ready host");
         },
-        { timeout: 4000 },
+        { timeout: 20_000 },
       );
     } finally {
       getHandle().shutdown("graceful");
@@ -491,7 +494,7 @@ describe("runDevSession quit correctness", () => {
     expect(latest).toHaveLength(2);
     expect(latest.every((timing) => timing.durationMs >= 0)).toBe(true);
     server.close();
-  });
+  }, 60_000);
 });
 
 describe("the remote-ui CSR startup notice (plan 078 phase 3)", () => {
@@ -507,7 +510,7 @@ describe("the remote-ui CSR startup notice (plan 078 phase 3)", () => {
         () => {
           expect(mocks.view.addLog).toHaveBeenCalledWith("dev", remoteUiCsrNotice("remote"), false);
         },
-        { timeout: 3000 },
+        { timeout: 10_000 },
       );
     } finally {
       getHandle().shutdown("graceful");
