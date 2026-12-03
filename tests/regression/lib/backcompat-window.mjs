@@ -1,16 +1,4 @@
 #!/usr/bin/env node
-// The backcompat leg's precondition: the source tip's shared singletons must
-// match the published chain's build versions. Between releases the workspace
-// runs ahead (plan 068 row 18's documented window) and the Module Federation
-// share scope refuses the published bundles — guaranteed red, unrelated to
-// any change under review. The gate reports the window state so the nightly
-// runs the published-chain contract only when it can actually pass.
-//
-//   exit 0 — aligned: the leg runs
-//   exit 2 — skewed: the leg is a no-op this window
-//   exit 1 — the window state could not be determined (registry/CDN read
-//            failed): treat as aligned so a registry outage never masks a
-//            real regression — the leg runs and shows the truth.
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
