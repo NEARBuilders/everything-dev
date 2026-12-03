@@ -24,7 +24,7 @@
     "paths": {
       "@/ui": ["./src/ui.gen.ts"],
       "@/*": ["./src/*"],
-      "/*": ["./src/ui-remote.gen/*"]
+      "/$*": ["./src/ui-remote.gen/$*"]
     }
   }
 }

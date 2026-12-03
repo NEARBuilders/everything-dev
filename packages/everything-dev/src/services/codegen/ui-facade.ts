@@ -305,7 +305,7 @@ function facadeSurface(treeRoot: string, entryRel: string): FacadeSurface {
     const origin = resolveExportOrigin(barrelDir, entry);
     if (origin.kind === "component") {
       surface.components.push(entry.name);
-    } else if (origin.kind === "bare") {
+    } else if (origin.kind === "bare" && !/^[@#]\//.test(origin.from)) {
       const bare = surface.bare.find((candidate) => candidate.from === origin.from);
       if (bare) bare.names.push(entry.name);
       else surface.bare.push({ from: origin.from, names: [entry.name] });

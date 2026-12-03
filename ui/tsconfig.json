@@ -29,7 +29,7 @@
     ],
     "paths": {
       "@/*": ["./src/*"],
-      "/*": ["./src/ui-remote.gen/*"]
+      "/$*": ["./src/ui-remote.gen/$*"]
     }
   }
 }

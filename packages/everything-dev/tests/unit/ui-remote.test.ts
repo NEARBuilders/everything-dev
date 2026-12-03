@@ -92,6 +92,7 @@ describe("remoteModule", () => {
     const mod = await remoteModule<{ Button: unknown }>("ui-key-match", "./components");
 
     expect(mod.Button).toBeDefined();
+    expect(loadRemote).toHaveBeenCalledWith("tenant-ui-cdn/components", { from: "build" });
     expect(registerRemotes).toHaveBeenCalledWith([
       {
         name: "tenant-ui-cdn",

@@ -83,6 +83,16 @@ The scaffold prune protects the expose file: a child runtime acts as its own pro
 and `bos mf check` gates the capability against the expose, so pruning it would break
 the child's own facade contract.
 
+## Load semantics (review finding, same PR)
+
+Consumer facades address sources by composition key; the runtime registers
+containers by MF container name, and the two differ (`deployments` vs
+`deployments-ui`). `remoteModule` therefore resolves the compose payload by
+key (or name) and loads by container name — `loadRemote` never sees the key.
+Facades re-export only package specifiers (a workspace-alias `@/...` bare
+re-export would resolve against the consumer's tree), and the generated
+tsconfig mapping is `/$*` — a bare `/*` would shadow absolute-style imports.
+
 ## Consequences
 
 - Facade components render in the SSR document; the docs search input and settings tabs
