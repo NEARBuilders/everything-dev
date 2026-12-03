@@ -1734,6 +1734,19 @@ exports[`public-surface guard > symbol list per entry matches the snapshot (upda
 ]
 `;
 
+exports[`public-surface guard > symbol list per entry matches the snapshot (update it in the same PR as the export change) > ./ui/composition-events 1`] = `
+[
+  {
+    "kind": "type",
+    "name": "CompositionEventMap",
+  },
+  {
+    "kind": "const",
+    "name": "compositionEvents",
+  },
+]
+`;
+
 exports[`public-surface guard > symbol list per entry matches the snapshot (update it in the same PR as the export change) > ./ui/entry 1`] = `
 [
   {
