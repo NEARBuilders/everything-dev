@@ -1,7 +1,7 @@
 import { CheckCircleIcon, GearSixIcon } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { pluginPath, type SessionData } from "@/app";
+import type { SessionData } from "@/app";
 import { Avatar, AvatarFallback, AvatarImage, Badge, Button, Card } from "@/components";
 import { isSyntheticEmail } from "@/lib/synthetic-email";
 
@@ -92,7 +92,7 @@ export function IdentityCard({
         size="sm"
         className="self-start"
         nativeButton={false}
-        render={<Link to={pluginPath("/settings")} preload="intent" />}
+        render={<Link to="/settings" preload="intent" />}
         data-testid="home-settings-link"
       >
         <GearSixIcon />

@@ -9,7 +9,7 @@ import {
   UsersThreeIcon,
 } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
-import { pluginPath } from "@/app";
+
 import { Button } from "@/components";
 import {
   Item,
@@ -39,17 +39,17 @@ interface StepProps {
 function stepLink(step: NextStep) {
   switch (step.id) {
     case "save-account":
-      return <Link to={pluginPath("/settings/auth-methods")} />;
+      return <Link to="/settings/auth-methods" />;
     case "create-org":
-      return <Link to={pluginPath("/orgs/new")} />;
+      return <Link to="/orgs/new" />;
     case "choose-org":
-      return <Link to={pluginPath("/orgs")} />;
+      return <Link to="/orgs" />;
     case "open-things":
       return <Link to="/things" />;
     case "admin":
       return <Link to="/admin" />;
     case "add-email":
-      return <Link to={pluginPath("/settings/auth-methods")} />;
+      return <Link to="/settings/auth-methods" />;
   }
 }
 

@@ -1684,18 +1684,6 @@ exports[`public-surface guard > symbol list per entry matches the snapshot (upda
     "name": "Passkey",
   },
   {
-    "kind": "reexport",
-    "name": "pluginHref",
-  },
-  {
-    "kind": "reexport",
-    "name": "pluginPath",
-  },
-  {
-    "kind": "reexport",
-    "name": "pluginSearch",
-  },
-  {
     "kind": "interface",
     "name": "ReferralDashboard",
   },

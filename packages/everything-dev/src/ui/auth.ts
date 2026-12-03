@@ -251,7 +251,7 @@ export {
   requireAdmin,
   requireSession,
 } from "./auth-guards";
-export { pluginHref, pluginPath, pluginSearch } from "./plugin-path";
+
 export {
   createWorkspaceSynchronization,
   reportWorkspaceRefreshError,

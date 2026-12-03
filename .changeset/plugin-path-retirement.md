@@ -1,0 +1,5 @@
+---
+"everything-dev": minor
+---
+
+Retire the plugin-path navigation ceremony (#346): `pluginPath`, `pluginHref`, and `pluginSearch` are deleted from `everything-dev/ui/auth` (and the `@/app` re-exports). `bos types gen` now widens the core ui's route-tree types with the composed plugin paths (from the runtime map, `route-tree-composed.ts`), so `<Link to="/settings">` — including typed `search` and path `params` — type-checks natively, exactly like any core route; dynamic paths use TanStack's `to="/orgs/invites/$id" params={{ id }}` shape. **Children that use the helpers must migrate their call sites to literal `to` paths (and run `bos upgrade` so `bos types gen` emits the widened tree).** The widened union is valid only while the owning plugin ui is composed in — core-only fallbacks keep their documented 404 behavior — and its faithfulness rests on the model-checked composition contract (ADR 0066). Plugin search-param schemas are not in manifests yet (#345's recorded limit), so fabricated route nodes carry a loose record search schema. The auth capability recipes scaffold native `to="/login"` links.

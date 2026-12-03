@@ -24,6 +24,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { Clock, Data, Effect } from "effect";
+import type { RouteTreeWideningResult } from "./route-tree-composed";
+import { widenRouteTreeWithComposedRoutes } from "./route-tree-composed";
 
 export class RuntimeMapError extends Data.TaggedError("RuntimeMapError")<{
   readonly message: string;
@@ -103,6 +105,7 @@ export interface ComposedRoute {
   mount: string;
   type: string;
   path: string | null;
+  parentId: string | null;
   fullPath: string;
   core: boolean;
   nav: null;
@@ -363,6 +366,7 @@ export function composeRuntimeMap(
           mount: parent.mount,
           type: record.type,
           path: record.path ?? null,
+          parentId: record.parentId ?? null,
           fullPath,
           core: source.key === CORE_UI_KEY,
           nav: null,
@@ -510,6 +514,9 @@ export interface RuntimeMapResult {
   unresolved: UnresolvedSource[];
   jsonPath: string;
   tsPath: string | undefined;
+  /** composed plugin paths the core route tree's types were widened with (#346) */
+  widenedPaths?: number;
+  widenedNodes?: number;
 }
 
 /** The published `plugin.manifest.json` (EmitPluginManifest asset) — the
@@ -557,6 +564,8 @@ function renderTypeScript(map: GeneratedRuntimeMap): string {
     .map((route) => ({
       id: route.id,
       path: route.fullPath,
+      segment: route.path,
+      parentId: route.parentId,
       mount: route.mount,
       owner: route.owner,
       type: route.type,
@@ -627,10 +636,12 @@ export type RuntimeBackend = RuntimeBackendEntry;
 export const RUNTIME_CONTENT_SOURCES: RuntimeContentSourceEntry[] = ${json(map.content)};
 export type RuntimeContentSource = RuntimeContentSourceEntry;
 
-/** Routes owned by a plugin/remote ui source (not the core). */
+/** Routes owned by a plugin/remote ui source: path is the composed full path, segment the route's own path (null for pathless layouts), parentId the same-source parent record id. */
 export interface RemoteRouteEntry {
   id: string;
   path: string;
+  segment: string | null;
+  parentId: string | null;
   mount: string;
   owner: string;
   type: string;
@@ -654,7 +665,10 @@ export interface DeclinedClaimEntry {
 
 export const REMOTE_ROUTES: RemoteRouteEntry[] = ${json(remoteRoutes)};
 export type RemoteRoute = RemoteRouteEntry;
-export type RemotePath = RemoteRouteEntry["path"];
+/** The composed plugin full paths as a literal union — the native "to" vocabulary for plugin-owned routes (#346, ADR 0066). */
+export type RemotePath = ${[...new Set(remoteRoutes.map((route) => route.path))]
+    .map((path) => JSON.stringify(path))
+    .join(" |\n  ")};
 
 export interface RuntimeMountEntry {
   id: string;
@@ -706,6 +720,7 @@ export interface RuntimeContentSourceEntry {
 export interface RemoteRouteEntry {
   id: string;
   path: string | null;
+  parentId: string | null;
   fullPath?: string;
   mount: string;
   owner: string;
@@ -1013,10 +1028,26 @@ export const generateRuntimeMapEffect = Effect.fn("generateRuntimeMap")(function
   // ui skips it with a note.
   let tsPath: string | undefined;
   const uiLocalPath = runtimeConfig.ui?.source === "local" ? runtimeConfig.ui.localPath : undefined;
+  let widened: RouteTreeWideningResult | null = null;
   if (uiLocalPath && existsSync(join(uiLocalPath, "src"))) {
     tsPath = join(uiLocalPath, "src/lib/runtime-map.gen.ts");
     mkdirSync(dirname(tsPath), { recursive: true });
     writeFileSync(tsPath, renderTypeScript(map));
+
+    // #346/ADR 0066: widen the core route tree types with the composed plugin paths
+    try {
+      widened = widenRouteTreeWithComposedRoutes(
+        uiLocalPath,
+        composed.routes.filter((route) => !route.core),
+        { strict: opts?.strict === true },
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (opts?.strict === true) {
+        throw new Error(`route-tree widening: ${message}`);
+      }
+      yield* Effect.logWarning(`[runtime-map] route-tree widening skipped: ${message}`);
+    }
   }
 
   const remoteCount = map.routes.filter((route) => !route.core).length;
@@ -1046,5 +1077,6 @@ export const generateRuntimeMapEffect = Effect.fn("generateRuntimeMap")(function
     unresolved,
     jsonPath,
     tsPath,
+    ...(widened ? { widenedPaths: widened.paths, widenedNodes: widened.nodes } : {}),
   };
 });

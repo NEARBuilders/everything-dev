@@ -1,6 +1,6 @@
 import { BookOpenIcon, ListIcon } from "@phosphor-icons/react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { pluginPath } from "@/app";
+
 import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import {
@@ -55,7 +55,7 @@ export function PublicHeader({ focused = false, showSignIn = true }: PublicHeade
                 nativeButton={false}
                 render={
                   <Link
-                    to={pluginPath(link.to)}
+                    to={link.to}
                     activeProps={{ "aria-current": "page" }}
                     data-testid={`public-nav-${link.slug}`}
                   />
@@ -79,7 +79,7 @@ export function PublicHeader({ focused = false, showSignIn = true }: PublicHeade
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-48">
                 {PUBLIC_LINKS.map((link) => (
-                  <DropdownMenuItem key={link.to} render={<Link to={pluginPath(link.to)} />}>
+                  <DropdownMenuItem key={link.to} render={<Link to={link.to} />}>
                     <link.icon />
                     {t(link.message)}
                   </DropdownMenuItem>

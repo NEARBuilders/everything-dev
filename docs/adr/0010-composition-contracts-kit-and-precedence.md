@@ -69,6 +69,21 @@ it lives at `everything-dev/ui/plugin-path`
 (`packages/everything-dev/src/ui/plugin-path.ts`) and remains the supported way to link
 to a route a plugin may not have contributed.
 
+## Amendment (2026-12-03): decision 5 landed — typed composed paths, ceremony deleted
+
+`bos types gen` now widens the core ui's route-tree types with the composed
+plugin paths (`route-tree-composed.ts`, feeding `routeTree.gen.ts`), so
+`<Link to="/settings">` — including `search` and path `params` — type-checks
+natively in the core ui. `pluginPath`/`pluginHref`/`pluginSearch` are deleted
+with their call sites migrated, closing this ADR's decision 5 and issue #346.
+The safety argument is the model-checked composition contract
+([ADR 0066](./0066-route-composition-formal-verification.md)): the widened
+union is faithful because `constructTree` is verified to compose exactly one
+owner per path, deterministically, and to decline loudly. The framework's own
+guards (`auth-guards.ts`) keep `href`-based redirects — they compile outside
+the app's composed `Register`. Typed `search` schemas remain a loose record
+until search schemas ride the manifests (#345's recorded limit).
+
 ## Amendment (2026-11-29): narrow the generic kit to root capability exports
 
 ADR [0059](./0059-host-surface-and-federated-capabilities.md) replaces the broad

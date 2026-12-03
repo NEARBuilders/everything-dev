@@ -43,7 +43,7 @@ const SIGN_IN_BUTTON = "ui/src/components/layout/sign-in-button.tsx";
 const UI_BUTTON = "ui/src/components/ui/button.tsx";
 const UI_SELECT = "ui/src/components/ui/select.tsx";
 
-const LOGIN_PATH_MARKER = /pluginPath\(\s*["']\/login["']\s*\)/;
+const LOGIN_PATH_MARKER = /to=["'`]?\/login["'`]?|pluginPath\(["'`]\/login["'`]\)/;
 const SIGN_IN_TESTID_MARKER = /data-testid=["']public-header-signin["']/;
 const LANGUAGE_SELECTOR_MARKER = /<LanguageSelector/;
 const SIGN_IN_MOUNT_MARKER = /<SignInButton/;
@@ -147,7 +147,7 @@ export const renderSignInButtonSnippet = (opts: {
   if (opts.withButton) {
     return [
       'import { Link } from "@tanstack/react-router";',
-      'import { pluginPath, useSession } from "@/app";',
+      'import { useSession } from "@/app";',
       'import { Button } from "@/components/ui/button";',
       translationImport,
       "",
@@ -155,7 +155,7 @@ export const renderSignInButtonSnippet = (opts: {
       ...body,
       "    <Button",
       "      nativeButton={false}",
-      '      render={<Link to={pluginPath("/login")} />}',
+      '      render={<Link to="/login" />}',
       '      data-testid="capability-sign-in"',
       "    >",
       `      ${label}`,
@@ -167,13 +167,13 @@ export const renderSignInButtonSnippet = (opts: {
   }
   return [
     'import { Link } from "@tanstack/react-router";',
-    'import { pluginPath, useSession } from "@/app";',
+    'import { useSession } from "@/app";',
     translationImport,
     "",
     "export function SignInButton() {",
     ...body,
     "    <Link",
-    '      to={pluginPath("/login")}',
+    '      to="/login"',
     '      data-testid="capability-sign-in"',
     '      className="inline-flex h-9 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"',
     "    >",
