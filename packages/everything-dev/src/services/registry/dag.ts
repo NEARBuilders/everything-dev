@@ -25,7 +25,7 @@ export function normalizeToNodes(config: RuntimeConfig): Map<string, RuntimeDepe
       secrets: config.api.secrets,
       integrity: config.api.integrity,
       shared: config.api.shared,
-      dependsOn: config.api.dependsOn,
+      requires: config.api.requires,
       sourceOrigin: "config",
       singletonKey: `api:${config.api.url}`,
     });
@@ -47,7 +47,7 @@ export function normalizeToNodes(config: RuntimeConfig): Map<string, RuntimeDepe
       secrets: config.auth.secrets,
       integrity: config.auth.integrity,
       shared: config.auth.shared,
-      dependsOn: config.auth.dependsOn,
+      requires: config.auth.requires,
       sourceOrigin: "config",
       singletonKey: `auth:${config.auth.url}`,
     });
@@ -64,7 +64,7 @@ export function normalizeToNodes(config: RuntimeConfig): Map<string, RuntimeDepe
       localPath: config.ui.localPath,
       port: config.ui.port,
       integrity: config.ui.integrity,
-      dependsOn: config.ui.dependsOn,
+      requires: config.ui.requires,
       sourceOrigin: "config",
       singletonKey: `ui:${config.ui.url}`,
     });
@@ -97,7 +97,7 @@ export function normalizeToNodes(config: RuntimeConfig): Map<string, RuntimeDepe
       connectSrc: plugin.connectSrc,
       ui: plugin.ui,
       routes: plugin.routes,
-      dependsOn: plugin.dependsOn,
+      requires: plugin.requires,
       contractUrl: plugin.contractUrl,
       sourceOrigin: "config",
       singletonKey: `plugin:${key}:${plugin.url}`,
@@ -112,7 +112,7 @@ export function manifestPluginsToNodes(
     key: string;
     name: string;
     url: string;
-    dependsOn?: string[];
+    requires?: string[];
     secrets?: string[];
     variables?: JsonObject;
   }>,
@@ -125,7 +125,7 @@ export function manifestPluginsToNodes(
     url: p.url,
     entry: `${p.url}/${MF_MANIFEST_FILENAME}`,
     source: "remote" as const,
-    dependsOn: p.dependsOn,
+    requires: p.requires,
     secrets: p.secrets,
     variables: p.variables,
     sourceOrigin: "manifest" as const,
@@ -138,6 +138,17 @@ export function buildDependencyDAG(config: RuntimeConfig): DependencyDAG {
     config.nodes && Object.keys(config.nodes).length > 0
       ? new Map(Object.entries(config.nodes))
       : normalizeToNodes(config);
+  const unknown: string[] = [];
+  for (const [key, node] of nodes) {
+    for (const dep of node.requires ?? []) {
+      if (!nodes.has(dep)) unknown.push(`${key} → ${dep}`);
+    }
+  }
+  if (unknown.length > 0) {
+    throw new Error(
+      `requires names unknown composition slots: ${unknown.join(", ")}. Known slots: ${[...nodes.keys()].sort().join(", ")}`,
+    );
+  }
   const sorted = topologicalSort(nodes);
   return { nodes, sorted };
 }
@@ -156,7 +167,7 @@ export function topologicalSort(nodes: Map<string, RuntimeDependencyNode>): stri
   }
 
   for (const [key, node] of nodes) {
-    for (const dep of new Set(node.dependsOn ?? [])) {
+    for (const dep of new Set(node.requires ?? [])) {
       if (nodes.has(dep)) {
         adjacency.get(dep)!.add(key);
         inDegree.set(key, (inDegree.get(key) ?? 0) + 1);
@@ -165,7 +176,7 @@ export function topologicalSort(nodes: Map<string, RuntimeDependencyNode>): stri
   }
 
   const apiNode = nodes.get("api");
-  if (apiNode && !apiNode.dependsOn?.length) {
+  if (apiNode && !apiNode.requires?.length) {
     for (const depKey of getImplicitApiDependencies(nodes)) {
       if (!adjacency.get(depKey)!.has("api")) {
         adjacency.get(depKey)!.add("api");
@@ -201,7 +212,7 @@ export function topologicalSort(nodes: Map<string, RuntimeDependencyNode>): stri
   if (result.length !== nodes.size) {
     const cyclic = [...nodes.keys()].filter((k) => !result.includes(k));
     throw new Error(
-      `Circular dependency detected among: ${cyclic.join(" -> ")}. Check dependsOn declarations in the authored config.`,
+      `Circular dependency detected among: ${cyclic.join(" -> ")}. Check requires declarations in the authored config.`,
     );
   }
 
@@ -228,13 +239,13 @@ export function getDependenciesForNode(
   node: RuntimeDependencyNode,
   allNodes: Map<string, RuntimeDependencyNode>,
 ): RuntimeDependencyNode[] {
-  if (node.kind === "api" && !node.dependsOn?.length) {
+  if (node.kind === "api" && !node.requires?.length) {
     return getImplicitApiDependencies(allNodes)
       .map((k) => allNodes.get(k))
       .filter(Boolean) as RuntimeDependencyNode[];
   }
 
-  const explicitDeps = [...new Set(node.dependsOn ?? [])]
+  const explicitDeps = [...new Set(node.requires ?? [])]
     .map((k) => allNodes.get(k))
     .filter(Boolean) as RuntimeDependencyNode[];
 

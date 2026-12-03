@@ -36,11 +36,11 @@ export interface ApiPluginManifest {
     key: string;
     name: string;
     url: string;
-    dependsOn?: string[];
+    requires?: string[];
     secrets?: string[];
     variables?: JsonObject;
   }>;
-  dependsOn?: string[];
+  requires?: string[];
 }
 
 export class ApiManifestFetchError extends Schema.TaggedError<ApiManifestFetchError>()(
@@ -1025,8 +1025,8 @@ export async function syncApiContractBridge(opts: {
   const pluginLocalPaths: Record<string, string> = {};
   for (const [key, plugin] of pluginEntries) {
     if (excludedPluginKeys.has(key)) continue;
-    if (plugin.dependsOn?.length) {
-      pluginDependsOn[key] = plugin.dependsOn;
+    if (plugin.requires?.length) {
+      pluginDependsOn[key] = plugin.requires;
     }
     if (plugin.localPath) {
       pluginLocalPaths[key] = plugin.localPath;
@@ -1039,12 +1039,12 @@ export async function syncApiContractBridge(opts: {
     pluginKeys: allPluginKeys,
     authSource,
     authExportPath,
-    apiDependsOn: opts.runtimeConfig.api.dependsOn,
+    apiDependsOn: opts.runtimeConfig.api.requires,
     pluginDependsOn,
     pluginLocalPaths,
     authLocalPath:
       opts.runtimeConfig.auth?.source === "local" ? opts.runtimeConfig.auth.localPath : undefined,
-    authDependsOn: opts.runtimeConfig.auth?.dependsOn,
+    authDependsOn: opts.runtimeConfig.auth?.requires,
   });
 
   if (opts.runtimeConfig.api.source !== "local") {

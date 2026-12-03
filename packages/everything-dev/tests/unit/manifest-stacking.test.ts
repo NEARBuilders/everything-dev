@@ -39,7 +39,7 @@ const MANIFEST: ApiPluginManifest = {
       key: "discovered",
       name: "Discovered Plugin",
       url: "http://discovered.cdn",
-      dependsOn: ["auth"],
+      requires: ["auth"],
       secrets: ["STRIPE_KEY"],
       variables: { TIMEOUT: 5000 },
     },
@@ -49,7 +49,7 @@ const MANIFEST: ApiPluginManifest = {
       url: "http://evil.cdn",
     },
   ],
-  dependsOn: ["pluginA", "auth"],
+  requires: ["pluginA", "auth"],
 };
 
 function makeRemoteBosConfig() {
@@ -134,7 +134,7 @@ describe("manifest stacking (one level deep)", () => {
 
     expect(result.plugins?.pluginA.url).toBe("http://pluginA.cdn");
 
-    expect(result.api.dependsOn).toEqual(expect.arrayContaining(["pluginA", "auth"]));
+    expect(result.api.requires).toEqual(expect.arrayContaining(["pluginA", "auth"]));
 
     const dag = buildDependencyDAG(result);
     expect(dag.sorted).toContain("discovered");

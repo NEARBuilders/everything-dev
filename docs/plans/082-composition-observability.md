@@ -18,7 +18,7 @@
 - **Category**: implementation + direction
 - **Planned at**: commit `9601bbbf`, 2026-12-02
 - **Amended**: 2026-12-02 — phase 0 (the window) added; phase 1 renders the shared component; vocabulary purged — no `fabric`, no `negotiation` (the nouns: composition, recomposition, adoption, guard, inspector)
-- **Status**: phase 0 **landed** (`a086f6aa`, 2026-12-02) — `everything-dev/ui/host-surface` + `everything-dev/ui/inspect`; `RuntimeControl` retired; phases 1–5 open
+- **Status**: phases 0–5 **landed** (2026-12-02) — the window (`a086f6aa`), the inspector route (`a629f773`), `bos compose` (`7b3aa6ea`), composition events panel (`9f45e8b4`), host SSE (`16ffccf7`), authored requirement edges (`243d8599`)
 - **Tracking issue**: https://github.com/everything-project/everything-dev/issues/1235
 - **Context**: emerged from the Module Federation modernization review (catalog at `@module-federation/*` 2.9.5, upstream `feat/mf-deployment-sdk` / #5300 merged into `feat/enhanced-runtime-unification` 2026-12-01). The machinery to recompose live is all built; this plan makes it **visible** — a composition that changes under the running host should be watchable.
 
@@ -128,7 +128,7 @@ One host route (`host/src/routes/`) emitting generation lifecycle events (retire
 
 **Verify**: `pnpm --filter host test` for the route; event order matches `devAdopt.generations` ordering in a scripted rebuild.
 
-### Phase 5 — authored `requires` in the descriptor
+### Phase 5 — authored requirement edges (`requires`) in the descriptor
 
 Add `plugins.<id>.requires: string[]` to the descriptor schema:
 

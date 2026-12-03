@@ -273,7 +273,7 @@ describe("writeGeneratedFiles — apiDependsOn filtering", () => {
     expect(authClient).not.toContain("type PluginClientEntry<");
   });
 
-  it("generates an empty PluginsClient for a local auth plugin with no dependsOn", async () => {
+  it("generates an empty PluginsClient for a local auth plugin with no requires", async () => {
     const { writeGeneratedFiles } = await import("../../src/services/codegen/api-contract");
     testDir = mkdtempSync(join(tmpdir(), "api-contract-test-"));
 

@@ -460,6 +460,50 @@ describe("generateRuntimeMapEffect — backend inventory (#594 review)", () => {
     expect(ts).toContain("integrity?: string;");
   });
 
+  it("records each declared requirement's satisfier — shadowed ones become declined claims", async () => {
+    const runtime = fixtureRuntime();
+    runtime.plugins = {
+      ...runtime.plugins,
+      votes: {
+        ...(runtime.plugins?.votes ?? {}),
+        requires: ["api", "ghost"],
+      },
+    } as typeof runtime.plugins;
+    vi.stubGlobal("fetch", (async (url: string | URL) => {
+      const href = url.toString();
+      if (href === "https://cdn.example.test/api/plugin.manifest.json") {
+        return { ok: true, json: async () => pluginManifestAsset("2.0.0-rc.9", "sha256-api") };
+      }
+      if (href === "https://cdn.example.test/auth/plugin.manifest.json") {
+        return { ok: true, json: async () => pluginManifestAsset("2.0.0-rc.8", "sha256-auth") };
+      }
+      throw new Error(`unexpected fetch ${href}`);
+    }) as typeof fetch);
+
+    const result = await vi
+      .importActual<typeof import("effect")>("effect")
+      .then(({ Effect }) =>
+        Effect.runPromise(generateRuntimeMapEffect(tempDir, runtime, { env: "development" })),
+      );
+
+    expect(result).not.toBeNull();
+    const map = JSON.parse(readFileSync(join(tempDir, ".bos/generated/runtime-map.json"), "utf8"));
+    const votes = map.backends.find((b: { key: string }) => b.key === "votes");
+    expect(votes.requires).toEqual(["api", "ghost"]);
+    expect(votes.requirementStates).toEqual([
+      { key: "api", satisfiedBy: "api" },
+      { key: "ghost", satisfiedBy: null },
+    ]);
+    expect(map.declined).toContainEqual({
+      owner: "votes",
+      id: "requires:ghost",
+      cause: "requirement-shadowed",
+      detail: expect.stringContaining("ghost"),
+    });
+    const ts = readFileSync(join(tempDir, "ui/src/lib/runtime-map.gen.ts"), "utf8");
+    expect(ts).toContain("satisfiedBy");
+  });
+
   it("plugin records carry their placement origin — app-level auth vs the declared plugins map (ADR 0057)", async () => {
     const runtime = fixtureRuntime();
     runtime.auth = {

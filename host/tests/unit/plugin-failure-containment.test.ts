@@ -41,14 +41,14 @@ describe("plugin failure containment (#848)", () => {
           url: "https://a.example.com",
           entry: "https://a.example.com/mf-manifest.json",
           source: "remote",
-          dependsOn: ["b"],
+          requires: ["b"],
         },
         b: {
           name: "b",
           url: "https://b.example.com",
           entry: "https://b.example.com/mf-manifest.json",
           source: "remote",
-          dependsOn: ["a"],
+          requires: ["a"],
         },
       }),
     );

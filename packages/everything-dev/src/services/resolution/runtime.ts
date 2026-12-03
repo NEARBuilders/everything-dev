@@ -309,7 +309,7 @@ export const buildRuntimeConfigEffect = Effect.fn("buildRuntimeConfig")(function
       secrets: apiConfig.secrets,
       integrity: apiIsRemote ? apiConfig.integrity : undefined,
       shared: apiConfig.shared,
-      dependsOn: apiConfig.dependsOn ? normalizeStringArray(apiConfig.dependsOn) : undefined,
+      requires: apiConfig.requires ? normalizeStringArray(apiConfig.requires) : undefined,
     },
     auth: authEntry,
     plugins: Object.keys(runtimePlugins).length > 0 ? runtimePlugins : undefined,
@@ -333,7 +333,7 @@ export const buildRuntimeConfigEffect = Effect.fn("buildRuntimeConfig")(function
                   url: node.url,
                   entry: node.entry,
                   source: "remote",
-                  dependsOn: node.dependsOn,
+                  requires: node.requires,
                   secrets: node.secrets,
                   variables: node.variables,
                 },
@@ -350,11 +350,11 @@ export const buildRuntimeConfigEffect = Effect.fn("buildRuntimeConfig")(function
             }
           }
         }
-        if (manifest.dependsOn?.length) {
-          const existing = new Set(result.api.dependsOn ?? []);
-          for (const dep of manifest.dependsOn) {
+        if (manifest.requires?.length) {
+          const existing = new Set(result.api.requires ?? []);
+          for (const dep of manifest.requires) {
             if (!existing.has(dep)) {
-              result.api.dependsOn = [...(result.api.dependsOn ?? []), dep];
+              result.api.requires = [...(result.api.requires ?? []), dep];
             }
           }
         }
@@ -766,7 +766,7 @@ function buildRuntimePluginConfig(
     integrity: runtimeTarget.source === "remote" ? source.integrity : undefined,
     ui,
     routes,
-    dependsOn: source.dependsOn ? normalizeStringArray(source.dependsOn) : undefined,
+    requires: source.requires ? normalizeStringArray(source.requires) : undefined,
   };
 }
 
@@ -813,7 +813,7 @@ const resolveCallOnlyEntry = Effect.fn("resolveCallOnlyEntry")(function* (
       contractUrl,
       secrets: normalizeStringArray(source.secrets),
       connectSrc: normalizeStringArray(source.connectSrc),
-      dependsOn: source.dependsOn ? normalizeStringArray(source.dependsOn) : undefined,
+      requires: source.requires ? normalizeStringArray(source.requires) : undefined,
     },
   ] as [string, RuntimePluginConfig];
 });
