@@ -28,7 +28,7 @@ export function uiDistDirFor(cwd: string): string {
 function generatedUiConfig(pluginId: string, componentExpose: string | null): string {
   const uiExposeEntry = componentExpose ? `, "./ui": "./ui/${componentExpose}"` : "";
   const capabilityEntry = componentExpose
-    ? '\n  componentExposeFiles: [{ expose: "./ui", file: "' + componentExpose + '" }],'
+    ? `\n  componentExposeFiles: [{ expose: "./ui", file: "${componentExpose}" }],`
     : "";
   return (
     [
@@ -42,12 +42,12 @@ function generatedUiConfig(pluginId: string, componentExpose: string | null): st
       "  workspaceRoot,",
       "  pkg,",
       '  role: "consumer",',
-      "  manifestName: " + JSON.stringify(pluginId) + ",",
+      `  manifestName: ${JSON.stringify(pluginId)},`,
       "  devPort: Number(process.env.BOS_UI_PORT) || 0,",
       '  webEntry: "./ui/src/routeConfig.gen.ts",',
-      '  webExposes: { "./routeConfig": "./ui/src/routeConfig.gen.ts"' + uiExposeEntry + " },",
+      `  webExposes: { "./routeConfig": "./ui/src/routeConfig.gen.ts"${uiExposeEntry} },`,
       '  nodeEntry: "./ui/src/routeConfig.gen.ts",',
-      '  nodeExposes: { "./routeConfig": "./ui/src/routeConfig.gen.ts"' + uiExposeEntry + " },",
+      `  nodeExposes: { "./routeConfig": "./ui/src/routeConfig.gen.ts"${uiExposeEntry} },`,
     ].join("\n") +
     capabilityEntry +
     '\n  routesDirectory: "./ui/src/routes",\n});\n'

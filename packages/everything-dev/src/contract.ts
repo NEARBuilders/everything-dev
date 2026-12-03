@@ -286,8 +286,7 @@ export const WorkspaceDeployResultSchema = z.object({
   success: z.boolean(),
   error: z.string().optional(),
   durationMs: z.number().optional(),
-  /** Build warnings captured from the workspace's own build output —
-   * attributed here, never streamed as raw interleaved stderr. */
+  /** Workspace build warnings, attributed — never raw stderr. */
   warnings: z.array(z.string()).default([]),
 });
 
@@ -1314,6 +1313,21 @@ export const MfCheckCapabilitySchema = z.object({
   present: z.boolean(),
 });
 
+export const MfCheckConsumerCapabilitySchema = z.object({
+  consumer: z.string(),
+  source: z.string(),
+  expose: z.string(),
+  consumed: z.array(z.string()),
+  published: z.array(z.string()),
+  missing: z.array(z.string()),
+  reason: z.string().optional(),
+});
+
+export const MfCheckConsumerCapabilitiesSchema = z.object({
+  ok: z.boolean(),
+  consumers: z.array(MfCheckConsumerCapabilitySchema),
+});
+
 export const MfCheckCapabilitiesSchema = z.object({
   ok: z.boolean(),
   reachable: z.boolean(),
@@ -1328,15 +1342,12 @@ export const MfCheckResultSchema = z.object({
   hostReachable: z.boolean(),
   hostReason: z.string().optional(),
   remotes: z.array(MfCheckRemoteResultSchema),
-  /** The UI composition compat gate (#546) — present when UI remotes exist. */
-  ui: z
-    .object({
-      ok: z.boolean(),
-      remotes: z.array(MfCheckUiRemoteSchema),
-    })
-    .optional(),
+  /** The UI composition compat gate (#546) — when UI remotes exist. */
+  ui: z.object({ ok: z.boolean(), remotes: z.array(MfCheckUiRemoteSchema) }).optional(),
   capabilities: MfCheckCapabilitiesSchema.optional(),
-  /** The release compat gate (ADR 0034 pt 5) — present when a release manifest resolves. */
+  /** Per-consumer facade capability gate (#1265). */
+  consumerCapabilities: MfCheckConsumerCapabilitiesSchema.optional(),
+  /** The release compat gate (ADR 0034 pt 5) — when a manifest resolves. */
   manifest: z
     .object({
       ok: z.boolean(),

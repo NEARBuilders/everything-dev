@@ -328,6 +328,18 @@ export const inspectRenderers: Record<string, ResultRenderer> = {
         );
       }
     }
+    if (result.consumerCapabilities) {
+      const { ok, consumers } = result.consumerCapabilities;
+      for (const entry of consumers) {
+        const tag =
+          entry.missing.length === 0 && !entry.reason ? colors.green("OK  ") : colors.error("FAIL");
+        console.log(
+          `  ${colors.dim("facade".padEnd(10))} ${tag} ${entry.consumer} → ${entry.source}${entry.expose}${
+            entry.missing.length > 0 ? `  ↳ missing: ${entry.missing.join(", ")}` : ""
+          }${entry.reason ? `  ↳ ${entry.reason}` : ""}`,
+        );
+      }
+    }
     if (result.capabilities) {
       const { ok, reachable, web, node, reason } = result.capabilities;
       const rows: Array<{ env: string; name: string; present: boolean }> = [

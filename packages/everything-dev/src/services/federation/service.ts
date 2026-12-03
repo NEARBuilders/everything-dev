@@ -1,3 +1,5 @@
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join, relative } from "node:path";
 import { createInstance, getInstance } from "@module-federation/enhanced/runtime";
 import { setGlobalFederationInstance } from "@module-federation/runtime-core";
 import {
@@ -8,7 +10,7 @@ import {
   type PluginRuntimeConfig,
 } from "every-plugin";
 import { isEffectCriticalSharedDep } from "every-plugin/build/rspack";
-import { CORE_UI_REQUIRED_CAPABILITIES } from "every-plugin/ui/manifest";
+import { CORE_UI_PLUGIN_KEY, CORE_UI_REQUIRED_CAPABILITIES } from "every-plugin/ui/manifest";
 import {
   isManifestDocumentUrl,
   MF_MANIFEST_FILENAME,
@@ -498,11 +500,7 @@ export async function checkFederationCompat(
   let probeUrl = hostUrl;
   const hostPin = bosConfig.app.host.digest;
   if (hostPin) {
-    // Probe the pin's immutable coordinates when the slot pins one (#874) —
-    // the fixed name at the mutable slot root serves the newest bytes, so the
-    // check would grade a composition the boot never loads. Resolution failure
-    // keeps the floating probe: this surface is diagnostic and stays
-    // best-effort; the boot path is where the pin is a contract.
+    // Same probe as above (#874): the pin's immutable manifest document.
     try {
       const resolvedPin = await resolveRemoteVersion({ base: hostUrl, digest: hostPin });
       probeUrl = pinnedManifestDocumentUrl(hostUrl, resolvedPin);
@@ -633,4 +631,183 @@ export async function checkFederationCompat(
     hostReason,
     remotes: remoteReports,
   };
+}
+
+export interface ConsumerUiCapabilityEntry {
+  consumer: string;
+  source: string;
+  expose: string;
+  consumed: string[];
+  published: string[];
+  /** consumed minus published */
+  missing: string[];
+  reason?: string;
+}
+
+export interface ConsumerUiCapabilitiesReport {
+  ok: boolean;
+  consumers: ConsumerUiCapabilityEntry[];
+}
+
+const FORWARD_FACADE = "src/ui.gen.ts";
+const REVERSE_FACADE_DIR = "src/ui-remote.gen";
+const FACADE_CONSUMED_RE = [
+  /export const (\w+) = remoteComponent/g,
+  /export type \{([^}]+)\}/g,
+  /export \{([^}]+)\}\s*from/g,
+];
+
+export function consumedExportsOf(facadeSource: string): string[] {
+  const names = new Set<string>();
+  for (const regex of FACADE_CONSUMED_RE) {
+    regex.lastIndex = 0;
+    for (const match of facadeSource.matchAll(regex)) {
+      for (const raw of (match[1] ?? "").split(",")) {
+        const name = raw
+          .trim()
+          .replace(/^type\s+/, "")
+          .replace(/\s+as\s+.*$/, "");
+        if (name && name !== "loadComponents") names.add(name);
+      }
+    }
+  }
+  return [...names].sort();
+}
+
+interface FacadeSourceRef {
+  consumer: string;
+  consumerRoot: string;
+  facadePath: string;
+  sourceKey: string;
+  sourceExpose: string;
+}
+
+const facadeSourcesOfProject = (
+  projectDir: string,
+  authored: { app?: Record<string, unknown>; plugins?: Record<string, unknown> },
+): FacadeSourceRef[] => {
+  const refs: FacadeSourceRef[] = [];
+  const pushDir = (consumer: string, consumerRoot: string): void => {
+    const forward = join(consumerRoot, FORWARD_FACADE);
+    if (existsSync(forward)) {
+      refs.push({
+        consumer,
+        consumerRoot,
+        facadePath: forward,
+        sourceKey: CORE_UI_PLUGIN_KEY,
+        sourceExpose: "./components",
+      });
+    }
+    const reverseDir = join(consumerRoot, REVERSE_FACADE_DIR);
+    if (existsSync(reverseDir)) {
+      for (const entry of readdirSync(reverseDir)) {
+        if (!entry.startsWith("$")) continue;
+        const facadePath = join(reverseDir, entry, "ui", "index.ts");
+        if (existsSync(facadePath)) {
+          refs.push({
+            consumer,
+            consumerRoot,
+            facadePath,
+            sourceKey: entry.slice(1),
+            sourceExpose: "./ui",
+          });
+        }
+      }
+    }
+  };
+  const coreUi = authored.app?.ui as { path?: string } | undefined;
+  const coreRoot = join(projectDir, coreUi?.path ?? "ui");
+  if (existsSync(coreRoot)) pushDir("ui", coreRoot);
+  for (const [key, plugin] of Object.entries(authored.plugins ?? {})) {
+    const ui = (plugin as { ui?: { path?: string } }).ui;
+    const root = join(projectDir, ui?.path ?? `plugins/${key}/ui`);
+    if (existsSync(root)) pushDir(`plugins/${key}/ui`, root);
+  }
+  return refs;
+};
+
+interface SourceCapability {
+  expose: string;
+  exports: string[];
+}
+
+const sourceCapabilityOf = (
+  projectDir: string,
+  authored: { app?: Record<string, unknown>; plugins?: Record<string, unknown> },
+  sourceKey: string,
+): SourceCapability | null => {
+  const coreUi = authored.app?.ui as { path?: string } | undefined;
+  const plugin = (authored.plugins ?? {})[sourceKey] as { ui?: { path?: string } } | undefined;
+  const root =
+    sourceKey === CORE_UI_PLUGIN_KEY
+      ? join(projectDir, coreUi?.path ?? "ui")
+      : join(projectDir, plugin?.ui?.path ?? `plugins/${sourceKey}/ui`);
+  const manifestPath = join(root, "src", "manifest.gen.json");
+  if (!existsSync(manifestPath)) return null;
+  try {
+    const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as {
+      components?: Array<{ expose: string; exports: string[] }>;
+    };
+    const capability = manifest.components?.[0];
+    if (!capability) return null;
+    return capability;
+  } catch {
+    return null;
+  }
+};
+
+export function checkConsumerUiCapabilities(
+  projectDir: string,
+  authored: BosConfig,
+): ConsumerUiCapabilitiesReport {
+  const consumers: ConsumerUiCapabilityEntry[] = [];
+  let ok = true;
+  const loose = authored as unknown as {
+    app?: Record<string, unknown>;
+    plugins?: Record<string, unknown>;
+  };
+  for (const ref of facadeSourcesOfProject(projectDir, authored)) {
+    const consumed = consumedExportsOf(readFileSync(ref.facadePath, "utf8"));
+    const composed =
+      ref.sourceKey === CORE_UI_PLUGIN_KEY || Boolean(loose.plugins?.[ref.sourceKey]);
+    const sourceCapability = composed ? sourceCapabilityOf(projectDir, loose, ref.sourceKey) : null;
+    const relFacade = relative(projectDir, ref.facadePath).split("\\").join("/");
+    if (!composed) {
+      ok = false;
+      consumers.push({
+        consumer: relFacade,
+        source: ref.sourceKey,
+        expose: ref.sourceExpose,
+        consumed,
+        published: [],
+        missing: consumed,
+        reason: `source "${ref.sourceKey}" is not composed in this runtime — remove the facade or compose the source`,
+      });
+      continue;
+    }
+    if (!sourceCapability) {
+      consumers.push({
+        consumer: relFacade,
+        source: ref.sourceKey,
+        expose: ref.sourceExpose,
+        consumed,
+        published: [],
+        missing: [],
+        reason: `source "${ref.sourceKey}" publishes no components capability (no src/manifest.gen.json components block)`,
+      });
+      continue;
+    }
+    const published = [...sourceCapability.exports].sort();
+    const missing = consumed.filter((name) => !published.includes(name));
+    if (missing.length > 0) ok = false;
+    consumers.push({
+      consumer: relFacade,
+      source: ref.sourceKey,
+      expose: ref.sourceExpose,
+      consumed,
+      published,
+      missing,
+    });
+  }
+  return { ok: ok && consumers.every((c) => !c.reason), consumers };
 }
