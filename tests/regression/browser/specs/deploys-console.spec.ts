@@ -121,6 +121,9 @@ test.describe("Deploys console — stages, domains, secrets", () => {
     await expect(row).toContainText("set");
 
     await row.getByTestId(`deploys-secret-remove-${name}`).click();
+    const confirm = page.getByTestId("confirm-dialog-confirm");
+    await expect(confirm).toBeVisible({ timeout: 10000 });
+    await confirm.click();
     await expect(page.getByTestId(`deploys-secret-${name}`)).toBeHidden({ timeout: 15000 });
 
     expectNoHydrationFailure(pageErrors);

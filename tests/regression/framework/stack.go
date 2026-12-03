@@ -263,24 +263,24 @@ func StartStack(t *testing.T, basePort int, registryPath string, configDir ...st
 }
 
 // awaitRegistryEntry is the suite's single readiness definition: the CLI has
-// registered itself with a full childPids map, which the session writes only
-// after every service — host last — has reached ready. Unlike a /health probe
-// on the base port (the deleted waitForReady), nothing else can satisfy it: a
-// lingering orphan on an overlapping block's port answered /health in 1.6ms
-// and faked a whole boot's readiness (run 40032463029).
+// registered itself, its childPids map carries the full service tree, and the
+// session marked the entry ready — a flag the session writes once every
+// spawned unit has settled (the syncChildPids writes are incremental as
+// units spawn, so a non-empty map alone can snapshot a half-boot; the
+// partial map once faked readiness at 1 of 5 units and leaked the rest).
 func (s *Stack) awaitRegistryEntry() {
 	s.t.Helper()
 	deadline := time.Now().Add(readyTimeout)
 	for {
 		entry, err := s.ownEntry()
-		if err == nil && len(entry.ChildPids) > 0 {
+		if err == nil && entry.Ready && len(entry.ChildPids) > 0 {
 			s.Ports = entry.Ports
 			s.ChildPids = entry.ChildPids
-			s.t.Logf("stack %d: registry entry (%d children)", s.basePort, len(entry.ChildPids))
+			s.t.Logf("stack %d: registry entry ready (%d children)", s.basePort, len(entry.ChildPids))
 			return
 		}
 		if time.Now().After(deadline) {
-			s.t.Fatalf("registry entry with childPids never appeared for pid %d (registry %s) within %v: %v\n--- log tail ---\n%s",
+			s.t.Fatalf("ready registry entry never appeared for pid %d (registry %s) within %v: %v\n--- log tail ---\n%s",
 				s.bosPid(), s.registryPath, readyTimeout, err, s.logTail(30))
 		}
 		time.Sleep(250 * time.Millisecond)
@@ -424,6 +424,7 @@ type registryEntry struct {
 	ConfigDir string         `json:"configDir"`
 	Ports     map[string]int `json:"ports"`
 	ChildPids []int          `json:"childPids"`
+	Ready     bool           `json:"ready"`
 }
 
 func readRegistry(path string) ([]registryEntry, error) {

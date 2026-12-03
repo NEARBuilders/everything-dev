@@ -33,6 +33,7 @@ export interface PidEntry {
   // generation — a mismatch proves the recorded session is dead.
   processStart?: string;
   description: string;
+  ready?: boolean;
 }
 
 function getRegistryDir(): string {
@@ -249,6 +250,16 @@ export function updateChildPids(pid: number, childPids: number[]): void {
     if (!entry) return;
     entry.childPids = childPids;
     writeRegistry(live);
+  });
+}
+
+export function markSessionReady(pid: number): void {
+  withRegistryLock(() => {
+    const entries = readRegistry();
+    const entry = entries.find((existing) => existing.pid === pid);
+    if (!entry || entry.ready) return;
+    entry.ready = true;
+    writeRegistry(entries);
   });
 }
 

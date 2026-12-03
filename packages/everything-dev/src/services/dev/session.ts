@@ -23,6 +23,7 @@ import {
 import { reapGroup } from "../processes/kill";
 import {
   isPidAlive,
+  markSessionReady,
   readRegistry,
   registerStandalone,
   unregisterPid,
@@ -719,6 +720,7 @@ export const runDevSession = (
 
     const readyAtMs = yield* Clock.currentTimeMillis;
     yield* Effect.sync(() => {
+      markSessionReady(process.pid);
       const bootServices: BootMetricsService[] = orderedPackages.map((pkg) => {
         const startingMs = (spawnTimes.get(pkg) ?? bootStartedAtMs) - bootStartedAtMs;
         const readyTiming = serviceTimings.find((timing) => timing.name === `ready ${pkg}`);
