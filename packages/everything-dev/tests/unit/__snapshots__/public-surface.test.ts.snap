@@ -1008,6 +1008,10 @@ exports[`public-surface guard > symbol list per entry matches the snapshot (upda
     "name": "MANIFEST_CACHE_TTL_MS",
   },
   {
+    "kind": "reexport",
+    "name": "MANIFEST_TAG_REL_KEY",
+  },
+  {
     "kind": "reexport-type",
     "name": "ManifestCacheRead",
   },
@@ -1166,6 +1170,10 @@ exports[`public-surface guard > symbol list per entry matches the snapshot (upda
   {
     "kind": "reexport-type",
     "name": "TxStatus",
+  },
+  {
+    "kind": "reexport",
+    "name": "versionsPrefixOf",
   },
   {
     "kind": "reexport",

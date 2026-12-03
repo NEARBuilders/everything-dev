@@ -4,7 +4,7 @@ import { Effect } from "effect";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { parse as parseYaml } from "yaml";
 import { pruneUnusedUiFiles } from "../../src/cli/prune";
-import { loadManifestNormalizationSpec } from "../../src/services/registry/manifest-normalizer";
+import { loadManifestNormalizationSpec } from "../../src/services/release/manifest-normalizer";
 import { loadInProcessDescriptor } from "../../src/services/resolution/load";
 import { PNPM_PACKAGE_MANAGER } from "../../src/services/scaffold/init";
 import { isFrameworkOwnedSyncFile } from "../../src/services/scaffold/ownership";

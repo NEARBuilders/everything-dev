@@ -60,7 +60,7 @@ Execute in this order unless a plan's dependencies say otherwise.
 | [087](./087-smoke-docker-skip.md) | The smoke gate skips loudly when docker is absent instead of rolling back a good publish (audit 2026-12-03) · #1286 | P1 | — | TODO |
 | [088](./088-headless-custody.md) | Headless custody — env-var credential ingestion (build) + machine-mintable issuance (design spike) · #1287 | P1 | 086 | TODO |
 | [089](./089-discovery-index.md) | Index-driven discovery — `index/` key family written in the publish batch, scan as fallback · #1288 | P2 | 084, 090 (recommended) | TODO |
-| [090](./090-registry-layer-consolidation.md) | Registry-layer consolidation — one ref parser, pointer.ts through keys.ts, misplaced module moves, metadata-key collision · #1289 | P2 | — | TODO |
+| [090](./090-registry-layer-consolidation.md) | Registry-layer consolidation — one ref parser, pointer.ts through keys.ts, misplaced module moves, metadata-key collision · #1289 | P2 | — | DONE — `parseBosRef` delegates to `parseRuntimeRef`; pointer plane derives through `keyPathOf` (golden ≡ tests); `appMetadata`/`meta.json` kind with legacy-key read fallback; module moved to `services/release/`; drizzle vestige dropped. Deferred: the walker merge (one `walkExtendsChain` core) — needs characterization tests of its own |
 
 Dependency notes:
 

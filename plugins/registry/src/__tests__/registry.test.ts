@@ -350,6 +350,38 @@ describe("listRegistryApps resilience", () => {
     }
   });
 
+  it("a runtime with only the thin tag has no metadata — the legacy fallback matches the exact old key", async () => {
+    const legacyPrefix = "apps/good.near/good.com/manifest";
+    const list = vi.fn(async (input: RegistryListInput) => {
+      if (input.keyPrefix === DISCOVERY_PREFIX) {
+        return listResult([
+          configEntry("good.near", "good.com", readyApp("good.near", "good.com")),
+        ]);
+      }
+      if (input.keyPrefix === legacyPrefix) {
+        return listResult([
+          {
+            key: "apps/good.near/good.com/manifest.json",
+            value: { version: "2.0.0-rc.31", digest: "sha256-abc" },
+          },
+        ]);
+      }
+      return listResult([]);
+    });
+    const client = fakeClient({
+      list,
+      readOrNull: vi.fn(async () => null),
+    });
+
+    const service = createRegistryMethods(registryConfig, client);
+    const result = await service.listRegistryApps({});
+
+    expect(result.data).toHaveLength(1);
+    expect(result.data[0]?.metadata).toBeNull();
+    const legacyCalls = list.mock.calls.filter(([input]) => input?.keyPrefix === legacyPrefix);
+    expect(legacyCalls.length).toBeGreaterThan(0);
+  });
+
   it("dedupes concurrent discovery and caches resolved runtimes", async () => {
     const list = discoveryList([
       configEntry(
@@ -359,7 +391,7 @@ describe("listRegistryApps resilience", () => {
       ),
     ]);
     const read = vi.fn(async () => readyApp("parent.near", "parent.com"));
-    const client = fakeClient({ list, read });
+    const client = fakeClient({ list, read, readOrNull: vi.fn(async () => null) });
 
     const service = createRegistryMethods(registryConfig, client);
     const [first, second] = await Promise.all([

@@ -277,7 +277,7 @@ function canonicalConfigKey(accountId: string, gatewayId: string): string {
 /** The app-metadata key — the plugin's own domain surface (claims, title,
  * repo), not a release-contract key. */
 function getRegistryMetadataKey(accountId: string, gatewayId: string): string {
-  return `apps/${accountId}/${gatewayId}/manifest`;
+  return keyPathOf({ kind: "appMetadata", ref: runtimeRefOf({ accountId, gatewayId }) });
 }
 
 export function createRegistryMethods(
@@ -484,24 +484,8 @@ export function createRegistryMethods(
     };
   };
 
-  const getRegistryMetadata = async (
-    accountId: string,
-    gatewayId: string,
-  ): Promise<RegistryMetadata | null> => {
-    const metadataKey = getRegistryMetadataKey(accountId, gatewayId);
-    const page = await client.list({
-      ref: runtimeRefOf({ accountId, gatewayId }),
-      keyPrefix: metadataKey,
-      limit: 1,
-    });
-    const value = page.entries[0]?.value ?? null;
-
-    if (!value) {
-      return null;
-    }
-
+  const toRegistryMetadata = (value: unknown): RegistryMetadata => {
     const normalized = normalizeMetadataValue(value);
-
     return {
       claimedBy: readString(normalized.claimedBy),
       title: readString(normalized.title),
@@ -511,6 +495,26 @@ export function createRegistryMethods(
       imageUrl: readString(normalized.imageUrl),
       updatedAt: readString(normalized.updatedAt),
     };
+  };
+
+  const getRegistryMetadata = async (
+    accountId: string,
+    gatewayId: string,
+  ): Promise<RegistryMetadata | null> => {
+    const ref = runtimeRefOf({ accountId, gatewayId });
+    const current = await client.readOrNull<unknown>({ kind: "appMetadata", ref });
+    if (current) {
+      return toRegistryMetadata(current);
+    }
+
+    const legacyKey = `apps/${accountId}/${gatewayId}/manifest`;
+    const page = await client.list({
+      ref,
+      keyPrefix: legacyKey,
+      limit: 5,
+    });
+    const value = page.entries.find((entry) => entry.key === legacyKey)?.value ?? null;
+    return value ? toRegistryMetadata(value) : null;
   };
 
   return {
