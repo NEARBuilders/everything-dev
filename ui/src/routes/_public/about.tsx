@@ -122,7 +122,7 @@ function About() {
       <div className="grid grid-cols-1 gap-12 lg:grid-cols-3">
         <div className="min-w-0 lg:col-span-2">
           {readme ? (
-            <Markdown content={readme} />
+            <Markdown content={readme} repositoryUrl={repository} />
           ) : (
             <EmptyState
               icon={FileTextIcon}

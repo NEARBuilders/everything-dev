@@ -20,6 +20,26 @@ interface MarkdownProps {
   content: string;
   className?: string;
   variant?: MarkdownVariant;
+  /** Repository base — relative markdown links resolve to repo blob URLs. */
+  repositoryUrl?: string;
+}
+
+const RELATIVE_HREF = /^(?!https?:|mailto:|#|\/)([^#]*)(#.*)?$/;
+
+function resolveLinkHref(
+  href: string | undefined,
+  repositoryUrl: string | undefined,
+): { href: string; external: boolean } {
+  const hrefValue = href ?? "#";
+  if (!repositoryUrl || RELATIVE_HREF.test(hrefValue) === false) {
+    const external = /^https?:/i.test(hrefValue);
+    return { href: hrefValue, external };
+  }
+  const match = RELATIVE_HREF.exec(hrefValue);
+  const pathPart = (match?.[1] ?? "").replace(/^\.?\//, "");
+  const hashPart = match?.[2] ?? "";
+  const base = repositoryUrl.replace(/\/$/, "");
+  return { href: `${base}/blob/HEAD/${pathPart}${hashPart}`, external: true };
 }
 
 const proseVariants = {
@@ -137,18 +157,40 @@ const sanitizeSchema = {
   },
 };
 
-export function Markdown({ content, className, variant = "default" }: MarkdownProps) {
+export function Markdown({
+  content,
+  className,
+  variant = "default",
+  repositoryUrl,
+}: MarkdownProps) {
+  const components = { ...markdownComponents, a: linkComponent(repositoryUrl) };
   return (
     <article className={cn(proseVariants[variant], className)}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         rehypePlugins={[rehypeSanitize(sanitizeSchema) as any, rehypeHighlight, rehypeSlug]}
-        components={markdownComponents}
+        components={components}
       >
         {content}
       </ReactMarkdown>
     </article>
   );
+}
+
+function linkComponent(repositoryUrl: string | undefined): Components["a"] {
+  return ({ href, children }) => {
+    const { href: resolved, external } = resolveLinkHref(href, repositoryUrl);
+    if (resolved.startsWith("#")) {
+      return <a href={resolved}>{children}</a>;
+    }
+    return external ? (
+      <a href={resolved} target="_blank" rel="noopener noreferrer">
+        {children}
+      </a>
+    ) : (
+      <a href={resolved}>{children}</a>
+    );
+  };
 }
 
 const markdownComponents: Components = {
@@ -177,12 +219,6 @@ const markdownComponents: Components = {
     <pre className="bg-muted border border-border rounded-xl p-5 overflow-x-auto mb-5 leading-relaxed">
       {children}
     </pre>
-  ),
-
-  a: ({ href, children }) => (
-    <a href={href ?? "#"} target="_blank" rel="noopener noreferrer">
-      {children}
-    </a>
   ),
 
   img: ({ src, alt }) => (
