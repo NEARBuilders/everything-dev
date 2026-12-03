@@ -1,5 +1,6 @@
 import { BookOpenIcon, ListIcon } from "@phosphor-icons/react";
 import { Link, useRouterState } from "@tanstack/react-router";
+import { pluginPath } from "@/app";
 import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,7 +14,7 @@ import { ThemeToggle } from "./theme-toggle";
 import { UserNav } from "./user-nav";
 
 const PUBLIC_LINKS = [
-  { message: "nav.docs", to: "/docs", icon: BookOpenIcon, slug: "docs" },
+  { message: "nav.docs", to: pluginPath("/docs"), icon: BookOpenIcon, slug: "docs" },
 ] as const;
 
 interface PublicHeaderProps {
