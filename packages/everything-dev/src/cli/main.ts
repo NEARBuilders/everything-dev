@@ -10,6 +10,7 @@ import { printBanner } from "../utils/banner";
 import { formatUnknownError } from "../utils/errors";
 import { findCommandDescriptor } from "./catalog";
 import { cleanRenderers } from "./commands/clean";
+import { composeRenderers } from "./commands/compose";
 import type { CommandContext } from "./commands/context";
 import { dbRenderers } from "./commands/db";
 import { runDev, runStart } from "./commands/dev";
@@ -42,6 +43,7 @@ const preCalls: Record<string, (ctx: CommandContext) => Promise<void>> = {
 
 const renderers = {
   ...cleanRenderers,
+  ...composeRenderers,
   ...dbRenderers,
   ...inspectRenderers,
   ...lifecycleRenderers,
