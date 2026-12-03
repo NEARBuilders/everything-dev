@@ -11,10 +11,7 @@ export const checkRenderers: Record<string, ResultRenderer> = {
       process.exit(1);
     }
     for (const gate of result.gates) {
-      const mark =
-        gate.status === "ok"
-          ? colors.green(icons.ok)
-          : colors.error(gate.status === "red" ? icons.err : icons.err);
+      const mark = gate.status === "ok" ? colors.green(icons.ok) : colors.error(icons.err);
       console.log(`  ${mark} ${gate.gate.padEnd(10)} ${colors.dim(gate.status)}`);
       for (const line of gate.detail ?? []) {
         console.log(`      ${colors.yellow(line)}`);
