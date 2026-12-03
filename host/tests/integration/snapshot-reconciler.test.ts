@@ -277,7 +277,13 @@ describe("the held-generation reconciler (issue #941)", () => {
     const before = await getJson(originA, "/health");
     expect(before.pendingRestart).toBeUndefined();
 
-    registryState.pointer = pointerFor({ uiIndex: 1, apiIndex: 1 });
+    // Withholding the candidate api manifest defers the reconciler's commit
+    // (verification fails) — pendingRestart stays latched past the poll below.
+    const moved = pointerFor({ uiIndex: 1, apiIndex: 1 });
+    const heldManifestRoute = `${CDN}/api/versions/${apiVersions[1].id}.json`;
+    const heldManifestBytes = cdnRoutes[heldManifestRoute];
+    delete cdnRoutes[heldManifestRoute];
+    registryState.pointer = moved;
     let held: Record<string, unknown> | null = null;
     await until(async () => {
       const health = await getJson(originA, "/health");
@@ -300,6 +306,7 @@ describe("the held-generation reconciler (issue #941)", () => {
       expect(sample.apiPin).toBe(`versions/${apiVersions[0].id}.json`);
     }
 
+    cdnRoutes[heldManifestRoute] = heldManifestBytes;
     await until(async () => (await getJson(originA, "/health")).pendingRestart === undefined);
     await until(async () => replacementSignals > 0);
 
