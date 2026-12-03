@@ -254,6 +254,15 @@
       "import": "./dist/ui/compose.mjs",
       "require": "./dist/ui/compose.cjs"
     },
+    "./ui/composition-events": {
+      "development": {
+        "types": "./src/ui/composition-events.ts",
+        "import": "./src/ui/composition-events.ts"
+      },
+      "types": "./dist/ui/composition-events.d.mts",
+      "import": "./dist/ui/composition-events.mjs",
+      "require": "./dist/ui/composition-events.cjs"
+    },
     "./ui/entry": {
       "development": {
         "types": "./src/ui/entry.ts",
@@ -468,6 +477,7 @@
     "@outlayer/sdk": "catalog:",
     "@simplewebauthn/browser": "catalog:",
     "@standard-schema/spec": "catalog:",
+    "@tanstack/devtools-event-client": "catalog:",
     "better-near-auth": "workspace:^",
     "chalk": "^5.6.2",
     "defu": "^6.1.7",

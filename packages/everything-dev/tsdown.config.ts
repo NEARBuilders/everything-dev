@@ -164,6 +164,7 @@ export default defineConfig({
     "src/ui/router-error.tsx",
     "src/ui/manifest/index.ts",
     "src/ui/compose.ts",
+    "src/ui/composition-events.ts",
     "src/ui/manifest-generator.ts",
     "src/services/hosting/adapter.ts",
     "src/services/hosting/docker.ts",
