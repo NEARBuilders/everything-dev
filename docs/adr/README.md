@@ -76,6 +76,7 @@ One row per record; the status column restates the record's own `Status` line.
 | [0061](./0061-secrets-trust-model.md) | The secrets trust model — the namespace is the unit of ownership (keys carry mint-time scope; sessions manage the own namespace) | Accepted |
 | [0062](./0062-nodes-and-stages-tenancy-model.md) | Nodes and stages — the tenancy model: binding rows, tenancy, derived/proven domains, per-stage data | Accepted |
 | [0063](./0063-ssr-composition-pin.md) | SSR is a composition pin — one verified-entry rule for dev, prod, base, and tenant | Accepted |
+| [0064](./0064-nears-role-authority-attestation.md) | NEAR's role — the authority and attestation layer (attestation, authority, settlement; not storage, compute, or a user graph) | Accepted |
 
 ## Gaps and renumberings
 
