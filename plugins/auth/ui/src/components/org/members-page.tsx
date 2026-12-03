@@ -10,27 +10,27 @@ import {
 } from "@/components/data-table";
 import { EmptyState } from "@/components/empty-state";
 import { LocalDate } from "@/components/local-date";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { useAuthApi } from "@/lib/use-auth-api";
 import {
+  Badge,
+  Button,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
-import { Field, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import {
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  Field,
+  FieldLabel,
+  Input,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
-import { useAuthApi } from "@/lib/use-auth-api";
+} from "@/ui";
 import { MemberIdentity, memberDisplayName, memberSecondaryLine } from "./member-identity";
 import { roleLabel } from "./org-avatar";
 import { OrgLink } from "./org-link";

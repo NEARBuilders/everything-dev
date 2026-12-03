@@ -1,16 +1,8 @@
 import { CheckIcon, MinusIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
-import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { permissionRegistryQueryKey } from "@/lib/org-query-keys";
 import { useAuthApi } from "@/lib/use-auth-api";
+import { Skeleton, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/ui";
 import { roleLabel } from "./org-avatar";
 
 const ROLE_ORDER = ["owner", "admin", "member"];

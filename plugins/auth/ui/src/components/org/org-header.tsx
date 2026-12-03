@@ -2,32 +2,31 @@ import { PencilSimpleIcon, SignOutIcon, TrashIcon } from "@phosphor-icons/react"
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { PageHeader } from "@/components/layout/page-header";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import {
+  Badge,
+  Button,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import {
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  Field,
+  FieldGroup,
+  FieldLabel,
+  Input,
   InputGroup,
   InputGroupAddon,
   InputGroupInput,
   InputGroupText,
-} from "@/components/ui/input-group";
-import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
+} from "@/ui";
 import { OrgAvatar, roleLabel } from "./org-avatar";
 import { RowMenu } from "./row-menu";
 import type { OrgStatus } from "./types";

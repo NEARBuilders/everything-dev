@@ -1,9 +1,8 @@
 import { WalletIcon } from "@phosphor-icons/react";
 import { useAuthClient } from "everything-dev/ui/auth";
 import { useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
 import { useLoginTranslation } from "@/i18n/runtime";
+import { Button, Spinner } from "@/ui";
 
 export function NearDetectedAccount({
   pending,

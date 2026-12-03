@@ -1,26 +1,25 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { LocalDate } from "@/components/local-date";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { useLoginTranslation } from "@/i18n/runtime";
 import {
+  Badge,
+  Button,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { Field, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import {
+  Field,
+  FieldLabel,
+  Input,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
-import { Spinner } from "@/components/ui/spinner";
-import { useLoginTranslation } from "@/i18n/runtime";
+  Spinner,
+} from "@/ui";
 import type { AdminSession, AdminUser } from "./-admin-users-types";
 
 const DAY = 24 * 60 * 60;

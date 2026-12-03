@@ -21,16 +21,16 @@ import {
 } from "@tanstack/react-table";
 import { cn } from "cn";
 import type { ReactNode } from "react";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
+  Button,
+  Checkbox,
   Table,
   TableBody,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table";
+} from "@/ui";
 
 export const dataTableFeatures = tableFeatures({
   rowSortingFeature,

@@ -11,9 +11,8 @@ import {
 import { useState } from "react";
 import { toast } from "sonner";
 import { NearDetectedAccount } from "@/components/near-detected-account";
-import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
 import { markAddEmailPromptPending } from "@/lib/add-email-prompt";
+import { Button, Spinner } from "@/ui";
 
 type Mode = "create" | "existing";
 

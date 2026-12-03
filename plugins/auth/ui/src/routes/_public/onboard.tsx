@@ -13,16 +13,6 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { AuthPanel } from "@/components/auth-panel";
 import { StepProgress } from "@/components/step-progress";
-import { Button, buttonVariants } from "@/components/ui/button";
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemMedia,
-  ItemTitle,
-} from "@/components/ui/item";
-import { Spinner } from "@/components/ui/spinner";
 import type { LoginMessageId } from "@/i18n/catalogs";
 import { LoginI18nProvider, useLoginTranslation } from "@/i18n/runtime";
 import { getGatewayOrigin } from "@/lib/gateway-origin";
@@ -33,7 +23,16 @@ import {
   resolveOnboardLinks,
 } from "@/lib/onboard-config";
 import { verifyOrganizationMembership } from "@/lib/onboard-membership";
-import { cn } from "@/lib/utils";
+import {
+  Button,
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemMedia,
+  ItemTitle,
+  Spinner,
+} from "@/ui";
 import { MEMBERSHIP_ENDED_ACTION } from "../../../../src/onboard-config";
 import { DisplayNameStep } from "./-display-name-step";
 import { OnboardSignUp } from "./-onboard-sign-up";
@@ -439,13 +438,16 @@ function LinkButton({
 }) {
   if (!link.href.startsWith("/")) {
     return (
-      <a
-        href={link.href}
-        className={cn(buttonVariants({ variant, size: "lg" }), "w-full")}
-        data-testid={testId}
-      >
-        {link.label}
-      </a>
+      <Button
+        variant={variant}
+        size="lg"
+        className="w-full"
+        render={
+          <a href={link.href} data-testid={testId}>
+            {link.label}
+          </a>
+        }
+      />
     );
   }
   return (
@@ -497,15 +499,20 @@ function JoinedCommunity({
         >
           {channels.map((channel) => (
             <li key={channel.url}>
-              <a
-                href={channel.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={buttonVariants({ variant: "outline", size: "sm" })}
-                data-testid="onboard.channel-link"
-              >
-                {channel.label}
-              </a>
+              <Button
+                variant="outline"
+                size="sm"
+                render={
+                  <a
+                    href={channel.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    data-testid="onboard.channel-link"
+                  >
+                    {channel.label}
+                  </a>
+                }
+              />
             </li>
           ))}
         </ul>

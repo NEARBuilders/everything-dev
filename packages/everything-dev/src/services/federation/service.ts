@@ -718,6 +718,10 @@ const facadeSourcesOfProject = (
   const coreUi = authored.app?.ui as { path?: string } | undefined;
   const coreRoot = join(projectDir, coreUi?.path ?? "ui");
   if (existsSync(coreRoot)) pushDir("ui", coreRoot);
+  const authUi = authored.app?.auth as { ui?: { path?: string; development?: string } } | undefined;
+  const authUiRef = authUi?.ui?.development?.replace(/^local:/, "") ?? authUi?.ui?.path;
+  const authRoot = authUiRef ? join(projectDir, authUiRef) : null;
+  if (authRoot && existsSync(authRoot)) pushDir(authRoot.split(/[\\/]/).pop() ?? "auth", authRoot);
   for (const [key, plugin] of Object.entries(authored.plugins ?? {})) {
     const ui = (plugin as { ui?: { path?: string } }).ui;
     const root = join(projectDir, ui?.path ?? `plugins/${key}/ui`);
@@ -737,7 +741,7 @@ const sourceCapabilityOf = (
   sourceKey: string,
 ): SourceCapability | null => {
   const coreUi = authored.app?.ui as { path?: string } | undefined;
-  const plugin = (authored.plugins ?? {})[sourceKey] as { ui?: { path?: string } } | undefined;
+  const plugin = authored.plugins?.[sourceKey] as { ui?: { path?: string } } | undefined;
   const root =
     sourceKey === CORE_UI_PLUGIN_KEY
       ? join(projectDir, coreUi?.path ?? "ui")

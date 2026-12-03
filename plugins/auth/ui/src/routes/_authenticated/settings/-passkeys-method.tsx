@@ -5,24 +5,23 @@ import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { LocalDate } from "@/components/local-date";
-import { Button } from "@/components/ui/button";
+import { useLoginTranslation } from "@/i18n/runtime";
+import { passkeyQueryKey } from "@/lib/query-keys";
 import {
+  Button,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Field, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import {
+  Field,
+  FieldLabel,
+  Input,
   Item,
   ItemActions,
   ItemContent,
@@ -30,10 +29,8 @@ import {
   ItemGroup,
   ItemMedia,
   ItemTitle,
-} from "@/components/ui/item";
-import { Skeleton } from "@/components/ui/skeleton";
-import { useLoginTranslation } from "@/i18n/runtime";
-import { passkeyQueryKey } from "@/lib/query-keys";
+  Skeleton,
+} from "@/ui";
 import { MethodHeader } from "./-method-header";
 
 export function PasskeysMethod() {

@@ -6,19 +6,23 @@ import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { PageContainer } from "@/components/layout/page-container";
 import { PageHeader } from "@/components/layout/page-header";
-import { Button } from "@/components/ui/button";
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
+import { organizationsQueryKey } from "@/lib/org-query-keys";
+import { deriveSlug, generateSlug, suggestAvailableSlug } from "@/lib/slug";
+import { useAuthApi } from "@/lib/use-auth-api";
 import {
+  Button,
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+  Input,
   InputGroup,
   InputGroupAddon,
   InputGroupInput,
   InputGroupText,
-} from "@/components/ui/input-group";
-import { Spinner } from "@/components/ui/spinner";
-import { organizationsQueryKey } from "@/lib/org-query-keys";
-import { deriveSlug, generateSlug, suggestAvailableSlug } from "@/lib/slug";
-import { useAuthApi } from "@/lib/use-auth-api";
+  Spinner,
+} from "@/ui";
 
 export const Route = createFileRoute("/_authenticated/orgs/new")({
   head: () => ({

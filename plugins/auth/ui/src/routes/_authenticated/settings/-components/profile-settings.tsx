@@ -6,23 +6,25 @@ import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 import { AddEmailDialog } from "@/components/add-email-dialog";
 import { SectionHeader } from "@/components/layout/section-header";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { InfoRow } from "@/components/ui/info-row";
-import { Input } from "@/components/ui/input";
+import type { LoginLocale } from "@/i18n/catalogs";
+import { LoginLanguageSelector } from "@/i18n/language-selector";
+import { LoginI18nProvider, useLoginTranslation } from "@/i18n/runtime";
+import { isSyntheticEmail } from "@/lib/synthetic-email";
 import {
+  Badge,
+  Button,
+  Field,
+  FieldDescription,
+  FieldLabel,
+  Input,
   Item,
   ItemActions,
   ItemContent,
   ItemDescription,
   ItemMedia,
   ItemTitle,
-} from "@/components/ui/item";
-import type { LoginLocale } from "@/i18n/catalogs";
-import { LoginLanguageSelector } from "@/i18n/language-selector";
-import { LoginI18nProvider, useLoginTranslation } from "@/i18n/runtime";
-import { isSyntheticEmail } from "@/lib/synthetic-email";
+} from "@/ui";
 
 type ProfileUser = {
   id: string;

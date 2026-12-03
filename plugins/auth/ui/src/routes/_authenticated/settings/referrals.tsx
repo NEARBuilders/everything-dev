@@ -18,8 +18,9 @@ import { toast } from "sonner";
 import { EmptyState } from "@/components/empty-state";
 import { SectionHeader } from "@/components/layout/section-header";
 import { LocalDate } from "@/components/local-date";
-import { Button } from "@/components/ui/button";
+import { useLoginTranslation } from "@/i18n/runtime";
 import {
+  Button,
   Item,
   ItemActions,
   ItemContent,
@@ -27,9 +28,8 @@ import {
   ItemGroup,
   ItemMedia,
   ItemTitle,
-} from "@/components/ui/item";
-import { Skeleton } from "@/components/ui/skeleton";
-import { useLoginTranslation } from "@/i18n/runtime";
+  Skeleton,
+} from "@/ui";
 
 export const Route = createFileRoute("/_authenticated/settings/referrals")({
   head: () => ({

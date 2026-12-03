@@ -13,21 +13,21 @@ import { PageHeader } from "@/components/layout/page-header";
 import { LocalDate } from "@/components/local-date";
 import { OrgAvatar, roleLabel } from "@/components/org/org-avatar";
 import { RowMenu } from "@/components/org/row-menu";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
+import type { AuthApiClient } from "@/lib/api";
+import { adminOrganizationsQueryKey, organizationsQueryKey } from "@/lib/org-query-keys";
+import { useAuthApi } from "@/lib/use-auth-api";
 import {
+  Badge,
+  Button,
+  DropdownMenuItem,
+  Input,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
-import type { AuthApiClient } from "@/lib/api";
-import { adminOrganizationsQueryKey, organizationsQueryKey } from "@/lib/org-query-keys";
-import { useAuthApi } from "@/lib/use-auth-api";
+  Skeleton,
+} from "@/ui";
 
 const PAGE_SIZE = 20;
 

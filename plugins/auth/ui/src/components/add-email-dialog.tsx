@@ -2,17 +2,20 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { refreshSessionCache, useAuthClient } from "everything-dev/ui/auth";
 import { type FormEvent, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Button } from "./ui/button";
 import {
+  Button,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "./ui/dialog";
-import { Field, FieldDescription, FieldError, FieldLabel } from "./ui/field";
-import { Input } from "./ui/input";
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+  Input,
+} from "@/ui";
 
 interface AddEmailDialogProps {
   open: boolean;

@@ -1,5 +1,5 @@
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { isSyntheticEmail } from "@/lib/synthetic-email";
+import { Avatar, AvatarFallback, AvatarImage } from "@/ui";
 
 export interface MemberIdentityUser {
   id?: string;

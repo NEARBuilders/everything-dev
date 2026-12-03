@@ -2,9 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { refreshSessionCache, useAuthClient } from "everything-dev/ui/auth";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Field, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
+import { Button, Field, FieldLabel, Input } from "@/ui";
 
 export function DisplayNameStep({
   initialName,

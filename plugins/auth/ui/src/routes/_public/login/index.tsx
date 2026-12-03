@@ -19,10 +19,6 @@ import { toast } from "sonner";
 import { AuthPanel } from "@/components/auth-panel";
 import { ErrorDetail } from "@/components/error-detail";
 import { NearDetectedAccount } from "@/components/near-detected-account";
-import { Button } from "@/components/ui/button";
-import { FieldSeparator } from "@/components/ui/field";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Spinner } from "@/components/ui/spinner";
 import type { LoginTranslator } from "@/i18n/catalogs";
 import { LoginLanguageSelector } from "@/i18n/language-selector";
 import { LoginI18nProvider, useLoginTranslation } from "@/i18n/runtime";
@@ -30,6 +26,7 @@ import { markAddEmailPromptPending } from "@/lib/add-email-prompt";
 import { siteErrorMessage } from "@/lib/site-error";
 import { useIsDesktop } from "@/lib/use-client";
 import { useNetworkId } from "@/lib/use-network-id";
+import { Button, FieldSeparator, Skeleton, Spinner } from "@/ui";
 import { PairPanel } from "../-pair-panel";
 
 type SearchParams = {

@@ -329,7 +329,7 @@ export const inspectRenderers: Record<string, ResultRenderer> = {
       }
     }
     if (result.consumerCapabilities) {
-      const { ok, consumers } = result.consumerCapabilities;
+      const { consumers } = result.consumerCapabilities;
       for (const entry of consumers) {
         const tag =
           entry.missing.length === 0 && !entry.reason ? colors.green("OK  ") : colors.error("FAIL");

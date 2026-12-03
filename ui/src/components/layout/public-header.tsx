@@ -1,5 +1,6 @@
 import { BookOpenIcon, ListIcon } from "@phosphor-icons/react";
 import { Link, useRouterState } from "@tanstack/react-router";
+import { pluginPath } from "@/app";
 import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,7 +14,7 @@ import { ThemeToggle } from "./theme-toggle";
 import { UserNav } from "./user-nav";
 
 const PUBLIC_LINKS = [
-  { message: "nav.docs", to: "/about", icon: BookOpenIcon, slug: "docs" },
+  { message: "nav.docs", to: "/docs", icon: BookOpenIcon, slug: "docs" },
 ] as const;
 
 interface PublicHeaderProps {
@@ -22,7 +23,8 @@ interface PublicHeaderProps {
 }
 
 function isActive(pathname: string, to: string) {
-  if (to === "/about") return pathname === "/about" || pathname === "/skill";
+  if (to === "/docs")
+    return pathname === "/docs" || pathname.startsWith("/docs/") || pathname === "/skill";
   return pathname === to || pathname.startsWith(`${to}/`);
 }
 
@@ -53,7 +55,7 @@ export function PublicHeader({ focused = false, showSignIn = true }: PublicHeade
                 nativeButton={false}
                 render={
                   <Link
-                    to={link.to}
+                    to={pluginPath(link.to)}
                     activeProps={{ "aria-current": "page" }}
                     data-testid={`public-nav-${link.slug}`}
                   />
@@ -77,7 +79,7 @@ export function PublicHeader({ focused = false, showSignIn = true }: PublicHeade
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-48">
                 {PUBLIC_LINKS.map((link) => (
-                  <DropdownMenuItem key={link.to} render={<Link to={link.to} />}>
+                  <DropdownMenuItem key={link.to} render={<Link to={pluginPath(link.to)} />}>
                     <link.icon />
                     {t(link.message)}
                   </DropdownMenuItem>

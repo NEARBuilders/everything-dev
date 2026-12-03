@@ -6,9 +6,6 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { createDataTableColumnHelper, DataTable } from "@/components/data-table";
 import { EmptyState } from "@/components/empty-state";
 import { LocalDate } from "@/components/local-date";
-import { Button } from "@/components/ui/button";
-import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
-import { Skeleton } from "@/components/ui/skeleton";
 import { orgApiKeysQueryKey } from "@/lib/org-query-keys";
 import { useAuthApi } from "@/lib/use-auth-api";
 import {
@@ -19,6 +16,7 @@ import {
   ApiKeyRevealDialog,
   type CreatedApiKey,
 } from "@/routes/_authenticated/settings/-api-key-reveal-dialog";
+import { Button, DropdownMenuItem, Skeleton } from "@/ui";
 import { RowMenu } from "./row-menu";
 import type { ApiKeyRow } from "./types";
 import { useOrgWorkspace } from "./workspace-context";

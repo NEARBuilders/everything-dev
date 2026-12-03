@@ -16,17 +16,17 @@ import { EmptyState } from "@/components/empty-state";
 import { PageContainer } from "@/components/layout/page-container";
 import { PageHeader } from "@/components/layout/page-header";
 import { LocalDate } from "@/components/local-date";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { LoginI18nProvider, useLoginTranslation } from "@/i18n/runtime";
+import type { AuthApiClient } from "@/lib/api";
 import {
+  Badge,
+  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
-import {
+  Input,
   Item,
   ItemActions,
   ItemContent,
@@ -34,10 +34,8 @@ import {
   ItemGroup,
   ItemMedia,
   ItemTitle,
-} from "@/components/ui/item";
-import { Skeleton } from "@/components/ui/skeleton";
-import { LoginI18nProvider, useLoginTranslation } from "@/i18n/runtime";
-import type { AuthApiClient } from "@/lib/api";
+  Skeleton,
+} from "@/ui";
 import { AdminBanDialog, AdminRoleDialog, AdminSessionsDialog } from "./-admin-users-dialogs";
 import type { AdminSession, AdminUser } from "./-admin-users-types";
 

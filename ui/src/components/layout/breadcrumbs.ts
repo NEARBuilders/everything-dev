@@ -27,7 +27,7 @@ const ORGS: Crumb = { label: "Organizations", to: "/orgs" };
 const THINGS: Crumb = { label: "Things", to: "/things" };
 const ADMIN: Crumb = { label: "Admin", to: "/admin" };
 const SETTINGS: Crumb = { label: "Settings", to: "/settings" };
-const DOCS: Crumb = { label: "Docs", to: "/about" };
+const DOCS: Crumb = { label: "Docs", to: "/docs" };
 
 function humanize(segment: string) {
   const text = decodeURIComponent(segment).replace(/[-_]+/g, " ");

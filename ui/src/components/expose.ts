@@ -9,7 +9,7 @@ export {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "./ui/breadcrumb";
-export { Button } from "./ui/button";
+export { Button, buttonVariants } from "./ui/button";
 export {
   Card,
   CardAction,
@@ -54,7 +54,11 @@ export {
   Field,
   FieldDescription,
   FieldError,
+  FieldGroup,
   FieldLabel,
+  FieldLegend,
+  FieldSeparator,
+  FieldSet,
 } from "./ui/field";
 export { Input } from "./ui/input";
 export {

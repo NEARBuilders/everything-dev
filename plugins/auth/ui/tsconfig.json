@@ -23,8 +23,12 @@
     "noUncheckedSideEffectImports": true,
     "paths": {
       "@/ui": ["./src/ui.gen.ts"],
+      "@/components/ui/info-row": ["./src/components/ui/info-row"],
       "@/*": ["./src/*"],
-      "/$*": ["./src/ui-remote.gen/$*"]
+      "/$*": ["./src/ui-remote.gen/$*"],
+      "@/components/ui/*": ["../../../ui/src/components/ui/*"],
+      "@/hooks": ["../../../ui/src/hooks"],
+      "@/hooks/*": ["../../../ui/src/hooks/*"]
     }
   }
 }

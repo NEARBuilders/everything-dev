@@ -1,6 +1,12 @@
-import { Checkbox } from "@/components/ui/checkbox";
-import { Field, FieldDescription, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
-import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Checkbox,
+  Field,
+  FieldDescription,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+  Skeleton,
+} from "@/ui";
 import { usePermissionRegistry } from "./permission-matrix";
 
 export function areaLabel(area: string) {
