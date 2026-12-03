@@ -142,7 +142,7 @@ export function explainSubject(input: {
       );
     }
     const declined = (input.runtimeMap?.declined ?? []).filter(
-      (claim) => claim.id === input.subject || claim.owner + "/" + claim.id === input.subject,
+      (claim) => claim.id === input.subject || `${claim.owner}/${claim.id}` === input.subject,
     );
     for (const claim of declined) {
       lines.push(`declined claim: ${claim.owner}/${claim.id} — ${claim.cause} — ${claim.detail}`);
