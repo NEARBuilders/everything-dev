@@ -1,6 +1,13 @@
 import path from "node:path";
+import tsconfigPaths from "vite-tsconfig-paths";
 import { defineConfig } from "vitest/config";
 
+// The ui project runs auth's tests against the REAL core primitives: the
+// facade test setup imports the core expose's source, so the core ui
+// tsconfig resolves its `@/*` imports while auth's own files (facade,
+// domain components, libs) resolve from auth's tsconfig. Per-project
+// tsconfig-paths keeps both roots coexisting (per-file matching); the
+// regex alias entries pin auth-only files ahead of the core catch-all.
 const authUiAliasEntries = [
   {
     find: /^@\/ui$/,
@@ -68,7 +75,25 @@ export default defineConfig({
       {
         test: {
           name: "backend",
-          include: ["tests*.test.ts", "ui/src/**/*.test.tsx"],
+          include: ["tests/**/*.test.ts"],
+          environment: "node",
+          testTimeout: 20_000,
+          hookTimeout: 20_000,
+        },
+      },
+      {
+        plugins: [
+          tsconfigPaths({
+            projects: [
+              path.resolve(import.meta.dirname, "ui/tsconfig.json"),
+              path.resolve(import.meta.dirname, "../../ui/tsconfig.json"),
+            ],
+          }),
+        ],
+        resolve: { alias: authUiAliasEntries },
+        test: {
+          name: "ui",
+          include: ["ui/src/**/*.test.ts", "ui/src/**/*.test.tsx"],
           environment: "jsdom",
           exclude: ["node_modules/**", "dist/**"],
           setupFiles: ["ui/src/test/facade-remote-setup.ts"],
