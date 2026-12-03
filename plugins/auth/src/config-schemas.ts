@@ -99,7 +99,7 @@ export const authVariablesSchema = z.object({
     .union([z.number().int().positive(), z.null(), z.literal(false)])
     .optional(),
   requireEmailVerificationOnInvitation: z.boolean().optional(),
-  /** Retired (ADR 0064) — present configs fail loud, not silent-strip. */
+  /** Retired (ADR 0065) — present configs fail loud, not silent-strip. */
   profile: z
     .never({
       message:

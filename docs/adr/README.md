@@ -77,6 +77,7 @@ One row per record; the status column restates the record's own `Status` line.
 | [0062](./0062-nodes-and-stages-tenancy-model.md) | Nodes and stages — the tenancy model: binding rows, tenancy, derived/proven domains, per-stage data | Accepted |
 | [0063](./0063-ssr-composition-pin.md) | SSR is a composition pin — one verified-entry rule for dev, prod, base, and tenant | Accepted |
 | [0064](./0064-nears-role-authority-attestation.md) | NEAR's role — the authority and attestation layer (attestation, authority, settlement; not storage, compute, or a user graph) | Accepted |
+| [0065](./0065-facade-ssr-and-primitive-expose.md) | The `@/ui` facade renders server-side; the components expose ships primitives only (ADR 0059 §4 amendment) | Accepted |
 
 ## Gaps and renumberings
 
@@ -90,7 +91,7 @@ One row per record; the status column restates the record's own `Status` line.
 ## Number assignment discipline
 
 - Take the next free number (`ls docs/adr | sort | grep -v README | tail -1`, then
-  +1 — next free is **0064**). Never reuse a number, even for a rejected ADR.
+  +1 — next free is **0066**). Never reuse a number, even for a rejected ADR.
 - Every record starts with a title line, a `Date:` line and a `Status:` line of its
   own (the docs reader parses it for the status badge): *Accepted*, *Proposed*,
   *Superseded* or *Deferred*.
