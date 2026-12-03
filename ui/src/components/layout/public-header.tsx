@@ -1,4 +1,4 @@
-import { BookOpenIcon, ListIcon } from "@phosphor-icons/react";
+import { BookOpenIcon, InfoIcon, ListIcon, SparkleIcon } from "@phosphor-icons/react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { pluginPath } from "@/app";
 import { Logo } from "@/components/logo";
@@ -14,7 +14,9 @@ import { ThemeToggle } from "./theme-toggle";
 import { UserNav } from "./user-nav";
 
 const PUBLIC_LINKS = [
+  { message: "nav.about", to: "/about", icon: InfoIcon, slug: "about" },
   { message: "nav.docs", to: "/docs", icon: BookOpenIcon, slug: "docs" },
+  { message: "nav.agents", to: "/skill", icon: SparkleIcon, slug: "agents" },
 ] as const;
 
 interface PublicHeaderProps {
@@ -23,8 +25,7 @@ interface PublicHeaderProps {
 }
 
 function isActive(pathname: string, to: string) {
-  if (to === "/docs")
-    return pathname === "/docs" || pathname.startsWith("/docs/") || pathname === "/skill";
+  if (to === "/skill") return pathname === "/skill" || pathname === "/connect";
   return pathname === to || pathname.startsWith(`${to}/`);
 }
 

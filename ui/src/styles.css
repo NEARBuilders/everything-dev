@@ -70,6 +70,14 @@ code {
   --sidebar-accent-foreground: oklch(0.22 0.02 250);
   --sidebar-border: oklch(0.92 0.005 240);
   --sidebar-ring: oklch(0.62 0.12 172);
+  --window-bevel-highlight: oklch(1 0 0 / 70%);
+  --window-bevel-shadow: oklch(0 0 0 / 12%);
+  --window-toolbar-top: oklch(1 0 0 / 65%);
+  --window-toolbar-bottom: oklch(0.975 0.004 240 / 85%);
+  --window-sphere-core: oklch(0.17 0.01 250);
+  --window-sphere-highlight: oklch(0.82 0.01 250 / 55%);
+  --window-sphere-shadow: oklch(0 0 0 / 72%);
+  --window-panel-shadow: oklch(0 0 0 / 10%);
 }
 
 .dark {
@@ -124,6 +132,14 @@ code {
   --sidebar-accent-foreground: oklch(0.96 0.004 240);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.72 0.13 170);
+  --window-bevel-highlight: oklch(1 0 0 / 16%);
+  --window-bevel-shadow: oklch(0 0 0 / 48%);
+  --window-toolbar-top: oklch(0.22 0.012 250 / 92%);
+  --window-toolbar-bottom: oklch(0.17 0.011 250 / 92%);
+  --window-sphere-core: oklch(0.11 0.01 250);
+  --window-sphere-highlight: oklch(0.72 0.01 250 / 38%);
+  --window-sphere-shadow: oklch(0 0 0 / 82%);
+  --window-panel-shadow: oklch(0 0 0 / 40%);
 }
 
 

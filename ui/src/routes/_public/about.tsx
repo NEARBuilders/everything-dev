@@ -7,6 +7,7 @@ import {
   SparkleIcon,
 } from "@phosphor-icons/react";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { HOST_SURFACE_INSPECT_EVENT } from "everything-dev/ui/host-surface";
 import type { ReactNode } from "react";
 import { getAccount, getActiveRuntime, getAppName, getRepository } from "@/app";
 import { Button, EmptyState } from "@/components";
@@ -97,11 +98,18 @@ function About() {
         actions={
           <>
             <Button
+              data-testid="about.inspect"
+              onClick={() => window.dispatchEvent(new CustomEvent(HOST_SURFACE_INSPECT_EVENT))}
+            >
+              Inspect this runtime
+            </Button>
+            <Button
+              variant="outline"
               nativeButton={false}
               render={<Link to="/skill" preload="intent" data-testid="about.open-skill-link" />}
             >
               <SparkleIcon />
-              Open agent skill
+              For agents
             </Button>
             {repository && (
               <Button
@@ -119,8 +127,44 @@ function About() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-12 lg:grid-cols-3">
+      <section
+        className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5"
+        data-testid="about.runtime"
+      >
+        <dl className="flex flex-col gap-2">
+          <div className="flex items-baseline justify-between gap-4">
+            <dt className="shrink-0 text-muted-foreground">Runtime</dt>
+            <dd className="min-w-0 truncate font-mono text-sm text-foreground">{appName}</dd>
+          </div>
+          {description && (
+            <div className="flex items-baseline justify-between gap-4">
+              <dt className="shrink-0 text-muted-foreground">Description</dt>
+              <dd className="min-w-0 truncate text-sm text-foreground">{description}</dd>
+            </div>
+          )}
+          {accountId && (
+            <div className="flex items-baseline justify-between gap-4">
+              <dt className="shrink-0 text-muted-foreground">Account</dt>
+              <dd className="min-w-0 truncate font-mono text-sm text-foreground">{accountId}</dd>
+            </div>
+          )}
+          {runtime?.gatewayId && (
+            <div className="flex items-baseline justify-between gap-4">
+              <dt className="shrink-0 text-muted-foreground">Gateway</dt>
+              <dd className="min-w-0 truncate font-mono text-sm text-foreground">
+                {runtime.gatewayId}
+              </dd>
+            </div>
+          )}
+        </dl>
+        <p className="text-xs text-muted-foreground">
+          The sphere in the top-right opens this same inspector on any page.
+        </p>
+      </section>
+
+      <div className="grid grid-cols-1 gap-12 lg:grid-cols-3" data-testid="about.readme">
         <div className="min-w-0 lg:col-span-2">
+          <h2 className="mb-4 text-lg font-medium text-foreground">Repository README</h2>
           {readme ? (
             <Markdown content={readme} repositoryUrl={repository} />
           ) : (
@@ -139,7 +183,7 @@ function About() {
               <DocLink
                 to="/skill"
                 icon={<SparkleIcon className="size-5" />}
-                title="Agent skill"
+                title="For agents"
                 meta="Run, change and publish with an agent"
               />
               <DocLink
@@ -147,6 +191,12 @@ function About() {
                 icon={<FileTextIcon className="size-5" />}
                 title="skill.md"
                 meta="Raw markdown prompt"
+              />
+              <DocLink
+                href="/connect"
+                icon={<BookOpenIcon className="size-5" />}
+                title="Connect your agent"
+                meta="MCP setup and authentication"
               />
               {repository && (
                 <DocLink
@@ -157,21 +207,6 @@ function About() {
                 />
               )}
             </ul>
-          </section>
-          <section className="flex flex-col gap-3">
-            <h2 className="text-lg font-medium text-foreground">Runtime</h2>
-            <dl className="flex flex-col gap-3 text-sm">
-              <div className="flex flex-col gap-0.5">
-                <dt className="text-muted-foreground">Account</dt>
-                <dd className="font-mono break-all text-foreground">{accountId}</dd>
-              </div>
-              {runtime?.gatewayId && (
-                <div className="flex flex-col gap-0.5">
-                  <dt className="text-muted-foreground">Gateway</dt>
-                  <dd className="font-mono break-all text-foreground">{runtime.gatewayId}</dd>
-                </div>
-              )}
-            </dl>
           </section>
         </aside>
       </div>
