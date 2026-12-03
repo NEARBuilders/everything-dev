@@ -1454,6 +1454,24 @@ export type ComposeExplainResult = z.infer<typeof ComposeExplainResultSchema>;
 
 export type InstallDrift = z.infer<typeof InstallDriftSchema>;
 export type InstallResult = z.infer<typeof InstallResultSchema>;
+export type CheckGateResult = z.infer<typeof CheckGateResultSchema>;
+export type CheckResult = z.infer<typeof CheckResultSchema>;
+
+export const CheckOptionsSchema = z.object({
+  timeoutMs: z.number().default(15_000).describe("Per-gate network timeout for remote checks"),
+});
+
+export const CheckGateResultSchema = z.object({
+  gate: z.enum(["install", "lock", "manifest", "mf"]),
+  status: z.enum(["ok", "red", "error"]),
+  detail: z.array(z.string()).optional(),
+});
+
+export const CheckResultSchema = z.object({
+  status: z.enum(["ok", "red", "error"]),
+  gates: z.array(CheckGateResultSchema),
+  error: z.string().optional(),
+});
 
 export const ManifestOptionsSchema = z.object({
   check: z
@@ -1728,6 +1746,7 @@ export const commandOptionSchemas = {
   build: BuildOptionsSchema,
   config: ConfigOptionsSchema,
   install: InstallOptionsSchema,
+  check: CheckOptionsSchema,
   registryUse: RegistryUseOptionsSchema,
   pluginAdd: PluginAddOptionsSchema,
   pluginRemove: PluginRemoveOptionsSchema,
@@ -1784,6 +1803,10 @@ export const bosContract = oc.router({
     .route({ method: "POST", path: "/install" })
     .input(InstallOptionsSchema)
     .output(InstallResultSchema),
+  check: oc
+    .route({ method: "POST", path: "/check" })
+    .input(CheckOptionsSchema)
+    .output(CheckResultSchema),
   config: oc
     .route({ method: "GET", path: "/config" })
     .input(ConfigOptionsSchema)
@@ -2079,6 +2102,12 @@ export const cliCommandMeta = {
     commandPath: ["install"],
     summary:
       "Checkout front door: render the bos-owned package surfaces (authored shared pins, workspace catalog), pnpm install, run prepare, regenerate types (--check reports hand-edited drift, exits 1, installs nothing)",
+    interactive: false,
+  },
+  check: {
+    commandPath: ["check"],
+    summary:
+      "Run every local gate in one pass — install (package-surface drift), lock (composition freeze), manifest (release compat), mf (federation + facade capability pins) — one report, exit 1 on any red. Serving parity is compose status; served bytes are verify",
     interactive: false,
   },
   config: {
