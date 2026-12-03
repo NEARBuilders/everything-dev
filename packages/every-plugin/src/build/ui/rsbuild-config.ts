@@ -54,6 +54,9 @@ export interface UiRsbuildConfigOptions {
   /** routes dir relative to the rsbuild cwd — folder-form ui sources live at
    * `ui/src/routes` while the build runs from the plugin root */
   routesDirectory?: string;
+  /** provider role only: expose surfaces catalogued into the manifest's
+   * `components` capability block (ADR 0059 §4) */
+  componentExposeFiles?: Array<{ expose: string; file: string }>;
 }
 
 export { sanitizeContainerName };
@@ -101,11 +104,16 @@ export function createUiRsbuildConfig(options: UiRsbuildConfigOptions): RsbuildC
     copy = [],
     define,
     routesDirectory,
+    componentExposeFiles,
   } = options;
   const workspaceRootAbsolute = path.resolve(workspaceRoot);
   const normalizedName = sanitizeContainerName(pkg.name);
   const manifestGen = () =>
-    uiManifestGenPlugin({ workspaceRoot: workspaceRootAbsolute, pluginName: manifestName });
+    uiManifestGenPlugin({
+      workspaceRoot: workspaceRootAbsolute,
+      pluginName: manifestName,
+      ...(componentExposeFiles ? { componentExposeFiles } : {}),
+    });
   const cssLayers = role === "consumer" ? cssLayersPlugin(manifestName) : cssLayersPlugin();
 
   const withCssLayers = (options: PostCSSLoaderOptions): void => {

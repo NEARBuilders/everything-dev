@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Generator, getConfig } from "@tanstack/router-generator";
@@ -15,20 +16,13 @@ import { ROUTE_OPTION_KEYS } from "./route-config";
 
 /**
  * The load-bearing generator step (ADR 0008 §2). Rides
- * `@tanstack/router-generator`'s scan (Generator.run + getCrawlingResult)
- * and emits, per ui source workspace:
- *
- *   - src/routeTree.gen.ts   via the stock generator run (plugin-local
- *                            standalone DX — never consumed by the host)
- *   - src/manifest.gen.json  pure data: ids, paths, nesting, mounts, files
- *   - src/routeConfig.gen.ts generated import map of per-route option
- *                            bundles + lifted `__root` meta
- *
- * Nothing hand-maintained: the only inputs are the route files. Root-level
- * pathless layouts derive mounts via the registry; unknown mounts, routes
+ * `@tanstack/router-generator`'s scan and emits, per ui source workspace:
+ * src/routeTree.gen.ts (stock generator run — plugin-local standalone DX),
+ * src/manifest.gen.json (pure data: ids, paths, nesting, mounts, files), and
+ * src/routeConfig.gen.ts (generated import map of per-route option bundles +
+ * lifted `__root` meta). Inputs: the route files only. Unknown mounts, routes
  * under a missing mount layout, and duplicate sibling paths are hard errors
- * here (cross-plugin path collisions are enforced at construction time —
- * see `constructTree`).
+ * here (cross-plugin path collisions are enforced at `constructTree`).
  */
 
 export interface ManifestGeneratorOptions {
@@ -47,6 +41,8 @@ export interface ManifestGeneratorOptions {
    * autoCodeSplitting options differ); only manifest + routeConfig persist.
    */
   emitRouteTree?: boolean;
+  /** Expose surfaces for the manifest's `components` block (provider only). */
+  componentExposeFiles?: Array<{ expose: string; file: string }>;
 }
 
 interface ScanNode {
@@ -58,6 +54,13 @@ interface ScanNode {
 }
 
 const idOf = (node: { routePath?: string }): string => (node.routePath ?? "").replace(/^\//, "");
+
+/** The stash module the generated loaders register the SSR resolver into —
+ * dynamically imported inside each loader body: the routeConfig expose keeps
+ * an empty static graph (import-free exposes inline into the SSR container
+ * entry; an external chunk resolves through the dev server's publicPath and
+ * executes web-format chunks in node). */
+const SSR_RESOLVER_IMPORT = "everything-dev/ui/ssr-registry";
 
 function importPathOf(file: string): string {
   return `./routes/${file.replace(/\.tsx$/, "").replace(/\.ts$/, "")}`;
@@ -74,6 +77,7 @@ export async function generateUiManifest(
     srcDir = "./src",
     typeImport = "everything-dev/ui/manifest",
     emitRouteTree = true,
+    componentExposeFiles,
   } = options;
 
   const routeTreeTarget = emitRouteTree
@@ -183,10 +187,29 @@ export async function generateUiManifest(
     throw new Error(`manifest generation failed for ${pluginName}:\n  ${errors.join("\n  ")}`);
   }
 
+  const components = (componentExposeFiles ?? []).map(({ expose, file }) => {
+    const content = readFileSync(path.resolve(workspaceRoot, file), "utf8");
+    const names: string[] = [];
+    for (const match of content.matchAll(/export\s*\{([^}]+)\}/gs)) {
+      for (const raw of (match[1] ?? "").split(",")) {
+        const name = raw
+          .trim()
+          .replace(/^type\s+/, "")
+          .replace(/\s+as\s+.*$/, "");
+        if (name && !names.includes(name)) names.push(name);
+      }
+    }
+    if (names.length === 0) {
+      throw new Error(`component expose "${file}" exports nothing`);
+    }
+    return { expose, exports: names };
+  });
+
   const manifest: PluginManifest = PluginManifestSchema.parse({
     name: pluginName,
     manifestVersion: MANIFEST_VERSION,
     routes,
+    ...(components.length > 0 ? { components } : {}),
   });
 
   const resolvedSrc = path.resolve(workspaceRoot, srcDir);
@@ -200,7 +223,13 @@ export async function generateUiManifest(
     .filter((r) => r.file)
     .map(
       (r) =>
-        `  ${JSON.stringify(r.id)}: () => import(${JSON.stringify(importPathOf(r.file!))}).then((m) => pick(m.Route.options)),`,
+        `  ${JSON.stringify(r.id)}: async (ssr) => {\n` +
+        `    if (ssr) {\n` +
+        `      const { registerSsrExposeResolver } = await import(${JSON.stringify(SSR_RESOLVER_IMPORT)});\n` +
+        `      registerSsrExposeResolver(ssr);\n` +
+        `    }\n` +
+        `    return import(${JSON.stringify(importPathOf(r.file!))}).then((m) => pick(m.Route.options));\n` +
+        `  },`,
     );
   const rootImport = `import { Route as __rootRoute } from ${JSON.stringify(importPathOf(rootRouteNode.filePath ?? "__root"))};`;
 

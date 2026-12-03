@@ -1,13 +1,9 @@
 /**
  * Manifest composition for SSR (ADR 0008): manifests + route configs in →
- * host-built tree out, digest-cached per resolved config.
- *
- * Production: the core ui's `./compose` engine (executing inside the core
- * container's module graph — constructed routes are minted by the same
- * react/router instance that renders them) + `./routeConfig` import maps over
- * MF, plugin remotes as consumers (`import: false` — the core provides).
- * Local dev: the same modules imported from source — one module graph, one
- * React by construction, no MF in the server path.
+ * host-built tree out, digest-cached per resolved config. Production: the
+ * core ui's `./compose` engine (executing inside the core container's module
+ * graph) + `./routeConfig` import maps over MF; local dev: the same exposes
+ * from the loopback container server — one React by construction.
  *
  * The digest covers plugin keys + MF names + manifests + the imported
  * MOUNT_REGISTRY_VERSION; deployment URLs are excluded so disk and prod
@@ -24,11 +20,14 @@ import {
   digestOf,
   entryUrls,
   MANIFEST_FILENAME,
+  MF_MANIFEST_FILENAME,
+  manifestBaseOf,
   type NavManifest,
   type PluginManifest,
   parsePluginManifest,
   type RemoteEntry,
   type RouteConfigModule,
+  type SsrExposeResolver,
   UI_REMOTE_SERVER_ENTRY_FILENAME,
 } from "everything-dev/ui/manifest";
 import { asDigest, fetchVerified } from "everything-dev/verify";
@@ -201,10 +200,21 @@ export interface UiComposeCacheState {
   remoteManifests: Map<string, CachedManifest>;
   variants: Map<string, CachedComposeVariant>;
   lastGood: CachedLastGood | null;
+  facadePreload: Map<string, CachedFacadePreload>;
+}
+
+interface CachedFacadePreload {
+  chunks: string[];
+  fetchedAt: number;
 }
 
 export function createUiComposeCacheState(): UiComposeCacheState {
-  return { remoteManifests: new Map(), variants: new Map(), lastGood: null };
+  return {
+    remoteManifests: new Map(),
+    variants: new Map(),
+    lastGood: null,
+    facadePreload: new Map(),
+  };
 }
 
 const runFetch = (url: string, init?: RequestInit): Promise<Response> => fetch(url, init);
@@ -428,23 +438,82 @@ const digestOfSources = Effect.fn("digestOfSources")(function* (composable: Comp
   });
 });
 
-const clientPayloadOf = (composable: ComposableSource[], digest: string): ComposePayload => ({
+const clientPayloadOf = (
+  composable: ComposableSource[],
+  digest: string,
+  facadePreload?: string[],
+): ComposePayload => ({
   digest,
   remotes: composable.flatMap(({ source, manifest }) => {
     if (!source.uiEntry) return [];
     return [
       {
-        // The client matches remotes to manifests by `key === manifest.name`;
-        // the manifest name IS the composition identity (ADR 0008 §2). The
-        // MF container name is separate deployment detail.
+        // the manifest name IS the composition identity (ADR 0008 §2); the
+        // MF container name is separate deployment detail
         key: manifest.name,
         name: source.mfName,
         entry: source.uiEntry,
         ...(source.browserManifestUrl ? { manifestUrl: source.browserManifestUrl } : {}),
+        ...(source.key === CORE_UI_KEY && facadePreload?.length ? { preload: facadePreload } : {}),
       },
     ];
   }),
   manifests: composable.map(({ manifest }) => manifest),
+});
+
+/** The core's components-expose static chunks (assets.js.sync) from its
+ * mf-manifest — SSR preload hints. The async list is the app's whole graph. */
+export function facadeChunkUrlsOf(doc: unknown, base: string): string[] {
+  if (!doc || typeof doc !== "object") return [];
+  const exposes = (doc as { exposes?: unknown }).exposes;
+  if (!Array.isArray(exposes)) return [];
+  const paths: string[] = [];
+  const collect = (node: unknown): void => {
+    if (typeof node === "string") {
+      if (node.endsWith(".js")) paths.push(node);
+    } else if (Array.isArray(node)) {
+      for (const child of node) collect(child);
+    }
+  };
+  for (const entry of exposes) {
+    if (!entry || typeof entry !== "object") continue;
+    const { name, assets } = entry as { name?: unknown; assets?: unknown };
+    if (typeof name !== "string" || name.replace(/^\.\//, "") !== "components") continue;
+    collect((assets as { js?: { sync?: unknown } } | undefined)?.js?.sync);
+  }
+  return [
+    ...new Set(
+      paths.map((path) => (/^https?:\/\//.test(path) ? path : `${base}${path.replace(/^\//, "")}`)),
+    ),
+  ];
+}
+
+/** Dev-local ui sources carry no browser-manifest URL — the dev server serves
+ * it beside the fixed-name entry. */
+function browserManifestUrlOf(source: UiSource): string | undefined {
+  if (source.browserManifestUrl) return source.browserManifestUrl;
+  const entry = source.uiEntry;
+  if (!entry) return undefined;
+  const base = entry.split("?")[0]?.replace(/\/remoteEntry\.js$/, "");
+  return base ? `${base}/${MF_MANIFEST_FILENAME}` : undefined;
+}
+
+const coreFacadePreloadOf = Effect.fn("coreFacadePreloadOf")(function* (
+  source: UiSource,
+  cache: UiComposeCacheState,
+) {
+  const url = browserManifestUrlOf(source);
+  if (!url) return [];
+  const cached = cache.facadePreload.get(url);
+  const now = yield* Clock.currentTimeMillis;
+  if (cached && now - cached.fetchedAt < MANIFEST_TTL_MS) return cached.chunks;
+  const chunks = yield* Effect.tryPromise(async () => {
+    const response = await runFetch(url);
+    if (!response.ok) throw new Error(`mf-manifest fetch ${response.status} for ${url}`);
+    return facadeChunkUrlsOf(JSON.parse(await response.text()), manifestBaseOf(url));
+  }).pipe(Effect.catch(() => Effect.succeed([] as string[])));
+  cache.facadePreload.set(url, { chunks, fetchedAt: now });
+  return chunks;
 });
 
 function rememberVariant(
@@ -460,10 +529,8 @@ function rememberVariant(
  * Wait for one local source's SSR container, or recover to the last-good
  * generation (#940): while a previous compose succeeded, an unavailable
  * container (a concurrent build's transient wipe) serves that generation
- * loud instead of failing the request — bounded by the recovery budget so
- * requests never park behind bytes a build is rewriting. Without a last-good
- * generation there is nothing to serve: the failure stays loud (cold boots
- * keep the full wait budget).
+ * loud instead of failing the request — bounded by the recovery budget. No
+ * last-good generation: the failure stays loud (cold boots keep the budget).
  */
 const waitOrLastGood = Effect.fn("waitOrLastGood")(function* (
   entry: RemoteEntry,
@@ -497,6 +564,45 @@ const waitOrLastGood = Effect.fn("waitOrLastGood")(function* (
   );
   return lastGood.variant;
 });
+
+interface SsrResolverDeps {
+  env: BosEnv;
+  loader: FederationLoader["Service"];
+  session: CompositionSession;
+  entryBySourceKey: Map<string, RemoteEntry>;
+}
+
+/** The session-bound expose resolver handed to `constructTree`: facades
+ * resolve through the generation the tree was minted from. */
+function ssrExposeResolverOf(deps: SsrResolverDeps): SsrExposeResolver {
+  return (providerKey, expose) => {
+    const entry = deps.entryBySourceKey.get(providerKey);
+    if (!entry) {
+      return Promise.reject(
+        new Error(
+          `ssr expose resolution: source "${providerKey}" is not part of this composition's healthy set`,
+        ),
+      );
+    }
+    return Effect.gen(function* () {
+      const entryUrl = requireSsrEntryUrl(entry, deps.env);
+      yield* deps.loader.verifyIntegrity({
+        remoteName: entry.name,
+        remoteUrl: entry.ssrUrl,
+        entryUrl,
+        integrity: entry.ssrIntegrity,
+      });
+      return yield* deps.loader.loadExpose<unknown>({
+        remoteName: entry.name,
+        entryUrl,
+        expose: `${entry.name}/${expose.replace(/^\.\//, "")}`,
+        unwrapDefault: false,
+        bypassModuleCache: false,
+        session: deps.session,
+      });
+    }).pipe(Effect.timeout("30 seconds"), Effect.runPromise);
+  };
+}
 
 /** Variant cache identity: the structural digest plus a variant key
  * component — the deployment digest (SSR integrity) in prod, the src
@@ -656,6 +762,7 @@ export const composeUi = Effect.fn("composeUi")(function* (
 
   const digest = yield* digestOfSources(healthy);
 
+  const facadePreload = yield* coreFacadePreloadOf(core, cache);
   const variantKey = `${digest}::${variantCacheKey(healthySources)}`;
   const isDev = healthySources.some((source) => source.localRoot);
   const now = yield* Clock.currentTimeMillis;
@@ -680,6 +787,15 @@ export const composeUi = Effect.fn("composeUi")(function* (
         return { key: ref.key, manifest, routeConfig: routeConfigFor };
       },
       rootOptions: coreRouteConfig.rootMeta,
+      ssrExposeResolver: ssrExposeResolverOf({
+        env: config.env,
+        loader,
+        session,
+        entryBySourceKey: new Map<string, RemoteEntry>([
+          [core.key, coreEntry],
+          ...nonCore.map(({ source }, i) => [source.key, pluginEntries[i]!] as const),
+        ]),
+      }),
     }),
   );
 
@@ -702,7 +818,7 @@ export const composeUi = Effect.fn("composeUi")(function* (
     routeTree: constructed.rootRoute,
     digest,
     nav: constructed.nav,
-    clientPayload: clientPayloadOf(healthy, digest),
+    clientPayload: clientPayloadOf(healthy, digest, facadePreload),
   };
   rememberVariant(
     cache,

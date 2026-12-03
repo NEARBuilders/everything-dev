@@ -55,10 +55,10 @@ export function uiFacadeConsumers(runtimeConfig: RuntimeConfig): UiFacadeConsume
 }
 
 function emitProviderDeclarations(providerRoot: string, projectRoot: string): string {
-  const entry = join(providerRoot, "src", "components", "index.ts");
+  const entry = join(providerRoot, "src", "components", "expose.ts");
   if (!existsSync(entry)) {
     throw new Error(
-      `the core ui provider publishes no components barrel — expected src/components/index.ts`,
+      `the core ui provider publishes no components expose — expected src/components/expose.ts`,
     );
   }
   if (!existsSync(join(providerRoot, "tsconfig.json"))) {
@@ -72,7 +72,7 @@ function emitProviderDeclarations(providerRoot: string, projectRoot: string): st
     outDir,
     relative(projectRoot, join(providerRoot, "src")),
     "components",
-    "index.d.ts",
+    "expose.d.ts",
   );
   const newestSource = newestSourceMtime(join(providerRoot, "src"));
   if (existsSync(emittedEntry) && statSync(emittedEntry).mtimeMs >= newestSource) {
@@ -270,10 +270,10 @@ interface FacadeSurface {
 }
 
 function facadeSurface(treeRoot: string): FacadeSurface {
-  const indexDts = join(treeRoot, "components", "index.d.ts");
-  const barrelDir = dirname(indexDts);
+  const exposeDts = join(treeRoot, "components", "expose.d.ts");
+  const barrelDir = dirname(exposeDts);
   const surface: FacadeSurface = { components: [], types: [], bare: [] };
-  for (const entry of parseBarrelExports(readFileSync(indexDts, "utf8"))) {
+  for (const entry of parseBarrelExports(readFileSync(exposeDts, "utf8"))) {
     if (entry.kind === "type") {
       surface.types.push(entry.name);
       continue;
@@ -296,9 +296,10 @@ function facadeContent(treeImportPath: string, surface: FacadeSurface): string {
     "// `bos build` (gitignored). Typed facade over the active core ui provider's",
     "// `./components` expose (ADR 0059 §4): components resolve the provider",
     "// through the runtime compose payload, are typed against the provider's",
-    "// emitted declarations, and render nothing on the server until the client",
-    "// loads them; hooks and helpers ride `loadComponents()` inside a client",
-    "// effect.",
+    "// emitted declarations, and render real markup on the server through the",
+    "// compose session's SSR expose resolver — the client hydrates the same",
+    "// components once the browser expose lands; hooks and helpers ride",
+    "// `loadComponents()` inside a client effect.",
     'import { remoteComponent, remoteModule } from "everything-dev/ui/remote";',
   ];
   if (surface.components.length > 0) {
@@ -379,7 +380,7 @@ export const emitUiFacadesEffect = Effect.fn("emitUiFacades")(function* (
         if (writeIfChanged(target, rewritten)) copied++;
       }
       const facadePath = join(consumer.workspaceRoot, FACADE_FILENAME);
-      const treeImportPath = `./lib/ui-types.gen/${providerRelFromRoot}/src/components/index`;
+      const treeImportPath = `./lib/ui-types.gen/${providerRelFromRoot}/src/components/expose`;
       if (
         writeIfChanged(facadePath, facadeContent(treeImportPath, facadeSurface(consumerSrcInTree)))
       ) {

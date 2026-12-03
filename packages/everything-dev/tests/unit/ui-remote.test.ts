@@ -9,6 +9,7 @@ vi.mock("@module-federation/enhanced/runtime", () => ({
 }));
 
 import { remoteComponentLoader, remoteModule } from "../../src/ui/remote";
+import { registerSsrExposeResolver } from "../../src/ui/ssr-registry";
 
 type RemoteModule = { default: unknown };
 
@@ -23,6 +24,7 @@ describe("remoteModule", () => {
     loadRemote.mockReset();
     registerRemotes.mockReset();
     vi.unstubAllGlobals();
+    registerSsrExposeResolver(undefined);
   });
 
   it("registers the provider from the compose payload, then loads the module", async () => {
@@ -99,13 +101,37 @@ describe("remoteModule", () => {
     ]);
   });
 
-  it("fails with a named error on the server instead of reading window", async () => {
+  it("fails with a named error on the server when no SSR session is registered", async () => {
     vi.unstubAllGlobals();
 
     await expect(remoteModule("ui", "./components")).rejects.toThrow(
-      "cannot load on the server — remote exposes are client-loaded",
+      "cannot load on the server — no SSR compose session is registered",
     );
     expect(loadRemote).not.toHaveBeenCalled();
+  });
+
+  it("resolves through the SSR session's resolver when one is registered", async () => {
+    vi.unstubAllGlobals();
+    const resolver = vi.fn(async (_key: string, expose: string) => {
+      expect(expose).toBe("./components");
+      return { Button: () => null };
+    });
+    registerSsrExposeResolver(resolver);
+
+    const mod = await remoteModule<{ Button: unknown }>("ui", "./components");
+
+    expect(mod.Button).toBeDefined();
+    expect(resolver).toHaveBeenCalledWith("ui", "./components");
+    expect(loadRemote).not.toHaveBeenCalled();
+  });
+
+  it("fails loud when the SSR session resolves an empty expose", async () => {
+    vi.unstubAllGlobals();
+    registerSsrExposeResolver(async () => null);
+
+    await expect(remoteModule("ui", "./components")).rejects.toThrow(
+      "resolved empty on the server",
+    );
   });
 });
 
@@ -114,9 +140,10 @@ describe("remoteComponent", () => {
     loadRemote.mockReset();
     registerRemotes.mockReset();
     vi.unstubAllGlobals();
+    registerSsrExposeResolver(undefined);
   });
 
-  it("renders nothing on the server and never suspends — the gate is the SSR shape", async () => {
+  it("renders nothing on the server when no SSR session is registered", async () => {
     vi.unstubAllGlobals();
     const { renderToStaticMarkup } = await import("react-dom/server");
     const { createElement } = await import("react");
@@ -128,6 +155,29 @@ describe("remoteComponent", () => {
     expect(html).toBe("");
     expect(loadRemote).not.toHaveBeenCalled();
   });
+
+  it("renders real markup on the server through the SSR session's resolver", async () => {
+    vi.unstubAllGlobals();
+    const { renderToReadableStream } = await import("react-dom/server");
+    const { createElement } = await import("react");
+    const { remoteComponent } = await import("../../src/ui/remote");
+
+    registerSsrExposeResolver(async () => ({
+      Button: ({ label }: { label: string }) =>
+        createElement("button", { "data-testid": "facade-button" }, label),
+    }));
+
+    const Button = remoteComponent<{ label: string }>("ui", "./components", "Button");
+    const stream = await renderToReadableStream(createElement(Button, { label: "hi" }));
+    let html = "";
+    for await (const chunk of stream as unknown as AsyncIterable<Uint8Array>) {
+      html += new TextDecoder().decode(chunk);
+    }
+
+    expect(html).toContain('data-testid="facade-button"');
+    expect(html).toContain("hi");
+    expect(loadRemote).not.toHaveBeenCalled();
+  });
 });
 
 describe("remoteComponentLoader", () => {
@@ -135,6 +185,7 @@ describe("remoteComponentLoader", () => {
     loadRemote.mockReset();
     registerRemotes.mockReset();
     vi.unstubAllGlobals();
+    registerSsrExposeResolver(undefined);
   });
 
   it("resolves the named export", async () => {

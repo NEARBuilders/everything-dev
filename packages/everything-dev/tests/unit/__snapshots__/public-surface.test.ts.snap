@@ -2070,6 +2070,10 @@ exports[`public-surface guard > symbol list per entry matches the snapshot (upda
     "name": "sanitizeContainerName",
   },
   {
+    "kind": "reexport-type",
+    "name": "SsrExposeResolver",
+  },
+  {
     "kind": "reexport",
     "name": "SUPPORTED_MANIFEST_VERSION",
   },
@@ -2191,6 +2195,19 @@ exports[`public-surface guard > symbol list per entry matches the snapshot (upda
   {
     "kind": "function",
     "name": "getRuntimeConfig",
+  },
+]
+`;
+
+exports[`public-surface guard > symbol list per entry matches the snapshot (update it in the same PR as the export change) > ./ui/ssr-registry 1`] = `
+[
+  {
+    "kind": "function",
+    "name": "currentSsrExposeResolver",
+  },
+  {
+    "kind": "function",
+    "name": "registerSsrExposeResolver",
   },
 ]
 `;

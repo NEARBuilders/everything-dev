@@ -33,6 +33,7 @@ export type {
   RouteConfigRef,
   RouteOptionsBundle,
   RouteRecord,
+  SsrExposeResolver,
 } from "every-plugin/ui/manifest";
 // every-plugin manifest engine
 export {

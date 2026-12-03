@@ -57,7 +57,7 @@ export const CORE_UI_WEB_ENTRY = "./src/entry.gen.ts";
 
 export const CORE_UI_WEB_EXPOSES: Record<string, string> = {
   "./Hydrate": "./src/hydrate.gen.tsx",
-  "./components": "./src/components/index.ts",
+  "./components": "./src/components/expose.ts",
 };
 
 export const CORE_UI_NODE_ENTRY = "./src/router.server.gen.tsx";
@@ -66,6 +66,7 @@ export const CORE_UI_NODE_EXPOSES: Record<string, string> = {
   "./Router": "./src/router.server.gen.tsx",
   "./compose": "./src/compose.gen.ts",
   "./routeConfig": "./src/routeConfig.gen.ts",
+  "./components": "./src/components/expose.ts",
 };
 
 export function createCoreUiRsbuildConfig({ domain, account }: CoreUiRsbuildConfigInput = {}) {
@@ -84,6 +85,7 @@ export function createCoreUiRsbuildConfig({ domain, account }: CoreUiRsbuildConf
     webExposes: CORE_UI_WEB_EXPOSES,
     nodeEntry: CORE_UI_NODE_ENTRY,
     nodeExposes: CORE_UI_NODE_EXPOSES,
+    componentExposeFiles: [{ expose: "./components", file: "src/components/expose.ts" }],
     copy: [
       { from: path.join(workspaceRoot, "public"), to: "./" },
       ...platformSkillCopies(workspaceRoot),

@@ -335,7 +335,9 @@ describe.each(LEVELS)("init %s — structure matrix", (level: Level) => {
         listFiles(join(child.dir, "ui", "src", "components", "ui")).length,
       ).toBeGreaterThanOrEqual(10);
       const barrel = readFileSync(join(child.dir, "ui", "src", "components", "index.ts"), "utf-8");
-      expect(barrel).toContain('from "./ui/button"');
+      expect(barrel).toContain('export * from "./expose"');
+      const expose = readFileSync(join(child.dir, "ui", "src", "components", "expose.ts"), "utf-8");
+      expect(expose).toContain('from "./ui/button"');
 
       const before = listFiles(join(child.dir, "ui", "src"));
       pruneUnusedUiFiles(child.dir);

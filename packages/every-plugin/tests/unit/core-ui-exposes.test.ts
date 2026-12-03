@@ -11,13 +11,14 @@ describe("core ui build surface", () => {
     expect(CORE_UI_WEB_ENTRY).toBe("./src/entry.gen.ts");
     expect(CORE_UI_WEB_EXPOSES).toEqual({
       "./Hydrate": "./src/hydrate.gen.tsx",
-      "./components": "./src/components/index.ts",
+      "./components": "./src/components/expose.ts",
     });
     expect(CORE_UI_NODE_ENTRY).toBe("./src/router.server.gen.tsx");
     expect(CORE_UI_NODE_EXPOSES).toEqual({
       "./Router": "./src/router.server.gen.tsx",
       "./compose": "./src/compose.gen.ts",
       "./routeConfig": "./src/routeConfig.gen.ts",
+      "./components": "./src/components/expose.ts",
     });
   });
 });
