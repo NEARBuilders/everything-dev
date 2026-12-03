@@ -17,6 +17,7 @@ import type { RuntimeConfig } from "everything-dev/types";
 import type { PluginRpcServing } from "../routes/api";
 import { mergedEffectContextOf } from "../routes/api";
 import { logger } from "../utils/logger";
+import { recordCompositionEvent } from "./composition-events";
 import { ConfigService } from "./config";
 import type { HostPluginEntry, PluginResult } from "./plugins";
 import { failedLoadableSlots, loadFailedSlot } from "./plugins";
@@ -602,7 +603,10 @@ export const forkDevPluginAdopt = (input: {
       );
       state = outcome;
       for (const [key, served] of outcome.served) {
-        if (served.generation > 0) generations.set(key, served.generation);
+        if (served.generation > 0) {
+          generations.set(key, served.generation);
+          recordCompositionEvent("adopt", key, `dev adopt → generation ${served.generation}`);
+        }
       }
     });
 
