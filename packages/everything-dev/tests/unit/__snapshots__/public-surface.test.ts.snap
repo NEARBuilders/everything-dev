@@ -1841,6 +1841,10 @@ exports[`public-surface guard > symbol list per entry matches the snapshot (upda
 exports[`public-surface guard > symbol list per entry matches the snapshot (update it in the same PR as the export change) > ./ui/host-surface 1`] = `
 [
   {
+    "kind": "const",
+    "name": "HOST_SURFACE_INSPECT_EVENT",
+  },
+  {
     "kind": "function",
     "name": "HostSurface",
   },

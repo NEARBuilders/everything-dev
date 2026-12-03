@@ -11,6 +11,8 @@
 
 The open runtime for composable apps — every capability is an independently deployable micro-service: plugins with their own UI and API, composed live over Module Federation, extended without forks, and published as signed, verifiable config.
 
+everything.dev is the developer platform and experimental console of the **everything project** — the apps built on this runtime.
+
 ## What is everything.dev?
 
 everything.dev is a **Module Federation runtime platform**:
