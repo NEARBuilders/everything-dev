@@ -95,8 +95,7 @@ function LandingPage() {
           {HEADLINE}
         </h1>
         <p className="max-w-xl text-lg text-muted-foreground">
-          Every plugin is a micro-service you deploy on its own — its own UI, its own API. Compose
-          them into an app over{" "}
+          Compose apps over{" "}
           <a
             href="https://module-federation.io"
             target="_blank"
@@ -104,9 +103,10 @@ function LandingPage() {
             className="text-foreground underline underline-offset-2 hover:no-underline"
           >
             Module Federation
-          </a>
-          , and swap any piece without rebuilding the rest. Extend the platform without forking, and
-          publish signed, verifiable config on{" "}
+          </a>{" "}
+          from independently deployed plugins — each with its own UI and API — swap any piece
+          without rebuilding the rest, extend the platform without forking, and publish signed,
+          verifiable config on{" "}
           <a
             href="https://near.org"
             target="_blank"
