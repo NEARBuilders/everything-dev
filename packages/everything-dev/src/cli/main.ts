@@ -16,6 +16,7 @@ import { dbRenderers } from "./commands/db";
 import { runDev, runStart } from "./commands/dev";
 import { runInit } from "./commands/init";
 import { inspectRenderers, typecheckPreCall } from "./commands/inspect";
+import { installRenderers } from "./commands/install";
 import { lifecycleRenderers } from "./commands/lifecycle";
 import { lockRenderers } from "./commands/lock";
 import { publishRenderers, rollbackPreCall } from "./commands/publish";
@@ -46,6 +47,7 @@ const renderers = {
   ...composeRenderers,
   ...dbRenderers,
   ...inspectRenderers,
+  ...installRenderers,
   ...lifecycleRenderers,
   ...lockRenderers,
   ...publishRenderers,
