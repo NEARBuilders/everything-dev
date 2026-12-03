@@ -7,12 +7,9 @@ import { PageContainer } from "@/components/layout/page-container";
 import { LocalDate } from "@/components/local-date";
 import { roleLabel } from "@/components/org/org-avatar";
 import { useInvitationActions } from "@/components/org/use-invitation-actions";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import type { AuthApiClient } from "@/lib/api";
 import { useAuthApi } from "@/lib/use-auth-api";
+import { Avatar, AvatarFallback, Badge, Button, Skeleton } from "@/ui";
 
 const invitationQueryOptions = (api: AuthApiClient, id: string) => ({
   queryKey: ["invitation", id] as const,

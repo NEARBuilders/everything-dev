@@ -9,9 +9,7 @@ import { createDataTableColumnHelper, DataTable } from "@/components/data-table"
 import { EmptyState } from "@/components/empty-state";
 import { SectionHeader } from "@/components/layout/section-header";
 import { LocalDate } from "@/components/local-date";
-import { Badge } from "@/components/ui/badge";
-import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
+import { Badge, DropdownMenuItem, Input } from "@/ui";
 import { InviteMemberForm } from "./invite-member-form";
 import { roleLabel } from "./org-avatar";
 import { RowMenu } from "./row-menu";

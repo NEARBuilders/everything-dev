@@ -1,11 +1,6 @@
 import { DotsThreeIcon } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
-import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/ui";
 
 export function RowMenu({
   label,

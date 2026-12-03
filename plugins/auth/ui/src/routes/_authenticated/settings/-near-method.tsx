@@ -13,15 +13,15 @@ import { sessionQueryKey, useAuthClient } from "everything-dev/ui/auth";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { useLoginTranslation } from "@/i18n/runtime";
+import { nearAccountsQueryKey, passkeyQueryKey } from "@/lib/query-keys";
 import {
+  Badge,
+  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import {
   Item,
   ItemActions,
   ItemContent,
@@ -29,10 +29,8 @@ import {
   ItemGroup,
   ItemMedia,
   ItemTitle,
-} from "@/components/ui/item";
-import { Skeleton } from "@/components/ui/skeleton";
-import { useLoginTranslation } from "@/i18n/runtime";
-import { nearAccountsQueryKey, passkeyQueryKey } from "@/lib/query-keys";
+  Skeleton,
+} from "@/ui";
 import { MethodHeader } from "./-method-header";
 
 type NearCallbacks = {

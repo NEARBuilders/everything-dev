@@ -5,12 +5,9 @@ import { sessionQueryOptions, useAuthClient } from "everything-dev/ui/auth";
 import { useEffect, useRef, useState } from "react";
 import { AuthPanel } from "@/components/auth-panel";
 import { ErrorDetail } from "@/components/error-detail";
-import { Button } from "@/components/ui/button";
-import { Field, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { Spinner } from "@/components/ui/spinner";
 import { LoginI18nProvider, useLoginTranslation } from "@/i18n/runtime";
 import { siteErrorMessage } from "@/lib/site-error";
+import { Button, Field, FieldLabel, Input, Spinner } from "@/ui";
 import { devicePairingHref, validateDevicePairingSearch } from "./-pairing-search";
 import { sanitizeUserCode } from "./-user-code";
 

@@ -4,19 +4,21 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { createDataTableColumnHelper, DataTable } from "@/components/data-table";
 import { EmptyState } from "@/components/empty-state";
 import { LocalDate } from "@/components/local-date";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import {
+  Badge,
+  Button,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
+  DropdownMenuItem,
+  Field,
+  FieldGroup,
+  FieldLabel,
+  Input,
+} from "@/ui";
 import { AreaPicker, areaLabel } from "./area-picker";
 import { OrgLink } from "./org-link";
 import { RowMenu } from "./row-menu";

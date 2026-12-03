@@ -1,15 +1,15 @@
 import { EnvelopeIcon } from "@phosphor-icons/react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { useLoginTranslation } from "@/i18n/runtime";
 import {
+  Badge,
+  Button,
   Item,
   ItemActions,
   ItemContent,
   ItemDescription,
   ItemMedia,
   ItemTitle,
-} from "@/components/ui/item";
-import { useLoginTranslation } from "@/i18n/runtime";
+} from "@/ui";
 import { MethodHeader } from "./-method-header";
 
 export function EmailMethod({ email, onAdd }: { email: string | null; onAdd: () => void }) {

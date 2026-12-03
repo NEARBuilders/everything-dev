@@ -5,10 +5,9 @@ import { sessionQueryOptions, useAuthClient } from "everything-dev/ui/auth";
 import { useMemo } from "react";
 import { EmptyState } from "@/components/empty-state";
 import { PageContainer } from "@/components/layout/page-container";
-import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { orgWorkspaceQueryKey } from "@/lib/org-query-keys";
 import { useAuthApi } from "@/lib/use-auth-api";
+import { Button, Skeleton } from "@/ui";
 import {
   createAdminAdapter,
   createMemberAdapter,

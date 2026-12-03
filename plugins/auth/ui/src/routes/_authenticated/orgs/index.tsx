@@ -10,21 +10,22 @@ import { SectionHeader } from "@/components/layout/section-header";
 import { LocalDate } from "@/components/local-date";
 import { OrgAvatar, roleLabel } from "@/components/org/org-avatar";
 import { useInvitationActions } from "@/components/org/use-invitation-actions";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import type { AuthApiClient } from "@/lib/api";
+import { organizationsQueryKey, userInvitationsQueryKey } from "@/lib/org-query-keys";
+import { useAuthApi } from "@/lib/use-auth-api";
 import {
+  Badge,
+  Button,
+  Card,
+  CardContent,
   Item,
   ItemActions,
   ItemContent,
   ItemDescription,
   ItemMedia,
   ItemTitle,
-} from "@/components/ui/item";
-import { Skeleton } from "@/components/ui/skeleton";
-import type { AuthApiClient } from "@/lib/api";
-import { organizationsQueryKey, userInvitationsQueryKey } from "@/lib/org-query-keys";
-import { useAuthApi } from "@/lib/use-auth-api";
+  Skeleton,
+} from "@/ui";
 
 const organizationsQueryOptions = (api: AuthApiClient) => ({
   queryKey: organizationsQueryKey,

@@ -7,10 +7,9 @@ import { toast } from "sonner";
 import { AuthPanel } from "@/components/auth-panel";
 import { ErrorDetail } from "@/components/error-detail";
 import { InfoPopover } from "@/components/info-popover";
-import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
 import { LoginI18nProvider, useLoginTranslation } from "@/i18n/runtime";
 import { siteErrorMessage } from "@/lib/site-error";
+import { Button, Spinner } from "@/ui";
 import {
   type DevicePairingSearch,
   devicePairingHref,

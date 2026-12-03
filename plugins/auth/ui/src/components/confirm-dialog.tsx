@@ -1,12 +1,12 @@
-import { Button } from "./ui/button";
 import {
+  Button,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "./ui/dialog";
+} from "@/ui";
 
 interface ConfirmDialogProps {
   open: boolean;

@@ -6,18 +6,20 @@ import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { SectionHeader } from "@/components/layout/section-header";
-import { Button } from "@/components/ui/button";
+import { useLoginTranslation } from "@/i18n/runtime";
+import { isSyntheticEmail } from "@/lib/synthetic-email";
 import {
+  Button,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import {
+  Field,
+  FieldGroup,
+  FieldLabel,
+  Input,
   Item,
   ItemActions,
   ItemContent,
@@ -25,9 +27,7 @@ import {
   ItemGroup,
   ItemMedia,
   ItemTitle,
-} from "@/components/ui/item";
-import { useLoginTranslation } from "@/i18n/runtime";
-import { isSyntheticEmail } from "@/lib/synthetic-email";
+} from "@/ui";
 
 export function SecurityTab({ user }: { user: { email?: string; isAnonymous?: boolean | null } }) {
   const t = useLoginTranslation();

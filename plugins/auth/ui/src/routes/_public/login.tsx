@@ -2,9 +2,9 @@ import { WarningCircleIcon } from "@phosphor-icons/react";
 import { createFileRoute, Outlet } from "@tanstack/react-router";
 import { AuthPanel } from "@/components/auth-panel";
 import { ErrorDetail } from "@/components/error-detail";
-import { Button } from "@/components/ui/button";
 import { LoginI18nProvider, useLoginTranslation } from "@/i18n/runtime";
 import { siteErrorMessage } from "@/lib/site-error";
+import { Button } from "@/ui";
 import "../../styles.css";
 
 export const Route = createFileRoute("/_public/login")({

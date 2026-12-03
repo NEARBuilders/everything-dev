@@ -1,5 +1,4 @@
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-
+import { Avatar, AvatarFallback, AvatarImage } from "@/ui";
 export function OrgAvatar({
   name,
   logo,

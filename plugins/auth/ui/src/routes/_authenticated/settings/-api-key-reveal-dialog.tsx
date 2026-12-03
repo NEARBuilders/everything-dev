@@ -1,15 +1,15 @@
 import { CopyIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { useLoginTranslation } from "@/i18n/runtime";
 import {
+  Button,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { useLoginTranslation } from "@/i18n/runtime";
+} from "@/ui";
 
 export interface CreatedApiKey {
   id: string;

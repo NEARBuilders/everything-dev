@@ -6,13 +6,11 @@ import QRCode from "qrcode";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ErrorDetail } from "@/components/error-detail";
-import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Spinner } from "@/components/ui/spinner";
 import type { LoginMessageId } from "@/i18n/catalogs";
 import { useLoginTranslation } from "@/i18n/runtime";
 import { offerPasskeyOnThisDevice } from "@/lib/passkey-offer";
 import { extractSiteError } from "@/lib/site-error";
+import { Button, Skeleton, Spinner } from "@/ui";
 
 const DEVICE_LINK_GRANT_TYPE = "urn:ietf:params:oauth:grant-type:device_code";
 

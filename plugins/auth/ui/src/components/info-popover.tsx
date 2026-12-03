@@ -1,8 +1,7 @@
 import { ArrowSquareOutIcon, InfoIcon } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
-import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import { Button, Popover, PopoverContent, PopoverTrigger } from "@/ui";
 
 export interface InfoPopoverLink {
   label: string;
