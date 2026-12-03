@@ -223,7 +223,7 @@ _Avoid_: operation id generically, request id (that's the API's `meta.request_id
 ## Custody publish
 
 **Custody Wallet**:
-An OutLayer Agent Custody wallet (`wk_…` key, TEE-held keys) registered once per user and network during `bos login --custody`; its implicit hex account is the signing identity for `publish.auth = "custody"` publishes.
+An OutLayer Agent Custody wallet (`wk_…` key, TEE-held keys) registered once per user and network — by `bos login --custody` or the deploys console's custody section (`POST /custody/register`, idempotent); its implicit hex account is the signing identity for `publish.auth = "custody"` publishes and the `BOS_ACCOUNT` of browser-driven tenant stages.
 _Avoid_: outlayer credential, agent wallet (say custody)
 
 **Machine identity**:

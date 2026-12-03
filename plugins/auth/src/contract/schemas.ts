@@ -10,6 +10,7 @@ export const nearIdentitySchema = z.object({
 export const nearCapabilitiesSchema = z.object({
   primaryAccountId: z.string().nullable(),
   linkedAccounts: z.array(nearIdentitySchema),
+  custodyAccounts: z.array(z.string()).optional(),
   hasNearAccount: z.boolean(),
 });
 

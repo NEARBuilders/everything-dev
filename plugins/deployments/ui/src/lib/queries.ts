@@ -1,14 +1,21 @@
 import { queryOptions } from "@tanstack/react-query";
+import type { AuthClient } from "everything-dev/ui/auth";
 import type { ApiClient } from "./api";
 
 const DEPLOYS_STALE_TIME = 30 * 1000;
 const STAGE_STALE_TIME = 10 * 1000;
 const NODES_STALE_TIME = 30 * 1000;
 const SECRETS_STALE_TIME = 15 * 1000;
+const CUSTODY_BALANCE_STALE_TIME = 15 * 1000;
 
 export const deployQueryKeys = {
   all: ["deploys"] as const,
   byNamespace: (account: string, gateway: string) => ["deploys", account, gateway] as const,
+};
+
+export const custodyQueryKeys = {
+  all: ["custody"] as const,
+  balance: (network?: string) => ["custody", "balance", network ?? "default"] as const,
 };
 
 export const stageQueryKeys = {
@@ -83,5 +90,17 @@ export function secretsListQueryOptions(
         ...(declared && declared.length > 0 ? { declared } : {}),
       }),
     staleTime: SECRETS_STALE_TIME,
+  });
+}
+
+export function custodyBalanceQueryOptions(auth: AuthClient, network?: "mainnet" | "testnet") {
+  return queryOptions({
+    queryKey: custodyQueryKeys.balance(network),
+    queryFn: async () => {
+      const { data, error } = await auth.custody.balance(network ? { network } : undefined);
+      if (error) throw new Error(error.message ?? "The custody balance check failed");
+      return data;
+    },
+    staleTime: CUSTODY_BALANCE_STALE_TIME,
   });
 }

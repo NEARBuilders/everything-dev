@@ -28,6 +28,7 @@ export interface AuthContextShape {
     linkedAccounts?:
       | { accountId: string; network: string; publicKey: string; isPrimary: boolean }[]
       | null;
+    custodyAccounts?: string[] | null;
   } | null;
   permissions?: Record<string, string[]> | null;
   organization?: {
@@ -308,7 +309,8 @@ export function createAuthMiddleware<
       const linked = options?.allowLinkedAccount
         ? (context.near?.linkedAccounts ?? []).some((entry) => entry.accountId === account) ||
           (context.near?.primaryAccountId !== undefined &&
-            context.near?.primaryAccountId === account)
+            context.near?.primaryAccountId === account) ||
+          (context.near?.custodyAccounts ?? []).includes(account)
         : false;
       if (linked) {
         return next({ context });
@@ -323,7 +325,7 @@ export function createAuthMiddleware<
       }
       if (account !== ownAccount || gateway !== ownGateway) {
         throw new ORPCError("FORBIDDEN", {
-          message: `This namespace is not yours — signed-in callers manage the runtime's own namespace (${ownAccount}/${ownGateway}) or namespaces of their linked NEAR accounts`,
+          message: `This namespace is not yours — signed-in callers manage the runtime's own namespace (${ownAccount}/${ownGateway}) or the namespaces of their linked NEAR and custody accounts`,
           data: { namespace: `${account}/${gateway}`, own: `${ownAccount}/${ownGateway}` },
         });
       }

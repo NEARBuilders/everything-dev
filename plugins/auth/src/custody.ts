@@ -3,6 +3,7 @@ import { OutlayerClient } from "@outlayer/sdk";
 import type { BetterAuthPlugin } from "better-auth";
 import { APIError, createAuthEndpoint, sessionMiddleware } from "better-auth/api";
 import { and, eq } from "drizzle-orm";
+import { checkCustodyBalance, custodyFundUrl } from "everything-dev/auth/custody";
 import { z } from "zod";
 import type { Database } from "./db/layer";
 import * as schema from "./db/schema";
@@ -98,6 +99,47 @@ export function custody(db: Database, secret: string, defaultNetwork: (typeof NE
             network,
             handoffUrl: row.handoffUrl,
             registeredAt: row.createdAt.toISOString(),
+          });
+        },
+      ),
+      getCustodyBalance: createAuthEndpoint(
+        "/custody/balance",
+        { method: "POST", body: registerBody, use: [sessionMiddleware] },
+        async (ctx) => {
+          const { user } = ctx.context.session;
+          const network = ctx.body.network ?? defaultNetwork;
+          const [row] = await db
+            .select()
+            .from(schema.custodyWallet)
+            .where(
+              and(
+                eq(schema.custodyWallet.userId, user.id),
+                eq(schema.custodyWallet.network, network),
+              ),
+            )
+            .limit(1);
+          if (!row) {
+            return ctx.json({ registered: false as const, network });
+          }
+          const record = {
+            apiKey: await box.open(row.encryptedApiKey),
+            walletId: row.walletId,
+            nearAccountId: row.nearAccountId,
+            network: network as "mainnet" | "testnet",
+            handoffUrl: row.handoffUrl,
+            registeredAt: row.createdAt.toISOString(),
+          };
+          const status = await checkCustodyBalance(record);
+          return ctx.json({
+            registered: true as const,
+            network,
+            walletId: row.walletId,
+            nearAccountId: row.nearAccountId,
+            handoffUrl: row.handoffUrl,
+            ok: status.ok,
+            message: status.message,
+            unreachable: status.unreachable,
+            fundUrl: custodyFundUrl(record),
           });
         },
       ),

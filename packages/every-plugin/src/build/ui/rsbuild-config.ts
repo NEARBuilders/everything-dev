@@ -186,6 +186,10 @@ export function createUiRsbuildConfig(options: UiRsbuildConfigOptions): RsbuildC
             ...config.resolve,
             extensionAlias: { ".js": [".js", ".ts", ".tsx"] },
             fallback: { bufferutil: false, "utf-8-validate": false },
+            extensionAlias: {
+              ...config.resolve?.extensionAlias,
+              ".js": [".js", ".ts", ".tsx"],
+            },
           },
           infrastructureLogging: { level: "error" },
           stats: "errors-warnings",
@@ -264,6 +268,10 @@ export function createUiRsbuildConfig(options: UiRsbuildConfigOptions): RsbuildC
             ...config.resolve,
             extensionAlias: { ".js": [".js", ".ts", ".tsx"] },
             fallback: { bufferutil: false, "utf-8-validate": false },
+            extensionAlias: {
+              ...config.resolve?.extensionAlias,
+              ".js": [".js", ".ts", ".tsx"],
+            },
           },
           externals: [/^node:/],
           infrastructureLogging: { level: "error" },

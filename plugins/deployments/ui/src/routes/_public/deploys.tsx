@@ -16,6 +16,7 @@ import {
   SectionHeader,
   Skeleton,
 } from "@/components";
+import { CustodySection } from "@/components/deploys/custody";
 import { YourDomainsSection } from "@/components/deploys/your-domains";
 import {
   deployQueryKeys,
@@ -253,6 +254,7 @@ function DeploysPage() {
       </section>
 
       <StagesSection account={account} gateway={gateway} latestImage={rows[0]?.imageRef} />
+      <CustodySection gateway={gateway} image={rows[0]?.imageRef} />
       <YourDomainsSection gateway={gateway} nearAccountId={nearAccountId} />
       <SecretsSection
         account={account}

@@ -61,7 +61,7 @@ The system guarantees:
 | **add-back** | missing → ADR 0058 is the design | #1023 `bos plugin add/remove` extends resolution + delta; #1024 capability recipes + intent skills |
 | **change** | exists (authored surface) | — |
 | **verify** | gates exist; baseline red | 068 row 11: 16 pre-existing suite failures — a green baseline is a prerequisite for trusting the gates in an unattended flow |
-| **deploy** | train solid; custody is explicit-only | the preflight auto-resolve chain is `--private-key → authored publish.auth → local key → session`; custody requires hand-writing `publish.auth: "custody"` (verified in `packages/everything-dev/src/services/deploy/preflight.ts`, 2026-12-01). The target-state graduation backlog (custody-first login default, scoped publish delegates) is unbuilt |
+| **deploy** | train solid; custody loop now browser-driven | the preflight auto-resolve chain is `--private-key → authored publish.auth → local key → session`; custody requires hand-writing `publish.auth: "custody"` (verified in `packages/everything-dev/src/services/deploy/preflight.ts`, 2026-12-01). The browser loop (#1251) covers the stage leg: register the custody wallet, fund through the visible handoff, map a domain, and deploy a serving stage from the deploys console — the namespace guard admits the custody identity; config *publish* stays CLI-only until a browser publish path exists. The target-state graduation backlog (custody-first login default, scoped publish delegates) is unbuilt |
 | **share** | exists (FastKV record) | #1025 repository-scoped content makes shared docs the tenant's own |
 
 ## Out of scope

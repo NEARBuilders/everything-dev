@@ -127,6 +127,7 @@ export default defineConfig({
     "src/services/registry/digest.ts",
     "src/services/deploy/rollback.ts",
     "src/services/auth/near-signer.ts",
+    "src/services/auth/custody-signer.ts",
     "src/services/deploy/version-manifest.ts",
     "src/services/version/status.ts",
     "src/services/registry/fastkv.ts",

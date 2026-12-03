@@ -67,6 +67,21 @@ const isUnderOwnZone = (hostname: string): boolean => {
   return hostname === gateway || hostname.endsWith(`.${gateway}`);
 };
 
+const isCallersAccount = (
+  near:
+    | {
+        primaryAccountId?: string | null;
+        linkedAccounts?: { accountId: string }[] | null;
+        custodyAccounts?: string[] | null;
+      }
+    | null
+    | undefined,
+  accountId: string,
+): boolean =>
+  (near?.linkedAccounts ?? []).some((entry) => entry.accountId === accountId) ||
+  near?.primaryAccountId === accountId ||
+  (near?.custodyAccounts ?? []).includes(accountId);
+
 const VERIFICATION_TXT_PREFIX = "_bos-verify.";
 
 const verifyDomainOwnership = (hostname: string, token: string) =>
@@ -610,10 +625,7 @@ export default createPlugin.withPlugins<PluginsClient>()({
         }) {
           const db: Database = yield* DatabaseTag;
           const zoneIsOwn = input.zone.toLowerCase() === process.env.BOS_GATEWAY;
-          const accountIsLinked =
-            (context.near?.linkedAccounts ?? []).some(
-              (entry) => entry.accountId === input.tenantAccountId,
-            ) || context.near?.primaryAccountId === input.tenantAccountId;
+          const accountIsLinked = isCallersAccount(context.near, input.tenantAccountId);
           if (!zoneIsOwn && !accountIsLinked) {
             return yield* Effect.fail(
               errors.FORBIDDEN({
@@ -800,10 +812,7 @@ export default createPlugin.withPlugins<PluginsClient>()({
             const ownedGateway = owned.gateway;
             const zoneIsOwn = owned.zone === process.env.BOS_GATEWAY;
             const isOperator = ownAccount === ownedAccount && ownGateway === ownedGateway;
-            const isLinked =
-              (context.near?.linkedAccounts ?? []).some(
-                (entry) => entry.accountId === ownedAccount,
-              ) || context.near?.primaryAccountId === ownedAccount;
+            const isLinked = isCallersAccount(context.near, ownedAccount);
             const keyScope = parseNamespaceScope(
               (context.apiKey as { metadata?: unknown } | null | undefined)?.metadata,
             );
