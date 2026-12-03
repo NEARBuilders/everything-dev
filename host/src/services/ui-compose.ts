@@ -807,10 +807,13 @@ export const composeUi = Effect.fn("composeUi")(function* (
         env: config.env,
         loader,
         session,
-        entryBySourceKey: new Map<string, RemoteEntry>([
-          [core.key, coreEntry],
-          ...nonCore.map(({ source }, i) => [source.key, pluginEntries[i]!] as const),
-        ]),
+        entryBySourceKey: (() => {
+          const entryBySourceKey = new Map<string, RemoteEntry>([[core.key, coreEntry]]);
+          for (const { source, entry } of pluginEntries) {
+            entryBySourceKey.set(source.key, entry);
+          }
+          return entryBySourceKey;
+        })(),
       }),
     }),
   );
