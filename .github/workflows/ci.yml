@@ -483,7 +483,7 @@ jobs:
   # start = the deployment image (ADR 0009). The image is built once per run
   # by the regression-image job and pulled here — three start suites used to
   # pay three identical full docker builds. The suite is identical to the dev
-  # variant (SSR only); REGRESSION_PREBUILT_IMAGE makes start-container.mjs
+  # variant (SSR only); REGRESSION_PREBUILT_IMAGE makes regression-stack.mjs
   # pull instead of build, and fall back to a local build when the image job
   # was skipped (fork PRs) or failed.
   regression-http-start:
@@ -739,7 +739,7 @@ jobs:
   # start:* = the deployment image via `bos start --config` (full suite).
   # The image is built once per run by the regression-image job and pulled
   # here — three start suites used to pay three identical full docker builds.
-  # REGRESSION_PREBUILT_IMAGE makes start-container.mjs pull instead of
+  # REGRESSION_PREBUILT_IMAGE makes regression-stack.mjs pull instead of
   # build, and fall back to a local build when the image job was skipped
   # (fork PRs) or failed.
   regression-browser-start:
@@ -872,11 +872,22 @@ jobs:
           IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}"
           REF="${IMAGE}:regression-ci"
           CACHE="${IMAGE}:buildcache"
+          # The buildcache ref only exists after the first successful push —
+          # a cache-from on the missing ref hard-fails the buildx cache
+          # importer ("failed to configure registry cache importer: not
+          # found"), which is how every first-of-the-day dispatch run died.
+          # Probe before use: no ref → cold build, and this run pushes one.
+          CACHE_ARGS=()
+          if docker manifest inspect "$CACHE" >/dev/null 2>&1; then
+            CACHE_ARGS=(--cache-from "type=registry,ref=$CACHE")
+          else
+            echo "no registry buildcache at $CACHE yet — building cold"
+          fi
           docker buildx create --use --name bos-regression-builder
           docker buildx build \
             --target regression \
             -t "$REF" \
-            --cache-from "type=registry,ref=$CACHE" \
+            "${CACHE_ARGS[@]}" \
             --cache-to "type=registry,ref=$CACHE,mode=max" \
             --push \
             .

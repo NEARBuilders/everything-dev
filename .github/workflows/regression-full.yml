@@ -38,6 +38,12 @@ on:
 
 permissions:
   contents: read
+  # The start plane's fixture build reads the GHCR buildcache ref the
+  # ci.yml regression-image job pushes (best-effort: a missing or
+  # unreadable ref degrades to a cold build). Callers cap this — the
+  # nightly caller grants packages: read; without it the pull probe
+  # simply fails and the build runs cold.
+  packages: read
 
 jobs:
   start:
@@ -86,16 +92,26 @@ jobs:
       - name: Install Playwright chromium
         run: pnpm run test:regression:browser:install
 
+      - name: Log in to GHCR
+        # Best-effort: registry auth only matters for the buildcache read
+        # below; a failed login leaves the cold-build path intact.
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin || true
+
       - name: Free disk space
         # The start suites' in-job docker build needs headroom for the
         # container's fresh pnpm store, the full node_modules COPY into the
-        # regression stage, and the export layers.
+        # regression stage, and the export layers. No image prune: the
+        # runner is ephemeral (nothing of ours to prune) and the prune of
+        # the preinstalled image set cost ~75s of gate wall time per run.
         run: |
           sudo rm -rf /usr/local/lib/android /usr/local/.ghcup /opt/hostedtoolcache/CodeProfiler /usr/local/share/boost || true
-          sudo docker image prune -af || true
           df -h /
 
       - name: Run the start plane (http:start + browser start:ssr + start:csr)
+        env:
+          # Same ref the ci.yml regression-image job pushes (:buildcache tag
+          # on the repo's GHCR image, not a separate path).
+          REGRESSION_DOCKER_CACHE_REF: ghcr.io/${{ github.repository }}:buildcache
         run: pnpm run test:regression:start
 
       - name: Upload regression artifacts on failure or cancel

@@ -107,7 +107,8 @@ init delivers something new, update the rows in the matrix, not a per-file copy.
 ## Fit with the regression setup
 
 - **Each invocation may boot the whole stack** — `reuseExistingServer: true` (a stack already on the ports is
-  reused), a 5-minute webServer budget (`BOS_WEBSERVER_TIMEOUT_MS`), `BOS_NO_WATCH=1`. One journey per spec that
+  reused), a mode-aware webServer budget (start modes 8m — the budget can span a cold fixture build — others 5m;
+  `BOS_WEBSERVER_TIMEOUT_MS` overrides both), `BOS_NO_WATCH=1`. One journey per spec that
   needs the stack is fine; five one-test spec files are five stack boots. Batch journeys by theme.
 - **The cache is real**: `globalSetup` seeds users/orgs once over HTTP and writes cookies to `.bos/regression/*.json`;
   specs `injectCookies` (`tests/regression/browser/helpers/seeded.ts`). Mint a new state only when the fixtures

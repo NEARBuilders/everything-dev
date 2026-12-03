@@ -1,6 +1,6 @@
 import { rmSync } from "node:fs";
 import { Effect } from "effect";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   BOOT_PORTS,
   type BootEvidence,
@@ -16,6 +16,8 @@ import {
   typegenChild,
   upgradeCheckChild,
 } from "../helpers/child-fixture";
+
+vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
 
 const pendingCleanup: string[] = [];
 afterAll(() => {

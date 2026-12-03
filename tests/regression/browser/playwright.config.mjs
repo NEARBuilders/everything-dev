@@ -22,7 +22,12 @@ const webServerEnv = Object.fromEntries(
   Object.entries(derivedEnv).filter(([key]) => process.env[key] === undefined),
 );
 
-const webServerTimeoutMs = Number(process.env.BOS_WEBSERVER_TIMEOUT_MS ?? 300_000);
+// Start budgets span a possible cold fixture build (standalone run — no http
+// leg ran first); source-boot modes stay at 5m. BOS_WEBSERVER_TIMEOUT_MS overrides.
+const isStartMode = mode.startsWith("start");
+const webServerTimeoutMs = Number(
+  process.env.BOS_WEBSERVER_TIMEOUT_MS ?? (isStartMode ? 480_000 : 300_000),
+);
 
 export default defineConfig({
   testDir: "./specs",
@@ -48,8 +53,6 @@ export default defineConfig({
     command,
     url: `${regressionEnv.baseUrl}/health`,
     reuseExistingServer: true,
-    // The pnpm-based image build + container boot outgrew the bun-era 2m
-    // budget; 5m keeps headroom (an early exit still fails the webServer).
     timeout: webServerTimeoutMs,
     stdout: "pipe",
     stderr: "pipe",

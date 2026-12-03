@@ -269,6 +269,7 @@ export function regressionStackOptions(config, mode, env = process.env) {
       // and stall shared CI runners under their accumulated footprint.
       BOS_NO_WATCH: "1",
       BOS_NO_PERSIST_PORTS: "1",
+      ...(mode === "backcompat" ? { BOS_READINESS_DEADLINE_MS: "240000" } : {}),
       CORS_ORIGIN: env.CORS_ORIGIN ?? config.baseUrl,
     },
   };
