@@ -14,6 +14,7 @@ import type { ClientRuntimeConfig } from "../types";
 import { type ClientServiceConfig, createApiClient } from "./api";
 import { authClientFromContext } from "./auth";
 import { constructTree } from "./compose";
+import { compositionEvents } from "./composition-events";
 import {
   CORE_UI_PLUGIN_KEY,
   ComposePayloadSchema,
@@ -174,6 +175,11 @@ async function composeFromPayload(
     for (const remote of payload.remotes) {
       mark(`remote registered ${remote.name} @ ${remote.entry}`);
     }
+    compositionEvents.emit("generation-joined", {
+      remotes: payload.remotes.map((remote) => remote.name),
+      digest: payload.digest,
+      timestamp: Date.now(),
+    });
 
     // Per-source isolation (ADR 0024 §5): a remote whose route config fails
     // to load drops only its own routes. The dropped set degrades the compose
@@ -205,6 +211,11 @@ async function composeFromPayload(
       } catch (error) {
         dropped.push(manifest.name);
         mark(`dropped ${manifest.name} — ${(error as Error).message}`);
+        compositionEvents.emit("remote-dropped", {
+          remote: manifest.name,
+          reason: (error as Error).message,
+          timestamp: Date.now(),
+        });
       }
     }
 
@@ -244,6 +255,15 @@ async function composeFromPayload(
         `[Hydrate] Compose digest mismatch (client ${tree.digest} vs server ${payload.digest}); core-only fallback`,
       );
       mark(`DIGEST PARITY FAILURE server=${payload.digest} client=${tree.digest}`);
+      compositionEvents.emit("skew-refusal", {
+        subject: "compose digest",
+        message: `client ${tree.digest} vs server ${payload.digest}`,
+        timestamp: Date.now(),
+      });
+      compositionEvents.emit("generation-retired", {
+        reason: "digest parity failure — core-only fallback",
+        timestamp: Date.now(),
+      });
       return composeCoreOnly(manifests);
     }
 

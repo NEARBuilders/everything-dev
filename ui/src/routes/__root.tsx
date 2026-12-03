@@ -25,6 +25,7 @@ import { ThemeProvider } from "next-themes";
 import { useEffect, useState } from "react";
 import type { RouterContext } from "@/app";
 import { getBaseStyles } from "@/app";
+import { CompositionEventsPanel } from "@/components/devtools/composition-events-panel";
 import { RootError } from "@/components/root-error";
 import { RootNotFound } from "@/components/root-not-found";
 import { Toaster } from "@/components/ui/sonner";
@@ -201,6 +202,10 @@ function RootComponent() {
                   render: <TanStackRouterDevtoolsPanel />,
                 },
                 TanStackQueryDevtools,
+                {
+                  name: "Composition events",
+                  render: <CompositionEventsPanel />,
+                },
               ]}
             />
           </ClientOnly>
