@@ -41,6 +41,7 @@ function fakeClient(
 const registryConfig: RegistryConfig = { namespace: "dev.everything.near" };
 
 const DISCOVERY_PREFIX = "apps/";
+const DISCOVERY_INDEX_PREFIX = "index/";
 
 describe("resolvePublishedRuntime", () => {
   it("treats a runtime with no extends as its own lineage root", async () => {
@@ -382,6 +383,60 @@ describe("listRegistryApps resilience", () => {
     expect(legacyCalls.length).toBeGreaterThan(0);
   });
 
+  it("discovery prefers the index family and resolves configs by ref", async () => {
+    const list = vi.fn(async (input: RegistryListInput) => {
+      if (input.keyPrefix === DISCOVERY_INDEX_PREFIX) {
+        return listResult([
+          {
+            key: "index/good.near/good.com.json",
+            value: {
+              account: "good.near",
+              gateway: "good.com",
+              network: "mainnet",
+              publishedAt: "2026-12-03T19:00:00.000Z",
+              configDigest: "sha256-abc",
+            },
+          },
+        ]);
+      }
+      return listResult([]);
+    });
+    const readOrNull = vi.fn(async (key: RegistryKey) =>
+      key.kind === "runtimeConfig" ? readyApp("good.near", "good.com") : null,
+    );
+    const client = fakeClient({ list, readOrNull });
+
+    const service = createRegistryMethods(registryConfig, client);
+    const result = await service.listRegistryApps({});
+
+    expect(result.data.map((item) => item.accountId)).toEqual(["good.near"]);
+    const scanCalls = list.mock.calls.filter(([input]) => input?.keyPrefix === DISCOVERY_PREFIX);
+    expect(scanCalls).toHaveLength(0);
+    const configReads = readOrNull.mock.calls.filter(([key]) => key.kind === "runtimeConfig");
+    expect(configReads).toHaveLength(1);
+  });
+
+  it("an empty index falls back to the apps/ scan", async () => {
+    const list = vi.fn(async (input: RegistryListInput) => {
+      if (input.keyPrefix === DISCOVERY_INDEX_PREFIX) {
+        return listResult([]);
+      }
+      if (input.keyPrefix === DISCOVERY_PREFIX) {
+        return listResult([
+          configEntry("good.near", "good.com", readyApp("good.near", "good.com")),
+        ]);
+      }
+      return listResult([]);
+    });
+    const client = fakeClient({ list });
+
+    const service = createRegistryMethods(registryConfig, client);
+    const result = await service.listRegistryApps({});
+
+    expect(result.data.map((item) => item.accountId)).toEqual(["good.near"]);
+    expect(result.meta.total).toBe(1);
+  });
+
   it("dedupes concurrent discovery and caches resolved runtimes", async () => {
     const list = discoveryList([
       configEntry(
@@ -561,11 +616,12 @@ describe("listRegistryApps resilience", () => {
 
   it("returns the app with null metadata when the metadata read fails", async () => {
     const client = fakeClient({
-      list: vi.fn(async (input: RegistryListInput) => {
-        if (input.keyPrefix !== DISCOVERY_PREFIX) throw new Error("metadata read flaked");
-        return listResult([
-          configEntry("good.near", "good.com", readyApp("good.near", "good.com")),
-        ]);
+      list: discoveryList([
+        configEntry("good.near", "good.com", readyApp("good.near", "good.com")),
+      ]),
+      readOrNull: vi.fn(async (key: RegistryKey) => {
+        if (key.kind === "appMetadata") throw new Error("metadata read flaked");
+        return null;
       }),
     });
 

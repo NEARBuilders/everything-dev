@@ -163,11 +163,77 @@ export interface RuntimeResolveResult {
 interface DiscoveredConfig {
   accountId: string;
   gatewayId: string;
-  rawConfig: BosConfigInput;
+  rawConfig?: BosConfigInput;
 }
 
 const DISCOVERY_PREFIX = "apps/";
+const DISCOVERY_INDEX_PREFIX = "index/";
+const RESOLVE_CONCURRENCY = 8;
 const CACHE_TTL_MS = 60_000;
+
+interface DiscoveryIndexRecord {
+  account: string;
+  gateway: string;
+  network: string;
+  publishedAt: string;
+  configDigest: string;
+}
+
+function parseDiscoveryIndexKey(key: string): { accountId: string; gatewayId: string } | null {
+  const match = key.match(/^index\/([^/]+)\/([^/]+)\.json$/);
+  return match?.[1] && match[2] ? { accountId: match[1], gatewayId: match[2] } : null;
+}
+
+function toDiscoveryIndexRecord(value: unknown): DiscoveryIndexRecord | null {
+  let parsed: unknown = value;
+  if (typeof value === "string") {
+    try {
+      parsed = JSON.parse(value);
+    } catch {
+      return null;
+    }
+  }
+  if (typeof parsed !== "object" || parsed === null) {
+    return null;
+  }
+  const record = parsed as Record<string, unknown>;
+  if (typeof record.account !== "string" || typeof record.gateway !== "string") {
+    return null;
+  }
+  return {
+    account: record.account,
+    gateway: record.gateway,
+    network: typeof record.network === "string" ? record.network : "",
+    publishedAt: typeof record.publishedAt === "string" ? record.publishedAt : "",
+    configDigest: typeof record.configDigest === "string" ? record.configDigest : "",
+  };
+}
+
+async function mapWithConcurrency<T, R>(
+  items: T[],
+  limit: number,
+  worker: (item: T) => Promise<R>,
+): Promise<Array<PromiseSettledResult<R>>> {
+  const results: Array<PromiseSettledResult<R>> = new Array(items.length);
+  let cursor = 0;
+  const runners = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    for (;;) {
+      const index = cursor;
+      cursor += 1;
+      if (index >= items.length) {
+        return;
+      }
+      const item = items[index]!;
+      try {
+        results[index] = { status: "fulfilled", value: await worker(item) };
+      } catch (reason) {
+        results[index] = { status: "rejected", reason };
+      }
+    }
+  });
+  await Promise.all(runners);
+  return results;
+}
 
 interface DiscoveryCache {
   data: DiscoveredConfig[];
@@ -291,7 +357,7 @@ export function createRegistryMethods(
   const resolvedRuntimeCache = new Map<string, ResolvedRuntimeCache>();
   const resolvedRuntimeInflight = new Map<string, Promise<ResolvedPublishedRuntime>>();
 
-  const listNamespaceConfigs = async (): Promise<DiscoveredConfig[]> => {
+  const listNamespaceConfigScan = async (): Promise<DiscoveredConfig[]> => {
     const apps: DiscoveredConfig[] = [];
     let pageToken: string | undefined;
 
@@ -335,6 +401,52 @@ export function createRegistryMethods(
     return apps.sort(compareDiscovered);
   };
 
+  const listDiscoveryIndex = async (): Promise<DiscoveredConfig[]> => {
+    const apps: DiscoveredConfig[] = [];
+    let pageToken: string | undefined;
+
+    for (;;) {
+      const page = await client.list({
+        keyPrefix: DISCOVERY_INDEX_PREFIX,
+        limit: 200,
+        network: networkIdForAccount(namespace),
+        ...(pageToken ? { pageToken } : {}),
+      });
+
+      for (const entry of page.entries) {
+        const parsedKey = parseDiscoveryIndexKey(entry.key);
+        if (!parsedKey) {
+          continue;
+        }
+        const record = toDiscoveryIndexRecord(entry.value);
+        if (
+          !record ||
+          record.account !== parsedKey.accountId ||
+          record.gateway !== parsedKey.gatewayId
+        ) {
+          continue;
+        }
+        apps.push({ accountId: parsedKey.accountId, gatewayId: parsedKey.gatewayId });
+      }
+
+      if (!page.pageToken) {
+        break;
+      }
+
+      pageToken = page.pageToken;
+    }
+
+    return apps.sort(compareDiscovered);
+  };
+
+  const listNamespaceConfigs = async (): Promise<DiscoveredConfig[]> => {
+    const indexed = await listDiscoveryIndex();
+    if (indexed.length > 0) {
+      return indexed;
+    }
+    return listNamespaceConfigScan();
+  };
+
   const discoverPublishedConfigs = async (): Promise<DiscoveredConfig[]> => {
     if (discoveryCache && Date.now() < discoveryCache.expiresAt) {
       return discoveryCache.data;
@@ -363,21 +475,33 @@ export function createRegistryMethods(
 
   const resolveRuntime = (item: DiscoveredConfig): Promise<ResolvedPublishedRuntime> => {
     const cacheKey = `${item.accountId}/${item.gatewayId}`;
-    const configKey = configCacheKey(item.rawConfig);
-    const cached = resolvedRuntimeCache.get(cacheKey);
-    if (cached && cached.configKey === configKey && Date.now() < cached.expiresAt) {
-      return Promise.resolve(cached.runtime);
-    }
     const inflight = resolvedRuntimeInflight.get(cacheKey);
     if (inflight) {
       return inflight;
     }
     const run = (async () => {
+      let configKey: string | null = null;
       try {
+        const rawConfig =
+          item.rawConfig ??
+          normalizeConfigValue(
+            await client.readOrNull<unknown>({
+              kind: "runtimeConfig",
+              ref: runtimeRefOf({ accountId: item.accountId, gatewayId: item.gatewayId }),
+            }),
+          );
+        if (!rawConfig) {
+          throw new Error(`no published config for ${cacheKey}`);
+        }
+        configKey = configCacheKey(rawConfig);
+        const cached = resolvedRuntimeCache.get(cacheKey);
+        if (cached && cached.configKey === configKey && Date.now() < cached.expiresAt) {
+          return cached.runtime;
+        }
         const runtime = await resolvePublishedRuntime(
           item.accountId,
           item.gatewayId,
-          item.rawConfig,
+          rawConfig,
           config,
           client,
         );
@@ -389,7 +513,7 @@ export function createRegistryMethods(
         return runtime;
       } catch (error) {
         const stale = resolvedRuntimeCache.get(cacheKey);
-        if (stale && stale.configKey === configKey) {
+        if (stale && configKey !== null && stale.configKey === configKey) {
           logRegistrySkip(`runtime refresh for ${cacheKey} failed; serving cached runtime`, error);
           return stale.runtime;
         }
@@ -405,9 +529,10 @@ export function createRegistryMethods(
   const resolveDiscovered = async (
     items: DiscoveredConfig[],
   ): Promise<Array<{ item: DiscoveredConfig; runtime: ResolvedPublishedRuntime }>> => {
-    const settled = await Promise.allSettled(
-      items.map(async (item) => ({ item, runtime: await resolveRuntime(item) })),
-    );
+    const settled = await mapWithConcurrency(items, RESOLVE_CONCURRENCY, async (item) => ({
+      item,
+      runtime: await resolveRuntime(item),
+    }));
     const resolved: Array<{ item: DiscoveredConfig; runtime: ResolvedPublishedRuntime }> = [];
     settled.forEach((result, index) => {
       if (result.status === "fulfilled") {

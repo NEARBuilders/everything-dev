@@ -336,9 +336,10 @@ describe("publishToFastKv publish.auth guard", () => {
       args: Record<string, string>;
     };
     const entryKeys = Object.keys(submitted.args);
-    expect(entryKeys).toHaveLength(2);
+    expect(entryKeys).toHaveLength(3);
     expect(entryKeys[0]).toBe("apps/dev.everything.near/everything.dev/bos.config.json");
-    expect(entryKeys[1]).toMatch(/^apps\/dev\.everything\.near\/everything\.dev\/deploys\//);
+    expect(entryKeys[1]).toBe("index/dev.everything.near/everything.dev.json");
+    expect(entryKeys[2]).toMatch(/^apps\/dev\.everything\.near\/everything\.dev\/deploys\//);
     expect(submitted.relayEndpoint).toBe("http://localhost:3003/api/auth/near/relay");
     expect(submitted.apiKey).toBe("api_test");
     expect(submitted.delegatePrivateKey).toBe("ed25519:delegate-secret");

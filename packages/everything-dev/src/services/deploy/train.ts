@@ -935,6 +935,17 @@ export async function runPublishTrain(
   const registryEntries: Record<string, string | null> = {
     [registryKey]: JSON.stringify(publishPayload),
   };
+  const discoveryIndexKey = keyPathOf({
+    kind: "discovery",
+    ref: runtimeRefOf({ accountId: account, gatewayId: gateway }),
+  });
+  registryEntries[discoveryIndexKey] = JSON.stringify({
+    account,
+    gateway,
+    network,
+    publishedAt,
+    configDigest: publishPointerDigest,
+  });
   // The composition lockfile producer leg (ADR 0042): the train
   // freezes the exact composition it is about to publish, and the per-deploy
   // audit record names the lockfile digest — a deployment record then

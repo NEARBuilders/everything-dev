@@ -235,4 +235,8 @@ describe("pointer plane derives through the key model", () => {
   it("versionsPrefixOf yields the trailing-slash prefix", () => {
     expect(versionsPrefixOf(ref)).toBe("apps/a.near/app.dev/versions/");
   });
+
+  it("the discovery key pins the index/ wire form", () => {
+    expect(keyPathOf({ kind: "discovery", ref })).toBe("index/a.near/app.dev.json");
+  });
 });
