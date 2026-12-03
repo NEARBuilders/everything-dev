@@ -9,6 +9,7 @@ import { installBundleFetchFromEnv } from "../services/resolution/resolver";
 import { printBanner } from "../utils/banner";
 import { formatUnknownError } from "../utils/errors";
 import { findCommandDescriptor } from "./catalog";
+import { checkRenderers } from "./commands/check";
 import { cleanRenderers } from "./commands/clean";
 import { composeRenderers } from "./commands/compose";
 import type { CommandContext } from "./commands/context";
@@ -43,6 +44,7 @@ const preCalls: Record<string, (ctx: CommandContext) => Promise<void>> = {
 };
 
 const renderers = {
+  ...checkRenderers,
   ...cleanRenderers,
   ...composeRenderers,
   ...dbRenderers,
