@@ -54,6 +54,7 @@ export const V2_CATALOG: Readonly<Record<string, string>> = {
   "@tanstack/ai": "0.61.0",
   "@tanstack/ai-openai": "0.24.1",
   "@tanstack/ai-react": "0.29.1",
+  "@tanstack/devtools-event-client": "^0.5.1",
   "@tanstack/intent": "^0.5.6",
   "@tanstack/react-devtools": "^0.10.13",
   "@tanstack/react-form": "^1.33.5",
