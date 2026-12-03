@@ -25,6 +25,8 @@ apps/<account>/<gateway>/bos.config.json          # a published runtime config
 apps/<account>/<gateway>/manifest.json            # the release thin tag: {schemaVersion, version, digest} (ADR 0040, release legs only)
 apps/<account>/<gateway>/versions/<v>.json         # the immutable per-release manifest record (written once, never republished)
 apps/<account>/<gateway>/deploys/<ts>.json         # per-deploy audit trail (cross-references the other keys by SRI)
+apps/<account>/<gateway>/meta.json                # the directory's per-runtime display record (registry plugin)
+index/<account>/<gateway>.json                    # the discovery index record — tiny, written in the publish batch (ADR 0066)
 nostr/<account>                                    # (contextual.near) NEAR↔nostr identity binding
 ```
 

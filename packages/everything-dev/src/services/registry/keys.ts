@@ -30,7 +30,8 @@ export type RegistryKey =
   | { readonly kind: "manifest"; readonly ref: RuntimeRef }
   | { readonly kind: "version"; readonly ref: RuntimeRef; readonly version: string }
   | { readonly kind: "deployRecord"; readonly ref: RuntimeRef; readonly ts: string }
-  | { readonly kind: "appMetadata"; readonly ref: RuntimeRef };
+  | { readonly kind: "appMetadata"; readonly ref: RuntimeRef }
+  | { readonly kind: "discovery"; readonly ref: RuntimeRef };
 
 export class RegistryRefError extends Error {
   constructor(message: string) {
@@ -110,6 +111,8 @@ export function keyPathOf(key: RegistryKey): string {
       ].join("/");
     case "appMetadata":
       return ["apps", accountId, gatewayId, "meta.json"].join("/");
+    case "discovery":
+      return ["index", accountId, `${gatewayId}.json`].join("/");
   }
 }
 
