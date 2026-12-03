@@ -577,7 +577,6 @@ function productionSeams(configDir: string, now: () => number): ResolutionSeams 
       return raw === null ? null : JSON.stringify(raw);
     },
     async listVersionRecords(ref) {
-      const { accountId, gatewayId } = parseRuntimeRef(ref);
       const prefix = versionsPrefixOf(ref);
       const versions: string[] = [];
       let pageToken: string | null = null;
