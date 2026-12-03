@@ -656,3 +656,46 @@ describe("getSingletonKey", () => {
     expect(getSingletonKey(node)).toBe("plugin:apps:http://apps");
   });
 });
+
+describe("authored requirement validation", () => {
+  it("an explicit edge wins over the implicit everything-feeds-api edge", () => {
+    const config = makeRuntimeConfig({
+      api: {
+        name: "api",
+        url: "http://api",
+        entry: "http://api/mf-manifest.json",
+        source: "local",
+        dependsOn: ["docs"],
+      },
+      plugins: {
+        docs: makePluginNode("docs", "http://docs"),
+      },
+    } as Partial<RuntimeConfig>);
+    const dag = buildDependencyDAG(config);
+    const apiIndex = dag.sorted.indexOf("api");
+    const docsIndex = dag.sorted.indexOf("docs");
+    expect(docsIndex).toBeLessThan(apiIndex);
+  });
+
+  it("an unknown requirement fails loud at resolve time, naming the slot", () => {
+    const config = makeRuntimeConfig({
+      plugins: {
+        runtimeMap: makePluginNode("runtimeMap", "http://runtime-map", {
+          dependsOn: ["nope"],
+        }),
+      },
+    } as Partial<RuntimeConfig>);
+    expect(() => buildDependencyDAG(config)).toThrow(/nope/);
+    expect(() => buildDependencyDAG(config)).toThrow(/runtimeMap/);
+  });
+
+  it("cycle detection still fires through explicit edges", () => {
+    const config = makeRuntimeConfig({
+      plugins: {
+        a: makePluginNode("a", "http://a", { dependsOn: ["b"] }),
+        b: makePluginNode("b", "http://b", { dependsOn: ["a"] }),
+      },
+    } as Partial<RuntimeConfig>);
+    expect(() => buildDependencyDAG(config)).toThrow(/Circular dependency/);
+  });
+});

@@ -114,7 +114,7 @@ export interface ComposedRuntimeMap {
   declined: Array<{
     owner: string;
     id: string;
-    cause: "core-wins" | "mount-not-declared" | "parent-declined";
+    cause: "core-wins" | "mount-not-declared" | "parent-declined" | "requirement-shadowed";
     detail: string;
   }>;
 }
@@ -533,6 +533,7 @@ export interface BackendRecord {
   digest?: string;
   integrity?: string;
   dependsOn?: string[];
+  requires?: Array<{ key: string; satisfiedBy: string | null }>;
   /** Plugin backends only (ADR 0057 rule 1): `"app"` for the app-level auth
    * slot, `"declared"` for `plugins`-map entries. */
   origin?: PlacementOrigin;
@@ -611,6 +612,7 @@ export interface RuntimeBackendEntry {
   pluginVersion?: string;
   contractSha256?: string;
   integrity?: string;
+  requires?: Array<{ key: string; satisfiedBy: string | null }>;
 }
 
 export const RUNTIME_SOURCES: RuntimeSourceEntry[] = ${json(map.sources)};
@@ -954,6 +956,25 @@ export const generateRuntimeMapEffect = Effect.fn("generateRuntimeMap")(function
   }
 
   const composed = composeRuntimeMap(sources);
+  const backendKeys = new Set(backends.map((backend) => backend.key));
+  const declined = [...composed.declined];
+  for (const backend of backends) {
+    if (!backend.dependsOn) continue;
+    const unsatisfied: string[] = [];
+    backend.requires = backend.dependsOn.map((key) => {
+      const satisfiedBy = backendKeys.has(key) ? key : null;
+      if (!satisfiedBy) unsatisfied.push(key);
+      return { key, satisfiedBy };
+    });
+    for (const key of unsatisfied) {
+      declined.push({
+        owner: backend.key,
+        id: `dependsOn:${key}`,
+        cause: "requirement-shadowed",
+        detail: `requirement "${key}" has no backend in the composed set — dropped by composition policy or not authored`,
+      });
+    }
+  }
   const map: GeneratedRuntimeMap = {
     generatedAt: isoNow(yield* Clock.currentTimeMillis),
     env: opts?.env ?? "unknown",
@@ -979,7 +1000,7 @@ export const generateRuntimeMapEffect = Effect.fn("generateRuntimeMap")(function
     unresolved,
     mounts: composed.mounts,
     routes: composed.routes,
-    declined: composed.declined,
+    declined,
     lockfile: lockfileProvenance(opts?.lockfile, sources, backends),
   };
 

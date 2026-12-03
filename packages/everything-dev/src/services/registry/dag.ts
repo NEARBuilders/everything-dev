@@ -138,6 +138,17 @@ export function buildDependencyDAG(config: RuntimeConfig): DependencyDAG {
     config.nodes && Object.keys(config.nodes).length > 0
       ? new Map(Object.entries(config.nodes))
       : normalizeToNodes(config);
+  const unknown: string[] = [];
+  for (const [key, node] of nodes) {
+    for (const dep of node.dependsOn ?? []) {
+      if (!nodes.has(dep)) unknown.push(`${key} → ${dep}`);
+    }
+  }
+  if (unknown.length > 0) {
+    throw new Error(
+      `dependsOn names unknown composition slots: ${unknown.join(", ")}. Known slots: ${[...nodes.keys()].sort().join(", ")}`,
+    );
+  }
   const sorted = topologicalSort(nodes);
   return { nodes, sorted };
 }
