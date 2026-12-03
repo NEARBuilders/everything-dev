@@ -9,6 +9,7 @@ import { findConfigPath, MISSING_CONFIG_MESSAGE, readAuthoredConfigInput } from 
 import type { UpgradeOptions, UpgradeResult } from "../contract";
 import { generateCodeArtifacts } from "../services/codegen/artifacts";
 import {
+  checkConsumerUiCapabilities,
   checkFederationCompat,
   checkUiCapabilities,
   checkUiCompositionCompat,
@@ -427,9 +428,15 @@ export function registerUpgrade(builder: BosBuilder) {
 
         const capabilities = await checkUiCapabilities(authored, { timeoutMs: input.timeoutMs });
 
-        // ADR 0034 pt 5 — the release compat gate, additive to the federation
-        // check (a sibling, never a relaxation). Absent when no manifest
-        // resolves (in-image hosts self-describe; the smoke gate covers them).
+        // Per-consumer facade capability gate (#1265).
+        const consumerConfigPath = findConfigPath();
+        const consumerCapabilities = consumerConfigPath
+          ? checkConsumerUiCapabilities(resolve(dirname(consumerConfigPath)), authored)
+          : null;
+
+        // ADR 0034 pt 5 — the release compat gate, additive to the
+        // federation check. Absent when no manifest resolves (in-image
+        // hosts self-describe; the smoke gate covers them).
         let manifest: { ok: boolean; violations: PlatformCompatViolation[] } | undefined;
         try {
           const configPath = findConfigPath();
@@ -463,7 +470,10 @@ export function registerUpgrade(builder: BosBuilder) {
 
         return {
           status:
-            report.ok && (manifest?.ok ?? true) && (capabilities?.ok ?? true)
+            report.ok &&
+            (manifest?.ok ?? true) &&
+            (capabilities?.ok ?? true) &&
+            (consumerCapabilities?.ok ?? true)
               ? ("ok" as const)
               : ("fail" as const),
           hostVersion: report.hostVersion,
@@ -473,6 +483,7 @@ export function registerUpgrade(builder: BosBuilder) {
           ...(ui.remotes.length > 0 ? { ui: { ok: ui.ok, remotes: ui.remotes } } : {}),
           ...(manifest ? { manifest } : {}),
           ...(capabilities ? { capabilities } : {}),
+          ...(consumerCapabilities ? { consumerCapabilities } : {}),
         };
       });
     }),
@@ -514,10 +525,9 @@ export function registerUpgrade(builder: BosBuilder) {
               platformVersion: readInstalledFrameworkVersion(projectDir, "everything-dev"),
             });
           } catch (pinError) {
-            // The authored release names a release the chain no longer serves
-            // — the root republished past it (issue #546). Resolve the latest
-            // published manifest so the report names the drift instead of the
-            // cryptic pin-not-found error.
+            // The authored release names a release the chain no longer
+            // serves (#546) — resolve the latest published manifest so the
+            // report names the drift, not the cryptic pin-not-found error.
             const latest = await manifestService.resolvePlatformManifest({
               configDir: projectDir,
               localConfig: { ...authoredConfig, release: undefined },

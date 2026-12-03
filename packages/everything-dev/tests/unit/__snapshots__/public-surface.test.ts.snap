@@ -744,6 +744,10 @@ exports[`public-surface guard > symbol list per entry matches the snapshot (upda
 [
   {
     "kind": "function",
+    "name": "checkConsumerUiCapabilities",
+  },
+  {
+    "kind": "function",
     "name": "checkFederationCompat",
   },
   {
@@ -753,6 +757,18 @@ exports[`public-surface guard > symbol list per entry matches the snapshot (upda
   {
     "kind": "function",
     "name": "checkUiCompositionCompat",
+  },
+  {
+    "kind": "function",
+    "name": "consumedExportsOf",
+  },
+  {
+    "kind": "interface",
+    "name": "ConsumerUiCapabilitiesReport",
+  },
+  {
+    "kind": "interface",
+    "name": "ConsumerUiCapabilityEntry",
   },
   {
     "kind": "function",
