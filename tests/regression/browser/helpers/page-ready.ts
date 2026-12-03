@@ -89,6 +89,14 @@ export async function waitForApp(page: Page): Promise<void> {
   } catch {
     // Hydration promise never surfaced (e.g. client-shell fallback path) — proceed.
   }
+
+  if (process.env.REGRESSION_MODE !== "backcompat") {
+    await page.waitForFunction(
+      () => document.documentElement.dataset.everythingHydrated === "true",
+      undefined,
+      { timeout: 15000 },
+    );
+  }
 }
 
 export function expectNoHydrationFailure(errors: PageErrors) {

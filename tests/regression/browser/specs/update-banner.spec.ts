@@ -26,14 +26,17 @@ interface VersionPayload {
   [key: string]: unknown;
 }
 
-/** Node-side counter bumped by the route handler on every version fetch the
- * page makes — the observable "a poll round-tripped" signal the assertions
- * wait on. */
+/** Node-side counter bumped by the route handler on every version-watch fetch
+ * — the observable "a poll round-tripped" signal the assertions wait on. */
 interface PollCounter {
   value: number;
 }
 
 const nextDigestOf = (digest: string) => `${digest}-published-next`;
+
+function isVersionWatchPoll(route: Route): boolean {
+  return route.request().headers().accept === "application/json";
+}
 
 async function servingDigest(page: Page): Promise<string> {
   const digest = await page.evaluate(() => {
@@ -45,12 +48,16 @@ async function servingDigest(page: Page): Promise<string> {
   return digest as string;
 }
 
-/** Publishes a simulated newer generation: every subsequent poll of
- * `/.well-known/version` from this page reports the overridden payload. The
- * fulfilled response is no-store so the endpoint's 30s browser cache can
- * never mask a later poll. */
+/** Publishes a simulated newer generation: every subsequent banner poll of
+ * `/.well-known/version` reports the overridden payload; the host inspector's
+ * wildcard-accept reads pass through untouched. The fulfilled response is
+ * no-store so the endpoint's 30s browser cache can never mask a later poll. */
 async function publishVersion(page: Page, polls: PollCounter, override: Partial<VersionPayload>) {
   await page.route(VERSION_ENDPOINT, async (route: Route) => {
+    if (!isVersionWatchPoll(route)) {
+      await route.continue();
+      return;
+    }
     polls.value += 1;
     const response = await route.fetch();
     const body = (await response.json()) as VersionPayload;
@@ -155,6 +162,10 @@ test.describe("version refresh banner", () => {
 
     const polls: PollCounter = { value: 0 };
     await page.route(VERSION_ENDPOINT, async (route: Route) => {
+      if (!isVersionWatchPoll(route)) {
+        await route.continue();
+        return;
+      }
       polls.value += 1;
       if (polls.value <= 2) {
         await route.abort("connectionrefused");
