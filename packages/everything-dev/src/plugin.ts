@@ -14,6 +14,7 @@ import { ProjectEnv, ProjectEnvLive } from "./env/project-env";
 import { registerBuild } from "./handlers/build";
 import { registerCapability } from "./handlers/capability";
 import { registerClean } from "./handlers/clean";
+import { registerCompose } from "./handlers/compose";
 import { registerConfig } from "./handlers/config";
 import { registerDb } from "./handlers/db";
 import { registerDeploy } from "./handlers/deploy";
@@ -168,6 +169,7 @@ export default createPlugin({
     ...registerInit(builder),
     ...registerImport(builder),
     ...registerUpgrade(builder),
+    ...registerCompose(builder),
     ...registerTypesGen(builder),
     ...registerVerify(builder),
     ...registerSeed(builder),

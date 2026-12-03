@@ -1285,6 +1285,65 @@ export const MfCheckOptionsSchema = z.object({
   timeoutMs: z.number().default(15_000),
 });
 
+export const ComposeStatusOptionsSchema = z.object({
+  timeoutMs: z.number().default(15_000),
+  url: z
+    .string()
+    .optional()
+    .describe("Target runtime base URL — defaults to the authored config's domain"),
+});
+
+export const ComposeStatusResultSchema = z.object({
+  status: z.enum(["ok", "drift", "error"]),
+  target: z.string(),
+  pointerDigest: z.string().nullish(),
+  lockPointerDigest: z.string().nullish(),
+  slots: z.array(
+    z.object({
+      key: z.string(),
+      state: z.enum(["parity", "differ", "pointerless", "unlocked"]),
+      serving: z.string().nullish(),
+      frozen: z.string().nullish(),
+    }),
+  ),
+  error: z.string().optional(),
+});
+
+export const ComposeLogOptionsSchema = z.object({
+  limit: z.number().default(20),
+  account: z.string().optional().describe("Target account — defaults to the authored config's"),
+  gateway: z.string().optional().describe("Target gateway — defaults to the authored config's"),
+});
+
+export const ComposeLogResultSchema = z.object({
+  status: z.enum(["listed", "error"]),
+  account: z.string(),
+  gateway: z.string(),
+  entries: z.array(
+    z.object({
+      blockHeight: z.number(),
+      timestamp: z.string(),
+      txHash: z.string().nullish(),
+      digest: z.string().nullish(),
+      change: z.string(),
+    }),
+  ),
+  error: z.string().optional(),
+});
+
+export const ComposeExplainOptionsSchema = z.object({
+  subject: z.string().min(1).describe("A remote key (ui, docs-ui, …) or a route path (/docs)"),
+  timeoutMs: z.number().default(15_000),
+});
+
+export const ComposeExplainResultSchema = z.object({
+  status: z.enum(["explained", "error"]),
+  subject: z.string(),
+  kind: z.enum(["remote", "route"]).nullish(),
+  lines: z.array(z.string()),
+  error: z.string().optional(),
+});
+
 export const PlatformCompatViolationSchema = z.object({
   kind: z.enum(["minChild", "shared-dep"]),
   name: z.string().optional(),
@@ -1355,6 +1414,13 @@ export const MfCheckResultSchema = z.object({
     })
     .optional(),
 });
+
+export type ComposeStatusOptions = z.infer<typeof ComposeStatusOptionsSchema>;
+export type ComposeStatusResult = z.infer<typeof ComposeStatusResultSchema>;
+export type ComposeLogOptions = z.infer<typeof ComposeLogOptionsSchema>;
+export type ComposeLogResult = z.infer<typeof ComposeLogResultSchema>;
+export type ComposeExplainOptions = z.infer<typeof ComposeExplainOptionsSchema>;
+export type ComposeExplainResult = z.infer<typeof ComposeExplainResultSchema>;
 
 export const ManifestOptionsSchema = z.object({
   check: z
@@ -1649,6 +1715,9 @@ export const commandOptionSchemas = {
   typecheck: TypecheckOptionsSchema,
   typesGen: TypesGenOptionsSchema,
   mfCheck: MfCheckOptionsSchema,
+  composeStatus: ComposeStatusOptionsSchema,
+  composeLog: ComposeLogOptionsSchema,
+  composeExplain: ComposeExplainOptionsSchema,
   manifest: ManifestOptionsSchema,
   verify: VerifyOptionsSchema,
   secretsSet: SecretsSetOptionsSchema,
@@ -1805,6 +1874,18 @@ export const bosContract = oc.router({
     .route({ method: "POST", path: "/mf/check" })
     .input(MfCheckOptionsSchema)
     .output(MfCheckResultSchema),
+  composeStatus: oc
+    .route({ method: "POST", path: "/compose/status" })
+    .input(ComposeStatusOptionsSchema)
+    .output(ComposeStatusResultSchema),
+  composeLog: oc
+    .route({ method: "POST", path: "/compose/log" })
+    .input(ComposeLogOptionsSchema)
+    .output(ComposeLogResultSchema),
+  composeExplain: oc
+    .route({ method: "POST", path: "/compose/explain" })
+    .input(ComposeExplainOptionsSchema)
+    .output(ComposeExplainResultSchema),
   manifest: oc
     .route({ method: "POST", path: "/manifest" })
     .input(ManifestOptionsSchema)
@@ -2107,6 +2188,25 @@ export const cliCommandMeta = {
     summary:
       "Verify Module Federation runtime compatibility across published host + plugin bundles",
     interactive: false,
+  },
+  composeStatus: {
+    commandPath: ["compose", "status"],
+    summary: "Frozen composition (lockfile) vs served reality — per-slot parity or named drift",
+    interactive: false,
+  },
+  composeLog: {
+    commandPath: ["compose", "log"],
+    summary:
+      "Adopted-pointer history from the publish ledger, newest first, with config change summaries",
+    interactive: false,
+  },
+  composeExplain: {
+    commandPath: ["compose", "explain"],
+    summary: "Decision trace for one remote or route: pin, serving state, guard verdicts",
+    interactive: false,
+    fields: {
+      subject: { positional: true },
+    },
   },
   manifest: {
     commandPath: ["manifest"],
