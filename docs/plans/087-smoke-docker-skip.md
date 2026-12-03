@@ -20,6 +20,7 @@
 - **Depends on**: none
 - **Category**: bug
 - **Planned at**: commit `4dfe1466`, 2026-12-03
+- **Issue**: https://github.com/everything-project/everything-dev/issues/1286
 
 ## Why this matters
 

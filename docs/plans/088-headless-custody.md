@@ -22,6 +22,7 @@
   permission this plan's phase 2 mints deliberately must exist first)
 - **Category**: direction (phase 1: dx; phase 2: design spike)
 - **Planned at**: commit `4dfe1466`, 2026-12-03
+- **Issue**: https://github.com/everything-project/everything-dev/issues/1287
 
 ## Why this matters
 

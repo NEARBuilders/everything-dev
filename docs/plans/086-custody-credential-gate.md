@@ -20,6 +20,7 @@
 - **Depends on**: none
 - **Category**: security
 - **Planned at**: commit `4dfe1466`, 2026-12-03
+- **Issue**: https://github.com/everything-project/everything-dev/issues/1285
 
 ## Why this matters
 

@@ -23,6 +23,7 @@
   landing first (both touch `keys.ts`)
 - **Category**: perf (scale)
 - **Planned at**: commit `4dfe1466`, 2026-12-03
+- **Issue**: https://github.com/everything-project/everything-dev/issues/1288
 
 ## Why this matters
 

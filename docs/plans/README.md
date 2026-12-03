@@ -54,13 +54,13 @@ Execute in this order unless a plan's dependencies say otherwise.
 | [081](./081-component-composition-consolidation.md) | Component composition consolidation — complete the `./components` barrel, build the `@/ui` typed facade, migrate plugin UIs off their byte-identical copies | P2 | — | TODO |
 | [082](./082-fabric-devex.md) | Fabric DevEx — composition console plugin, `bos compose` surface, authored `requires`, upstream ledger | P2 | — | TODO (phased, independently landable) — tracking #1235 |
 | [083](./083-multi-share-scope-trust-domains.md) | Multi-share-scope trust domains — layered remotes (mf#5279) vs the one-scope invariant (design-first spike) | P2 | — | TODO |
-| [084](./084-registry-discovery-address.md) | Discovery lists the namespace-wide FastKV address — third-party apps become visible (audit 2026-12-03) | P1 | — | TODO |
-| [085](./085-relay-guard.md) | The registry relay validates delegates — receiver whitelist, gas and deposit caps (audit 2026-12-03) | P1 | — | TODO |
-| [086](./086-custody-credential-gate.md) | Custody credential endpoints refuse API-key sessions without the custody permission (audit 2026-12-03) | P1 | — | TODO |
-| [087](./087-smoke-docker-skip.md) | The smoke gate skips loudly when docker is absent instead of rolling back a good publish (audit 2026-12-03) | P1 | — | TODO |
-| [088](./088-headless-custody.md) | Headless custody — env-var credential ingestion (build) + machine-mintable issuance (design spike) | P1 | 086 | TODO |
-| [089](./089-discovery-index.md) | Index-driven discovery — `index/` key family written in the publish batch, scan as fallback | P2 | 084, 090 (recommended) | TODO |
-| [090](./090-registry-layer-consolidation.md) | Registry-layer consolidation — one ref parser, pointer.ts through keys.ts, misplaced module moves, metadata-key collision | P2 | — | TODO |
+| [084](./084-registry-discovery-address.md) | Discovery lists the namespace-wide FastKV address — third-party apps become visible (audit 2026-12-03) · #1283 | P1 | — | TODO |
+| [085](./085-relay-guard.md) | The registry relay validates delegates — receiver whitelist, gas and deposit caps (audit 2026-12-03) · #1284 | P1 | — | TODO |
+| [086](./086-custody-credential-gate.md) | Custody credential endpoints refuse API-key sessions without the custody permission (audit 2026-12-03) · #1285 | P1 | — | TODO |
+| [087](./087-smoke-docker-skip.md) | The smoke gate skips loudly when docker is absent instead of rolling back a good publish (audit 2026-12-03) · #1286 | P1 | — | TODO |
+| [088](./088-headless-custody.md) | Headless custody — env-var credential ingestion (build) + machine-mintable issuance (design spike) · #1287 | P1 | 086 | TODO |
+| [089](./089-discovery-index.md) | Index-driven discovery — `index/` key family written in the publish batch, scan as fallback · #1288 | P2 | 084, 090 (recommended) | TODO |
+| [090](./090-registry-layer-consolidation.md) | Registry-layer consolidation — one ref parser, pointer.ts through keys.ts, misplaced module moves, metadata-key collision · #1289 | P2 | — | TODO |
 
 Dependency notes:
 
