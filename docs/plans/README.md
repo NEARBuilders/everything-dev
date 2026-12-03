@@ -52,7 +52,7 @@ Execute in this order unless a plan's dependencies say otherwise.
 | [079](./079-manifest-resolution-v2.md) | Manifest resolution v2 — caret-tolerant pins + per-dep compat windows (#586) | P2 | #585 (landed) | DONE (phases 1–2 via #1199/#1202, 3–4 via PR) — `^`/`~` pins resolve to the highest published, floor-clearing release; `bos upgrade --check` is range-shaped (behind = newer valid target vs installed); ADR 0034 amended (no-ranges invariant superseded), publishing chapter records line-tracking |
 | [080](./080-tenant-loop.md) | The tenant loop — one prompt: init → compose → change → deploy → share (extends 068; north star for the composition sprint) | P1 | 068, ADR 0057/0058 | IN PROGRESS (composition sprint #1019–#1026 is the first turn) |
 | [081](./081-component-composition-consolidation.md) | Component composition consolidation — complete the `./components` barrel, build the `@/ui` typed facade, migrate plugin UIs off their byte-identical copies | P2 | — | TODO |
-| [082](./082-fabric-devex.md) | Fabric DevEx — composition console plugin, `bos compose` surface, authored `requires`, upstream ledger | P2 | — | TODO (phased, independently landable) — tracking #1235 |
+| [082](./082-composition-observability.md) | Composition observability — the window (`everything-dev/ui/host-surface`), the inspector (`everything-dev/ui/inspect` + the `/runtime-map` route), `bos compose`, authored `requires`, upstream ledger | P2 | — | TODO (phased) — tracking #1235 |
 | [083](./083-multi-share-scope-trust-domains.md) | Multi-share-scope trust domains — layered remotes (mf#5279) vs the one-scope invariant (design-first spike) | P2 | — | TODO |
 
 Dependency notes:
