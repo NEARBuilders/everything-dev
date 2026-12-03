@@ -128,7 +128,7 @@ One host route (`host/src/routes/`) emitting generation lifecycle events (retire
 
 **Verify**: `pnpm --filter host test` for the route; event order matches `devAdopt.generations` ordering in a scripted rebuild.
 
-### Phase 5 — authored requirement edges (`dependsOn`) in the descriptor
+### Phase 5 — authored requirement edges (`requires`) in the descriptor
 
 Add `plugins.<id>.requires: string[]` to the descriptor schema:
 

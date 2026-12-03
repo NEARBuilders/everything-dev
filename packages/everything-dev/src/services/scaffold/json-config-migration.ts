@@ -42,7 +42,7 @@ const TOP_LEVEL_FIELDS = new Set([
 const SLOT_FIELDS: Record<string, ReadonlySet<string>> = {
   host: new Set(["development", "secrets"]),
   ui: new Set(["development"]),
-  api: new Set(["development", "proxy", "variables", "secrets", "routes", "shared", "dependsOn"]),
+  api: new Set(["development", "proxy", "variables", "secrets", "routes", "shared", "requires"]),
 };
 
 const ENTRY_FIELDS = new Set([

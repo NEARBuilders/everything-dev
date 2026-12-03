@@ -446,7 +446,7 @@ function describeBackend(
         remoteEntry?: string;
         digest?: { manifest?: string };
         integrity?: string;
-        dependsOn?: string[];
+        requires?: string[];
         contractUrl?: string;
       }
     | undefined,
@@ -454,7 +454,7 @@ function describeBackend(
   if (!remote) return null;
   const name = typeof remote.name === "string" ? remote.name : null;
   const digest = remote.digest?.manifest;
-  const dependsOn = remote.dependsOn;
+  const requires = remote.requires;
   const origin = placementOrigin(kind);
   if (remote.localPath) {
     return {
@@ -467,7 +467,7 @@ function describeBackend(
         : remote.localPath,
       ...(digest ? { digest } : {}),
       ...(remote.integrity ? { integrity: remote.integrity } : {}),
-      ...(dependsOn ? { dependsOn } : {}),
+      ...(requires ? { requires } : {}),
       ...(origin ? { origin } : {}),
     };
   }
@@ -485,7 +485,7 @@ function describeBackend(
       ...(kind !== "host" ? { pluginManifestUrl: pluginManifestUrlFor(base) } : {}),
       ...(digest ? { digest } : {}),
       ...(remote.integrity ? { integrity: remote.integrity } : {}),
-      ...(dependsOn ? { dependsOn } : {}),
+      ...(requires ? { requires } : {}),
       ...(origin ? { origin } : {}),
       // call-only attachments: location is the traffic endpoint (the live
       // app origin), but the plugin-manifest inventory reads from the
@@ -532,8 +532,8 @@ export interface BackendRecord {
   location: string;
   digest?: string;
   integrity?: string;
-  dependsOn?: string[];
-  requires?: Array<{ key: string; satisfiedBy: string | null }>;
+  requires?: string[];
+  requirementStates?: Array<{ key: string; satisfiedBy: string | null }>;
   /** Plugin backends only (ADR 0057 rule 1): `"app"` for the app-level auth
    * slot, `"declared"` for `plugins`-map entries. */
   origin?: PlacementOrigin;
@@ -612,7 +612,8 @@ export interface RuntimeBackendEntry {
   pluginVersion?: string;
   contractSha256?: string;
   integrity?: string;
-  requires?: Array<{ key: string; satisfiedBy: string | null }>;
+  requires?: string[];
+  requirementStates?: Array<{ key: string; satisfiedBy: string | null }>;
 }
 
 export const RUNTIME_SOURCES: RuntimeSourceEntry[] = ${json(map.sources)};
@@ -959,9 +960,9 @@ export const generateRuntimeMapEffect = Effect.fn("generateRuntimeMap")(function
   const backendKeys = new Set(backends.map((backend) => backend.key));
   const declined = [...composed.declined];
   for (const backend of backends) {
-    if (!backend.dependsOn) continue;
+    if (!backend.requires) continue;
     const unsatisfied: string[] = [];
-    backend.requires = backend.dependsOn.map((key) => {
+    backend.requirementStates = backend.requires.map((key) => {
       const satisfiedBy = backendKeys.has(key) ? key : null;
       if (!satisfiedBy) unsatisfied.push(key);
       return { key, satisfiedBy };
@@ -969,7 +970,7 @@ export const generateRuntimeMapEffect = Effect.fn("generateRuntimeMap")(function
     for (const key of unsatisfied) {
       declined.push({
         owner: backend.key,
-        id: `dependsOn:${key}`,
+        id: `requires:${key}`,
         cause: "requirement-shadowed",
         detail: `requirement "${key}" has no backend in the composed set — dropped by composition policy or not authored`,
       });

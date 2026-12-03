@@ -34,7 +34,7 @@ export const AttachmentRefSchema = DevelopmentRefSchema.extend({
   routes: z.array(z.string()).optional(),
   shared: SharedDepMapSchema.optional(),
   connectSrc: z.array(z.string()).optional(),
-  dependsOn: z.array(z.string()).optional(),
+  requires: z.array(z.string()).optional(),
   version: z.string().optional(),
   /** `false` opts out of the ui the extended provider attaches */
   ui: z
@@ -81,7 +81,7 @@ export const ApiRefSchema = DevelopmentRefSchema.extend({
   secrets: z.array(z.string()).optional(),
   routes: z.array(z.string()).optional(),
   shared: SharedDepMapSchema.optional(),
-  dependsOn: z.array(z.string()).optional(),
+  requires: z.array(z.string()).optional(),
 }).strict();
 export type ApiRef = z.infer<typeof ApiRefSchema>;
 export type ApiInput = ApiRef;

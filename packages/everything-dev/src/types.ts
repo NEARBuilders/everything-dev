@@ -117,14 +117,14 @@ const ComposableAppEntrySchema = z.object({
 });
 
 const ApiPluginConfigSchema = ComposableAppEntrySchema.extend({
-  dependsOn: z.array(z.string()).optional(),
+  requires: z.array(z.string()).optional(),
 });
 
 const BosPluginRefSchema = ComposableAppEntrySchema.extend({
   version: z.string().optional(),
   app: z.record(z.string(), z.unknown()).optional(),
   plugins: z.record(z.string(), z.unknown()).optional(),
-  dependsOn: z.array(z.string()).optional(),
+  requires: z.array(z.string()).optional(),
   /** `bos://account/gateway[#target]` — call-only attachments locate their
    * contract types here; see PluginAttachmentRefSchema. */
   contract: z.string().optional(),
@@ -168,7 +168,7 @@ const PluginRuntimeUiSchema = z.object({
    * loading, so a platform skew fails with a named error instead of the
    * federation runtime's cryptic singleton error. */
   sharedVersions: z.record(z.string(), z.string()).optional(),
-  dependsOn: z.array(z.string()).optional(),
+  requires: z.array(z.string()).optional(),
 });
 
 const RuntimePluginConfigSchema = z.object({
@@ -196,7 +196,7 @@ const RuntimePluginConfigSchema = z.object({
   connectSrc: z.array(z.string()).optional(),
   ui: PluginRuntimeUiSchema.optional(),
   routes: z.array(z.string()).optional(),
-  dependsOn: z.array(z.string()).optional(),
+  requires: z.array(z.string()).optional(),
   /** Call-only attachment: traffic endpoint is `url` (authored `proxy`),
    * types locator is `contractUrl` — the contract ref's stamped production. */
   contractUrl: z.string().optional(),
@@ -212,7 +212,7 @@ const RuntimeDependencyNodeSchema = z.object({
   url: z.string(),
   entry: z.string(),
   source: SourceModeSchema,
-  dependsOn: z.array(z.string()).optional(),
+  requires: z.array(z.string()).optional(),
   extendsRef: z.string().optional(),
   localPath: z.string().optional(),
   port: z.number().optional(),
@@ -554,7 +554,7 @@ export const RuntimeConfigSchema = z.object({
     /** Shared-singleton `name → version` the pinned build embedded (#546) —
      * see PluginRuntimeUiSchema; mirrors the runtime slot type */
     sharedVersions: z.record(z.string(), z.string()).optional(),
-    dependsOn: z.array(z.string()).optional(),
+    requires: z.array(z.string()).optional(),
   }),
   api: FederationEntrySchema.extend({
     localPath: z.string().optional(),
@@ -563,7 +563,7 @@ export const RuntimeConfigSchema = z.object({
     variables: JsonObjectSchema.optional(),
     secrets: z.array(z.string()).optional(),
     shared: SharedDepMapSchema.optional(),
-    dependsOn: z.array(z.string()).optional(),
+    requires: z.array(z.string()).optional(),
   }),
   auth: FederationEntrySchema.extend({
     extendsRef: z.string().optional(),
@@ -573,7 +573,7 @@ export const RuntimeConfigSchema = z.object({
     variables: JsonObjectSchema.optional(),
     secrets: z.array(z.string()).optional(),
     shared: SharedDepMapSchema.optional(),
-    dependsOn: z.array(z.string()).optional(),
+    requires: z.array(z.string()).optional(),
     ui: PluginRuntimeUiSchema.optional(),
   }).optional(),
   plugins: z.record(PluginKeySchema, RuntimePluginConfigSchema).optional(),

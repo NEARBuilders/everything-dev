@@ -466,7 +466,7 @@ describe("generateRuntimeMapEffect — backend inventory (#594 review)", () => {
       ...runtime.plugins,
       votes: {
         ...(runtime.plugins?.votes ?? {}),
-        dependsOn: ["api", "ghost"],
+        requires: ["api", "ghost"],
       },
     } as typeof runtime.plugins;
     vi.stubGlobal("fetch", (async (url: string | URL) => {
@@ -489,13 +489,14 @@ describe("generateRuntimeMapEffect — backend inventory (#594 review)", () => {
     expect(result).not.toBeNull();
     const map = JSON.parse(readFileSync(join(tempDir, ".bos/generated/runtime-map.json"), "utf8"));
     const votes = map.backends.find((b: { key: string }) => b.key === "votes");
-    expect(votes.requires).toEqual([
+    expect(votes.requires).toEqual(["api", "ghost"]);
+    expect(votes.requirementStates).toEqual([
       { key: "api", satisfiedBy: "api" },
       { key: "ghost", satisfiedBy: null },
     ]);
     expect(map.declined).toContainEqual({
       owner: "votes",
-      id: "dependsOn:ghost",
+      id: "requires:ghost",
       cause: "requirement-shadowed",
       detail: expect.stringContaining("ghost"),
     });

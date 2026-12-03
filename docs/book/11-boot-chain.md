@@ -141,7 +141,7 @@ production exits, so the deploy rolls back instead of serving a half-tree.
 
 ## 6 · Two-phase plugins
 
-Plugins load in DAG order — topological sort over the declared `dependsOn`, with the
+Plugins load in DAG order — topological sort over the declared `requires`, with the
 api slot implicitly dependent on the other backend slots so it sorts last
 ([`planAttachments`](../../host/src/services/plugins.ts)):
 

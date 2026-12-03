@@ -147,7 +147,7 @@ describe("normalizeToNodes", () => {
     expect(nodes.get("apps")?.kind).toBe("plugin");
   });
 
-  it("preserves dependsOn from plugin config", () => {
+  it("preserves requires from plugin config", () => {
     const config = makeRuntimeConfig({
       plugins: {
         myPlugin: {
@@ -156,13 +156,13 @@ describe("normalizeToNodes", () => {
           entry: "http://localhost:3011/mf-manifest.json",
           source: "local",
           localPath: "/plugins/myPlugin",
-          dependsOn: ["apps", "auth"],
+          requires: ["apps", "auth"],
         },
       },
     });
 
     const nodes = normalizeToNodes(config);
-    expect(nodes.get("myPlugin")?.dependsOn).toEqual(["apps", "auth"]);
+    expect(nodes.get("myPlugin")?.requires).toEqual(["apps", "auth"]);
   });
 
   it("passes through connectSrc from plugin config", () => {
@@ -183,7 +183,7 @@ describe("normalizeToNodes", () => {
     expect(nodes.get("apps")?.connectSrc).toEqual(["wss://relay.damus.io"]);
   });
 
-  it("preserves dependsOn from api config", () => {
+  it("preserves requires from api config", () => {
     const config = makeRuntimeConfig({
       api: {
         name: "api",
@@ -191,12 +191,12 @@ describe("normalizeToNodes", () => {
         entry: "http://localhost:3001/mf-manifest.json",
         source: "local",
         localPath: "/api",
-        dependsOn: ["apps"],
+        requires: ["apps"],
       },
     });
 
     const nodes = normalizeToNodes(config);
-    expect(nodes.get("api")?.dependsOn).toEqual(["apps"]);
+    expect(nodes.get("api")?.requires).toEqual(["apps"]);
   });
 
   it("skips plugins without a url", () => {
@@ -237,7 +237,7 @@ describe("normalizeToNodes", () => {
 describe("topologicalSort", () => {
   it("returns nodes with no dependencies first", () => {
     const nodes = new Map<string, RuntimeDependencyNode>([
-      makePluginEntry("pluginA", "http://a", { dependsOn: ["pluginB"] }),
+      makePluginEntry("pluginA", "http://a", { requires: ["pluginB"] }),
       makePluginEntry("pluginB", "http://b"),
     ]);
 
@@ -247,8 +247,8 @@ describe("topologicalSort", () => {
 
   it("handles chains: A depends on B depends on C", () => {
     const nodes = new Map<string, RuntimeDependencyNode>([
-      makePluginEntry("A", "http://a", { dependsOn: ["B"] }),
-      makePluginEntry("B", "http://b", { dependsOn: ["C"] }),
+      makePluginEntry("A", "http://a", { requires: ["B"] }),
+      makePluginEntry("B", "http://b", { requires: ["C"] }),
       makePluginEntry("C", "http://c"),
     ]);
 
@@ -258,7 +258,7 @@ describe("topologicalSort", () => {
 
   it("treats duplicate dependency declarations as one edge", () => {
     const nodes = new Map<string, RuntimeDependencyNode>([
-      makePluginEntry("A", "http://a", { dependsOn: ["B", "B"] }),
+      makePluginEntry("A", "http://a", { requires: ["B", "B"] }),
       makePluginEntry("B", "http://b"),
     ]);
 
@@ -268,8 +268,8 @@ describe("topologicalSort", () => {
 
   it("throws on circular dependencies", () => {
     const nodes = new Map<string, RuntimeDependencyNode>([
-      makePluginEntry("A", "http://a", { dependsOn: ["B"] }),
-      makePluginEntry("B", "http://b", { dependsOn: ["A"] }),
+      makePluginEntry("A", "http://a", { requires: ["B"] }),
+      makePluginEntry("B", "http://b", { requires: ["A"] }),
     ]);
 
     expect(() => topologicalSort(nodes)).toThrow(/Circular dependency/);
@@ -277,24 +277,24 @@ describe("topologicalSort", () => {
 
   it("throws with node names in cycle", () => {
     const nodes = new Map<string, RuntimeDependencyNode>([
-      makePluginEntry("X", "http://x", { dependsOn: ["Y"] }),
-      makePluginEntry("Y", "http://y", { dependsOn: ["Z"] }),
-      makePluginEntry("Z", "http://z", { dependsOn: ["X"] }),
+      makePluginEntry("X", "http://x", { requires: ["Y"] }),
+      makePluginEntry("Y", "http://y", { requires: ["Z"] }),
+      makePluginEntry("Z", "http://z", { requires: ["X"] }),
     ]);
 
     expect(() => topologicalSort(nodes)).toThrow(/X.*Y.*Z|Z.*Y.*X/);
   });
 
-  it("ignores dependsOn entries that don't exist in the node set", () => {
+  it("ignores requires entries that don't exist in the node set", () => {
     const nodes = new Map<string, RuntimeDependencyNode>([
-      makePluginEntry("A", "http://a", { dependsOn: ["nonexistent"] }),
+      makePluginEntry("A", "http://a", { requires: ["nonexistent"] }),
     ]);
 
     const sorted = topologicalSort(nodes);
     expect(sorted).toEqual(["A"]);
   });
 
-  it("API implicitly depends on all other non-ui nodes when no explicit dependsOn", () => {
+  it("API implicitly depends on all other non-ui nodes when no explicit requires", () => {
     const nodes = new Map<string, RuntimeDependencyNode>([
       makeApiNode(),
       makePluginEntry("pluginA", "http://a"),
@@ -307,9 +307,9 @@ describe("topologicalSort", () => {
     expect(sorted.indexOf("pluginB")).toBeLessThan(sorted.indexOf("api"));
   });
 
-  it("API with explicit dependsOn does NOT get implicit deps", () => {
+  it("API with explicit requires does NOT get implicit deps", () => {
     const nodes = new Map<string, RuntimeDependencyNode>([
-      makeApiNode({ dependsOn: ["pluginA"] }),
+      makeApiNode({ requires: ["pluginA"] }),
       makePluginEntry("pluginA", "http://a"),
       makePluginEntry("pluginB", "http://b"),
     ]);
@@ -331,7 +331,7 @@ describe("topologicalSort", () => {
 });
 
 describe("getImplicitApiDependencies", () => {
-  it("returns all non-ui nodes for API with no explicit dependsOn", () => {
+  it("returns all non-ui nodes for API with no explicit requires", () => {
     const nodes = new Map<string, RuntimeDependencyNode>([
       makeApiNode(),
       makePluginEntry("pluginA", "http://a"),
@@ -442,7 +442,7 @@ describe("buildDependencyDAG", () => {
           entry: "http://localhost:3011/mf-manifest.json",
           source: "local",
           localPath: "/plugins/composite",
-          dependsOn: ["apps", "auth"],
+          requires: ["apps", "auth"],
         },
       },
     });
@@ -486,18 +486,18 @@ describe("mergeManifestNodes", () => {
 });
 
 describe("getDependenciesForNode", () => {
-  it("returns explicit dependsOn entries", () => {
+  it("returns explicit requires entries", () => {
     const allNodes = new Map<string, RuntimeDependencyNode>([
       makePluginEntry("A", "http://a"),
       makePluginEntry("B", "http://b"),
-      makePluginEntry("C", "http://c", { dependsOn: ["A", "B"] }),
+      makePluginEntry("C", "http://c", { requires: ["A", "B"] }),
     ]);
 
     const deps = getDependenciesForNode(allNodes.get("C")!, allNodes);
     expect(deps.map((d) => d.key)).toEqual(["A", "B"]);
   });
 
-  it("returns all non-ui siblings for API with no explicit dependsOn", () => {
+  it("returns all non-ui siblings for API with no explicit requires", () => {
     const allNodes = new Map<string, RuntimeDependencyNode>([
       makeApiNode(),
       makePluginEntry("pluginA", "http://a"),
@@ -508,9 +508,9 @@ describe("getDependenciesForNode", () => {
     expect(deps.map((d) => d.key)).toEqual(["pluginA"]);
   });
 
-  it("returns only explicit deps for API with explicit dependsOn", () => {
+  it("returns only explicit deps for API with explicit requires", () => {
     const allNodes = new Map<string, RuntimeDependencyNode>([
-      makeApiNode({ dependsOn: ["pluginA"] }),
+      makeApiNode({ requires: ["pluginA"] }),
       makePluginEntry("pluginA", "http://a"),
       makePluginEntry("pluginB", "http://b"),
     ]);
@@ -523,7 +523,7 @@ describe("getDependenciesForNode", () => {
 describe("manifestPluginsToNodes", () => {
   it("converts manifest plugin entries to nodes with sourceOrigin manifest", () => {
     const nodes = manifestPluginsToNodes([
-      { key: "discovered", name: "Discovered", url: "http://d.cdn", dependsOn: ["auth"] },
+      { key: "discovered", name: "Discovered", url: "http://d.cdn", requires: ["auth"] },
     ]);
 
     expect(nodes).toHaveLength(1);
@@ -531,7 +531,7 @@ describe("manifestPluginsToNodes", () => {
     expect(nodes[0].sourceOrigin).toBe("manifest");
     expect(nodes[0].source).toBe("remote");
     expect(nodes[0].entry).toBe("http://d.cdn/mf-manifest.json");
-    expect(nodes[0].dependsOn).toEqual(["auth"]);
+    expect(nodes[0].requires).toEqual(["auth"]);
     expect(nodes[0].singletonKey).toBe("plugin:discovered:http://d.cdn");
   });
 
@@ -571,7 +571,7 @@ describe("buildDependencyDAG with config.nodes", () => {
           url: "http://manifest.cdn",
           entry: "http://manifest.cdn/mf-manifest.json",
           source: "remote",
-          dependsOn: ["auth"],
+          requires: ["auth"],
         },
       },
     });
@@ -614,7 +614,7 @@ describe("buildDependencyDAG with config.nodes", () => {
         entry: "http://manifest.cdn/mf-manifest.json",
         source: "remote",
         sourceOrigin: "manifest",
-        dependsOn: ["auth"],
+        requires: ["auth"],
         singletonKey: "plugin:manifestPlugin:http://manifest.cdn",
       },
     };
@@ -665,7 +665,7 @@ describe("authored requirement validation", () => {
         url: "http://api",
         entry: "http://api/mf-manifest.json",
         source: "local",
-        dependsOn: ["docs"],
+        requires: ["docs"],
       },
       plugins: {
         docs: makePluginNode("docs", "http://docs"),
@@ -681,7 +681,7 @@ describe("authored requirement validation", () => {
     const config = makeRuntimeConfig({
       plugins: {
         runtimeMap: makePluginNode("runtimeMap", "http://runtime-map", {
-          dependsOn: ["nope"],
+          requires: ["nope"],
         }),
       },
     } as Partial<RuntimeConfig>);
@@ -692,8 +692,8 @@ describe("authored requirement validation", () => {
   it("cycle detection still fires through explicit edges", () => {
     const config = makeRuntimeConfig({
       plugins: {
-        a: makePluginNode("a", "http://a", { dependsOn: ["b"] }),
-        b: makePluginNode("b", "http://b", { dependsOn: ["a"] }),
+        a: makePluginNode("a", "http://a", { requires: ["b"] }),
+        b: makePluginNode("b", "http://b", { requires: ["a"] }),
       },
     } as Partial<RuntimeConfig>);
     expect(() => buildDependencyDAG(config)).toThrow(/Circular dependency/);

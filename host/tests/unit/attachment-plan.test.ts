@@ -66,7 +66,7 @@ describe("planAttachments — the attachment policy (#848)", () => {
   it("orders federation loadables in DAG order — the api loads after its dependencies", () => {
     const plan = planAttachments(
       baseConfig({
-        votes: { ...composedPlugin("https://votes.example.com"), dependsOn: ["registry"] },
+        votes: { ...composedPlugin("https://votes.example.com"), requires: ["registry"] },
         registry: composedPlugin("https://registry.example.com"),
       }),
     );

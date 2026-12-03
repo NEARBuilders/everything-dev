@@ -44,7 +44,7 @@ export const ATTACHMENT_FIELDS = [
   "routes",
   "shared",
   "connectSrc",
-  "dependsOn",
+  "requires",
   "version",
 ] as const;
 
@@ -136,7 +136,7 @@ export function toConfigInput(descriptor: AppDescriptor): BosConfigInput {
     const development = devRef(descriptor.api);
     app.api = {
       ...(development ? { development } : {}),
-      ...pick(descriptor.api, ["proxy", "variables", "secrets", "routes", "shared", "dependsOn"]),
+      ...pick(descriptor.api, ["proxy", "variables", "secrets", "routes", "shared", "requires"]),
     };
   }
   if (descriptor.ui) {
