@@ -88,7 +88,6 @@ const proseVariants = {
     "[&_h6]:mt-2 [&_h6]:mb-1 [&_h6]:text-xs [&_h6]:font-semibold [&_h6]:text-muted-foreground",
     /* body */
     "[&_p]:mb-2 [&_p]:text-sm [&_p]:leading-6 [&_p]:text-foreground last:[&_p]:mb-0",
-    /* links */
     "[&_a]:text-brand-accent [&_a]:font-medium [&_a]:underline-offset-4 hover:[&_a]:underline",
     /* lists */
     "[&_ul]:mb-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:text-foreground",

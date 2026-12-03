@@ -14,7 +14,7 @@ import { ThemeToggle } from "./theme-toggle";
 import { UserNav } from "./user-nav";
 
 const PUBLIC_LINKS = [
-  { message: "nav.docs", to: pluginPath("/docs"), icon: BookOpenIcon, slug: "docs" },
+  { message: "nav.docs", to: "/docs", icon: BookOpenIcon, slug: "docs" },
 ] as const;
 
 interface PublicHeaderProps {
@@ -55,7 +55,7 @@ export function PublicHeader({ focused = false, showSignIn = true }: PublicHeade
                 nativeButton={false}
                 render={
                   <Link
-                    to={link.to}
+                    to={pluginPath(link.to)}
                     activeProps={{ "aria-current": "page" }}
                     data-testid={`public-nav-${link.slug}`}
                   />
@@ -79,7 +79,7 @@ export function PublicHeader({ focused = false, showSignIn = true }: PublicHeade
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-48">
                 {PUBLIC_LINKS.map((link) => (
-                  <DropdownMenuItem key={link.to} render={<Link to={link.to} />}>
+                  <DropdownMenuItem key={link.to} render={<Link to={pluginPath(link.to)} />}>
                     <link.icon />
                     {t(link.message)}
                   </DropdownMenuItem>
