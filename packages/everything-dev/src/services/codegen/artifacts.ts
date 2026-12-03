@@ -47,7 +47,25 @@ interface UiManifestTarget {
   workspaceRoot: string;
   pluginName: string;
   emitRouteTree: boolean;
+  /** the source's component-expose convention file, when present */
+  componentExposeFile?: { expose: string; file: string };
 }
+
+const UI_EXPORTS_ENTRY = "src/ui-exports.ts";
+const CORE_EXPOSE_ENTRY = "src/components/expose.ts";
+
+/** The source's component-expose convention file — the core publishes
+ * `./components` from its primitives expose, a plugin publishes `./ui` from
+ * the ui-exports convention file (ADR 0010 §3, issue #1265). */
+const componentExposeFileOf = (
+  workspaceRoot: string,
+  isCore: boolean,
+): { expose: string; file: string } | undefined => {
+  const entry = isCore ? CORE_EXPOSE_ENTRY : UI_EXPORTS_ENTRY;
+  return existsSync(join(workspaceRoot, entry))
+    ? { expose: isCore ? "./components" : "./ui", file: entry }
+    : undefined;
+};
 
 export function uiManifestTargets(
   runtimeConfig: RuntimeConfig,
@@ -62,6 +80,7 @@ export function uiManifestTargets(
       emitRouteTree: forceRouteTree
         ? true
         : !existsSync(join(ui.localPath, "src/routeTree.gen.ts")),
+      componentExposeFile: componentExposeFileOf(ui.localPath, true),
     });
   }
   const authUi = runtimeConfig.auth?.ui;
@@ -81,7 +100,12 @@ export function uiManifestTargets(
   for (const [key, plugin] of Object.entries(runtimeConfig.plugins ?? {})) {
     const uiPath = plugin.ui?.localPath;
     if (plugin.ui?.source === "local" && uiPath && existsSync(join(uiPath, "src/routes"))) {
-      targets.push({ workspaceRoot: uiPath, pluginName: key, emitRouteTree: false });
+      targets.push({
+        workspaceRoot: uiPath,
+        pluginName: key,
+        emitRouteTree: false,
+        componentExposeFile: componentExposeFileOf(uiPath, false),
+      });
     }
   }
   return targets;
@@ -142,7 +166,15 @@ export const generateCodeArtifactsEffect = Effect.fn("generateCodeArtifacts")(fu
       });
     }
     yield* Effect.tryPromise({
-      try: () => generateUiManifest(target),
+      try: () =>
+        generateUiManifest({
+          workspaceRoot: target.workspaceRoot,
+          pluginName: target.pluginName,
+          emitRouteTree: target.emitRouteTree,
+          ...(target.componentExposeFile
+            ? { componentExposeFiles: [target.componentExposeFile] }
+            : {}),
+        }),
       catch: (cause) =>
         new ArtifactGenError({ phase: `generate ui manifest (${target.pluginName})`, cause }),
     });

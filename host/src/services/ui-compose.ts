@@ -94,8 +94,7 @@ export interface UiSource {
 
 /**
  * SSR availability: a production pin, or a local ui whose supervisor-computed
- * session intent (BOS_DEV_SSR_INTENT, plan 078 phase 2) materializes the dev
- * container — ambient shell exports never count. Loud when requested.
+ * session intent (BOS_DEV_SSR_INTENT, plan 078) materializes the container.
  */
 export function isSsrAvailable(config: RuntimeConfig): boolean {
   return ssrEntryResolvable(config);
@@ -450,7 +449,7 @@ const digestOfSources = Effect.fn("digestOfSources")(function* (composable: Comp
 const clientPayloadOf = (
   composable: ComposableSource[],
   digest: string,
-  facadePreload?: string[],
+  facadePreload?: Record<string, string[]>,
 ): ComposePayload => ({
   digest,
   remotes: composable.flatMap(({ source, manifest }) => {
@@ -463,16 +462,20 @@ const clientPayloadOf = (
         name: source.mfName,
         entry: source.uiEntry,
         ...(source.browserManifestUrl ? { manifestUrl: source.browserManifestUrl } : {}),
-        ...(source.key === CORE_UI_KEY && facadePreload?.length ? { preload: facadePreload } : {}),
+        ...(facadePreload?.[source.key]?.length ? { preload: facadePreload[source.key] } : {}),
       },
     ];
   }),
   manifests: composable.map(({ manifest }) => manifest),
 });
 
-/** The core's components-expose static chunks (assets.js.sync) from its
- * mf-manifest — SSR preload hints. The async list is the app's whole graph. */
-export function facadeChunkUrlsOf(doc: unknown, base: string): string[] {
+/** The components-expose `sync` chunks from the mf-manifest — preload
+ * hints. */
+export function facadeChunkUrlsOf(
+  doc: unknown,
+  base: string,
+  exposeNames: Set<string> = new Set(["components"]),
+): string[] {
   if (!doc || typeof doc !== "object") return [];
   const exposes = (doc as { exposes?: unknown }).exposes;
   if (!Array.isArray(exposes)) return [];
@@ -487,7 +490,7 @@ export function facadeChunkUrlsOf(doc: unknown, base: string): string[] {
   for (const entry of exposes) {
     if (!entry || typeof entry !== "object") continue;
     const { name, assets } = entry as { name?: unknown; assets?: unknown };
-    if (typeof name !== "string" || name.replace(/^\.\//, "") !== "components") continue;
+    if (typeof name !== "string" || !exposeNames.has(name.replace(/^\.\//, ""))) continue;
     collect((assets as { js?: { sync?: unknown } } | undefined)?.js?.sync);
   }
   return [
@@ -507,22 +510,35 @@ function browserManifestUrlOf(source: UiSource): string | undefined {
   return base ? `${base}/${MF_MANIFEST_FILENAME}` : undefined;
 }
 
-const coreFacadePreloadOf = Effect.fn("coreFacadePreloadOf")(function* (
-  source: UiSource,
+/** Preload chunk URLs per composed source declaring the components
+ * capability (`./components`, or a plugin's `./ui` — issue #1265). */
+const facadePreloadsOf = Effect.fn("facadePreloadsOf")(function* (
+  composable: ComposableSource[],
   cache: UiComposeCacheState,
 ) {
-  const url = browserManifestUrlOf(source);
-  if (!url) return [];
-  const cached = cache.facadePreload.get(url);
-  const now = yield* Clock.currentTimeMillis;
-  if (cached && now - cached.fetchedAt < MANIFEST_TTL_MS) return cached.chunks;
-  const chunks = yield* Effect.tryPromise(async () => {
-    const response = await runFetch(url);
-    if (!response.ok) throw new Error(`mf-manifest fetch ${response.status} for ${url}`);
-    return facadeChunkUrlsOf(JSON.parse(await response.text()), manifestBaseOf(url));
-  }).pipe(Effect.catch(() => Effect.succeed([] as string[])));
-  cache.facadePreload.set(url, { chunks, fetchedAt: now });
-  return chunks;
+  const out: Record<string, string[]> = {};
+  for (const { source, manifest } of composable) {
+    if (!manifest.components?.length) continue;
+    const url = browserManifestUrlOf(source);
+    if (!url) continue;
+    const cached = cache.facadePreload.get(url);
+    const now = yield* Clock.currentTimeMillis;
+    if (cached && now - cached.fetchedAt < MANIFEST_TTL_MS) {
+      if (cached.chunks.length > 0) out[source.key] = cached.chunks;
+      continue;
+    }
+    const chunks = yield* Effect.tryPromise(async () => {
+      const response = await runFetch(url);
+      if (!response.ok) throw new Error(`mf-manifest fetch ${response.status} for ${url}`);
+      const doc = JSON.parse(await response.text());
+      const exposes = manifest.components ?? [];
+      const names = new Set(exposes.map((surface) => surface.expose.replace(/^\.\//, "")));
+      return facadeChunkUrlsOf(doc, manifestBaseOf(url), names);
+    }).pipe(Effect.catch(() => Effect.succeed([] as string[])));
+    cache.facadePreload.set(url, { chunks, fetchedAt: now });
+    if (chunks.length > 0) out[source.key] = chunks;
+  }
+  return out;
 });
 
 function rememberVariant(
@@ -741,7 +757,7 @@ export const composeUi = Effect.fn("composeUi")(function* (
 
   const digest = yield* digestOfSources(healthy);
 
-  const facadePreload = yield* coreFacadePreloadOf(core, cache);
+  const facadePreloads = yield* facadePreloadsOf(healthy, cache);
   const variantKey = `${digest}::${variantCacheKey(healthySources)}`;
   const isDev = healthySources.some((source) => source.localRoot);
   const now = yield* Clock.currentTimeMillis;
@@ -797,7 +813,7 @@ export const composeUi = Effect.fn("composeUi")(function* (
     routeTree: constructed.rootRoute,
     digest,
     nav: constructed.nav,
-    clientPayload: clientPayloadOf(healthy, digest, facadePreload),
+    clientPayload: clientPayloadOf(healthy, digest, facadePreloads),
   };
   rememberVariant(
     cache,

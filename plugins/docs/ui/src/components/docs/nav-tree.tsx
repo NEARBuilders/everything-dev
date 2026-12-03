@@ -2,7 +2,7 @@ import { CaretDownIcon } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import type { NavNodeShape } from "../../../../src/contract";
 
-interface NavTreeProps {
+export interface NavTreeProps {
   nodes: readonly NavNodeShape[];
   currentSlug?: string;
   depth?: number;
