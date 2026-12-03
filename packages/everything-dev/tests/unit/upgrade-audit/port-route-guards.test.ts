@@ -173,12 +173,12 @@ describe("portRouteGuards", () => {
     expect(await readRoute("__root.tsx")).toBe(source);
   });
 
-  it("leaves the app-owned root chrome alone", async () => {
+  it("leaves the app-owned root surface alone", async () => {
     await writeFile(
       join(projectDir, "ui/src/routes/__root.tsx"),
       [
         'import { FeedbackWidget } from "@/components";',
-        'export const chrome = <FeedbackWidget projectSlug="feedback" />;',
+        'export const surface = <FeedbackWidget projectSlug="feedback" />;',
         "export const Route = createRootRouteWithContext<RouterContext>()({",
         "  beforeLoad: async ({ context }) => {",
         "    const session = context.session;",

@@ -25,7 +25,7 @@ What it does, in order:
    (`app.auth` — auth is the only app-level plugin, ADR 0057). Types regenerate.
    The composition delta prints as
    `plugin.added key=auth scope=app mounts=… secrets=… ref=…`.
-2. **Affordance** — checks the authored public chrome (`ui/src/components/layout/*`,
+2. **Affordance** — checks the authored public shell (`ui/src/components/layout/*`,
    `ui/src/routes/_public.tsx`) for a sign-in affordance (a `pluginPath("/login")`
    link or the `public-header-signin` test id). Present → reported, nothing written.
    Missing → scaffolds `sign-in-button.tsx` into the child's
@@ -49,7 +49,7 @@ The core ui never claims `/login`. When `app.auth` composes with its `ui` descri
 (`auth-ui`), the auth plugin's own route tree serves `/login`
 (`plugins/auth/ui/src/routes/_public/login.tsx` in the parent workspace) — mounted
 into the composed runtime. A simple child keeps `_public.tsx` (init strips only
-`_authenticated/**` and `_admin/**`), so the scaffolded chrome's `UserNav` already
+`_authenticated/**` and `_admin/**`), so the scaffolded shell's `UserNav` already
 renders a sign-in link to it. If auth is not composed, `/login` 404s by design —
 the affordance link is valid only while the owning plugin composes in.
 

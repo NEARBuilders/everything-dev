@@ -32,7 +32,7 @@ no non-interactive guarantees, no deterministic output, no intent skill.
    composition.** A recipe = plugin compose + minimal authored-surface affordance +
    secrets/env printout + the intent skill to read next:
    - **auth** — composes the plugin, mounts `/login`, scaffolds a sign-in
-     affordance into the child's public chrome (a snippet, never a framework-owned
+     affordance into the child's public shell (a snippet, never a framework-owned
      edit), prints `AUTH_DATABASE_URL` and social-provider variables.
    - **i18n** — not a plugin: scaffolds `ui/src/i18n/` (lingui catalogs + provider
      wiring, already mounted by `__root`), adds the language-selector affordance,

@@ -111,5 +111,5 @@ settings (`/tenant/$id`) · Organizations · Stake · Start a community (`/apply
 
 ## Test ids
 
-Keep every existing `data-testid`. New UI chrome gets `data-testid="<area>-<purpose>"`
+Keep every existing `data-testid`. New UI gets `data-testid="<area>-<purpose>"`
 (see AGENTS.md). Browser specs select by test id, not by copy — so copy can change freely.
