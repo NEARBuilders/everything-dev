@@ -99,6 +99,7 @@ export function HostSurface({ children, runtimeConfig, runtimeMap }: HostSurface
           runtimeMap={runtimeMap}
           status={status}
           version={version}
+          composed={runtimeConfig?.ui?.compose?.remotes}
           onClose={closeInspector}
         />
       )}

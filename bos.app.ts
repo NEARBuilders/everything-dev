@@ -173,5 +173,9 @@ export default App({
         "AGENT_CONNECT_DATABASE_URL",
       ],
     }),
+    "runtime-map": Plugin("runtime-map").path("plugins/runtime-map", {
+      name: "@everything-dev/runtime-map-plugin",
+      ui: { name: "runtime-map-ui", path: "plugins/runtime-map/ui" },
+    }),
   },
 });

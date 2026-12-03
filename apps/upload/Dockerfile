@@ -39,6 +39,7 @@ COPY plugins/deployments/package.json plugins/deployments/package.json
 COPY plugins/docs/package.json plugins/docs/package.json
 COPY plugins/proposals/package.json plugins/proposals/package.json
 COPY plugins/registry/package.json plugins/registry/package.json
+COPY plugins/runtime-map/package.json plugins/runtime-map/package.json
 COPY plugins/votes/package.json plugins/votes/package.json
 COPY packages/better-near-auth/package.json packages/better-near-auth/package.json
 COPY packages/every-plugin/package.json packages/every-plugin/package.json

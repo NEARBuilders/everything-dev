@@ -1919,6 +1919,14 @@ exports[`public-surface guard > symbol list per entry matches the snapshot (upda
     "name": "Inspector",
   },
   {
+    "kind": "function",
+    "name": "InspectorLive",
+  },
+  {
+    "kind": "interface",
+    "name": "InspectorLiveProps",
+  },
+  {
     "kind": "interface",
     "name": "InspectorProps",
   },
