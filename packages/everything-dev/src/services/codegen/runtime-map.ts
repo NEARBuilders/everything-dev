@@ -613,15 +613,15 @@ export interface RuntimeBackendEntry {
   integrity?: string;
 }
 
-export const RUNTIME_SOURCES: readonly RuntimeSourceEntry[] = ${json(map.sources)};
+export const RUNTIME_SOURCES: RuntimeSourceEntry[] = ${json(map.sources)};
 
 /** The serving side: host, api, the auth server, and every plugin backend —
  * source-level inventory; remote entries carry the composed plugin version
  * and contract hash. */
-export const RUNTIME_BACKENDS: readonly RuntimeBackendEntry[] = ${json(map.backends)};
+export const RUNTIME_BACKENDS: RuntimeBackendEntry[] = ${json(map.backends)};
 export type RuntimeBackend = RuntimeBackendEntry;
 
-export const RUNTIME_CONTENT_SOURCES: readonly RuntimeContentSourceEntry[] = ${json(map.content)};
+export const RUNTIME_CONTENT_SOURCES: RuntimeContentSourceEntry[] = ${json(map.content)};
 export type RuntimeContentSource = RuntimeContentSourceEntry;
 
 /** Routes owned by a plugin/remote ui source (not the core). */
@@ -649,7 +649,7 @@ export interface DeclinedClaimEntry {
   reason: string;
 }
 
-export const REMOTE_ROUTES: readonly RemoteRouteEntry[] = ${json(remoteRoutes)};
+export const REMOTE_ROUTES: RemoteRouteEntry[] = ${json(remoteRoutes)};
 export type RemoteRoute = RemoteRouteEntry;
 export type RemotePath = RemoteRouteEntry["path"];
 
@@ -659,43 +659,93 @@ export interface RuntimeMountEntry {
   recordId: string;
 }
 
-export const RUNTIME_MOUNTS: readonly RuntimeMountEntry[] = ${json(map.mounts)};
-export const DECLINED_CLAIMS: readonly DeclinedClaimEntry[] = ${json(map.declined)};
+export const RUNTIME_MOUNTS: RuntimeMountEntry[] = ${json(map.mounts)};
+export const DECLINED_CLAIMS: DeclinedClaimEntry[] = ${json(map.declined)};
 
-export const UNRESOLVED_SOURCES: readonly UnresolvedSourceEntry[] = ${json(map.unresolved)};
+export const UNRESOLVED_SOURCES: UnresolvedSourceEntry[] = ${json(map.unresolved)};
 export type UnresolvedSource = (typeof UNRESOLVED_SOURCES)[number];
 `;
 }
 
-interface GeneratedRuntimeMap {
+export interface RuntimeSourceEntry {
+  key: string;
+  kind: string;
+  origin?: "app" | "declared" | null;
+  source: string;
+  location: string;
+  manifestUrl: string | null;
+  digest: string | null;
+  note?: string | null;
+}
+export interface RuntimeBackendEntry {
+  key: string;
+  kind: string;
+  name?: string | null;
+  source: string;
+  location: string;
+  origin?: "app" | "declared";
+  digest?: string;
+  integrity?: string;
+  pluginManifestUrl?: string;
+  pluginVersion?: string;
+  contractSha256?: string;
+  callOnly?: boolean;
+  note?: string | null;
+  requires?: string[];
+  requirementStates?: Array<{ key: string; satisfiedBy: string | null }>;
+}
+export interface RuntimeContentSourceEntry {
+  name: string;
+  mount: string;
+  source: string;
+  location: string;
+}
+export interface RemoteRouteEntry {
+  id: string;
+  path: string | null;
+  fullPath?: string;
+  mount: string;
+  owner: string;
+  type: string;
+  core?: boolean;
+  nav?: null;
+}
+export interface RuntimeMountEntry {
+  id: string;
+  declaredBy: string;
+  recordId: string;
+}
+export interface DeclinedClaimEntry {
+  owner: string;
+  id: string;
+  cause: string;
+  detail: string;
+}
+export interface UnresolvedSourceEntry {
+  key: string;
+  kind: string;
+  reason: string;
+}
+export interface RuntimeLockfileProvenance {
+  pointerDigest: string;
+  release: string | null;
+  resolvedAt: string;
+  drift: Array<{ key: string; kind: string; serving: string | null; frozen: string | null }>;
+}
+
+export interface GeneratedRuntimeMap {
   generatedAt: string;
   env: string;
   release: string | null;
   extends: string | null;
-  sources: Array<{
-    key: string;
-    kind: string;
-    origin: PlacementOrigin | null;
-    source: string;
-    location: string;
-    manifestUrl: string | null;
-    digest: string | null;
-    note: string | null;
-  }>;
-  backends: BackendRecord[];
-  content: ContentSourceRecord[];
-  unresolved: UnresolvedSource[];
-  mounts: ComposedRuntimeMap["mounts"];
-  routes: ComposedRuntimeMap["routes"];
-  declined: ComposedRuntimeMap["declined"];
-  lockfile?: {
-    pointerDigest: string;
-    release: string | null;
-    resolvedAt: string;
-    /** Sources whose serving digest differs from the frozen one — the
-     * explainer telling the truth about a stale lockfile. */
-    drift: Array<{ key: string; kind: string; serving: string | null; frozen: string | null }>;
-  };
+  sources: RuntimeSourceEntry[];
+  backends: RuntimeBackendEntry[];
+  content: RuntimeContentSourceEntry[];
+  unresolved: UnresolvedSourceEntry[];
+  mounts: RuntimeMountEntry[];
+  routes: RemoteRouteEntry[];
+  declined: DeclinedClaimEntry[];
+  lockfile?: RuntimeLockfileProvenance | null;
 }
 
 export interface ContentSourceRecord {

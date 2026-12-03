@@ -1768,6 +1768,27 @@ exports[`public-surface guard > symbol list per entry matches the snapshot (upda
 ]
 `;
 
+exports[`public-surface guard > symbol list per entry matches the snapshot (update it in the same PR as the export change) > ./ui/host-surface 1`] = `
+[
+  {
+    "kind": "function",
+    "name": "HostSurface",
+  },
+  {
+    "kind": "reexport-type",
+    "name": "RuntimeMapData",
+  },
+  {
+    "kind": "reexport-type",
+    "name": "RuntimeWindowConfig",
+  },
+  {
+    "kind": "reexport-type",
+    "name": "WindowStatus",
+  },
+]
+`;
+
 exports[`public-surface guard > symbol list per entry matches the snapshot (update it in the same PR as the export change) > ./ui/hydrate 1`] = `
 [
   {
@@ -1822,6 +1843,63 @@ exports[`public-surface guard > symbol list per entry matches the snapshot (upda
   {
     "kind": "reexport",
     "name": "Trans",
+  },
+]
+`;
+
+exports[`public-surface guard > symbol list per entry matches the snapshot (update it in the same PR as the export change) > ./ui/inspect 1`] = `
+[
+  {
+    "kind": "function",
+    "name": "deriveWindowStatus",
+  },
+  {
+    "kind": "interface",
+    "name": "HealthPayload",
+  },
+  {
+    "kind": "function",
+    "name": "Inspector",
+  },
+  {
+    "kind": "interface",
+    "name": "InspectorProps",
+  },
+  {
+    "kind": "type",
+    "name": "InspectorTab",
+  },
+  {
+    "kind": "function",
+    "name": "matchRouteOwner",
+  },
+  {
+    "kind": "interface",
+    "name": "RouteOwnership",
+  },
+  {
+    "kind": "type",
+    "name": "RuntimeMapData",
+  },
+  {
+    "kind": "type",
+    "name": "RuntimeWindowConfig",
+  },
+  {
+    "kind": "const",
+    "name": "shortDigest",
+  },
+  {
+    "kind": "function",
+    "name": "useHostEndpoint",
+  },
+  {
+    "kind": "interface",
+    "name": "VersionPayload",
+  },
+  {
+    "kind": "type",
+    "name": "WindowStatus",
   },
 ]
 `;

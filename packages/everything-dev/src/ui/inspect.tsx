@@ -1,91 +1,10 @@
 import { useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import type { GeneratedRuntimeMap } from "../services/codegen/runtime-map";
+import type { ClientRuntimeConfig } from "../types";
 
-export interface RuntimeMapRoute {
-  id: string;
-  path: string;
-  fullPath?: string;
-  mount: string;
-  owner: string;
-  type: string;
-  core?: boolean;
-  nav?: unknown;
-}
-
-export interface RuntimeMapSource {
-  key: string;
-  kind: string;
-  source: string;
-  location: string;
-  manifestUrl?: string | null;
-  digest?: string | null;
-  origin?: string | null;
-  note?: string | null;
-}
-
-export interface RuntimeMapBackend {
-  key: string;
-  kind: string;
-  name?: string | null;
-  source: string;
-  location: string;
-  digest?: string | null;
-  integrity?: string | null;
-  pluginVersion?: string | null;
-  contractSha256?: string | null;
-  pluginManifestUrl?: string | null;
-  callOnly?: boolean;
-  origin?: string | null;
-  note?: string | null;
-}
-
-export interface RuntimeMapContent {
-  name: string;
-  mount: string;
-  source: string;
-  location: string;
-  declaredByManifest?: boolean;
-}
-
-export interface RuntimeMapDecline {
-  owner: string;
-  id: string;
-  cause: string;
-  detail: string;
-}
-
-export interface RuntimeMapUnresolved {
-  key: string;
-  kind: string;
-  reason: string;
-}
-
-export interface RuntimeMapLockfile {
-  pointerDigest: string;
-  release?: string | null;
-  resolvedAt: string;
-  drift: Array<{ key: string; kind: string; serving: string | null; frozen: string | null }>;
-}
-
-export interface RuntimeMapData {
-  env?: string;
-  release?: string | null;
-  extends?: string | null;
-  lockfile?: RuntimeMapLockfile | null;
-  sources: readonly RuntimeMapSource[];
-  backends: readonly RuntimeMapBackend[];
-  content?: readonly RuntimeMapContent[];
-  routes: readonly RuntimeMapRoute[];
-  declined?: readonly RuntimeMapDecline[];
-  unresolved?: readonly RuntimeMapUnresolved[];
-}
-
-export interface RuntimeWindowConfig {
-  account?: string | null;
-  repository?: string | null;
-  deploymentDigest?: string | null;
-  runtime?: { title?: string | null; gatewayId?: string | null };
-}
+export type RuntimeMapData = Partial<GeneratedRuntimeMap>;
+export type RuntimeWindowConfig = Partial<ClientRuntimeConfig>;
 
 export interface VersionPayload {
   deploymentDigest?: string;
@@ -107,6 +26,8 @@ export interface HealthPayload {
   status?: string;
   restartRequired?: string[];
   pendingRestart?: string[];
+  failures?: string[];
+  warnings?: string[];
   devAdopt?: { generations?: Record<string, string> };
 }
 
@@ -168,12 +89,13 @@ const segmentMatches = (routeSegment: string, pathSegment: string): boolean =>
 
 export function matchRouteOwner(
   pathname: string,
-  routes: readonly RuntimeMapRoute[],
+  routes: NonNullable<RuntimeMapData["routes"]>,
 ): RouteOwnership | null {
   const segments = pathname.split("/").filter(Boolean);
   let literal: RouteOwnership | null = null;
   let parameterized: RouteOwnership | null = null;
   for (const route of routes) {
+    if (!route.path) continue;
     const routeSegments = route.path.split("/").filter(Boolean);
     if (routeSegments.length !== segments.length) continue;
     if (!routeSegments.every((segment, index) => segmentMatches(segment, segments[index]!))) {

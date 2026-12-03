@@ -8,8 +8,6 @@
 
 @custom-variant dark (&:is(.dark *));
 
-@source "../../packages/everything-dev/src/ui";
-@source "../../packages/everything-dev/dist/ui";
 
 body {
   @apply m-0 font-sans antialiased;
