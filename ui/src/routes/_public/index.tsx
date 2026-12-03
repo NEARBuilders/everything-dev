@@ -5,7 +5,6 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { getAppName, pluginPath } from "@/app";
 import { Button } from "@/components";
-import { SectionHeader } from "@/components/app-components";
 import { PageContainer } from "@/components/layout/page-container";
 import { agentConnectorPrompt } from "@/lib/agent-handoff";
 import { shareOrCopy } from "@/lib/share";
@@ -97,8 +96,26 @@ function LandingPage() {
         </h1>
         <p className="max-w-xl text-lg text-muted-foreground">
           Every plugin is a micro-service you deploy on its own — its own UI, its own API. Compose
-          them into an app over Module Federation, and swap any piece without rebuilding the rest.
-          Extend the platform without forking, and publish config that's signed and verifiable.
+          them into an app over{" "}
+          <a
+            href="https://module-federation.io"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-foreground underline underline-offset-2 hover:no-underline"
+          >
+            Module Federation
+          </a>
+          , and swap any piece without rebuilding the rest. Extend the platform without forking, and
+          publish signed, verifiable config on{" "}
+          <a
+            href="https://near.org"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-foreground underline underline-offset-2 hover:no-underline"
+          >
+            NEAR Protocol
+          </a>
+          .
         </p>
         <pre
           className="max-w-xl overflow-x-auto rounded-lg border border-border bg-card p-4 font-mono text-sm whitespace-pre-wrap text-foreground"
@@ -134,7 +151,6 @@ function LandingPage() {
       </section>
 
       <section className="flex flex-col gap-8" data-testid="landing-features">
-        <SectionHeader title="The runtime, in four words" />
         <div className="grid gap-x-8 gap-y-10 sm:grid-cols-2">
           {CONCEPTS.map((concept) => {
             const href = concept.href.startsWith("/docs") ? pluginPath(concept.href) : concept.href;
