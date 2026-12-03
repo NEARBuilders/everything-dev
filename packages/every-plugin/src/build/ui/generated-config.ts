@@ -5,12 +5,13 @@ import { findBosConfigPath } from "../rspack/compose";
 const UI_DIR = "ui";
 const GENERATED_CONFIG_DIR = ".every-plugin";
 const GENERATED_UI_CONFIG = "ui.rsbuild.config.generated.mjs";
+/** ADR 0010 §3: present — exposes `./ui` + the manifest capability. */
+const UI_EXPORTS_ENTRY = "src/ui-exports.ts";
 
 /**
  * Folder-form UI source: a `ui/` directory with route files but no own
- * package.json — the plugin workspace owns the build (single-workspace
- * plugin, one dev process, one deploy train). Workspace-form ui sources
- * (own package.json + scripts) are NOT managed here.
+ * package.json — the plugin workspace owns the build (one dev process, one
+ * deploy train). Workspace-form ui sources are NOT managed here.
  */
 export function hasFolderFormUi(cwd: string): boolean {
   const uiDir = path.join(cwd, UI_DIR);
@@ -24,26 +25,33 @@ export function uiDistDirFor(cwd: string): string {
   return path.join(cwd, UI_DIR, "dist");
 }
 
-function generatedUiConfig(pluginId: string): string {
-  return `import path from "node:path";
-import { createUiRsbuildConfig } from "every-plugin/build/ui";
-import pkg from "../package.json";
-
-const workspaceRoot = path.resolve(import.meta.dirname, "..", "ui");
-
-export default createUiRsbuildConfig({
-  workspaceRoot,
-  pkg,
-  role: "consumer",
-  manifestName: ${JSON.stringify(pluginId)},
-  devPort: Number(process.env.BOS_UI_PORT) || 0,
-  webEntry: "./ui/src/routeConfig.gen.ts",
-  webExposes: { "./routeConfig": "./ui/src/routeConfig.gen.ts" },
-  nodeEntry: "./ui/src/routeConfig.gen.ts",
-  nodeExposes: { "./routeConfig": "./ui/src/routeConfig.gen.ts" },
-  routesDirectory: "./ui/src/routes",
-});
-`;
+function generatedUiConfig(pluginId: string, componentExpose: string | null): string {
+  const uiExposeEntry = componentExpose ? `, "./ui": "./ui/${componentExpose}"` : "";
+  const capabilityEntry = componentExpose
+    ? '\n  componentExposeFiles: [{ expose: "./ui", file: "' + componentExpose + '" }],'
+    : "";
+  return (
+    [
+      'import path from "node:path";',
+      'import { createUiRsbuildConfig } from "every-plugin/build/ui";',
+      'import pkg from "../package.json";',
+      "",
+      'const workspaceRoot = path.resolve(import.meta.dirname, "..", "ui");',
+      "",
+      "export default createUiRsbuildConfig({",
+      "  workspaceRoot,",
+      "  pkg,",
+      '  role: "consumer",',
+      "  manifestName: " + JSON.stringify(pluginId) + ",",
+      "  devPort: Number(process.env.BOS_UI_PORT) || 0,",
+      '  webEntry: "./ui/src/routeConfig.gen.ts",',
+      '  webExposes: { "./routeConfig": "./ui/src/routeConfig.gen.ts"' + uiExposeEntry + " },",
+      '  nodeEntry: "./ui/src/routeConfig.gen.ts",',
+      '  nodeExposes: { "./routeConfig": "./ui/src/routeConfig.gen.ts"' + uiExposeEntry + " },",
+    ].join("\n") +
+    capabilityEntry +
+    '\n  routesDirectory: "./ui/src/routes",\n});\n'
+  );
 }
 
 /**
@@ -81,7 +89,10 @@ export function ensureGeneratedUiRsbuildConfig(cwd: string): string | null {
   const outDir = path.join(cwd, GENERATED_CONFIG_DIR);
   fs.mkdirSync(outDir, { recursive: true });
   const outPath = path.join(outDir, GENERATED_UI_CONFIG);
-  const next = generatedUiConfig(pluginId);
+  const componentExpose = fs.existsSync(path.join(cwd, UI_DIR, UI_EXPORTS_ENTRY))
+    ? UI_EXPORTS_ENTRY
+    : null;
+  const next = generatedUiConfig(pluginId, componentExpose);
   if (!fs.existsSync(outPath) || fs.readFileSync(outPath, "utf8") !== next) {
     fs.writeFileSync(outPath, next);
   }

@@ -23,7 +23,8 @@
     "noUncheckedSideEffectImports": true,
     "paths": {
       "@/ui": ["./src/ui.gen.ts"],
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "/$*": ["./src/ui-remote.gen/$*"]
     }
   }
 }
