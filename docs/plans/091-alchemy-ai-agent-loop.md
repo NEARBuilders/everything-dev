@@ -302,6 +302,11 @@ plugin's `AI_API_KEY` secret — sessions then run real turns; the tool path
 (`platform_mcp_list` → `platform_mcp_call` with the scoped key) is the leg-2
 sandbox's verified path, now wired to live sessions.
 
+**Next leg**: the sandbox workspace — sessions that run `bos init` — is
+[plan 092](./092-agent-loop-sandbox-workspace.md), stacked on this plan's PR
+(design-first: provider seam + docker provider; the scoped publish delegate
+is the STOP-gated credential piece).
+
 ## Out of scope
 
 Production adoption; the `alchemy` catalog bump beta.87 → beta.88 (a separate
