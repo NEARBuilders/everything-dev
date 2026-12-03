@@ -27,7 +27,7 @@ Considered and rejected: **full runtime shared-scope** (children stop bundling s
      "kind": "everything-dev/platform-manifest",
      "frameworkVersion": "2.0.0-rc.14",      // readFrameworkVersion — the single version source
      "everyPluginVersion": "3.0.0-rc.9",
-     "image": { "ref": "ghcr.io/nearbuilders/everything-dev", "tags": ["v2.0.0-rc.14"] },  // derivable tags only — a sha tag is a git fact an image build cannot see
+     "image": { "ref": "ghcr.io/everything-project/everything-dev", "tags": ["v2.0.0-rc.14"] },  // derivable tags only — a sha tag is a git fact an image build cannot see
      "catalog": { /* the release catalog — upgrade's existing source, relocated */ },
      "sharedDeps": { /* exact versions + singleton/strictVersion flags — the shared-deps.json shape */ },
      "templateInventory": [ { "path": "…", "sha256": "…" } ],  // ADR 0032's ownership inventory, per-release and hashed

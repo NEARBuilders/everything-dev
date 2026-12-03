@@ -23,6 +23,7 @@ import {
 import { reapGroup } from "../processes/kill";
 import {
   isPidAlive,
+  markSessionReady,
   readRegistry,
   registerStandalone,
   unregisterPid,
@@ -55,6 +56,7 @@ import {
   DevRuntimeConfig,
   DevRuntimeConfigLive,
   isAuthMirrorPluginEntry,
+  isHostPathSlotUrl,
   type ServiceDescriptor,
   ServiceDescriptorMap,
   ServiceDescriptorMapLive,
@@ -447,8 +449,7 @@ export const runDevSession = (
       // Host-paths slots (plan 069 phase 2): no slot process serves HTTP —
       // the unit is just the workspace's watcher, and readiness is
       // spawn-alive (the host loads the dist through its own paths).
-      const isHostPathSlot =
-        descriptor.source === "local" && descriptor.url.includes("/__dev/slots/");
+      const isHostPathSlot = descriptor.source === "local" && isHostPathSlotUrl(descriptor.url);
       if (descriptor.source === "local" && isHostPathSlot) {
         return {
           name: pkg,
@@ -719,6 +720,7 @@ export const runDevSession = (
 
     const readyAtMs = yield* Clock.currentTimeMillis;
     yield* Effect.sync(() => {
+      markSessionReady(process.pid);
       const bootServices: BootMetricsService[] = orderedPackages.map((pkg) => {
         const startingMs = (spawnTimes.get(pkg) ?? bootStartedAtMs) - bootStartedAtMs;
         const readyTiming = serviceTimings.find((timing) => timing.name === `ready ${pkg}`);

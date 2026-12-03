@@ -1,7 +1,7 @@
 /**
  * Client router factory — creates a TanStack Router with browser history.
  *
- * Prefer upstream changes at https://github.com/nearbuilders/everything-dev
+ * Prefer upstream changes at https://github.com/everything-project/everything-dev
  */
 
 import { dehydrate, hydrate, QueryClient } from "@tanstack/react-query";

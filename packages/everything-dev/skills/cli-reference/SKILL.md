@@ -130,7 +130,7 @@ Import a workspace subtree (e.g. `plugins/auth`) from an upstream — a GitHub r
 ```bash
 bos import plugins/auth                                    # resolved through the extends chain
 bos import plugins/auth --from bos://base.near/base        # chain of a published runtime
-bos import plugins/auth --from NEARBuilders/everything-dev@v2.1.0
+bos import plugins/auth --from everything-project/everything-dev@v2.1.0
 bos import plugins/auth --from ./local-checkout --dry-run
 bos import plugins/auth --from owner/repo --yes
 ```

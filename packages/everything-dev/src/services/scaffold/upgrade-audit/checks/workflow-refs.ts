@@ -14,7 +14,7 @@ export interface WorkflowWrapperRefs {
 
 // KEEP: composed from sync.ts's shared pattern source — the stamp rewriter and
 // this detector must never drift apart on the workflow path shape.
-export const FRAMEWORK_WORKFLOW_REF_RE = new RegExp(WORKFLOW_USES_PREFIX_SOURCE + "(\\S+)", "g");
+export const FRAMEWORK_WORKFLOW_REF_RE = new RegExp(`${WORKFLOW_USES_PREFIX_SOURCE}(\\S+)`, "g");
 
 // KEEP: resolveWorkflowReleasePin's fallback stamps the resolved commit sha
 // when no tag resolved (local/branch sources) — a framework-stamped sha pin is

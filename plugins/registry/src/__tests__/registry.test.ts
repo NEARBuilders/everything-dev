@@ -619,7 +619,7 @@ describe("resolveRuntime — the resolution machine over the client", () => {
       kind: "everything-dev/platform-manifest",
       frameworkVersion: "2.0.0-rc.31",
       everyPluginVersion: "1.0.0",
-      image: { ref: "ghcr.io/nearbuilders/everything-dev", tags: ["v2.0.0-rc.31"] },
+      image: { ref: "ghcr.io/everything-project/everything-dev", tags: ["v2.0.0-rc.31"] },
       catalog: {},
       sharedDeps: {},
       templateInventory: [],

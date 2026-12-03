@@ -35,8 +35,8 @@ park framework material in app-owned docs to dodge the sync — every app then r
    and the resolved-config comparison in [`how-it-fits.md`](how-it-fits.md) (local override or inherited).
 3. **Local** → fix it, add the test at the seam that caught it.
 4. **Remote-owned** → the source is fixed where it lives: the owning workspace here; in a generated app, the
-   framework repository (`NEARBuilders/everything-dev`). **Search existing issues first**
-   (`gh issue list -R NEARBuilders/everything-dev --search "…"`); comment on the matching one with the repro, the
+   framework repository (`everything-project/everything-dev`). **Search existing issues first**
+   (`gh issue list -R everything-project/everything-dev --search "…"`); comment on the matching one with the repro, the
    `release:` pin and the relevant `.bos/logs/` line, filing new only when the search is empty. The fix ships in a
    release and arrives through `bos upgrade`; to keep working meanwhile, ship an interim local fix and open the
    follow-up cleanup ticket.

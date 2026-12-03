@@ -1,7 +1,7 @@
 # 0049 — Generation-scoped SSR composition (hot swap as the invalidation primitive)
 
 Date: 2026-11-27
-Status: Accepted (amended 2026-11-28 — the backend hot-swap rule is scoped by ADR 0051; see the amendment)
+Status: Accepted (amended 2026-11-28 — the backend hot-swap rule is scoped by ADR 0051; 2026-11-29 — the version endpoint; 2026-12-01 — SSR is a composition pin)
 
 ## Context
 
@@ -106,3 +106,16 @@ satisfies ("unchanged") records the pointer the boot state serves, without relea
 its caches. A freshly started runtime therefore answers "which process serves which
 pointer" in one request, and the deploy train's promote leg confirms a rotation from
 that answer instead of inferring one from uptime.
+
+## Amendment (2026-12-01): SSR is a composition pin
+
+The generation remains the unit of coherence and the mtime buster remains the
+generation-swap trigger; what changes is the serve gate
+([ADR 0063](./0063-ssr-composition-pin.md)): a source SSRs when the active
+composition materializes a verified SSR entry pin — not because of its source
+locality or a session flag. Dev local ui materializes the same pin through the
+loopback plane (no digest, mtime freshness); `BOS_SSR` is retired; the dev
+supervisor owns whether the node env builds, as session intent rather than an
+ambient env var. The measured churn tax of the always-node-env dev build is
+recorded there (+0.59s median per keystroke, inside the <1s bar); the re-baseline
+numbers live in the retired implementation plan's phase 0 (git history).

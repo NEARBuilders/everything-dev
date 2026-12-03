@@ -71,6 +71,18 @@ const listContainers = () => {
     .filter(Boolean);
 };
 
+const registryCacheArgs = (ref) => {
+  if (!ref) return [];
+  const inspect = spawnSync("docker", ["manifest", "inspect", ref], { encoding: "utf8" });
+  if (inspect.status !== 0) {
+    log(
+      `no registry build cache at ${ref} (${(inspect.stderr ?? "").trim() || "not found"}) — building cold`,
+    );
+    return [];
+  }
+  return ["--cache-from", `type=registry,ref=${ref}`];
+};
+
 const removeContainers = (names) => {
   for (const name of names) {
     spawnSync("docker", ["rm", "-f", name], { stdio: "ignore" });
@@ -215,8 +227,20 @@ const ensure = async () => {
 
   await waitForDatabases();
 
-  log(`building the fixture image (docker build --target regression)…`);
-  await run("docker", ["build", "--target", "regression", "-t", image, "."]);
+  const prebuilt = process.env.REGRESSION_PREBUILT_IMAGE;
+  if (prebuilt) {
+    log(`pulling the prebuilt regression image ${prebuilt}…`);
+    await run("docker", ["pull", prebuilt]);
+    await run("docker", ["tag", prebuilt, image]);
+  } else {
+    const cacheArgs = registryCacheArgs(process.env.REGRESSION_DOCKER_CACHE_REF);
+    log(
+      cacheArgs.length > 0
+        ? `building the fixture image (docker build --target regression, cache ${process.env.REGRESSION_DOCKER_CACHE_REF})…`
+        : `building the fixture image (docker build --target regression)…`,
+    );
+    await run("docker", ["build", "--target", "regression", ...cacheArgs, "-t", image, "."]);
+  }
 
   const range = mappedRange(image);
   const env = containerEnv();

@@ -38,7 +38,7 @@ function manifestWithRemotes(remotes: unknown): Manifest {
     kind: "everything-dev/platform-manifest",
     frameworkVersion: "2.0.0-rc.24",
     everyPluginVersion: "3.0.0-rc.14",
-    image: { ref: "ghcr.io/nearbuilders/everything-dev", tags: ["v2.0.0-rc.24"] },
+    image: { ref: "ghcr.io/everything-project/everything-dev", tags: ["v2.0.0-rc.24"] },
     catalog: {},
     sharedDeps: {},
     templateInventory: [],
@@ -652,7 +652,7 @@ describe("resolveReleaseManifestForDeploy — floor-aware range picks (plan 079 
     return composePlatformManifest({
       frameworkVersion,
       everyPluginVersion: "3.0.0-rc.9",
-      imageRef: "ghcr.io/nearbuilders/everything-dev",
+      imageRef: "ghcr.io/everything-project/everything-dev",
       catalog: {},
       templateInventory: [],
       compatMinChild,

@@ -6,10 +6,11 @@ Status: Accepted
 Supersedes: nothing. Amends the serving context [0007](./0007-runtime-composition-ssr.md)
 (runtime composition is the SSR model) and [0049](./0049-generation-scoped-ssr-composition.md)
 (the generation is the unit of coherence) built — the compose machinery stays; only the
-gate that decides whether a render SSRs changes. Ratified design:
-[docs/plans/ssr-composition-pin-design.md](../plans/ssr-composition-pin-design.md);
-implementation: plan [078](../plans/078-ssr-composition-pin-implementation.md), phases 0–3
-via #1204/#1211/#1221/#1226, phases 4–5 via the tenant-collapse PR.
+gate that decides whether a render SSRs changes. Ratified design and implementation
+plans (`docs/plans/ssr-composition-pin-design.md`, `docs/plans/078-ssr-composition-pin-implementation.md`)
+are retired from the queue — retrieve them from git history
+(`git show 5f8548ae:docs/plans/ssr-composition-pin-design.md`). Phases 0–3
+via #1204/#1211/#1221/#1226, phases 4–5 via the tenant-collapse PR (#1227).
 
 ## Context
 
@@ -87,7 +88,11 @@ dev, prod, base, tenant.
   redeploys. The authored config schema is unchanged (the pins already exist in it).
 - "Why did this page SSR?" has one answer at every plane: a verified pin was present and
   (for tenants) policy allowed. Everything else is the CSR shell, a loud refusal, or a
-  loud 500 — there is no silent path left.
+  loud 500 — there is no silent path left. Amendment (#1259, 2026-12-02): the loud-500
+  is the CORE scope only — a plugin ui slot whose compose fails (manifest, SSR entry,
+  container, or route config) degrades that slot's routes with a loud warning while the
+  rest of the tree keeps rendering, extending ADR 0024 §5's per-source isolation to
+  local plugin sources and mirroring the backend plane's per-plugin degrade contract.
 - The dev loop gains a node-env build on every keystroke for ui-local sessions; the
   measured tax is recorded above and plan 078 phase 0 owns the re-baseline numbers.
   `--no-ssr` restores the web-only build for operators who want it.

@@ -8,6 +8,7 @@ import { formatUnknownError } from "../../utils/errors";
 import { readJsonFile } from "../../utils/json-file";
 import { compareSemver, parsePlatformPin } from "../../utils/semver";
 import { executeClean } from "../clean";
+import { frameworkIssueUrl } from "../framework-home";
 import { readInstalledFrameworkVersion } from "../framework-version";
 import { releaseRefCandidates } from "../resolution/init-source";
 import { readWorkspaceCatalog } from "../workspace/catalog";
@@ -64,7 +65,7 @@ export * from "./upgrade-packages";
 export * from "./upgrade-phases";
 export * from "./upgrade-source";
 
-export const UPSTREAM_ISSUE_URL = "https://github.com/NEARBuilders/everything-dev/issues";
+export const UPSTREAM_ISSUE_URL = frameworkIssueUrl();
 
 /** The interactive upgrade's post-step (`bos clean`): prune the regenerable
  * sediment an upgrade leaves behind — never the sync backups this run just

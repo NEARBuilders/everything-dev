@@ -13,6 +13,7 @@ import {
   pruneDeadEffect,
   readRegistry,
   registerStandalone,
+  setRegistryLockApiForTests,
   unregisterPid,
   writeRegistry,
 } from "../../src/services/processes/registry";
@@ -503,6 +504,25 @@ describe("process-registry", () => {
       expect(existsSync(`${registryPath}.tmp`)).toBe(false);
       unregisterPid(process.pid);
       expect(existsSync(`${registryPath}.lock`)).toBe(true);
+    });
+
+    it("degrades to an unlocked write when the flock addon cannot load (musl)", () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      setRegistryLockApiForTests(null);
+      try {
+        registerStandalone({
+          pid: process.pid,
+          configDir: tempDir,
+          ports: {},
+          startedAt: Date.now(),
+          description: "addon-absent write",
+        });
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining("flock unavailable"));
+        expect(readRegistry().some((e) => e.description === "addon-absent write")).toBe(true);
+      } finally {
+        setRegistryLockApiForTests(undefined);
+        warn.mockRestore();
+      }
     });
 
     it("two concurrent writer processes do not lose each other's entries", async () => {

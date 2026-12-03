@@ -40,7 +40,7 @@ function makeManifest(frameworkVersion: string, catalog: Record<string, string>)
     manifest: platformManifestModule.composePlatformManifest({
       frameworkVersion,
       everyPluginVersion: frameworkVersion,
-      imageRef: "ghcr.io/nearbuilders/everything-dev",
+      imageRef: "ghcr.io/everything-project/everything-dev",
       catalog,
       templateInventory: [],
       compatMinChild: frameworkVersion,
@@ -80,7 +80,7 @@ beforeEach(() => {
     }),
   );
   vi.spyOn(initSourceModule, "fetchParentConfig").mockResolvedValue({
-    repository: "https://github.com/NEARBuilders/everything-dev",
+    repository: "https://github.com/everything-project/everything-dev",
   } as never);
   vi.spyOn(sessionModule, "openResolution").mockResolvedValue({
     config: { account: "test.near", domain: "test.dev" },
@@ -263,7 +263,7 @@ describe("upgrade orchestration phase errors (the #1043 typed layer)", () => {
 
   it("the dry-run surfaces the pending composition migration for a child that declares no map", async () => {
     vi.spyOn(initSourceModule, "fetchParentConfig").mockResolvedValue({
-      repository: "https://github.com/NEARBuilders/everything-dev",
+      repository: "https://github.com/everything-project/everything-dev",
       plugins: { votes: { production: "https://cdn.example.test/votes/" } },
     } as never);
     const projectDir = makeProjectDir({
@@ -384,7 +384,7 @@ describe("upgrade --check — range-pin drift alarm (plan 079 phase 3)", () => {
     platformManifestModule.composePlatformManifest({
       frameworkVersion,
       everyPluginVersion: frameworkVersion,
-      imageRef: "ghcr.io/nearbuilders/everything-dev",
+      imageRef: "ghcr.io/everything-project/everything-dev",
       catalog: CATALOG,
       templateInventory: [],
       compatMinChild: "2.0.0-rc.10",
@@ -508,7 +508,7 @@ describe("upgrade --check — range-pin drift alarm (plan 079 phase 3)", () => {
     mkdirSync(join(projectDir, ".github", "workflows"), { recursive: true });
     writeFileSync(
       join(projectDir, ".github", "workflows", "ci.yml"),
-      "jobs:\n  ci:\n    uses: NEARBuilders/everything-dev/.github/workflows/consumer-ci.yml@v2.0.0-rc.16\n",
+      "jobs:\n  ci:\n    uses: everything-project/everything-dev/.github/workflows/consumer-ci.yml@v2.0.0-rc.16\n",
     );
 
     const result = await upgradeTemplate(projectDir, checkOptions);

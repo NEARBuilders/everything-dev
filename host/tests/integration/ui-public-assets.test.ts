@@ -23,7 +23,7 @@ function buildUiRemoteConfig(
     env: "development",
     account: "dev.everything.near",
     title: "everything.dev",
-    repository: "https://github.com/nearbuilders/everything-dev",
+    repository: "https://github.com/everything-project/everything-dev",
     host: {
       name: "host",
       url: hostUrl,

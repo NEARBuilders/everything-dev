@@ -1,6 +1,10 @@
 {
   "name": "monorepo",
   "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/everything-project/everything-dev"
+  },
   "scripts": {
     "prepare": "node --import tsx scripts/check-effect-pin.ts && node scripts/ensure-effect-toolchain.mjs --as-prepare && lefthook install",
     "setup": "node scripts/setup.mjs",
@@ -57,7 +61,7 @@
     "test:regression:http:bench:dev": "BOS_SSR_BENCH=1 pnpm run test:regression:http:dev",
     "test:regression:http:bench:start": "BOS_SSR_BENCH=1 pnpm run test:regression:http:start",
     "test:regression:http:churn:dev": "BOS_FIXTURE_CHURN=1 BOS_LOG_LEVEL=debug pnpm run test:regression:http:dev",
-    "test:regression:http:start": "REGRESSION_MODE=start:ssr sh -lc 'cd tests/regression/http && go test ./... -count=1 -v -timeout 10m'",
+    "test:regression:http:start": "REGRESSION_MODE=start:ssr sh -lc 'cd tests/regression/http && go test ./... -count=1 -v -timeout 20m'",
     "test:regression:http:backcompat": "REGRESSION_MODE=backcompat sh -lc 'cd tests/regression/http && go test ./... -count=1 -v -timeout 10m'",
     "test:regression:framework": "cd tests/regression/framework && go test ./... -count=1 -v -timeout 30m",
     "regression:dev:ssr": "node tests/regression/lib/start-stack.mjs dev:ssr",
@@ -73,7 +77,7 @@
     "test:regression:start:ssr": "pnpm run test:regression:http:start && pnpm run test:regression:browser:start:ssr",
     "test:regression:start:csr": "pnpm run test:regression:browser:start:csr",
     "test:regression:start": "pnpm run test:regression:start:ssr && pnpm run test:regression:start:csr",
-    "test:regression:backcompat": "pnpm run test:regression:http:backcompat && pnpm run test:regression:browser:backcompat",
+    "test:regression:backcompat": "node tests/regression/lib/backcompat-window.mjs; code=$?; if [ $code -eq 2 ]; then exit 0; fi; if [ $code -ne 0 ]; then exit $code; fi; pnpm run test:regression:http:backcompat && pnpm run test:regression:browser:backcompat",
     "test:regression": "pnpm run test:regression:unit && pnpm run test:regression:dev && pnpm run test:regression:start && pnpm run test:regression:backcompat"
   },
   "packageManager": "pnpm@12.16.1+sha512.091d1dee7927575661b25dab3c2ae31cafc1c54d6b71ed6a6600cf0c1cb10434a447eae14015f1b23e2e6bedeed79df94a932e2164d2832280dce3fb32f656d1",

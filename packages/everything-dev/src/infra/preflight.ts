@@ -126,14 +126,9 @@ function preflightTargetsFromEnv(env: Record<string, string>): PreflightTarget[]
 }
 
 /**
- * The one corruption preflight can catch without I/O: two or more
- * `*_DATABASE_URL` secrets resolving to the same file-backed PGlite data dir.
- * Multiple live PGlite instances share no coordination — they checkpoint
- * stale pages over each other's committed data (ADR 0044). In-memory dirs are
- * exempt (instances never share state), and a single occupant is fine. This
- * fires after the one-time repair (`env/legacy-databases`) has rewritten the
- * known-broken shape, so what remains is operator-authored — fail loudly
- * rather than boot a corrupting composition.
+ * Two or more `*_DATABASE_URL` secrets on one file-backed PGlite dir silently
+ * corrupt committed data (ADR 0044) — the one corruption preflight can catch
+ * without I/O. In-memory dirs are exempt; a single occupant is fine.
  */
 function pgliteDirCollisions(env: Record<string, string>): PreflightFailure[] {
   const byDir = new Map<string, string[]>();
@@ -159,6 +154,47 @@ function pgliteDirCollisions(env: Record<string, string>): PreflightFailure[] {
         "PGlite instances on one data dir silently corrupt committed data (ADR 0044) — give " +
         "each workspace its own data dir (pglite:.bos/db/<slug>) or point the extras at " +
         "postgres:// URLs.",
+      tcpReachable: false,
+    });
+  }
+  return failures;
+}
+
+export interface PgliteOpener {
+  readonly label: string;
+  readonly url: string | undefined;
+  readonly cwd?: string;
+}
+
+/**
+ * The #1259 shape the secrets-per-dir tripwire cannot see: ONE secret, TWO
+ * live openers (ADR 0044 amendment). In-memory dirs are exempt, and
+ * postgres:// never enters (a server coordinates its clients).
+ */
+export function pgliteOpenerCollisions(openers: PgliteOpener[]): PreflightFailure[] {
+  const byDir = new Map<string, string[]>();
+  for (const opener of openers) {
+    if (!opener.url?.startsWith("pglite:")) continue;
+    const rawDir = opener.url.slice("pglite:".length);
+    if (rawDir === ":memory:" || rawDir.endsWith("/:memory:")) continue;
+    const dir = resolve(opener.cwd ?? process.cwd(), rawDir);
+    const labels = byDir.get(dir);
+    if (labels) labels.push(opener.label);
+    else byDir.set(dir, [opener.label]);
+  }
+
+  const failures: PreflightFailure[] = [];
+  for (const [dir, labels] of byDir) {
+    if (labels.length < 2) continue;
+    failures.push({
+      secret: labels.join(", "),
+      host: dir,
+      port: 0,
+      error:
+        `${labels.join(" and ")} would both open the PGlite data dir "${dir}" in this dev ` +
+        "session. One data dir, one live instance (ADR 0044): two live openers refuse each " +
+        "other's kernel flock and the session boots with the slot down. Give each opener its " +
+        "own dir, or an in-memory or postgres:// URL.",
       tcpReachable: false,
     });
   }

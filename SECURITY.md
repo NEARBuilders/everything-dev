@@ -9,7 +9,7 @@
 ## Reporting a Vulnerability
 
 Use GitHub's private vulnerability reporting: the **Report a vulnerability** link under
-the repository's [Security tab](https://github.com/NEARBuilders/everything-dev/security/advisories/new).
+the repository's [Security tab](https://github.com/everything-project/everything-dev/security/advisories/new).
 It opens a private advisory that only the maintainers can see. Nothing becomes public
 until a disclosure date is agreed, and the advisory can carry a CVE.
 

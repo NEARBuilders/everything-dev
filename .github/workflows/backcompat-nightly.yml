@@ -19,6 +19,9 @@ concurrency:
 
 permissions:
   contents: read
+  # Let the called regression workflow read the GHCR buildcache ref for the
+  # start plane's fixture build (best-effort; a miss degrades to cold build).
+  packages: read
 
 jobs:
   registry-sentinel:

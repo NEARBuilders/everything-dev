@@ -33,6 +33,7 @@ export interface PidEntry {
   // generation — a mismatch proves the recorded session is dead.
   processStart?: string;
   description: string;
+  ready?: boolean;
 }
 
 function getRegistryDir(): string {
@@ -147,14 +148,27 @@ export function writeRegistry(entries: PidEntry[]): void {
 
 type RegistryFileLock = { tryLock(fd: number): boolean; unlock(fd: number): void };
 
-let registryLockApi: RegistryFileLock | undefined;
+let registryLockApi: RegistryFileLock | undefined | null;
+let registryLockLookupDone = false;
 
-function loadRegistryLockApi(): RegistryFileLock {
-  if (!registryLockApi) {
-    const require2 = createRequire(import.meta.url);
-    registryLockApi = require2("fs-native-extensions") as RegistryFileLock;
+export type RegistryLockApi = RegistryFileLock | null;
+
+export function setRegistryLockApiForTests(api: RegistryLockApi | undefined): void {
+  registryLockApi = api ?? undefined;
+  registryLockLookupDone = api !== undefined;
+}
+
+function loadRegistryLockApi(): RegistryFileLock | null {
+  if (!registryLockLookupDone) {
+    registryLockLookupDone = true;
+    try {
+      const require2 = createRequire(import.meta.url);
+      registryLockApi = require2("fs-native-extensions") as RegistryFileLock;
+    } catch {
+      registryLockApi = null;
+    }
   }
-  return registryLockApi;
+  return registryLockApi ?? null;
 }
 
 function sleepSync(ms: number): void {
@@ -169,15 +183,21 @@ function sleepSync(ms: number): void {
 const REGISTRY_LOCK_SPIN_MS = 250;
 
 function withRegistryLock<T>(fn: () => T): T {
+  const lockApi = loadRegistryLockApi();
+  if (!lockApi) {
+    console.warn(
+      "[processes] registry flock unavailable on this platform — writing unlocked (concurrent sessions may race)",
+    );
+    return fn();
+  }
   const lockPath = `${getRegistryPath()}.lock`;
   ensureRegistryDir();
   const fd = openSync(lockPath, "a+");
-  const { tryLock, unlock } = loadRegistryLockApi();
-  let locked = tryLock(fd);
+  let locked = lockApi.tryLock(fd);
   const deadline = Date.now() + REGISTRY_LOCK_SPIN_MS;
   while (!locked && Date.now() < deadline) {
     sleepSync(10);
-    locked = tryLock(fd);
+    locked = lockApi.tryLock(fd);
   }
   if (!locked) {
     closeSync(fd);
@@ -190,7 +210,7 @@ function withRegistryLock<T>(fn: () => T): T {
     return fn();
   } finally {
     try {
-      unlock(fd);
+      lockApi.unlock(fd);
     } finally {
       closeSync(fd);
     }
@@ -230,6 +250,16 @@ export function updateChildPids(pid: number, childPids: number[]): void {
     if (!entry) return;
     entry.childPids = childPids;
     writeRegistry(live);
+  });
+}
+
+export function markSessionReady(pid: number): void {
+  withRegistryLock(() => {
+    const entries = readRegistry();
+    const entry = entries.find((existing) => existing.pid === pid);
+    if (!entry || entry.ready) return;
+    entry.ready = true;
+    writeRegistry(entries);
   });
 }
 

@@ -1,7 +1,7 @@
 # FRAMEWORK-OWNED — reconciled from the parent template by `bos sync` / `bos upgrade`.
 # Local edits are allowed: on the next sync the template version wins and your copy
 # is backed up under `.bos/sync-backup/`. To make a change permanent, file an issue:
-# https://github.com/NEARBuilders/everything-dev/issues
+# https://github.com/everything-project/everything-dev/issues
 name: Staging
 
 on:
@@ -84,8 +84,8 @@ jobs:
           BOS_BUNDLE_CDN_ORIGIN: https://cdn.everything.dev
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_STAGING_TOKEN }}
           # Staging pushes its own image namespace — staging runs never move the
-          # production image tags (sha-*/latest on ghcr.io/nearbuilders/everything-dev).
-          BOS_IMAGE: ghcr.io/nearbuilders/everything-dev-staging
+          # production image tags (sha-*/latest on ghcr.io/everything-project/everything-dev).
+          BOS_IMAGE: ghcr.io/everything-project/everything-dev-staging
         run: pnpm run bos deploy --env staging${{ inputs.verbose == true && ' --verbose' || '' }}
 
       # Note: staging intentionally has no post-deploy verification parity with

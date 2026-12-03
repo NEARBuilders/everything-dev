@@ -375,7 +375,7 @@ export const buildRuntimeConfigEffect = Effect.fn("buildRuntimeConfig")(function
   });
 
   yield* Effect.tryPromise({
-    try: () => deriveVersionManifestFields(result, config, env),
+    try: () => deriveVersionManifestFields(result, config, env, published),
     catch: (cause) => new ConfigVersionManifestError({ message: String(cause), cause }),
   });
 
@@ -403,12 +403,23 @@ async function deriveVersionManifestFields(
   result: RuntimeConfig,
   config: BosConfig,
   env: BosEnv,
+  published: PublishedProduction | null = null,
 ): Promise<void> {
   const isDev = env === "development";
 
+  const slotConfigFor = (
+    key: string,
+    slotConfig: { digest?: unknown; production?: unknown } | undefined,
+  ): { digest?: unknown; production?: unknown } | undefined => {
+    if (slotConfig?.production !== undefined) return slotConfig;
+    const pin = published?.pins[key];
+    if (!pin) return slotConfig;
+    return { ...(slotConfig ?? {}), production: pin.url, digest: pin.digest };
+  };
+
   const derive = async (
     label: string,
-    slotConfig: { digest?: unknown } | undefined,
+    rawSlotConfig: { digest?: unknown; production?: unknown } | undefined,
     remote:
       | {
           url?: string;
@@ -420,6 +431,12 @@ async function deriveVersionManifestFields(
     apply: (resolved: ResolvedRemoteVersion) => void,
   ): Promise<void> => {
     if (!remote || remote.source !== "remote" || !remote.url) return;
+    const pinKey = label.startsWith("app.")
+      ? label.slice(4)
+      : label.startsWith("plugins.")
+        ? label.slice(8)
+        : label;
+    const slotConfig = slotConfigFor(pinKey, rawSlotConfig);
     // A config without a production form (a dev resolution materialized
     // under NODE_ENV=production) has no deployment artifacts to pin — the
     // remote URL is the local listening fallback. Pin enforcement is for

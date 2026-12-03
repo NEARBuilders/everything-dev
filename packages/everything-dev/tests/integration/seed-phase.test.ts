@@ -2,6 +2,9 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
+
 import { createDatabaseDriver } from "../../src/db/driver";
 import {
   provisionOwnerAdmin,

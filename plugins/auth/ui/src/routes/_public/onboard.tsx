@@ -413,14 +413,10 @@ function OnboardPage() {
       }
       title={t("auth.onboard.joinTitle", { organization: info.organizationName })}
       titleTestId="onboard.heading"
-      description={
-        <>
-          {t("auth.onboard.inviteDescription", {
-            event: info.eventName ?? "",
-            organization: info.organizationName,
-          })}
-        </>
-      }
+      description={t("auth.onboard.inviteDescription", {
+        event: info.eventName ?? "",
+        organization: info.organizationName,
+      })}
       descriptionTestId="onboard.invite"
     >
       <StepProgress steps={joinSteps} current={0} testId="onboard.progress" />

@@ -17,9 +17,9 @@ describe("applyReleaseRefs", () => {
     const content = [
       "jobs:",
       "  deploy:",
-      "    uses: NEARBuilders/everything-dev/.github/workflows/consumer-deploy.yml@main",
+      "    uses: everything-project/everything-dev/.github/workflows/consumer-deploy.yml@main",
       "  ci:",
-      "    uses: NEARBuilders/everything-dev/.github/workflows/consumer-ci.yml@main",
+      "    uses: everything-project/everything-dev/.github/workflows/consumer-ci.yml@main",
       "  checkout:",
       "    uses: actions/checkout@v4",
     ].join("\n");

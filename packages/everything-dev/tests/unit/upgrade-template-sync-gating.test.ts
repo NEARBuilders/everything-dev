@@ -29,7 +29,7 @@ function makeManifest(frameworkVersion: string, catalog: Record<string, string>)
     manifest: platformManifestModule.composePlatformManifest({
       frameworkVersion,
       everyPluginVersion: frameworkVersion,
-      imageRef: "ghcr.io/nearbuilders/everything-dev",
+      imageRef: "ghcr.io/everything-project/everything-dev",
       catalog,
       templateInventory: [],
       compatMinChild: frameworkVersion,
@@ -63,7 +63,7 @@ beforeEach(() => {
   );
   // The chain walk fetches the published parent config — mock it.
   vi.spyOn(initSourceModule, "fetchParentConfig").mockResolvedValue({
-    repository: "https://github.com/NEARBuilders/everything-dev",
+    repository: "https://github.com/everything-project/everything-dev",
   } as never);
   // The migration phase opens a resolution session for the project's own
   // config; mock it (the syncResolvedSharedDeps consumer only needs `.config`).

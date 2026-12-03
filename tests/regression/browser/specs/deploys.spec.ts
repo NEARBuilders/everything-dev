@@ -53,7 +53,7 @@ test.describe("Deploys", () => {
     await expect(firstRow).toBeVisible({ timeout: 30000 });
     await expect(firstRow.getByTestId("deploys-pointer-digest-0")).toContainText(/[0-9a-f]/);
     await expect(page.getByTestId("deploys-image-0")).toContainText(
-      "ghcr.io/nearbuilders/everything-dev",
+      /ghcr\.io\/[a-z0-9-]+\/everything-dev/,
     );
 
     expectNoHydrationFailure(pageErrors);

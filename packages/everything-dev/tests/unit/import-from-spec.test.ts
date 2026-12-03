@@ -4,39 +4,39 @@ import { normalizeWorkspacePath, parseFromSpec } from "../../src/cli/import";
 
 describe("bos import — parseFromSpec", () => {
   it("parses owner/repo shorthand into a github URL", () => {
-    expect(parseFromSpec("NEARBuilders/everything-dev")).toEqual({
+    expect(parseFromSpec("everything-project/everything-dev")).toEqual({
       kind: "github",
-      repo: "https://github.com/NEARBuilders/everything-dev",
+      repo: "https://github.com/everything-project/everything-dev",
     });
   });
 
   it("parses owner/repo@ref", () => {
-    expect(parseFromSpec("NEARBuilders/everything-dev@v1.2.3")).toEqual({
+    expect(parseFromSpec("everything-project/everything-dev@v1.2.3")).toEqual({
       kind: "github",
-      repo: "https://github.com/NEARBuilders/everything-dev",
+      repo: "https://github.com/everything-project/everything-dev",
       ref: "v1.2.3",
     });
   });
 
   it("splits on the first @ so changesets tags keep their own @", () => {
-    expect(parseFromSpec("NEARBuilders/everything-dev@everything-dev@2.0.0-rc.8")).toEqual({
+    expect(parseFromSpec("everything-project/everything-dev@everything-dev@2.0.0-rc.8")).toEqual({
       kind: "github",
-      repo: "https://github.com/NEARBuilders/everything-dev",
+      repo: "https://github.com/everything-project/everything-dev",
       ref: "everything-dev@2.0.0-rc.8",
     });
   });
 
   it("parses a full GitHub URL", () => {
-    expect(parseFromSpec("https://github.com/NEARBuilders/everything-dev")).toEqual({
+    expect(parseFromSpec("https://github.com/everything-project/everything-dev")).toEqual({
       kind: "github",
-      repo: "https://github.com/NEARBuilders/everything-dev",
+      repo: "https://github.com/everything-project/everything-dev",
     });
   });
 
   it("parses a GitHub URL with a ref", () => {
-    expect(parseFromSpec("https://github.com/NEARBuilders/everything-dev@develop")).toEqual({
+    expect(parseFromSpec("https://github.com/everything-project/everything-dev@develop")).toEqual({
       kind: "github",
-      repo: "https://github.com/NEARBuilders/everything-dev",
+      repo: "https://github.com/everything-project/everything-dev",
       ref: "develop",
     });
   });

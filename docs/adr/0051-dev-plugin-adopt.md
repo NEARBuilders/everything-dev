@@ -97,3 +97,28 @@ tools on adopt is not worth the machinery — a restart refreshes it). A slot
 whose boot failed carries no captured load args and still needs a restart.
 The churn arbiter gained the api leg (`TestApiChurnAdopt`,
 `BOS_FIXTURE_CHURN=1`).
+
+## Amendment — 2026-12-02 (#1259): the dev child holds no app-slot database
+
+The child's standalone surface never held authoritative data (serving is
+host-mediated), but it did hold a live database: the auth dev child opened the
+same seeded data dir the host's in-process load opens, and the kernel flock
+refused the host (ADR 0044). The division is now explicit: the auth dev child
+runs its runtime against a throwaway in-memory database, and the host's
+in-process load is the session's sole opener of the real dir. A composition
+that would put two openers on one dir fails `bos dev` preflight instead of
+surfacing as a runtime driver error.
+
+## Amendment — 2026-12-02 (#1259): boot-failed slots recover without a restart
+
+"A slot whose boot failed carries no captured load args and still needs a
+restart" is superseded in development. The dev adopt now arms a recovery loop
+over the boot-failed federation slots (`failedLoadableSlots` — local, no
+record): every poll attempts the slot's initial load while the child dist
+reports ready, and a success wires the entry into the live PluginResult, swaps
+the serving cell, refreshes the composed api surface when a sibling arrived
+late, and graduates the slot into the move machinery — its later rebuilds
+adopt normally. A failure logs once per key and retries quietly until a
+deadline budget (2 minutes), then gives up with one loud line. Production is
+untouched: the degrade-and-serve contract stands, and the dev-only guard on
+the adopt loop covers recovery the same way it covers moves.

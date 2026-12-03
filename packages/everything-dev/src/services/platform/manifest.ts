@@ -23,6 +23,7 @@ import {
 } from "every-plugin/shared-deps-spec";
 import { glob } from "glob";
 import { compareSemver, satisfiesConstraint } from "../../utils/semver";
+import { FRAMEWORK_HOME, frameworkHomeFromEnv, frameworkImageRef } from "../framework-home";
 import { resolvePlatformManifest } from "../registry/resolution";
 import { AGENT_SYNC_GLOBS, FRAMEWORK_OWNED_SYNC_FILES } from "../scaffold/ownership";
 
@@ -114,7 +115,8 @@ export interface ComposePlatformManifestInputs {
   frameworkVersion: string;
   everyPluginVersion: string;
   gitSha?: string;
-  imageRef: string;
+  frameworkHome?: string;
+  imageRef?: string;
   catalog: Record<string, string>;
   templateInventory: TemplateInventoryEntry[];
   compatMinChild: string;
@@ -136,6 +138,7 @@ export function composePlatformManifest(inputs: ComposePlatformManifestInputs): 
         `v${semver.major}.${semver.minor}.${semver.patch}${semver.prerelease ? `-${semver.prerelease}` : ""}`,
       ]
     : [];
+  const frameworkHome = inputs.frameworkHome ?? frameworkHomeFromEnv() ?? FRAMEWORK_HOME;
   const remotes = inputs.remotes
     ? Object.fromEntries(Object.entries(inputs.remotes).sort(([a], [b]) => (a < b ? -1 : 1)))
     : undefined;
@@ -144,8 +147,9 @@ export function composePlatformManifest(inputs: ComposePlatformManifestInputs): 
     kind: "everything-dev/platform-manifest",
     frameworkVersion: inputs.frameworkVersion,
     everyPluginVersion: inputs.everyPluginVersion,
+    frameworkHome,
     ...(inputs.gitSha ? { gitSha: inputs.gitSha } : {}),
-    image: { ref: inputs.imageRef, tags },
+    image: { ref: inputs.imageRef ?? frameworkImageRef(frameworkHome), tags },
     catalog: inputs.catalog,
     sharedDeps: composeSharedDepsFromCatalog(inputs.catalog),
     templateInventory: inputs.templateInventory,
