@@ -1,0 +1,5 @@
+---
+"everything-dev": minor
+---
+
+The window: `everything-dev/ui/host-surface` and `everything-dev/ui/inspect` — the document-level shell becomes platform surface with a face. The frame (hairline inset ring, safe-area-aware thin toolbar) carries the status sphere: a live composition light (green = serving/pin parity, amber = pendingRestart or pointer drift, red = restartRequired, gray = unknown) polled from `/.well-known/version`, opening a menu whose Inspect item swaps the entire view for the inspector — a full-viewport metadata view over the build-time runtime map (sources, backends, routes + owners, declined claims), the live endpoints, and redacted raw manifest/config tabs. Esc or the sphere returns to the exact route and scroll. The floating magnifier popover (`RuntimeControl`) and its `runtime-control*` testids are retired; testids are now `host-surface.sphere` / `host-surface.menu` / `inspect.*`. The core ui's `__root.tsx` keeps the single mount, passing the generated runtime map as props — no framework coupling to generated modules, no host changes, plugin routes wrapped automatically.

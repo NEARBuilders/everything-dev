@@ -9,7 +9,7 @@ test.describe("Host surface", () => {
     pageErrors = collectErrors(page);
   });
 
-  test("public routes render exactly one host surface, header, and runtime control", async ({
+  test("public routes render exactly one host surface, header, and window sphere", async ({
     page,
   }) => {
     for (const path of ["/", "/about", "/docs"]) {
@@ -17,7 +17,8 @@ test.describe("Host surface", () => {
       await waitForApp(page);
 
       await expect(page.locator("[data-host-surface]")).toHaveCount(1);
-      await expect(page.getByTestId("runtime-control")).toHaveCount(1);
+      await expect(page.getByTestId("host-surface.sphere")).toHaveCount(1);
+      await expect(page.getByTestId("host-surface.toolbar")).toHaveCount(1);
       await expect(page.getByTestId("public-header")).toHaveCount(1);
       await expect(page.locator('[data-slot="sidebar"]')).toHaveCount(0);
 
@@ -34,7 +35,7 @@ test.describe("Host surface", () => {
     await expect(page.locator('[data-slot="sidebar"]')).toHaveCount(0);
     await expect(page.getByTestId("app-shell-main")).toHaveCount(0);
     await expect(page.getByTestId("public-header")).toHaveCount(1);
-    await expect(page.getByTestId("runtime-control")).toHaveCount(1);
+    await expect(page.getByTestId("host-surface.sphere")).toHaveCount(1);
 
     expectNoHydrationFailure(pageErrors);
   });
@@ -57,49 +58,73 @@ test.describe("Host surface", () => {
     });
   }
 
-  test("the control opens by click and keyboard, closes on escape, and restores focus", async ({
+  test("the sphere opens the menu, inspect swaps the view, escape restores it and focus", async ({
     page,
   }) => {
     await page.goto("/", { waitUntil: "domcontentloaded" });
     await waitForApp(page);
 
-    const trigger = page.getByTestId("runtime-control");
+    const sphere = page.getByTestId("host-surface.sphere");
 
-    await trigger.click();
-    const panel = page.getByTestId("runtime-control-panel");
+    await sphere.click();
+    const menu = page.getByTestId("host-surface.menu");
+    await expect(menu).toBeVisible();
+
+    await page.getByTestId("host-surface.inspect-item").click();
+    const panel = page.getByTestId("inspect.panel");
     await expect(panel).toBeVisible();
-    await expect(page.getByTestId("runtime-control-path")).toHaveText("/");
-    await expect(page.getByTestId("runtime-control-owner")).toHaveText("core ui");
+    await expect(page.getByTestId("inspect.summary.path")).toHaveText("/");
+    await expect(page.getByTestId("inspect.summary.owner")).toHaveText("core ui");
 
     await page.keyboard.press("Escape");
     await expect(panel).toBeHidden();
-    await expect(trigger).toBeFocused();
+    await expect(sphere).toBeFocused();
 
-    await trigger.press("Enter");
-    await expect(panel).toBeVisible();
-
-    await page.keyboard.press("Escape");
-    await expect(panel).toBeHidden();
-    await expect(trigger).toBeFocused();
+    await sphere.click();
+    await expect(menu).toBeVisible();
+    await sphere.click();
+    await expect(menu).toBeHidden();
 
     expectNoHydrationFailure(pageErrors);
   });
 
-  test("the control opens a bottom sheet on mobile and closes on escape", async ({ page }) => {
+  test("the inspector opens over the window on mobile and closes on escape", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/", { waitUntil: "domcontentloaded" });
     await waitForApp(page);
 
-    const trigger = page.getByTestId("runtime-control");
-    await trigger.click();
+    const sphere = page.getByTestId("host-surface.sphere");
+    await sphere.click();
+    await page.getByTestId("host-surface.inspect-item").click();
 
-    const sheet = page.locator('[data-slot="sheet-content"]');
-    await expect(sheet).toBeVisible();
-    await expect(page.getByTestId("runtime-control-panel")).toBeVisible();
+    const panel = page.getByTestId("inspect.panel");
+    await expect(panel).toBeVisible();
+    await expect(page.getByTestId("inspect.summary")).toBeVisible();
 
     await page.keyboard.press("Escape");
-    await expect(sheet).toBeHidden();
-    await expect(trigger).toBeFocused();
+    await expect(panel).toBeHidden();
+    await expect(sphere).toBeFocused();
+
+    expectNoHydrationFailure(pageErrors);
+  });
+
+  test("inspect opens over a plugin route — the owner is the docs plugin, and escape returns", async ({
+    page,
+  }) => {
+    await page.goto("/docs", { waitUntil: "domcontentloaded" });
+    await waitForApp(page);
+
+    const sphere = page.getByTestId("host-surface.sphere");
+    await sphere.click();
+    await page.getByTestId("host-surface.inspect-item").click();
+    const panel = page.getByTestId("inspect.panel");
+    await expect(panel).toBeVisible();
+    await expect(page.getByTestId("inspect.summary.path")).toHaveText("/docs");
+    await expect(page.getByTestId("inspect.summary.owner")).toHaveText("docs (public) — /docs");
+
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+    await expect(sphere).toBeFocused();
 
     expectNoHydrationFailure(pageErrors);
   });

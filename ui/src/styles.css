@@ -8,6 +8,9 @@
 
 @custom-variant dark (&:is(.dark *));
 
+@source "../../packages/everything-dev/src/ui";
+@source "../../packages/everything-dev/dist/ui";
+
 body {
   @apply m-0 font-sans antialiased;
 }
@@ -185,11 +188,6 @@ code {
 
 @utility top-sticky-offset {
   top: var(--sticky-offset, 0px);
-}
-
-@utility host-control-position {
-  top: max(0.75rem, env(safe-area-inset-top, 0px));
-  right: max(0.75rem, env(safe-area-inset-right, 0px));
 }
 
 @utility safe-area-inset {

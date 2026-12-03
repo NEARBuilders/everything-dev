@@ -62,8 +62,9 @@ that escapes its mount's gate, because it never constructs the route.
 
 Mounts are gates; they do not choose the host surface. The platform-owned core UI
 renders one persistent **`HostSurface`** for every route — public, authenticated,
-admin, docs, and plugin pages all live inside the same document-level surface, with
-the persistent **`RuntimeControl`** floating above it. The document root stays in
+admin, docs, and plugin pages all live inside the same document-level surface,
+framed by the window: a hairline frame, a thin toolbar, and the status sphere
+that opens the runtime inspector. The document root stays in
 normal flow: no imposed full-height sidebar, no nested page scroller. Public pages
 scroll as documents; a fixed-height dashboard or editor layout is a local opt-in
 taken by the route that needs it, never a global decision. Authentication changes
