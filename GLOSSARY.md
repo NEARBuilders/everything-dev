@@ -12,6 +12,14 @@ _Avoid_: app (ambiguous between the runtime and a tenant), project
 A key-value contract on NEAR. A namespace is its signer — a value is readable under an account only if that account signed the write — and a write is indexed from the transaction rather than executed by a reader (ADR 0001). Runtime configs and release records live here under `apps/<account>/<gateway>/…` (ADR 0040).
 _Avoid_: registry (the typed key layout and tooling built over FastKV — say which), database, chain storage
 
+**Namespace**:
+The `(account, gateway)` pair — the unit of ownership for everything namespace-scoped: secrets, stages, publishes (ADR 0061). Writes are visible only under the signing account's namespace (ADR 0001).
+_Avoid_: tenant (that is the serving relationship), account alone (a namespace is account + gateway)
+
+**Authority**:
+A scoped right to act in one namespace, carried by key material — an FCAK restricted to `__fastdata_kv` with an allowance, a NEP-611 gas key bounded by its prepaid balance, a NEP-366 delegate, or a TEE custody credential (ADR 0001, 0017, 0064). Every publish-surface design resolves to "what authority is this?"
+_Avoid_: permissions (a Better Auth term for API-key grants), role, ownership (the namespace is owned; the authority acts)
+
 **Extends**:
 The lineage edge between runtimes: a child names a parent (a `bos://<account>/<gateway>` reference, one per environment or one for all, or an imported `App` value), inherits everything it does not declare, and wins per key where it does (ADR 0005).
 _Avoid_: inherits from (reserve for code), parent/child without saying which is the base, layer

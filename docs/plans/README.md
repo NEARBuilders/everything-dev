@@ -54,6 +54,13 @@ Execute in this order unless a plan's dependencies say otherwise.
 | [081](./081-component-composition-consolidation.md) | Component composition consolidation — complete the `./components` barrel, build the `@/ui` typed facade, migrate plugin UIs off their byte-identical copies | P2 | — | TODO |
 | [082](./082-fabric-devex.md) | Fabric DevEx — composition console plugin, `bos compose` surface, authored `requires`, upstream ledger | P2 | — | TODO (phased, independently landable) — tracking #1235 |
 | [083](./083-multi-share-scope-trust-domains.md) | Multi-share-scope trust domains — layered remotes (mf#5279) vs the one-scope invariant (design-first spike) | P2 | — | TODO |
+| [084](./084-registry-discovery-address.md) | Discovery lists the namespace-wide FastKV address — third-party apps become visible (audit 2026-12-03) | P1 | — | TODO |
+| [085](./085-relay-guard.md) | The registry relay validates delegates — receiver whitelist, gas and deposit caps (audit 2026-12-03) | P1 | — | TODO |
+| [086](./086-custody-credential-gate.md) | Custody credential endpoints refuse API-key sessions without the custody permission (audit 2026-12-03) | P1 | — | TODO |
+| [087](./087-smoke-docker-skip.md) | The smoke gate skips loudly when docker is absent instead of rolling back a good publish (audit 2026-12-03) | P1 | — | TODO |
+| [088](./088-headless-custody.md) | Headless custody — env-var credential ingestion (build) + machine-mintable issuance (design spike) | P1 | 086 | TODO |
+| [089](./089-discovery-index.md) | Index-driven discovery — `index/` key family written in the publish batch, scan as fallback | P2 | 084, 090 (recommended) | TODO |
+| [090](./090-registry-layer-consolidation.md) | Registry-layer consolidation — one ref parser, pointer.ts through keys.ts, misplaced module moves, metadata-key collision | P2 | — | TODO |
 
 Dependency notes:
 
@@ -69,6 +76,15 @@ Dependency notes:
   the accepted ADR and the aligned composed route IDs.
 - **071 and 072 may run in parallel** — they prove independent halves of ADR 0059;
   neither lands implementation code without its recorded verdict.
+- **084 → 085 → 086 → 087 are the registry-audit security floor (2026-12-03)** —
+  independent of each other; 084 first because nothing scale-related is
+  observable until third-party apps are discoverable.
+- **086 before 088** — 086 introduces the `custody: ["read"]` permission
+  vocabulary 088's phase-2 issuance design mints deliberately.
+- **090 before 089** — both touch `keys.ts`; the typed-key consolidation lands
+  before the new `index/` family so the family is derived, not hand-built.
+- **089 depends on 084** — the index listing must target the corrected
+  namespace-wide address.
 
 ## Direction
 

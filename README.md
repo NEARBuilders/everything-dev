@@ -17,7 +17,8 @@ everything.dev is a **Module Federation runtime platform**:
 
 - a shared **host** that boots from a published runtime config (authored in `bos.app.ts`, published on-chain to the FastKV registry)
 - an **every-plugin** framework — oRPC contracts, Effect services, plugin manifests
-- **Better-Auth + NEAR SIWN** for sign-in, with passkeys, API keys, and organizations
+- **NEAR as the authority and attestation layer** — accounts are namespaces, keys are scoped authorities, publishes are chain-attested and read-back-verified, spend is protocol-bounded ([ADR 0064](docs/adr/0064-nears-role-authority-attestation.md))
+- **sign-in** via Better Auth + NEAR SIWN, with passkeys, API keys, and organizations — session glue on top of that layer
 - a **CLI** (`bos`) for dev, builds, publishing, and deploys
 
 Apps are composed at runtime: a child runtime `extends` the base platform, overrides only what it changes (its UI, its plugins), and deploys its own instance — no forks, no host rebuilds.

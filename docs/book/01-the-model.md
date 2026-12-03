@@ -68,6 +68,16 @@ Each plane's bytes are verified against a pin recorded in a *different* plane, s
 compromising any one of them is not enough.
 ([ADR 0036](../adr/0036-three-pin-planes.md))
 
+## What NEAR is for
+
+Three formal roles, nothing else ([ADR 0064](../adr/0064-nears-role-authority-attestation.md)):
+
+- **Attestation** — every registry write is signed by the account that owns it, and every read returns the provenance (`predecessor_id`, block height, tx hash). The chain attests *who wrote what, when*; the platform's digest discipline verifies *what the bytes are*, anchored there.
+- **Authority** — accounts are namespaces; keys are scoped authorities (allowance-capped FCAKs, prepaid gas keys, delegates, TEE custody). A publish-surface design is always a key-scope question.
+- **Settlement** — spend is protocol-bounded: a gas key burns only its own balance. "Fund it once" holds because the chain enforces the bound.
+
+SIWN, passkeys, custody wallets, and agent connections are applications of those roles, not separate uses. NEAR is not used for storage (the CDN holds bytes), compute (registry writes are action-indexed, not executed), or a cross-app user graph.
+
 ## Fast bytes and slow bytes
 
 The three planes move at different speeds, and that is a feature:
