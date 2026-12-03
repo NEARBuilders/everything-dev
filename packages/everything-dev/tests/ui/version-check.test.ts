@@ -55,6 +55,12 @@ describe("startVersionWatch", () => {
   it("calls onNewVersion when the served deployment digest differs", async () => {
     start();
     await vi.advanceTimersByTimeAsync(61_000);
+    expect(fetchImpl).toHaveBeenCalledWith("/.well-known/version", {
+      headers: {
+        accept: "application/json",
+        "x-everything-version-watch": "1",
+      },
+    });
     expect(onNewVersion).toHaveBeenCalledTimes(1);
   });
 

@@ -61,7 +61,7 @@
     "host/tests/integration/federation-cache.test.ts": 7,
     "host/tests/integration/plugin-failure-isolation.test.ts": 3,
     "host/tests/integration/rate-limit.test.ts": 9,
-    "host/tests/integration/snapshot-reconciler.test.ts": 23,
+    "host/tests/integration/snapshot-reconciler.test.ts": 25,
     "host/tests/integration/ssr-generation-swap.test.ts": 15,
     "host/tests/integration/ssr-nonce-liveness.test.ts": 16,
     "host/tests/integration/ssr-swap-head-liveness.test.ts": 16,
