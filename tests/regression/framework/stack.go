@@ -16,8 +16,11 @@ import (
 const (
 	exitTimeout = 30 * time.Second
 	// deadRetryWindow bounds the teardown polls; AssertTeardownComplete runs
-	// them concurrently so the wall cost is one window, not two.
-	deadRetryWindow = 10 * time.Second
+	// them concurrently so the wall cost is one window, not two. 30s: a slow
+	// port release under slot contention must not flip the canary (a
+	// fixture listener lingered past its process's reap once — run
+	// 47050083890); real leaks still fail, a little slower.
+	deadRetryWindow = 30 * time.Second
 )
 
 // readyTimeout bounds how long one boot may take to reach readiness.

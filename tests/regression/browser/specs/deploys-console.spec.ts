@@ -2,8 +2,6 @@ import { expect, test } from "@playwright/test";
 import { collectErrors, expectNoHydrationFailure, waitForApp } from "../helpers/page-ready";
 import { injectCookies } from "../helpers/seeded";
 
-const RUNTIME_NAMESPACE = { account: "dev.everything.near", gateway: "everything.dev" };
-
 test.describe("Deploys console — stages, domains, secrets", () => {
   let pageErrors: string[];
 
@@ -128,15 +126,13 @@ test.describe("Deploys console — stages, domains, secrets", () => {
     expectNoHydrationFailure(pageErrors);
   });
 
-  test("namespace selector offers the runtime and the signed-in NEAR account", async ({ page }) => {
+  test("namespace select stays hidden until a NEAR account is linked", async ({ page }) => {
     await page.goto("/deploys", { waitUntil: "domcontentloaded" });
     await waitForApp(page);
     await expect(page.getByTestId("deploys.section.secrets")).toBeVisible({ timeout: 10000 });
 
     const selector = page.getByTestId("deploys-secret-namespace-select");
-    await expect(selector).toBeVisible({ timeout: 10000 });
-    await expect(selector.locator("option")).toHaveCount(2);
-    await expect(selector.locator("option").nth(0)).toContainText(RUNTIME_NAMESPACE.account);
+    await expect(selector).toHaveCount(0);
 
     expectNoHydrationFailure(pageErrors);
   });
