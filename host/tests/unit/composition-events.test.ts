@@ -8,13 +8,6 @@ import {
   subscribeCompositionEvents,
 } from "../../src/services/composition-events";
 
-/**
- * The dev-only composition event feed (plan 082 phase 4): a ring buffer plus
- * live subscribers, and one SSE route that replays the buffer then follows.
- * Event order must match the serving plane's own order (ADR 0049 generations,
- * dev adopt) because every recorder writes inline at the seam.
- */
-
 describe("composition event feed", () => {
   it("records and replays in seam order", () => {
     recordCompositionEvent("join", "generation 1", "2 remote(s): ui, docs-ui");
