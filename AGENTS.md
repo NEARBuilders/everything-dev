@@ -1013,9 +1013,9 @@ defaults to `waitUntil: "load"`, which never fires for client-side nav and produ
 `{ waitUntil: "commit" }` (or `{ waitUntil: "domcontentloaded" }`) when waiting for a
 route change triggered by a TanStack `<Link>` click.
 
-**Browser regression tests break when UI chrome text changes:**
+**Browser regression tests break when interface text changes:**
 Prefer `data-testid` over `getByRole("heading", { name: ... })` / `getByText("...")`
-selectors for UI chrome (page headings, buttons, links in nav/sidebar/forms). The
+selectors for interface text (page headings, buttons, links in nav/sidebar/forms). The
 convention:
 
 - `<PageHeader headerTestId="<page>.heading">` — page h1 region

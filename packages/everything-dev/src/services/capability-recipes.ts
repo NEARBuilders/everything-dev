@@ -68,7 +68,7 @@ const writeFileAuthored = (
 
 const hasUiSource = (projectDir: string): boolean => existsSync(join(projectDir, "ui/src"));
 
-const chromeFiles = (projectDir: string): string[] => {
+const shellFiles = (projectDir: string): string[] => {
   const files: string[] = [];
   const layoutDir = join(projectDir, "ui/src/components/layout");
   if (existsSync(layoutDir)) {
@@ -333,7 +333,7 @@ export const scaffoldAuthenticatedMount = (
 };
 
 export const detectSignInAffordance = (projectDir: string): string | null => {
-  const files = chromeFiles(projectDir);
+  const files = shellFiles(projectDir);
   return (
     matchesAny(projectDir, files, LOGIN_PATH_MARKER) ??
     matchesAny(projectDir, files, SIGN_IN_TESTID_MARKER)
@@ -380,7 +380,7 @@ export const scaffoldSignInAffordance = (
     '<div className="flex justify-end px-4 pt-4">\n  <SignInButton />\n</div>',
   );
   if (mount.failed) {
-    notes.push("mount <SignInButton /> in your public chrome header or footer");
+    notes.push("mount <SignInButton /> in your public shell header or footer");
   } else {
     written.push(...mount.mounted);
   }
@@ -391,7 +391,7 @@ export const detectLanguageSelector = (
   projectDir: string,
 ): { component: boolean; mountedIn: string | null } => {
   const component = existsSync(join(projectDir, LANGUAGE_SELECTOR));
-  const mountedIn = matchesAny(projectDir, chromeFiles(projectDir), LANGUAGE_SELECTOR_MARKER);
+  const mountedIn = matchesAny(projectDir, shellFiles(projectDir), LANGUAGE_SELECTOR_MARKER);
   return { component, mountedIn };
 };
 
@@ -428,7 +428,7 @@ export const scaffoldLanguageSelector = (
   } else {
     written.push(LANGUAGE_SELECTOR);
     notes.push(
-      `${LANGUAGE_SELECTOR} exists but no chrome mounts it — rendering it into the public route`,
+      `${LANGUAGE_SELECTOR} exists but no shell mounts it — rendering it into the public route`,
     );
   }
   const mount = mountIntoPublicRoute(
@@ -438,7 +438,7 @@ export const scaffoldLanguageSelector = (
     '<div className="flex justify-end px-4 pt-4">\n  <LanguageSelector />\n</div>',
   );
   if (mount.failed) {
-    notes.push("mount <LanguageSelector /> inside <ClientOnly> in your public chrome footer");
+    notes.push("mount <LanguageSelector /> inside <ClientOnly> in your public shell footer");
   } else {
     written.push(...mount.mounted);
   }

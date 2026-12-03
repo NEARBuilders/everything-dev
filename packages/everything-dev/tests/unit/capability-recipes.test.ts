@@ -90,7 +90,7 @@ const sessionIo = (parent: unknown) => ({
 
 interface Fixture {
   dir: string;
-  chrome: boolean;
+  shell: boolean;
   authOmit: boolean;
 }
 
@@ -111,7 +111,7 @@ const newChildDir = (opts: Partial<Fixture> = {}): string => {
       2,
     )};\n`,
   );
-  if (opts.chrome) {
+  if (opts.shell) {
     mkdirSync(join(dir, "ui/src/routes"), { recursive: true });
     mkdirSync(join(dir, "ui/src/components/layout"), { recursive: true });
     mkdirSync(join(dir, "ui/src/components/ui"), { recursive: true });
@@ -334,7 +334,7 @@ afterEach(() => {
 
 describe("auth capability recipe", () => {
   it("writes the parent's entry over an explicit null omit (child of a slimmed parent)", async () => {
-    const dir = newChildDir({ chrome: true, authOmit: true });
+    const dir = newChildDir({ shell: true, authOmit: true });
     const session = await sessionOf(dir, PARENT_CONFIG);
     const result = await runCapabilityAdd("auth", {
       projectDir: dir,
@@ -370,7 +370,7 @@ describe("auth capability recipe", () => {
   });
 
   it("is idempotent — an inheriting child converges and re-runs change nothing", async () => {
-    const dir = newChildDir({ chrome: true });
+    const dir = newChildDir({ shell: true });
     const run = async () => {
       const session = await sessionOf(dir, PARENT_CONFIG);
       return runCapabilityAdd("auth", { projectDir: dir, composePlugin: composerOf(session) });
@@ -395,8 +395,8 @@ describe("auth capability recipe", () => {
     );
   });
 
-  it("scaffolds the sign-in affordance into the public chrome when missing", async () => {
-    const dir = newChildDir({ chrome: false });
+  it("scaffolds the sign-in affordance into the public shell when missing", async () => {
+    const dir = newChildDir({ shell: false });
     mkdirSync(join(dir, "ui/src/routes"), { recursive: true });
     writeFileSync(
       join(dir, "ui/src/routes/_public.tsx"),
@@ -456,7 +456,7 @@ describe("auth capability recipe", () => {
 
 describe("i18n capability recipe", () => {
   it("reports a wired seam and the mounted selector without writing", async () => {
-    const dir = newChildDir({ chrome: true });
+    const dir = newChildDir({ shell: true });
     const result = await runCapabilityAdd("i18n", {
       projectDir: dir,
       composePlugin: composerOf(await sessionOf(dir, PARENT_CONFIG)),

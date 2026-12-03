@@ -221,7 +221,7 @@ export const CapabilityAffordanceSchema = z.object({
   status: z
     .enum(["present", "scaffolded", "none"])
     .describe(
-      "present: the authored chrome already carries the affordance; scaffolded: the recipe wrote it; none: the recipe has no affordance (docs)",
+      "present: the authored shell already carries the affordance; scaffolded: the recipe wrote it; none: the recipe has no affordance (docs)",
     ),
   files: z.array(z.string()).describe("Authored-surface files involved (read or written)"),
 });

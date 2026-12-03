@@ -72,7 +72,7 @@ The recipe (ADR 0058) runs the seam maintenance step idempotently:
    (minimal catalogs + runtime) and mounts `AppI18nProvider` in `__root`.
    A composition-fatal seam left in place fails the recipe with the blocker lines
    instead of booting into RUNTIME-012 later.
-3. Checks the language-selector affordance in the authored chrome; scaffolds
+3. Checks the language-selector affordance in the authored shell; scaffolds
    `ui/src/components/layout/language-selector.tsx` and mounts it in `_public.tsx`
    only when missing.
 4. Prints the catalog check command above.

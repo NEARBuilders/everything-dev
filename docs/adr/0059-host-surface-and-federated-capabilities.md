@@ -26,7 +26,7 @@ The platform-owned core UI renders one `HostSurface` for every route:
 
 - The document root uses normal flow. It must not impose `h-dvh`, `overflow-hidden`, a sidebar, or a nested page scroller.
 - `AppShell` and `PublicShell` stop being competing global shells. Existing headers, sidebars, and page containers may be reused by individual routes.
-- Authentication changes available actions and route guards. It does not change the outer chrome.
+- Authentication changes available actions and route guards. It does not change the host surface.
 - `staticData.appShell`, workspace-mode persistence, path-classification lists, and route-ID-based layout selection are rejected.
 - `staticData.nav` remains the only navigation declaration needed.
 - Public, authenticated, admin, docs, and custom plugin routes all render inside the same surface. Local layouts remain ordinary TanStack pathless/pathful layouts.
@@ -158,7 +158,7 @@ The platform site does not maintain a separate catalog of apps, plugins, sources
 
 ## Consequences
 
-- The double-sidebar/session-chrome class is removed without adding navigation state.
+- The double-sidebar/session-layout class is removed without adding navigation state.
 - Platform capabilities remain coherent while apps own their generic component implementations.
 - A tenant token theme reaches source-owned components without duplicating runtime values.
 - The runtime control, public detail pages, dashboard, and agent tools use the same composition/action model.

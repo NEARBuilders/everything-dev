@@ -57,7 +57,7 @@ A pathless layout position that plugin routes parent onto — `_public`, `_authe
 _Avoid_: slot (retired), mount point (the pre-manifest term), layout (any layout route; a mount is the gate kind)
 
 **Client shell**:
-The HTML skeleton the browser renders before (or instead of) hydration — always in no-SSR deployments, and the per-request tenant-gate failure path when SSR composition fails (ADR 0007). Host chrome only: ADR 0008 moved the shell concept out of the registry so composed plugins never construct route objects for it.
+The HTML skeleton the browser renders before (or instead of) hydration — always in no-SSR deployments, and the per-request tenant-gate failure path when SSR composition fails (ADR 0007). Host surface only: ADR 0008 moved the shell concept out of the registry so composed plugins never construct route objects for it.
 _Avoid_: shell bare (say which — client shell, api shell, or the CLI shell), fallback page (it is the app's real boot surface, not an error page)
 
 **API shell**:

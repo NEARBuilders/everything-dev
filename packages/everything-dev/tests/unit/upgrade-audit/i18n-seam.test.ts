@@ -157,7 +157,7 @@ describe("migrateI18nSeam", () => {
   it("blocks when the root shell is unrecognized — the provider never mounts", async () => {
     await writeFile(
       join(projectDir, "ui/src/routes/__root.tsx"),
-      "export const chrome = <SessionShell />;\n",
+      "export const surface = <SessionShell />;\n",
     );
     const failure = await Effect.runPromise(Effect.flip(migrateI18nSeam(projectDir, false)));
     expect(failure).toBeInstanceOf(GateBlocked);
