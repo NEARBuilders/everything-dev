@@ -68,3 +68,16 @@ Equally binding — what NEAR is **not** used for:
 - Vocabulary: [GLOSSARY](../../GLOSSARY.md) entries **Authority** and
   **Namespace** carry the terms; the book's model chapter states the three
   roles.
+
+## Direction: the attestation chain's next link
+
+This record's verification chain — chain attestation anchored to the platform's
+digest discipline — has a prospective extension one link further: hardware
+attestation of the **serving process**. The confidential verified-serving tier
+(the universal image in a Dstack CVM, its config-hash binding reported in
+runtime data) extends the chain to `hardware signature → compose-hash ↔ image
+digest ↔ config hash ↔ FastKV entry ↔ SRI pins ↔ browser bytes`. Recorded as
+direction, not decision: [#490](https://github.com/everything-project/everything-dev/issues/490)
+(writes the tier's own ADR — take the next free number at write time) and
+[#491](https://github.com/everything-project/everything-dev/issues/491) (the
+end-to-end spike) are the gated path to that record.
