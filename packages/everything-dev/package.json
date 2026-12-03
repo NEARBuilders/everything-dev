@@ -317,6 +317,15 @@
       "import": "./dist/ui/remote.mjs",
       "require": "./dist/ui/remote.cjs"
     },
+    "./ui/ssr-registry": {
+      "development": {
+        "types": "./src/ui/ssr-registry.ts",
+        "import": "./src/ui/ssr-registry.ts"
+      },
+      "types": "./dist/ui/ssr-registry.d.mts",
+      "import": "./dist/ui/ssr-registry.mjs",
+      "require": "./dist/ui/ssr-registry.cjs"
+    },
     "./ui/router-client": {
       "development": {
         "types": "./src/ui/router-client.tsx",

@@ -97,10 +97,13 @@ describe("generateUiManifest", () => {
       expect(manifestFile).toEqual(goldenManifest);
 
       const routeConfig = await readFile(path.join(dir, "src/routeConfig.gen.ts"), "utf8");
-      expect(routeConfig).toContain('"_public/login": () => import("./routes/_public/login")');
-      expect(routeConfig).toContain(
-        '"_authenticated/settings/": () => import("./routes/_authenticated/settings/index")',
-      );
+      expect(routeConfig).toContain('await import("everything-dev/ui/ssr-registry")');
+      expect(routeConfig).toContain("registerSsrExposeResolver(ssr)");
+      expect(routeConfig).not.toContain("import { registerSsrExposeResolver }");
+      expect(routeConfig).toContain('"_public/login": async (ssr) => {');
+      expect(routeConfig).toContain("registerSsrExposeResolver(ssr);");
+      expect(routeConfig).toContain('return import("./routes/_public/login")');
+      expect(routeConfig).toContain('return import("./routes/_authenticated/settings/index")');
       expect(routeConfig).toContain('import { Route as __rootRoute } from "./routes/__root"');
       expect(routeConfig).toContain(
         'import type { RouteConfigModule, RouteOptionsBundle } from "everything-dev/ui/manifest"',

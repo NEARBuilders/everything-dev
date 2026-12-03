@@ -3,16 +3,14 @@ import { MOUNTS } from "./mount-registry";
 
 /**
  * manifest.gen.json — pure data emitted by the generator from route files
- * only (ADR 0008 §2). Nothing here is hand-maintained; this schema is the
- * composition contract and the audit/marketplace surface. The host refuses
- * unknown `manifestVersion` majors.
+ * only (ADR 0008 §2). This schema is the composition contract; the host
+ * refuses unknown `manifestVersion` majors.
  */
 
 /**
- * The manifest contract major this code speaks. Emitted by the generator and
- * enforced at every load (the host parses through `parsePluginManifest`; the
- * client parse of the compose payload checks it — a skewed major degrades to
- * the core-only tree instead of silently mis-constructing).
+ * The manifest contract major this code speaks. Enforced at every load —
+ * a skewed major degrades to the core-only tree instead of silently
+ * mis-constructing.
  */
 export const MANIFEST_VERSION = 2;
 export const SUPPORTED_MANIFEST_VERSION = MANIFEST_VERSION;
@@ -32,6 +30,15 @@ export const RouteRecordSchema = z.object({
   file: z.string().optional(),
 });
 
+export const ComponentSurfaceSchema = z.object({
+  /** the MF expose path, e.g. "./components" */
+  expose: z.string(),
+  /** export names, values and types, in declaration order */
+  exports: z.array(z.string()),
+});
+
+export type ComponentSurface = z.infer<typeof ComponentSurfaceSchema>;
+
 export const PluginManifestSchema = z.object({
   /** Plugin key — derived from the workspace/config key by the emitter. */
   name: z.string(),
@@ -45,12 +52,12 @@ export const PluginManifestSchema = z.object({
     })
     .optional(),
   routes: z.array(RouteRecordSchema),
+  /** Capability surfaces a core ui provider publishes (ADR 0059 §4) — what
+   * `@/ui` resolves, read from the expose files at manifest generation. */
+  components: z.array(ComponentSurfaceSchema).optional(),
 });
 
-/**
- * The load-time contract check — one diagnostic for a manifest from a
- * different framework major. Every manifest load goes through this.
- */
+/** The load-time contract check — a manifest from a different major fails. */
 export function parsePluginManifest(data: unknown): PluginManifest {
   const parsed = PluginManifestSchema.parse(data);
   if (parsed.manifestVersion !== SUPPORTED_MANIFEST_VERSION) {
@@ -71,12 +78,8 @@ export type RouteRecord = z.infer<typeof RouteRecordSchema>;
 export type PluginManifest = z.infer<typeof PluginManifestSchema>;
 export type Manifest = z.infer<typeof ManifestSchema>;
 
-/**
- * The client compose payload — the runtime-config `ui.compose` block the
- * server embeds and the client reconstructs the tree from. Single home:
- * everything-dev's client-config schema, the hydrate client, and the host's
- * ui-compose all derive from this schema.
- */
+/** The client compose payload — the `ui.compose` block the server embeds
+ * and the client reconstructs the tree from. */
 export const ComposeRemoteSchema = z.object({
   key: z.string(),
   name: z.string(),
@@ -84,6 +87,10 @@ export const ComposeRemoteSchema = z.object({
   /** the remote's (hashed) browser-manifest URL — preferred over deriving
    * one from `entry` by stripping the legacy fixed entry name */
   manifestUrl: z.string().optional(),
+  /** browser chunk URLs to preload from the SSR document (the core ui's
+   * components expose) — collapses the remoteEntry → manifest → chunk
+   * waterfall behind document parse instead of hydration */
+  preload: z.array(z.string()).optional(),
 });
 
 export const ComposePayloadSchema = z

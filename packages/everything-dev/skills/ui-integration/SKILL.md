@@ -342,8 +342,11 @@ nav declaration names it as a string (`icon: "cube"`).
 - Plugin UIs import generic primitives (Button, Card, Input, ...) from the
   generated typed facade **`@/ui`**: `bos types gen` emits `src/ui.gen.ts` and
   maps the tsconfig alias; components resolve the active provider through the
-  runtime compose payload and render client-side (SSR shows nothing for them).
-  Hooks and helpers ride `loadComponents()`.
+  runtime compose payload. The SSR document renders real markup — the compose
+  session resolves the components expose server-side — and the client hydrates
+  the same components once the browser expose lands. The expose ships shadcn
+  primitives only; app-flavored components (ConfirmDialog, Markdown, page
+  furniture) stay source-owned. Hooks and helpers ride `loadComponents()`.
 - Source ownership is the customization path: copy the reference implementation
   from the provider's `components/ui/` (or `bos import` it) and restyle against
   the shared semantic tokens plus `data-slot`/state classes (ADR 0059). Never

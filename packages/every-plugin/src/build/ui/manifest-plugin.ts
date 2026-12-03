@@ -4,16 +4,16 @@ import { generateUiManifest } from "../../ui/manifest/generator";
 /**
  * Rsbuild plugin that keeps a ui source's generated artifacts fresh during
  * builds and dev watch: manifest.gen.json + routeConfig.gen.ts are
- * regenerated in plugin setup (before any environment compiles, so the
- * `./routeConfig` MF expose resolves), and again on every build/dev-compile
- * start. The stock routeTree write is redirected to a scratch path —
- * TanStackRouterRspack owns src/routeTree.gen.ts (its autoCodeSplitting
- * options differ from the manifest pass).
+ * regenerated in plugin setup (before any environment compiles) and again
+ * on every build/dev-compile start. The stock routeTree write is redirected
+ * to a scratch path — TanStackRouterRspack owns src/routeTree.gen.ts.
  */
 
 export interface UiManifestGenPluginOptions {
   workspaceRoot: string;
   pluginName: string;
+  /** provider role only: expose surfaces for the `components` block */
+  componentExposeFiles?: Array<{ expose: string; file: string }>;
 }
 
 const inFlight = new Map<string, Promise<unknown>>();
@@ -36,6 +36,9 @@ export function uiManifestGenPlugin(options: UiManifestGenPluginOptions): Rsbuil
         workspaceRoot: options.workspaceRoot,
         pluginName: options.pluginName,
         emitRouteTree: false,
+        ...(options.componentExposeFiles
+          ? { componentExposeFiles: options.componentExposeFiles }
+          : {}),
       }),
     );
 

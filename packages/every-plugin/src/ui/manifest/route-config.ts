@@ -10,6 +10,7 @@
  */
 
 import type { ReactNode } from "react";
+import type { SsrExposeResolver } from "./contract";
 
 export interface RouteHeadData {
   meta?: Array<Record<string, unknown>>;
@@ -40,7 +41,7 @@ export interface RouteOptionsBundle {
   notFoundComponent?: (props: any) => ReactNode;
 }
 
-export type RouteConfigRef = () => Promise<RouteOptionsBundle>;
+export type RouteConfigRef = (ssrExposeResolver?: SsrExposeResolver) => Promise<RouteOptionsBundle>;
 
 export type RouteConfigModule = {
   routeConfigLoaders: Record<string, RouteConfigRef>;

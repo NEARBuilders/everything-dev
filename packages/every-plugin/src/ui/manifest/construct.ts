@@ -1,6 +1,6 @@
 import type { AnyRoute } from "@tanstack/react-router";
 import { createRootRoute, createRoute, Outlet } from "@tanstack/react-router";
-import { CORE_UI_PLUGIN_KEY } from "./contract";
+import { CORE_UI_PLUGIN_KEY, type SsrExposeResolver } from "./contract";
 import { digestOf } from "./descriptor";
 import type { PluginManifest, RouteRecord } from "./manifest-schema";
 import { MOUNT_REGISTRY, type MountId, resolveMountSegment } from "./mount-registry";
@@ -16,14 +16,10 @@ import { ROUTE_OPTION_KEYS, type RouteConfigModule, type RouteOptionsBundle } fr
  * cannot ship a route that escapes its mount's guard because plugins never
  * construct route objects.
  *
- * Mounts are the ONLY cross-source parenting points: a root-level
- * pathless layout file (`_public.tsx`) declares the mount for the whole
- * composition (exactly one declaring source per mount); every other
- * source's routes live under the same `_mount/` directory prefix and
- * parent onto the shared mount route. This module executes inside the
- * core ui's module graph (production MF expose `./compose`, dev source
- * import) so constructed routes are minted by the same react/router
- * instance that renders them.
+ * Mounts are the ONLY cross-source parenting points; this module executes
+ * inside the core ui's module graph (production MF expose `./compose`) so
+ * constructed routes are minted by the same react/router instance that
+ * renders them.
  */
 
 /**
@@ -56,6 +52,10 @@ export interface ConstructInput {
   rootOptions?: RouteOptionsBundle;
   /** Guard per mount id — beforeLoads supplied by the composing framework. */
   guards?: Partial<Record<MountId, RouteOptionsBundle["beforeLoad"]>>;
+  /** SSR only: the session-bound expose resolver forwarded to every
+   * routeConfig loader so `@/ui` facades resolve real components server-side
+   * through this composition's containers (ADR 0059 §4). */
+  ssrExposeResolver?: SsrExposeResolver;
 }
 
 export interface ConstructedTree {
@@ -164,7 +164,7 @@ export async function constructTree(input: ConstructInput): Promise<ConstructedT
           skipped.add(record.id);
           return;
         }
-        optionsById.set(record.id, await loader());
+        optionsById.set(record.id, await loader(input.ssrExposeResolver));
       }),
     );
     // cascade: any route whose parent is skipped is also skipped

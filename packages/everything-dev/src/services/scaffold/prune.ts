@@ -153,10 +153,11 @@ function listFilesRecursive(dir: string, out: string[] = []): string[] {
 function isProtected(relPath: string, srcDir: string): boolean {
   const withinSrc = relative(srcDir, relPath);
   if (withinSrc.startsWith("..") || isAbsolute(withinSrc)) return true;
-  // Root-level src files are the framework's entry surface — never pruned.
   if (!withinSrc.includes("/")) return true;
   if (withinSrc.startsWith("routes/")) return true;
   if (/\.gen\.(ts|tsx|json)$/.test(withinSrc)) return true;
+  // The expose file is the provider capability surface (ADR 0059 §4).
+  if (withinSrc === "components/expose.ts") return true;
   if (isFrameworkOwnedSyncFile(join("ui/src", withinSrc))) return true;
   return false;
 }

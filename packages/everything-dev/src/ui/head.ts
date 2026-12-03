@@ -127,6 +127,16 @@ export function getRemotePreloadLinks(
         fetchPriority: "high",
       });
     }
+    for (const href of remote.preload ?? []) {
+      if (seen.has(href)) continue;
+      seen.add(href);
+      links.push({
+        rel: "preload",
+        href,
+        as: "script",
+        fetchPriority: "low",
+      });
+    }
   }
   return links;
 }

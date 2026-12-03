@@ -1,6 +1,7 @@
 import { UI_REMOTE_ENTRY_FILENAME } from "every-plugin/ui/manifest/contract";
 import type { ComponentType, FunctionComponent } from "react";
-import { createElement, lazy, Suspense, useSyncExternalStore } from "react";
+import { createElement, lazy, Suspense } from "react";
+import { currentSsrExposeResolver } from "./ssr-registry";
 
 const MF_MANIFEST_FILENAME = "mf-manifest.json";
 
@@ -54,14 +55,33 @@ async function ensureProviderRegistered(providerName: string): Promise<void> {
   registeredProviders.add(providerName);
 }
 
-export async function remoteModule<T>(providerName: string, expose: string): Promise<T> {
-  if (typeof window === "undefined") {
+async function resolveServerModule<T>(
+  providerName: string,
+  expose: string,
+): Promise<T | undefined> {
+  const resolver = currentSsrExposeResolver();
+  if (!resolver) return undefined;
+  const loaded = await resolver(providerName, expose);
+  if (loaded === undefined || loaded === null) {
     throw new Error(
-      `remote module "${providerName}/${normalizeExpose(expose)}" cannot load on the server — remote exposes are client-loaded; read non-component values in a client effect`,
+      `remote module "${providerName}/${normalizeExpose(expose)}" resolved empty on the server — expose "${expose}" has no value in the SSR container`,
     );
   }
-  const { loadRemote } = await import("@module-federation/enhanced/runtime");
+  return loaded as T;
+}
+
+export async function remoteModule<T>(providerName: string, expose: string): Promise<T> {
   const moduleId = `${providerName}/${normalizeExpose(expose)}`;
+  if (typeof window === "undefined") {
+    const loaded = await resolveServerModule<T>(providerName, expose);
+    if (loaded === undefined) {
+      throw new Error(
+        `remote module "${moduleId}" cannot load on the server — no SSR compose session is registered; read non-component values in a client effect`,
+      );
+    }
+    return loaded;
+  }
+  const { loadRemote } = await import("@module-federation/enhanced/runtime");
   try {
     await ensureProviderRegistered(providerName);
     const loaded = await loadRemote<T>(moduleId, { from: "build" });
@@ -84,7 +104,17 @@ export function remoteComponentLoader<TProps>(
 ): () => Promise<{ default: ComponentType<TProps> }> {
   return async () => {
     if (typeof window === "undefined") {
-      return new Promise<{ default: ComponentType<TProps> }>(() => {});
+      const loaded = await resolveServerModule<Record<string, unknown>>(providerName, expose);
+      if (loaded === undefined) {
+        return new Promise<{ default: ComponentType<TProps> }>(() => {});
+      }
+      const Component = loaded[namedExport];
+      if (typeof Component !== "function") {
+        throw new Error(
+          `remote module "${providerName}/${normalizeExpose(expose)}" has no export "${namedExport}"`,
+        );
+      }
+      return { default: Component as ComponentType<TProps> };
     }
     const mod = await remoteModule<Record<string, unknown>>(providerName, expose);
     const Component = mod[namedExport];
@@ -97,16 +127,6 @@ export function remoteComponentLoader<TProps>(
   };
 }
 
-const clientOnlySubscribe = () => () => {};
-
-function useClientOnly(): boolean {
-  return useSyncExternalStore(
-    clientOnlySubscribe,
-    () => true,
-    () => false,
-  );
-}
-
 export function remoteComponent<TProps extends object>(
   providerName: string,
   expose: string,
@@ -116,7 +136,6 @@ export function remoteComponent<TProps extends object>(
     remoteComponentLoader<TProps>(providerName, expose, namedExport),
   ) as FunctionComponent<TProps>;
   return function RemoteComponent(props: TProps) {
-    if (!useClientOnly()) return null;
     return createElement(Suspense, { fallback: null }, createElement(Inner, props));
   };
 }

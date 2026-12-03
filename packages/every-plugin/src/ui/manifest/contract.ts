@@ -50,6 +50,8 @@ export const CORE_UI_REQUIRED_CAPABILITIES = {
   node: [UI_EXPOSES.routeConfig, UI_EXPOSES.compose, UI_EXPOSES.router],
 } as const;
 
+export type SsrExposeResolver = (providerKey: string, expose: string) => Promise<unknown>;
+
 /**
  * MF container naming rule shared by the build (rsbuild config) and runtime
  * config resolution — the host must register remotes under exactly the name
