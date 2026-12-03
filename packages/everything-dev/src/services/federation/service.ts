@@ -741,7 +741,7 @@ const sourceCapabilityOf = (
   sourceKey: string,
 ): SourceCapability | null => {
   const coreUi = authored.app?.ui as { path?: string } | undefined;
-  const plugin = (authored.plugins ?? {})[sourceKey] as { ui?: { path?: string } } | undefined;
+  const plugin = authored.plugins?.[sourceKey] as { ui?: { path?: string } } | undefined;
   const root =
     sourceKey === CORE_UI_PLUGIN_KEY
       ? join(projectDir, coreUi?.path ?? "ui")
