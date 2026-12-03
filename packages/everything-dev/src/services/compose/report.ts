@@ -18,10 +18,6 @@ export interface ComposeSlot {
   frozen: string | null;
 }
 
-/** Pair the frozen composition against the served reality, per slot. A slot
- * matches when the serving digest equals any digest flavor the lockfile froze
- * (manifest digest, integrity, or direct integrity — they are different
- * flavors of the same pin). */
 export function pairSlots(
   lock: CompositionLockfile | null,
   version: VersionSnapshot | null,
@@ -47,8 +43,6 @@ export function lockFrozenDigest(entry: CompositionLockfile["remotes"][string]):
   return entry.digest?.manifest ?? entry.integrity ?? null;
 }
 
-/** The config diff summary between two published payloads: which top-level
- * sections moved and how many remote pins changed. */
 export function summarizeConfigChange(previous: unknown, current: unknown): string {
   if (previous === null || previous === undefined) return "first recorded publish";
   const prev = previous as Record<string, unknown>;
@@ -108,10 +102,6 @@ export interface ExplainSubject {
   lines: string[];
 }
 
-/** The decision trace for one subject, sourced only from durable state: the
- * lockfile (which pin names it), the served version (parity), the generated
- * runtime map (route ownership + declined claims), and the host's own guard
- * surfacing (health failures/warnings, verbatim). */
 export function explainSubject(input: {
   subject: string;
   lock: CompositionLockfile | null;
