@@ -1,0 +1,8 @@
+@import "tailwindcss/theme" theme(reference inline);
+@import "tailwindcss/utilities";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "everything-dev/ui/theme.css";
+
+@custom-variant dark (&:is(.dark *));
+

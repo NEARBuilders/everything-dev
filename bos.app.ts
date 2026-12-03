@@ -158,6 +158,16 @@ export default App({
       secrets: ["AI_API_KEY"],
       ui: { name: "ai-ui", path: "plugins/ai/ui" },
     }),
+    "agent-loop": Plugin("agent-loop").path("plugins/agent-loop", {
+      name: "@everything-dev/agent-loop-plugin",
+      variables: {
+        baseUrl: "https://api.openai.com/v1",
+        model: "gpt-4o-mini",
+        hostOrigin: "http://localhost:4100",
+      },
+      secrets: ["AI_API_KEY"],
+      ui: { name: "agent-loop-ui", path: "plugins/agent-loop/ui" },
+    }),
     docs: Plugin("docs").path("plugins/docs", {
       name: "@everything-dev/docs-plugin",
       ui: { name: "docs-ui", path: "plugins/docs/ui" },

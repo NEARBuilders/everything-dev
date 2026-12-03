@@ -1,0 +1,154 @@
+import { OpenAiClient, OpenAiLanguageModel } from "@effect/ai-openai";
+import { ORPCError } from "@orpc/server";
+import { LanguageModel } from "effect/ai";
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as Layer from "effect/Layer";
+import * as Redacted from "effect/Redacted";
+import { createPlugin } from "every-plugin";
+import { z } from "zod";
+import { contract } from "./contract";
+import { LoopEngine } from "./engine";
+import { ContextSchema } from "./lib/context";
+import type { PluginsClient } from "./lib/plugins-client.gen";
+import {
+  AgentLoopService,
+  loopServiceLive,
+  ModelMisconfigured as ModelMisconfiguredError,
+} from "./service";
+
+export default createPlugin.withPlugins<PluginsClient>()({
+  variables: z.object({
+    baseUrl: z
+      .url()
+      .default("https://api.openai.com/v1")
+      .describe("OpenAI-compatible base URL for the model"),
+    model: z.string().min(1).default("gpt-4o-mini").describe("Model id the endpoint understands"),
+    hostOrigin: z
+      .url()
+      .default("http://localhost:4100")
+      .describe("Origin serving the runtime's /api/mcp"),
+  }),
+
+  secrets: z.object({
+    AI_API_KEY: z
+      .string()
+      .default("sk-dev-placeholder")
+      .describe("API key for the OpenAI-compatible model endpoint"),
+  }),
+
+  context: ContextSchema,
+
+  contract,
+
+  initialize: (config) =>
+    Effect.gen(function* () {
+      const built = yield* Layer.build(
+        OpenAiLanguageModel.layer({ model: config.variables.model }).pipe(
+          Layer.provide(
+            OpenAiClient.layer({
+              apiKey: Redacted.make(config.secrets.AI_API_KEY),
+              apiUrl: config.variables.baseUrl,
+            }),
+          ),
+          Layer.provide(FetchHttpClient.layer),
+        ),
+      );
+
+      const languageModel = Context.getUnsafe(built, LanguageModel.LanguageModel);
+
+      const service = loopServiceLive({
+        engine: new LoopEngine(languageModel),
+        hostOrigin: config.variables.hostOrigin,
+      });
+
+      return Layer.mergeAll(
+        Layer.succeed(AgentLoopService, service),
+        Layer.succeed(LanguageModel.LanguageModel, languageModel),
+      );
+    }),
+
+  createRouter: (builder) => ({
+    sessionCreate: builder.sessionCreate.effect(function* ({ input, context, errors }) {
+      if (!context.userId) {
+        return yield* Effect.fail(errors.UNAUTHORIZED());
+      }
+
+      const service = yield* AgentLoopService;
+      return yield* service
+        .createSession({
+          userId: context.userId,
+          prompt: input.prompt,
+          reqHeaders: context.reqHeaders ?? {},
+        })
+        .pipe(
+          Effect.mapError((error) =>
+            error instanceof ModelMisconfiguredError
+              ? errors.MODEL_NOT_CONFIGURED({ message: error.message })
+              : new ORPCError("INTERNAL_SERVER_ERROR", { message: error.message }),
+          ),
+        );
+    }),
+
+    sessionSend: builder.sessionSend.effect(function* ({ input, context, errors }) {
+      if (!context.userId) return yield* Effect.fail(errors.UNAUTHORIZED());
+      const service = yield* AgentLoopService;
+      return yield* service
+        .send({ userId: context.userId, sessionId: input.sessionId, text: input.text })
+        .pipe(
+          Effect.mapError(() =>
+            errors.NOT_FOUND({ message: `Session ${input.sessionId} not found` }),
+          ),
+        );
+    }),
+
+    sessionSteer: builder.sessionSteer.effect(function* ({ input, context, errors }) {
+      if (!context.userId) return yield* Effect.fail(errors.UNAUTHORIZED());
+      const service = yield* AgentLoopService;
+      return yield* service
+        .steer({ userId: context.userId, sessionId: input.sessionId, text: input.text })
+        .pipe(
+          Effect.mapError(() =>
+            errors.NOT_FOUND({ message: `Session ${input.sessionId} not found` }),
+          ),
+        );
+    }),
+
+    sessionStatus: builder.sessionStatus.effect(function* ({ input, context, errors }) {
+      if (!context.userId) return yield* Effect.fail(errors.UNAUTHORIZED());
+      const service = yield* AgentLoopService;
+      return yield* service
+        .status({ userId: context.userId, sessionId: input.sessionId })
+        .pipe(
+          Effect.mapError(() =>
+            errors.NOT_FOUND({ message: `Session ${input.sessionId} not found` }),
+          ),
+        );
+    }),
+
+    sessionHistory: builder.sessionHistory.effect(function* ({ input, context, errors }) {
+      if (!context.userId) return yield* Effect.fail(errors.UNAUTHORIZED());
+      const service = yield* AgentLoopService;
+      return yield* service
+        .history({
+          userId: context.userId,
+          sessionId: input.sessionId,
+          after: input.after,
+          take: input.take,
+        })
+        .pipe(
+          Effect.mapError(() =>
+            errors.NOT_FOUND({ message: `Session ${input.sessionId} not found` }),
+          ),
+        );
+    }),
+
+    sessionList: builder.sessionList.effect(function* ({ context, errors }) {
+      if (!context.userId) return yield* Effect.fail(errors.UNAUTHORIZED());
+      const service = yield* AgentLoopService;
+      const sessions = yield* service.list(context.userId);
+      return { sessions };
+    }),
+  }),
+});

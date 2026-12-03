@@ -1,0 +1,240 @@
+import { LanguageModel, McpClient, McpProtocol, Tool, Toolkit } from "effect/ai";
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
+import { type Closeable, close as closeScope, make as makeScope } from "effect/Scope";
+
+export interface SessionItem {
+  readonly seq: number;
+  readonly type: "user" | "assistant";
+  readonly text: string;
+}
+
+interface Session {
+  readonly id: string;
+  readonly userId: string;
+  readonly prompt: string;
+  readonly createdAt: Date;
+  items: Array<SessionItem>;
+  seq: number;
+  queue: Array<string>;
+  working: boolean;
+  readonly scope: Closeable;
+  readonly mcp: Effect.Effect<McpClient.McpClient>;
+}
+
+export interface CreateSessionInput {
+  readonly id: string;
+  readonly userId: string;
+  readonly prompt: string;
+  readonly hostOrigin: string;
+  readonly apiKey: string;
+}
+
+export class SessionNotFound extends Error {}
+
+const MAX_ROUNDS = 12;
+
+const mcpClientLayer = (hostOrigin: string, apiKey: string) =>
+  McpClient.layerHttp({
+    name: "agent-loop",
+    version: "0.1.0",
+    protocol: McpProtocol.v2025_11_25,
+    url: `${hostOrigin}/api/mcp`,
+    headers: { "x-api-key": apiKey },
+  }).pipe(Layer.provide(FetchHttpClient.layer));
+
+export class LoopEngine {
+  private readonly sessions = new Map<string, Session>();
+
+  constructor(private readonly languageModel: LanguageModel.LanguageModel) {}
+
+  create(input: CreateSessionInput): Effect.Effect<void> {
+    const self = this;
+    return Effect.gen(function* () {
+      const scope = yield* makeScope();
+      const session: Session = {
+        id: input.id,
+        userId: input.userId,
+        prompt: input.prompt,
+        createdAt: new Date(),
+        items: [],
+        seq: 0,
+        queue: [],
+        working: false,
+        scope,
+        mcp: Layer.buildWithScope(mcpClientLayer(input.hostOrigin, input.apiKey), scope).pipe(
+          Effect.map((context) => Context.getUnsafe(context, McpClient.McpClient)),
+          Effect.orDie,
+        ),
+      };
+      self.sessions.set(input.id, session);
+    });
+  }
+
+  get(id: string): Session {
+    const session = this.sessions.get(id);
+    if (session === undefined) throw new SessionNotFound(id);
+    return session;
+  }
+
+  list(userId: string): Array<Session> {
+    return [...this.sessions.values()].filter((session) => session.userId === userId);
+  }
+
+  remove(id: string, userId: string): boolean {
+    const session = this.sessions.get(id);
+    if (session === undefined || session.userId !== userId) return false;
+    this.sessions.delete(id);
+    void Effect.runPromise(closeScope(session.scope, Exit.succeed(void 0 as never)));
+    return true;
+  }
+
+  send(session: Session, text: string): void {
+    session.queue.push(text);
+    if (session.working) return;
+    session.working = true;
+    void Effect.runPromise(this.pump(session));
+  }
+
+  steer(session: Session, text: string): void {
+    session.queue.push(text);
+  }
+
+  status(session: Session): { status: "idle" | "working"; queued: number } {
+    return { status: session.working ? "working" : "idle", queued: session.queue.length };
+  }
+
+  history(session: Session, after = 0, take = 100): Array<SessionItem> {
+    return session.items.filter((item) => item.seq > after).slice(0, take);
+  }
+
+  private pushItem(session: Session, type: SessionItem["type"], text: string): void {
+    session.seq += 1;
+    session.items.push({ seq: session.seq, type, text });
+  }
+
+  private pump(session: Session): Effect.Effect<void> {
+    const self = this;
+    return Effect.gen(function* () {
+      try {
+        while (session.queue.length > 0) {
+          const text = session.queue.shift()!;
+          yield* self.turn(session, text);
+        }
+      } finally {
+        session.working = false;
+      }
+    });
+  }
+
+  private turn(session: Session, text: string): Effect.Effect<void> {
+    const self = this;
+    return Effect.gen(function* () {
+      self.pushItem(session, "user", text);
+
+      let rounds = 0;
+      let lastText = "(the model returned no text)";
+
+      const messages = () => [
+        { role: "system" as const, content: session.prompt },
+        ...session.items.map((item) => ({
+          role: item.type === "user" ? ("user" as const) : ("assistant" as const),
+          content: item.text,
+        })),
+      ];
+
+      while (rounds < MAX_ROUNDS) {
+        rounds += 1;
+
+        const listTool = Tool.make("platform_mcp_list", {
+          description:
+            "List the runtime's MCP tools: returns [{name, description}]. Call them through platform_mcp_call.",
+          parameters: Tool.EmptyParams,
+          success: Schema.String,
+          failureMode: "return",
+        });
+        const callTool = Tool.make("platform_mcp_call", {
+          description:
+            "Call one of the runtime's MCP tools by name. `arguments` is a JSON string of the tool's input object. The result comes back as JSON.",
+          parameters: Schema.Struct({
+            name: Schema.String,
+            arguments: Schema.String,
+          }),
+          success: Schema.String,
+          failureMode: "return",
+        });
+
+        const toolkit = Toolkit.make(listTool, callTool);
+        const mcpClient = yield* session.mcp;
+        const handlers = toolkit.toLayer({
+          platform_mcp_list: () =>
+            mcpClient.listTools().pipe(
+              Effect.map((tools) =>
+                JSON.stringify(
+                  tools.map((tool) => ({ name: tool.name, description: tool.description })),
+                ),
+              ),
+              Effect.catch((error: unknown) =>
+                Effect.succeed(JSON.stringify({ error: String(error).slice(0, 300) })),
+              ),
+            ),
+          platform_mcp_call: ({ name, arguments: argsJson }) => {
+            let args: unknown = {};
+            try {
+              args = JSON.parse(argsJson) as unknown;
+            } catch {
+              return Effect.succeed(JSON.stringify({ error: "arguments was not valid JSON" }));
+            }
+            return mcpClient
+              .callTool({
+                tool: { name } as never,
+                arguments: args as Record<string, unknown>,
+              })
+              .pipe(
+                Effect.map((result) => JSON.stringify(result).slice(0, 8000)),
+                Effect.catch((error: unknown) =>
+                  Effect.succeed(JSON.stringify({ error: String(error).slice(0, 300) })),
+                ),
+              );
+          },
+        });
+
+        const response = yield* LanguageModel.generateText({ prompt: messages(), toolkit }).pipe(
+          Effect.provide(handlers),
+          Effect.provideService(LanguageModel.LanguageModel, self.languageModel),
+          Effect.timeoutOption("120 seconds"),
+        );
+
+        if (Option.isNone(response)) {
+          lastText = "The turn timed out.";
+          break;
+        }
+        lastText = response.value.text;
+        if (session.queue.length > 0) break;
+        if (response.value.toolCalls.length === 0) break;
+      }
+
+      self.pushItem(session, "assistant", lastText);
+    }).pipe(
+      Effect.catch((error) =>
+        Effect.sync(() => {
+          self.pushItem(
+            session,
+            "assistant",
+            `The turn failed: ${error instanceof Error ? error.message : String(error)}`,
+          );
+        }),
+      ),
+      Effect.catchDefect((defect) =>
+        Effect.sync(() => {
+          self.pushItem(session, "assistant", `The turn failed: ${String(defect).slice(0, 300)}`);
+        }),
+      ),
+    );
+  }
+}

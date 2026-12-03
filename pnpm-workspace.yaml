@@ -13,6 +13,7 @@ catalog:
   "@alchemy.run/cloudflare": 2.0.0-beta.87
   "@alchemy.run/neon": 2.0.0-beta.87
   "@distilled.cloud/fly-io": 1.0.0-rc.20
+  "@effect/ai-openai": 4.1.4
   "@ast-grep/napi": 0.51.3
   "@better-auth/api-key": 1.7.28
   "@better-auth/core": 1.7.28
