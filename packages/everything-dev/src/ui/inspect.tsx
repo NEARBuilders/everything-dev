@@ -544,3 +544,93 @@ export function Inspector({ runtimeConfig, runtimeMap, status, version, onClose 
     </div>
   );
 }
+
+export interface InspectorLiveProps {
+  version: VersionPayload | null;
+  health: HealthPayload | null;
+  composed?: readonly { key: string; name?: string }[];
+}
+
+export function InspectorLive({ version, health, composed }: InspectorLiveProps) {
+  const parity =
+    version?.pointerDigest && version?.deploymentDigest
+      ? version.pointerDigest === version.deploymentDigest
+        ? "serving = pinned"
+        : "serving ≠ pinned"
+      : "unknown";
+  const serving = version?.remotes ?? {};
+  const composedKeys = (composed ?? []).map((remote) => remote.key);
+  const remoteKeys = [...new Set([...composedKeys, ...Object.keys(serving)])];
+  const devGenerations = Object.entries(health?.devAdopt?.generations ?? {});
+  const restartRequired = version?.restartRequired?.length || health?.restartRequired?.length;
+  const pendingRestart = version?.pendingRestart?.length || health?.pendingRestart?.length;
+
+  return (
+    <div className="flex flex-col gap-4" data-testid="runtime-map">
+      {(restartRequired || pendingRestart) && (
+        <div
+          className="rounded-md border border-border/60 px-3 py-2 text-xs text-warning-foreground"
+          data-testid="runtime-map.restart-banner"
+        >
+          {restartRequired
+            ? "restartRequired — boot-frozen slots changed pin; restart to serve the adopted generation"
+            : "pendingRestart — a published generation is held; restart to serve UI and backends together"}
+        </div>
+      )}
+
+      <dl className="flex flex-col gap-2">
+        <RuntimeRow
+          label="Generation"
+          value={version?.bootId ? shortDigest(version.bootId) : "unknown"}
+          testId="runtime-map.generation"
+        />
+        {version?.deploymentDigest && (
+          <RuntimeRow
+            label="Serving"
+            value={shortDigest(version.deploymentDigest)}
+            testId="runtime-map.serving"
+          />
+        )}
+        <RuntimeRow label="Parity" value={parity} testId="runtime-map.parity" />
+        {health?.status && (
+          <RuntimeRow label="Health" value={health.status} testId="runtime-map.health" />
+        )}
+      </dl>
+
+      <div className="flex flex-col gap-1.5">
+        <SectionLabel>Remotes</SectionLabel>
+        {remoteKeys.length > 0 ? (
+          <ul className="flex flex-col gap-1">
+            {remoteKeys.map((slot) => (
+              <li
+                key={slot}
+                className="font-mono text-xs text-muted-foreground"
+                data-testid={`runtime-map.remote-row.${slot}`}
+              >
+                {slot}
+                {serving[slot] ? ` · serving ${shortDigest(serving[slot]!)}` : " · serving —"}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-xs text-muted-foreground">
+            No remotes in the composition or the serving pointer.
+          </p>
+        )}
+      </div>
+
+      {devGenerations.length > 0 && (
+        <div className="flex flex-col gap-1.5">
+          <SectionLabel>Dev adopt generations</SectionLabel>
+          <ul className="flex flex-col gap-1" data-testid="runtime-map.dev-generations">
+            {devGenerations.map(([slot, generation]) => (
+              <li key={slot} className="font-mono text-xs text-muted-foreground">
+                {slot} → {generation}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
