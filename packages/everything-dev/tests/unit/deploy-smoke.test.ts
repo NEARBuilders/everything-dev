@@ -4,7 +4,6 @@ import { type DockerAdapter, type DockerResult, runSmoke } from "../../src/servi
 const ok = (stdout = "", stderr = ""): DockerResult => ({ status: 0, stdout, stderr });
 const fail = (stderr = "", status = 1): DockerResult => ({ status, stdout: "", stderr });
 
-/** Dispatches on the docker verb; tests override per verb. */
 const fakeDocker =
   (perVerb: Partial<Record<string, DockerResult>> = {}): DockerAdapter =>
   (args) => {
@@ -25,7 +24,6 @@ const fakeDocker =
     );
   };
 
-/** Refused-connection fetch: the smoke's HTTP pollers all fail fast. */
 const refusedFetch = async (): Promise<Response> => {
   throw new TypeError("fetch failed");
 };
@@ -81,7 +79,8 @@ describe("runSmoke — boot gate decisions through the docker seam", () => {
   });
 
   it("a green boot passes every surface and self-describes the platform version", async () => {
-    const html = "<html><body>rendered</body></html>";
+    const html =
+      '<html data-everything-ssr="true"><body><div data-host-surface=""><button data-testid="runtime-control"></button></div></body></html>';
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string | URL) => {
@@ -115,5 +114,63 @@ describe("runSmoke — boot gate decisions through the docker seam", () => {
     expect(result.summary).toContain("platform: 9.9.9");
     expect(result.summary).toContain("mf compat:");
     expect(result.summary).toContain("chain:");
+    expect(result.summary).toContain("surface: host surface + runtime control asserted");
+  });
+
+  it("an SSR document without the HostSurface marker fails the gate (ADR 0059 §1)", async () => {
+    const html = '<html data-everything-ssr="true"><body><main>no surface</main></body></html>';
+    vi.stubGlobal("fetch", htmlFetchOf(html));
+    const result = await runSmoke({ image: "test-image", docker: greenInImageDocker() });
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain("data-host-surface");
+    expect(result.error).toContain("ADR 0059");
+  });
+
+  it("an SSR document without the RuntimeControl mount fails the gate (ADR 0059 §1)", async () => {
+    const html =
+      '<html data-everything-ssr="true"><body><div data-host-surface=""><main>control missing</main></div></body></html>';
+    vi.stubGlobal("fetch", htmlFetchOf(html));
+    const result = await runSmoke({ image: "test-image", docker: greenInImageDocker() });
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain("RuntimeControl mount");
+  });
+
+  it("the CSR fallback shell passes without marker assertions — markers hydrate client-side", async () => {
+    const html =
+      '<html><body><div id="root"><div class="shell">Loading…</div></div></div></body></html>';
+    vi.stubGlobal("fetch", htmlFetchOf(html));
+    const result = await runSmoke({ image: "test-image", docker: greenInImageDocker() });
+    expect(result.ok).toBe(true);
+    expect(result.summary).toContain("client shell — markers hydrate client-side");
   });
 });
+
+/** An HTML fetch stub that answers /health and /api/spec.json and serves the
+ * given document everywhere else. */
+function htmlFetchOf(html: string): typeof fetch {
+  return vi.fn(async (url: string | URL) => {
+    const href = typeof url === "string" ? url : url.href;
+    if (href.endsWith("/health")) {
+      return new Response(JSON.stringify({ snapshot: { booted: false } }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    }
+    if (href.endsWith("/api/spec.json")) {
+      return new Response(JSON.stringify({ openapi: "3.0.0", paths: { "/ping": {} } }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    }
+    return new Response(html, { status: 200, headers: { "content-type": "text/html" } });
+  }) as unknown as typeof fetch;
+}
+
+function greenInImageDocker(): DockerAdapter {
+  return (args) => {
+    if (args[0] === "exec" && args[4] === "mf") return ok("mf-compat: ✓ compatible\nlast line");
+    if (args[0] === "exec" && args[4] === "verify") return ok("verify: ✓ pins resolve\nchain ok");
+    if (args[0] === "exec" && args[3] === "-e") return ok("9.9.9\n");
+    return fakeDocker()(args);
+  };
+}

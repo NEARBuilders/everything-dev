@@ -12,15 +12,12 @@ import type { BosEnv } from "../resolution/merge";
 import { openResolution } from "../resolution/session";
 import { type ContractBridgeStatus, syncApiContractBridge } from "./api-contract";
 import { generateRuntimeMapEffect } from "./runtime-map";
+import { emitUiFacadesEffect } from "./ui-facade";
 
 export class ArtifactGenError extends Schema.TaggedError<ArtifactGenError>()("ArtifactGenError", {
   phase: Schema.String,
   cause: Schema.optional(Schema.Unknown),
 }) {
-  // TaggedError carries no message field, so `error.message` serializes as ""
-  // down every `error instanceof Error ? error.message` wire (CI output
-  // included). Render the phase + cause instead — a generation failure must
-  // always name what failed.
   override get message(): string {
     let detail: string;
     try {
@@ -31,8 +28,6 @@ export class ArtifactGenError extends Schema.TaggedError<ArtifactGenError>()("Ar
             ? ""
             : formatUnknownError(this.cause);
     } catch {
-      // some Error subclasses (Effect's YieldableError) delete toString —
-      // a non-serializable cause must not break rendering the message
       detail = "non-serializable cause";
     }
     return `artifact generation failed (${this.phase})${detail ? `: ${detail}` : ""}`;
@@ -42,6 +37,10 @@ export class ArtifactGenError extends Schema.TaggedError<ArtifactGenError>()("Ar
 interface GeneratedArtifacts {
   resolvedConfigPath?: string;
   contractBridgePath: string;
+  /** Emitted `@/ui` facade paths (ADR 0059 §4) — consumed by the types-gen report. */
+  uiFacades: string[];
+  /** Facade skip/degrade notes — the CLI report surfaces them. */
+  uiFacadeNotes: string[];
 }
 
 interface UiManifestTarget {
@@ -56,9 +55,6 @@ export function uiManifestTargets(
 ): UiManifestTarget[] {
   const targets: UiManifestTarget[] = [];
   const ui = runtimeConfig.ui;
-  // The core ui is always a manifest target when local — with no authored
-  // rsbuild.config.ts the every-plugin build synthesizes one, so the
-  // config's existence no longer gates manifest generation.
   if (ui?.source === "local" && ui.localPath) {
     targets.push({
       workspaceRoot: ui.localPath,
@@ -68,10 +64,6 @@ export function uiManifestTargets(
         : !existsSync(join(ui.localPath, "src/routeTree.gen.ts")),
     });
   }
-  // A local auth attachment's ui (`auth.ui`) is its own manifest target:
-  // the plugins bucket only covers `plugins.<id>` entries, so an
-  // `auth.ui` override against a published auth server would otherwise
-  // never get a manifest (it is composed under the "auth" key).
   const authUi = runtimeConfig.auth?.ui;
   if (
     authUi?.source === "local" &&
@@ -88,12 +80,6 @@ export function uiManifestTargets(
   }
   for (const [key, plugin] of Object.entries(runtimeConfig.plugins ?? {})) {
     const uiPath = plugin.ui?.localPath;
-    // Folder-form plugin uis (no committed rsbuild.config.ts) are still
-    // manifest targets: generateUiManifest needs only src/routes, and on a
-    // fresh checkout no manifest.gen.json exists until something generates
-    // it — gating on the rsbuild config left those uis ungenerated, so a
-    // strict types gen failed the run on a source typegen itself should
-    // have produced (the #558 class; same reason auth-ui is unconditional).
     if (plugin.ui?.source === "local" && uiPath && existsSync(join(uiPath, "src/routes"))) {
       targets.push({ workspaceRoot: uiPath, pluginName: key, emitRouteTree: false });
     }
@@ -161,18 +147,6 @@ export const generateCodeArtifactsEffect = Effect.fn("generateCodeArtifacts")(fu
         new ArtifactGenError({ phase: `generate ui manifest (${target.pluginName})`, cause }),
     });
   }
-
-  // The composition inspector (#591/#594): the generated effective route
-  // tree — local manifests were just refreshed above; remote ones fetch from
-  // the published `<ui>/manifest.gen.json`. Strict mode (`bos types gen`)
-  // fails the run on an unresolvable map so typecheck catches an upstream
-  // rename; dev/build/train paths warn and continue (a flaky remote must
-  // not block a boot — the runtime load fails loudly on its own).
-  // The composition lockfile (ADR 0042), when present, is the runtime map's
-  // provenance input: the explainer reports the frozen pointer digest and any
-  // drift between serving digests and frozen ones instead of drifting
-  // silently. Absent or corrupt → null (the explainer degrades, the build
-  // doesn't fail).
   const lockfile = yield* Effect.tryPromise(() => readLockfileIfExists(configDir)).pipe(
     Effect.catch(() => Effect.succeed(null)),
   );
@@ -193,11 +167,26 @@ export const generateCodeArtifactsEffect = Effect.fn("generateCodeArtifacts")(fu
       return Effect.succeed(null);
     }),
   );
+  const facades = yield* emitUiFacadesEffect(configDir, runtimeConfig, {
+    strict: opts?.runtimeMapStrict === true,
+  }).pipe(
+    Effect.catch((error) => {
+      if (opts?.runtimeMapStrict === true) {
+        return Effect.fail(new ArtifactGenError({ phase: "emit ui facades", cause: error }));
+      }
+      console.warn(
+        `[ui-facade] generation failed — continuing: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return Effect.succeed({ generated: [], skipped: [error.message] });
+    }),
+  );
 
   return {
     resolvedConfigPath: env ? join(configDir, `.bos/${RESOLVED_CONFIG_FILENAME}`) : undefined,
     contractBridgePath: bridge.bridgePath,
     contractStatus: bridge.status,
+    uiFacades: facades.generated,
+    uiFacadeNotes: facades.skipped,
   };
 });
 

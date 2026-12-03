@@ -7,10 +7,10 @@ import { MarkdownRenderer } from "@/components/docs/markdown-renderer";
 import { NavTree } from "@/components/docs/nav-tree";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { isNotFound, repositoryOf, resolveDocsClient } from "@/lib/api";
 import { useDocLinks } from "@/lib/doc-links";
 import { docsNavQueryOptions } from "@/lib/queries";
+import { Input } from "@/ui";
 import type { DocOutput } from "../../../../../src/contract";
 
 const DOCUMENTATION_MAP_SLUG = "README";

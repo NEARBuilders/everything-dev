@@ -4,6 +4,7 @@ import process from "node:process";
 import { Effect } from "effect";
 import { findConfigPath, MISSING_CONFIG_MESSAGE, RESOLVED_CONFIG_FILENAME } from "../config";
 import { generateCodeArtifacts } from "../services/codegen/artifacts";
+import { uiFacadeConsumers } from "../services/codegen/ui-facade";
 import { openResolution } from "../services/resolution/session";
 import type { BosBuilder } from "./shared";
 
@@ -96,6 +97,11 @@ export function registerTypesGen(builder: BosBuilder) {
             if (existsSync(join(projectDir, "host", "src"))) {
               generated.push("host/src/lib/auth-types.gen.ts");
             }
+            if (runtime.ui?.source === "local" && runtime.ui.localPath) {
+              for (const consumer of uiFacadeConsumers(runtime)) {
+                generated.push(relative(projectDir, join(consumer.workspaceRoot, "src/ui.gen.ts")));
+              }
+            }
             for (const [_key, plugin] of pluginEntries) {
               const localPath = plugin.localPath;
               if (!localPath) continue;
@@ -125,9 +131,6 @@ export function registerTypesGen(builder: BosBuilder) {
             extendsChain: [...refreshed.chain],
             runtimeConfig: runtime,
             forceRouteTree: true,
-            // bos types gen is the strict runtime-map gate (#594): an
-            // unresolvable remote manifest fails the run so typecheck
-            // catches an upstream rename instead of shrinking the map
             runtimeMapStrict: true,
           });
 
@@ -159,7 +162,7 @@ export function registerTypesGen(builder: BosBuilder) {
 
           const contractStatus = artifacts?.contractStatus ?? [];
           const fetched: string[] = [];
-          const skipped: string[] = [];
+          const skipped: string[] = artifacts?.uiFacadeNotes ?? [];
           const failed: string[] = [];
           for (const entry of contractStatus) {
             if (entry.source === "remote") {
@@ -179,9 +182,8 @@ export function registerTypesGen(builder: BosBuilder) {
             status: "success" as const,
             generated: [
               ...generated,
+              ...(artifacts?.uiFacades ?? []),
               `.bos/${RESOLVED_CONFIG_FILENAME}`,
-              // the composition inventory (#594) — emitted when the map's
-              // sources resolve (skipped with a note otherwise)
               ...(existsSync(join(projectDir, ".bos/generated/runtime-map.json"))
                 ? [".bos/generated/runtime-map.json"]
                 : []),

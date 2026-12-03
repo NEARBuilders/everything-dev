@@ -339,18 +339,19 @@ nav declaration names it as a string (`icon: "cube"`).
 
 ### Capability exports and the core UI provider
 
-- Generic components (Button, Input, Dialog, Card) are **source-owned**: each
-  app/plugin keeps its own copies under `components/ui/`, styled with semantic
-  tokens plus `data-slot`/state classes (ADR 0059). Copy the reference
-  implementation, generate a variant, or build custom — the token, accessibility,
-  and behavior contract is what stays shared.
-- Platform capabilities that must stay coherent at runtime (runtime control,
-  navigation, auth, i18n, an optional coarse `ui/components` module) are exported
-  from the core `ui` root and consumed through **generated typed facades** — never
-  a manual `loadRemote` or a build-time remote URL.
+- Plugin UIs import generic primitives (Button, Card, Input, ...) from the
+  generated typed facade **`@/ui`**: `bos types gen` emits `src/ui.gen.ts` and
+  maps the tsconfig alias; components resolve the active provider through the
+  runtime compose payload and render client-side (SSR shows nothing for them).
+  Hooks and helpers ride `loadComponents()`.
+- Source ownership is the customization path: copy the reference implementation
+  from the provider's `components/ui/` (or `bos import` it) and restyle against
+  the shared semantic tokens plus `data-slot`/state classes (ADR 0059). Never
+  hand-write `loadRemote` or a build-time remote URL.
 - `bos.app.ts`'s `ui` slot selects the active provider: a child that omits `ui`
-  inherits its parent's; a child that declares `ui: UI({ path: "ui" })` replaces it
-  and must satisfy the required capability exports (`bos mf check` verifies).
+  inherits its parent's; a child that declares `ui: UI({ path: "ui" })` replaces
+  it and must satisfy the capability exports (`bos mf check` verifies). `@/ui`
+  resolves the replacement without consumer changes.
 
 ## SSR Architecture
 

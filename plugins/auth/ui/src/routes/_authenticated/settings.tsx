@@ -5,12 +5,12 @@ import {
   UserCircleIcon,
   UserIcon,
 } from "@phosphor-icons/react";
-import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, useMatchRoute } from "@tanstack/react-router";
 import { sessionQueryOptions } from "everything-dev/ui/auth";
 import { useEffect, useRef } from "react";
 import { PageContainer, PageHeader } from "@/components";
-import { Button } from "@/components/ui/button";
 import { LoginI18nProvider, useLoginTranslation } from "@/i18n/runtime";
+import { Button } from "@/ui";
 import "../../styles.css";
 
 export const Route = createFileRoute("/_authenticated/settings")({
@@ -59,14 +59,12 @@ function SettingsLayout() {
 
 function SettingsContent() {
   const t = useLoginTranslation();
-  const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const activeTab =
-    tabs.find((tab) => pathname === tab.to || pathname.startsWith(`${tab.to}/`))?.value ??
-    "profile";
+  const matchRoute = useMatchRoute();
+  const activeTab = tabs.find((tab) => matchRoute({ to: tab.to, fuzzy: true }))?.value;
   const activeRef = useRef<HTMLAnchorElement>(null);
 
   useEffect(() => {
-    if (activeTab) activeRef.current?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    activeRef.current?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }, [activeTab]);
 
   return (
@@ -85,8 +83,13 @@ function SettingsContent() {
                 key={tab.value}
                 variant={active ? "secondary" : "ghost"}
                 nativeButton={false}
-                render={<Link to={tab.to} ref={active ? activeRef : undefined} />}
-                aria-current={active ? "page" : undefined}
+                render={
+                  <Link
+                    to={tab.to}
+                    activeProps={{ "aria-current": "page" }}
+                    ref={active ? activeRef : undefined}
+                  />
+                }
                 data-testid={`settings-tab-${tab.value}`}
                 className="shrink-0 md:w-full md:justify-start"
               >

@@ -319,8 +319,8 @@
     },
     "./ui/remote": {
       "development": {
-        "types": "./src/ui/remote.ts",
-        "import": "./src/ui/remote.ts"
+        "types": "./src/ui/remote.tsx",
+        "import": "./src/ui/remote.tsx"
       },
       "types": "./dist/ui/remote.d.mts",
       "import": "./dist/ui/remote.mjs",

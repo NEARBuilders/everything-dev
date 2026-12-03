@@ -76,6 +76,58 @@ describe("remoteModule", () => {
     );
     expect(loadRemote).not.toHaveBeenCalled();
   });
+
+  it("matches the provider by composition key when the container name differs", async () => {
+    stubComposePayload([
+      {
+        key: "ui-key-match",
+        name: "tenant-ui-cdn",
+        entry: "http://tenant.example/remoteEntry.js",
+      },
+    ]);
+    loadRemote.mockResolvedValue({ Button: () => null });
+
+    const mod = await remoteModule<{ Button: unknown }>("ui-key-match", "./components");
+
+    expect(mod.Button).toBeDefined();
+    expect(registerRemotes).toHaveBeenCalledWith([
+      {
+        name: "tenant-ui-cdn",
+        alias: "tenant-ui-cdn",
+        entry: "http://tenant.example/mf-manifest.json",
+      },
+    ]);
+  });
+
+  it("fails with a named error on the server instead of reading window", async () => {
+    vi.unstubAllGlobals();
+
+    await expect(remoteModule("ui", "./components")).rejects.toThrow(
+      "cannot load on the server — remote exposes are client-loaded",
+    );
+    expect(loadRemote).not.toHaveBeenCalled();
+  });
+});
+
+describe("remoteComponent", () => {
+  beforeEach(() => {
+    loadRemote.mockReset();
+    registerRemotes.mockReset();
+    vi.unstubAllGlobals();
+  });
+
+  it("renders nothing on the server and never suspends — the gate is the SSR shape", async () => {
+    vi.unstubAllGlobals();
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const { createElement } = await import("react");
+    const { remoteComponent } = await import("../../src/ui/remote");
+
+    const Button = remoteComponent<{ label: string }>("ui", "./components", "Button");
+    const html = renderToStaticMarkup(createElement(Button, { label: "hi" }));
+
+    expect(html).toBe("");
+    expect(loadRemote).not.toHaveBeenCalled();
+  });
 });
 
 describe("remoteComponentLoader", () => {
@@ -96,6 +148,47 @@ describe("remoteComponentLoader", () => {
     expect(loadRemote).toHaveBeenCalledWith("ui/components", { from: "build" });
   });
 
+  it("resolves each primitive the expanded barrel ships", async () => {
+    stubComposePayload([{ name: "ui", entry: "http://ui.example/remoteEntry.js" }]);
+    const primitive = () => null;
+    loadRemote.mockResolvedValue({
+      Button: primitive,
+      Checkbox: primitive,
+      DropdownMenu: primitive,
+      InputGroup: primitive,
+      Item: primitive,
+      Select: primitive,
+      Separator: primitive,
+      Sheet: primitive,
+      Spinner: primitive,
+      Table: primitive,
+      Toggle: primitive,
+      ToggleGroup: primitive,
+      Tooltip: primitive,
+    });
+
+    for (const name of [
+      "Button",
+      "Checkbox",
+      "DropdownMenu",
+      "InputGroup",
+      "Item",
+      "Select",
+      "Separator",
+      "Sheet",
+      "Spinner",
+      "Table",
+      "Toggle",
+      "ToggleGroup",
+      "Tooltip",
+    ]) {
+      const loader = remoteComponentLoader("ui", "./components", name);
+      const resolved = (await loader()) as RemoteModule;
+      expect(typeof resolved.default).toBe("function");
+    }
+    expect(loadRemote).toHaveBeenCalledTimes(13);
+  });
+
   it("fails loudly when the module lacks the named export", async () => {
     stubComposePayload([{ name: "ui", entry: "http://ui.example/remoteEntry.js" }]);
     loadRemote.mockResolvedValue({ Input: () => null });
@@ -103,5 +196,20 @@ describe("remoteComponentLoader", () => {
     const loader = remoteComponentLoader("ui", "./components", "Button");
 
     await expect(loader()).rejects.toThrow('remote module "ui/components" has no export "Button"');
+  });
+
+  it("suspends on the server instead of rejecting — the fallback is the SSR shape", async () => {
+    vi.unstubAllGlobals();
+
+    const loader = remoteComponentLoader("ui", "./components", "Button");
+
+    let settled = false;
+    void loader().then(() => {
+      settled = true;
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(settled).toBe(false);
+    expect(loadRemote).not.toHaveBeenCalled();
   });
 });

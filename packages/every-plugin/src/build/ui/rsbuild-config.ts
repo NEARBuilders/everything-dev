@@ -124,9 +124,6 @@ export function createUiRsbuildConfig(options: UiRsbuildConfigOptions): RsbuildC
   const uiSharedVersions = sharedVersionRecord(uiSharedDeps);
 
   const isBuild = isBuildInvocation();
-
-  // Dev without SSR intent skips the node environment (host's dev container
-  // only; builds emit both). BOS_UI_SSR_BUILD is supervisor-set (078 phase 2).
   const includeNodeEnv =
     process.env.BOS_UI_SSR_BUILD === "1" ||
     process.env.DEPLOY === "true" ||
@@ -162,10 +159,17 @@ export function createUiRsbuildConfig(options: UiRsbuildConfigOptions): RsbuildC
         : []),
     ],
     source: { entry: { index: webEntry }, ...(define ? { define } : {}) },
-    resolve: { alias: { "@": path.join(workspaceRootAbsolute, "src") } },
+    resolve: {
+      alias: {
+        "@/ui": path.join(workspaceRootAbsolute, "src", "ui.gen.ts"),
+        "@": path.join(workspaceRootAbsolute, "src"),
+      },
+    },
     tools: {
       postcss: withCssLayers,
       rspack: (config) => {
+        config.resolve ??= {};
+        config.resolve.extensionAlias = { ".js": [".js", ".ts", ".tsx"] };
         const cssPlugin = config.plugins?.find((p) => p instanceof rspack.CssExtractRspackPlugin) as
           | { options?: Record<string, string> }
           | undefined;
@@ -209,8 +213,6 @@ export function createUiRsbuildConfig(options: UiRsbuildConfigOptions): RsbuildC
       },
     },
     output: {
-      // Absolute: the ui source root owns dist even when the build cwd is the
-      // parent plugin workspace (folder-form ui sources).
       distPath: {
         root: path.join(workspaceRootAbsolute, "dist"),
         css: "static/css",
@@ -254,6 +256,7 @@ export function createUiRsbuildConfig(options: UiRsbuildConfigOptions): RsbuildC
     source: { entry: { index: nodeEntry } },
     resolve: {
       alias: {
+        "@/ui": path.join(workspaceRootAbsolute, "src", "ui.gen.ts"),
         "@": path.join(workspaceRootAbsolute, "src"),
         "@tanstack/react-devtools": false,
         "@tanstack/react-router-devtools": false,
@@ -262,6 +265,8 @@ export function createUiRsbuildConfig(options: UiRsbuildConfigOptions): RsbuildC
     tools: {
       postcss: withCssLayers,
       rspack: (config) => {
+        config.resolve ??= {};
+        config.resolve.extensionAlias = { ".js": [".js", ".ts", ".tsx"] };
         Object.assign(config, {
           output: { ...config.output, uniqueName: `${normalizedName}_server` },
           resolve: {
@@ -291,8 +296,6 @@ export function createUiRsbuildConfig(options: UiRsbuildConfigOptions): RsbuildC
         return config;
       },
     },
-    // Absolute, like the web dist above — the node container must land in the
-    // ui source root's dist/ssr where the host's local container server looks.
     output: { distPath: { root: path.join(workspaceRootAbsolute, "dist", "ssr") } },
   };
 

@@ -1,20 +1,17 @@
-import type { ComponentType, LazyExoticComponent } from "react";
-import { lazy } from "react";
+import { UI_REMOTE_ENTRY_FILENAME } from "every-plugin/ui/manifest/contract";
+import type { ComponentType, FunctionComponent } from "react";
+import { createElement, lazy, Suspense, useSyncExternalStore } from "react";
 
 const MF_MANIFEST_FILENAME = "mf-manifest.json";
 
 const normalizeExpose = (expose: string): string => expose.replace(/^\.\//, "");
 
-type ComposeRemote = { name: string; entry: string; manifestUrl?: string };
+type ComposeRemote = { key?: string; name: string; entry: string; manifestUrl?: string };
 
 const isAbsoluteHttpUrl = (value: string): boolean =>
   value.startsWith("http://") || value.startsWith("https://");
-
-// KEEP: the manifest URL is derived from a fixed-name dev entry — a hashed
-// entry (remoteEntry.<hash>.js) must fail loud here instead of silently
-// registering the raw entry as its own manifest.
 const deriveManifestUrl = (entry: string): string => {
-  if (!/\/remoteEntry\.js$/.test(entry)) {
+  if (!entry.endsWith(`/${UI_REMOTE_ENTRY_FILENAME}`)) {
     throw new Error(
       `remote entry "${entry}" is not a fixed-name remoteEntry.js — cannot derive the manifest URL; the compose payload must carry manifestUrl for hashed entries`,
     );
@@ -28,7 +25,10 @@ const composeRemoteOf = (providerName: string): ComposeRemote => {
   const config = (
     window as { __RUNTIME_CONFIG__?: { ui?: { compose?: { remotes?: ComposeRemote[] } } } }
   ).__RUNTIME_CONFIG__;
-  const remote = config?.ui?.compose?.remotes?.find((candidate) => candidate.name === providerName);
+  const remotes = config?.ui?.compose?.remotes ?? [];
+  const remote = remotes.find(
+    (candidate) => candidate.name === providerName || candidate.key === providerName,
+  );
   if (!remote) {
     throw new Error(
       `remote module "${providerName}" is not in the runtime compose payload — cannot resolve its entry`,
@@ -55,6 +55,11 @@ async function ensureProviderRegistered(providerName: string): Promise<void> {
 }
 
 export async function remoteModule<T>(providerName: string, expose: string): Promise<T> {
+  if (typeof window === "undefined") {
+    throw new Error(
+      `remote module "${providerName}/${normalizeExpose(expose)}" cannot load on the server — remote exposes are client-loaded; read non-component values in a client effect`,
+    );
+  }
   const { loadRemote } = await import("@module-federation/enhanced/runtime");
   const moduleId = `${providerName}/${normalizeExpose(expose)}`;
   try {
@@ -65,8 +70,6 @@ export async function remoteModule<T>(providerName: string, expose: string): Pro
     }
     return loaded as T;
   } catch (error) {
-    // KEEP: forward the cause — the wrapped message alone hides the loader's
-    // own diagnostic chain.
     throw new Error(
       `remote module "${moduleId}" failed to load: ${error instanceof Error ? error.message : String(error)}`,
       { cause: error },
@@ -80,6 +83,9 @@ export function remoteComponentLoader<TProps>(
   namedExport: string,
 ): () => Promise<{ default: ComponentType<TProps> }> {
   return async () => {
+    if (typeof window === "undefined") {
+      return new Promise<{ default: ComponentType<TProps> }>(() => {});
+    }
     const mod = await remoteModule<Record<string, unknown>>(providerName, expose);
     const Component = mod[namedExport];
     if (typeof Component !== "function") {
@@ -91,10 +97,26 @@ export function remoteComponentLoader<TProps>(
   };
 }
 
-export function remoteComponent<TProps>(
+const clientOnlySubscribe = () => () => {};
+
+function useClientOnly(): boolean {
+  return useSyncExternalStore(
+    clientOnlySubscribe,
+    () => true,
+    () => false,
+  );
+}
+
+export function remoteComponent<TProps extends object>(
   providerName: string,
   expose: string,
   namedExport: string,
-): LazyExoticComponent<ComponentType<TProps>> {
-  return lazy(remoteComponentLoader<TProps>(providerName, expose, namedExport));
+): ComponentType<TProps> {
+  const Inner = lazy(
+    remoteComponentLoader<TProps>(providerName, expose, namedExport),
+  ) as FunctionComponent<TProps>;
+  return function RemoteComponent(props: TProps) {
+    if (!useClientOnly()) return null;
+    return createElement(Suspense, { fallback: null }, createElement(Inner, props));
+  };
 }

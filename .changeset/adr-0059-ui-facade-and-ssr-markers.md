@@ -1,0 +1,6 @@
+---
+"everything-dev": minor
+"every-plugin": minor
+---
+
+ADR 0059 §1/§4 close-out. `bos types gen` emits the typed `@/ui` facade (`src/ui.gen.ts`) for every local consumer UI workspace: components resolve the active core-UI provider through the runtime compose payload and are typed against the provider's emitted declarations (no hand-maintained props mirror); plugin UI tsconfigs map `@/ui`. The deploy smoke asserts the HostSurface/RuntimeControl markers on rendered SSR documents — red on absence, red smoke → no promote. `everything-dev/ui/remote` matches providers by composition key as well as container name, fails with a named error on the server, and component loads suspend instead of rejecting so the `<Suspense>` fallback is the document's SSR shape. UI builds map `@/ui` through an exact rsbuild alias (the `@` directory alias cannot append the `.gen` suffix) and carry rspack `extensionAlias` for `.js` → `.ts`/`.tsx`, so source-first plugin UI builds compile workspace sources that use explicit `.js` relative specifiers. The core `./components` expose ships the missing primitives (spinner, table, select, dropdown-menu, tooltip, checkbox, separator, item, input-group, sheet, toggle, toggle-group); `ui/sidebar` (core chrome) and `ui/sonner` (the Toaster mounts once, ADR 0037) are excluded by recorded rationale.
