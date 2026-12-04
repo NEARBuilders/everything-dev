@@ -37,6 +37,84 @@ refs, the same shape `bos upgrade`'s composition migration writes.
 7. Write initial snapshot (`.bos/sync-snapshot.json`) — records file path → content hash for all template-origin files, used later by `bos upgrade` for conflict detection
 8. `pnpm install` + `bos types gen`
 
+## The two app shapes
+
+Every `bos init` produces one of two shapes; the flags choose:
+
+- **Extend the base (default).** No `--overrides` workspaces: the child owns the
+  authored config and its `plugins` map, and nothing else — landing page, login,
+  brand, and SSR all follow the parent runtime it extends. Pick this when the
+  app should look and behave like the platform it extends. Tune the composed
+  plugin set with `--level simple|advanced` and `--compose`.
+- **Own ui/api/host (standalone shell).** `--overrides ui,api,host` (any subset)
+  scaffolds those workspaces locally: a ui-override child owns its own routes
+  and shell; an api-override child gets the slim generic shell, never the
+  parent's domain API. Pick this when the app must look or behave independently
+  of its parent.
+
+`--overrides plugins` (or `--plugins <list>`) is a third axis: it copies the
+named parent plugins into `plugins/` as local source to fork. Never hand-write
+an app instead — a hand-written repo has no sync snapshot baseline, so
+`bos upgrade` cannot update it cleanly.
+
+## Reading the dev notices
+
+Dev-session notices quote the composition model (ADR 0034). What each means
+and what to do:
+
+- `release upgrade available for this runtime: the chain head advanced to
+  rc.N, this runtime targets rc.M — run bos upgrade` — informational. The
+  release pin deliberately keeps resolving the older chain; nothing is broken.
+  Run `bos upgrade` when you want the newer release (it re-pins and re-syncs).
+- `N release-composition divergence(s) in the composition` followed by
+  `The runtime survived on its pinned bytes — realign before shipping.` — a
+  pinned remote's shared-singleton versions disagree with your local install
+  (a mixed tree). Boot still uses the pinned release's recorded bytes, but
+  deploying now would publish the skew. Per-line repair: an inherited remote
+  says `run bos upgrade (the pin trails the chain serving this remote)`; a
+  remote you own means rebuild and republish that plugin
+  (`bos plugin publish <key>`).
+- `remote "…" is served by the extends chain but missing from the pinned
+  release composition — it composes live, unpinned bytes; run bos upgrade to
+  re-pin and claim it` — a remote provisioned upstream after your pin was
+  cut. It runs unpinned (a parent deploy can move it under you) until
+  `bos upgrade` claims it into your composition.
+- `remote "…" is recorded in the rc.N release but not composed by this config
+  — declare it in your config's app/plugins domain to compose it` (rendered
+  under "recorded remote(s) this config does not compose (informational)") —
+  a child declaring its own `plugins` map wholesale-replaces the inherited
+  domain by design, so this is a note, never an upgrade instruction. Act only
+  if you expected to inherit the remote.
+- `remote ui renders client-side (CSR) — production does the same for
+  unpinned remotes; --no-ssr opts a local session out of SSR` — the session
+  serves a remote (not local) ui, so no SSR for it; production behaves the
+  same for unpinned remotes. A local ui session renders through SSR by
+  default.
+
+## The overlay contract for generators
+
+A third-party generator (a scaffold that adds files after `bos init`) may
+extend the app in three places:
+
+- **A new plugin** — create `plugins/<key>/` (copy `plugins/_template/`) and
+  register it in the authored config's `plugins` map.
+- **Owned workspaces** — only sections overridden at init
+  (`--overrides ui,api,host`): route files under `ui/src/routes/`, contract
+  routes in `api/src/contract.ts`, and so on. Sections the child does not own
+  live upstream; extend them through a plugin, not by adding files.
+- **CI** — `.github/workflows/ci-child.yml` is the blessed child-owned
+  workflow: the template ships a placeholder and sync never reconciles it
+  (deliberately outside the ADR 0032 inventory).
+
+The guarantee: `bos upgrade`/sync enumerates template-shipped files only (the
+`.bos/sync-snapshot.json` baseline covers template origin). Files a generator
+adds at paths the template does not ship are never read, updated, or flagged —
+snapshot conflict detection cannot see them. The boundary: if a later template
+release starts shipping a path the generator used, the local copy has no
+baseline and the run aborts as conflicted (all-or-nothing, never a silent
+clobber) — move the generator's file, or re-run with `--force` (your copy is
+backed up under `.bos/sync-backup/`).
+
 ## Shared Host + Custom Child App
 
 Use this pattern when you want one deployed host runtime and separate descendant apps that inherit from it.

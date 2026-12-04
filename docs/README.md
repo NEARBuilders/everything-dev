@@ -50,6 +50,7 @@ keep in sync — edit the file, merge, and the site follows.
 | [Plans](plans/) | The queue of executor plans and the target-state direction — in-repo only, not published | You are executing planned work |
 | [Plugin docs](plugins/) | An overview of each plugin that ships one | You are using or extending a plugin |
 | [Self-deploy](self-deploy.md), [seed phase](seed-phase.md) | Task-shaped guides | You are shipping an app or seeding data |
+| [The init-upgrade skill](../packages/everything-dev/skills/init-upgrade/SKILL.md) | Starting an app: `bos init`, the two app shapes, reading the dev notices, and the after-init overlay contract for generators | You are creating an app or extending one with a generator |
 | [Glossary](../GLOSSARY.md) | The vocabulary | A term is unfamiliar |
 | [Contributing](../CONTRIBUTING.md), [security](../SECURITY.md) | The contribution flow and the security policy | You are opening a PR or reporting a problem |
 
