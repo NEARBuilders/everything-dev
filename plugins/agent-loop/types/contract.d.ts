@@ -20,6 +20,7 @@ export declare const SessionSummarySchema: z.ZodObject<{
 export declare const contract: {
     sessionCreate: import("@orpc/contract").ProcedureContract<z.ZodObject<{
         prompt: z.ZodString;
+        workspace: z.ZodDefault<z.ZodBoolean>;
     }, z.core.$strip>, z.ZodObject<{
         sessionId: z.ZodString;
         prompt: z.ZodString;
@@ -41,6 +42,9 @@ export declare const contract: {
         MODEL_NOT_CONFIGURED: {
             message: string;
         };
+        WORKSPACE_UNAVAILABLE: {
+            message: string;
+        };
     }>;
     sessionSend: import("@orpc/contract").ProcedureContract<z.ZodObject<{
         sessionId: z.ZodString;
@@ -60,6 +64,9 @@ export declare const contract: {
         MODEL_NOT_CONFIGURED: {
             message: string;
         };
+        WORKSPACE_UNAVAILABLE: {
+            message: string;
+        };
     }>;
     sessionSteer: import("@orpc/contract").ProcedureContract<z.ZodObject<{
         sessionId: z.ZodString;
@@ -77,6 +84,9 @@ export declare const contract: {
             message: string;
         };
         MODEL_NOT_CONFIGURED: {
+            message: string;
+        };
+        WORKSPACE_UNAVAILABLE: {
             message: string;
         };
     }>;
@@ -99,6 +109,9 @@ export declare const contract: {
             message: string;
         };
         MODEL_NOT_CONFIGURED: {
+            message: string;
+        };
+        WORKSPACE_UNAVAILABLE: {
             message: string;
         };
     }>;
@@ -128,6 +141,30 @@ export declare const contract: {
         MODEL_NOT_CONFIGURED: {
             message: string;
         };
+        WORKSPACE_UNAVAILABLE: {
+            message: string;
+        };
+    }>;
+    sessionDelete: import("@orpc/contract").ProcedureContract<z.ZodObject<{
+        sessionId: z.ZodString;
+    }, z.core.$strip>, z.ZodObject<{
+        success: z.ZodBoolean;
+    }, z.core.$strip>, {
+        UNAUTHORIZED: {
+            message: string;
+        };
+        NOT_FOUND: {
+            message: string;
+        };
+        BAD_REQUEST: {
+            message: string;
+        };
+        MODEL_NOT_CONFIGURED: {
+            message: string;
+        };
+        WORKSPACE_UNAVAILABLE: {
+            message: string;
+        };
     }>;
     sessionList: import("@orpc/contract").ProcedureContract<z.ZodObject<{}, z.core.$strip>, z.ZodObject<{
         sessions: z.ZodArray<z.ZodObject<{
@@ -150,6 +187,9 @@ export declare const contract: {
             message: string;
         };
         MODEL_NOT_CONFIGURED: {
+            message: string;
+        };
+        WORKSPACE_UNAVAILABLE: {
             message: string;
         };
     }>;

@@ -7,6 +7,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { type Closeable, close as closeScope, make as makeScope } from "effect/Scope";
+import type { WorkspaceHandle } from "./workspace";
 
 export interface SessionItem {
   readonly seq: number;
@@ -25,6 +26,7 @@ interface Session {
   working: boolean;
   readonly scope: Closeable;
   readonly mcp: Effect.Effect<McpClient.McpClient>;
+  readonly workspace?: WorkspaceHandle;
 }
 
 export interface CreateSessionInput {
@@ -33,6 +35,7 @@ export interface CreateSessionInput {
   readonly prompt: string;
   readonly hostOrigin: string;
   readonly apiKey: string;
+  readonly workspace?: WorkspaceHandle;
 }
 
 export class SessionNotFound extends Error {}
@@ -67,10 +70,13 @@ export class LoopEngine {
         queue: [],
         working: false,
         scope,
-        mcp: Layer.buildWithScope(mcpClientLayer(input.hostOrigin, input.apiKey), scope).pipe(
-          Effect.map((context) => Context.getUnsafe(context, McpClient.McpClient)),
-          Effect.orDie,
+        mcp: Effect.catch(
+          Layer.buildWithScope(mcpClientLayer(input.hostOrigin, input.apiKey), scope).pipe(
+            Effect.map((context) => Context.getUnsafe(context, McpClient.McpClient)),
+          ),
+          () => Effect.die("the session's MCP client failed to build"),
         ),
+        workspace: input.workspace,
       };
       self.sessions.set(input.id, session);
     });
@@ -90,7 +96,12 @@ export class LoopEngine {
     const session = this.sessions.get(id);
     if (session === undefined || session.userId !== userId) return false;
     this.sessions.delete(id);
-    void Effect.runPromise(closeScope(session.scope, Exit.succeed(void 0 as never)));
+    if (session.workspace !== undefined) {
+      void Effect.runPromise(Effect.catch(session.workspace.dispose(), () => Effect.void));
+    }
+    void Effect.runPromise(
+      Effect.catch(closeScope(session.scope, Exit.succeed(void 0 as never)), () => Effect.void),
+    );
     return true;
   }
 
@@ -111,6 +122,49 @@ export class LoopEngine {
 
   history(session: Session, after = 0, take = 100): Array<SessionItem> {
     return session.items.filter((item) => item.seq > after).slice(0, take);
+  }
+
+  private sessionToolset(session: Session) {
+    const listTool = Tool.make("platform_mcp_list", {
+      description:
+        "List the runtime's MCP tools: returns [{name, description}]. Call them through platform_mcp_call.",
+      parameters: Tool.EmptyParams,
+      success: Schema.String,
+      failureMode: "return",
+    });
+    const callTool = Tool.make("platform_mcp_call", {
+      description:
+        "Call one of the runtime's MCP tools by name. `arguments` is a JSON string of the tool's input object. The result comes back as JSON.",
+      parameters: Schema.Struct({
+        name: Schema.String,
+        arguments: Schema.String,
+      }),
+      success: Schema.String,
+      failureMode: "return",
+    });
+    if (session.workspace === undefined) {
+      return Toolkit.make(listTool, callTool);
+    }
+    const execTool = Tool.make("workspace_exec", {
+      description:
+        "Run a shell command inside the session's sandbox workspace (node, git, pnpm available). Returns exit code, stdout (capped) and stderr.",
+      parameters: Schema.Struct({ command: Schema.String }),
+      success: Schema.String,
+      failureMode: "return",
+    });
+    const readTool = Tool.make("workspace_read", {
+      description: "Read a file from the workspace by relative path. Returns its text content.",
+      parameters: Schema.Struct({ path: Schema.String }),
+      success: Schema.String,
+      failureMode: "return",
+    });
+    const writeTool = Tool.make("workspace_write", {
+      description: "Write text content to a file in the workspace by relative path.",
+      parameters: Schema.Struct({ path: Schema.String, content: Schema.String }),
+      success: Schema.String,
+      failureMode: "return",
+    });
+    return Toolkit.make(listTool, callTool, execTool, readTool, writeTool);
   }
 
   private pushItem(session: Session, type: SessionItem["type"], text: string): void {
@@ -134,14 +188,24 @@ export class LoopEngine {
 
   private turn(session: Session, text: string): Effect.Effect<void> {
     const self = this;
-    return Effect.gen(function* () {
+    const fail = (message: string) =>
+      Effect.sync(() => self.pushItem(session, "assistant", `The turn failed: ${message}`));
+
+    const handled = Effect.gen(function* () {
       self.pushItem(session, "user", text);
 
       let rounds = 0;
       let lastText = "(the model returned no text)";
 
       const messages = () => [
-        { role: "system" as const, content: session.prompt },
+        {
+          role: "system" as const,
+          content:
+            session.prompt +
+            (session.workspace === undefined
+              ? ""
+              : "\n\nYou have a sandbox workspace: `workspace_exec` runs shell commands in it (node, git, pnpm are available), `workspace_read`/`workspace_write` move files. Author and verify inside the workspace; act on the platform only through the platform_mcp_* tools."),
+        },
         ...session.items.map((item) => ({
           role: item.type === "user" ? ("user" as const) : ("assistant" as const),
           content: item.text,
@@ -150,62 +214,87 @@ export class LoopEngine {
 
       while (rounds < MAX_ROUNDS) {
         rounds += 1;
-
-        const listTool = Tool.make("platform_mcp_list", {
-          description:
-            "List the runtime's MCP tools: returns [{name, description}]. Call them through platform_mcp_call.",
-          parameters: Tool.EmptyParams,
-          success: Schema.String,
-          failureMode: "return",
-        });
-        const callTool = Tool.make("platform_mcp_call", {
-          description:
-            "Call one of the runtime's MCP tools by name. `arguments` is a JSON string of the tool's input object. The result comes back as JSON.",
-          parameters: Schema.Struct({
-            name: Schema.String,
-            arguments: Schema.String,
-          }),
-          success: Schema.String,
-          failureMode: "return",
-        });
-
-        const toolkit = Toolkit.make(listTool, callTool);
+        const toolkit = self.sessionToolset(session) as unknown as Toolkit.Toolkit<
+          Record<string, Tool.Any>
+        >;
         const mcpClient = yield* session.mcp;
+        const workspace = session.workspace;
         const handlers = toolkit.toLayer({
           platform_mcp_list: () =>
-            mcpClient.listTools().pipe(
-              Effect.map((tools) =>
-                JSON.stringify(
-                  tools.map((tool) => ({ name: tool.name, description: tool.description })),
+            Effect.catch(
+              mcpClient
+                .listTools()
+                .pipe(
+                  Effect.map((tools) =>
+                    JSON.stringify(
+                      tools.map((tool) => ({ name: tool.name, description: tool.description })),
+                    ),
+                  ),
                 ),
-              ),
-              Effect.catch((error: unknown) =>
+              (error: unknown) =>
                 Effect.succeed(JSON.stringify({ error: String(error).slice(0, 300) })),
-              ),
             ),
-          platform_mcp_call: ({ name, arguments: argsJson }) => {
+          platform_mcp_call: ({
+            name,
+            arguments: argsJson,
+          }: {
+            name: string;
+            arguments: string;
+          }) => {
             let args: unknown = {};
             try {
               args = JSON.parse(argsJson) as unknown;
             } catch {
               return Effect.succeed(JSON.stringify({ error: "arguments was not valid JSON" }));
             }
-            return mcpClient
-              .callTool({
-                tool: { name } as never,
-                arguments: args as Record<string, unknown>,
-              })
-              .pipe(
-                Effect.map((result) => JSON.stringify(result).slice(0, 8000)),
-                Effect.catch((error: unknown) =>
-                  Effect.succeed(JSON.stringify({ error: String(error).slice(0, 300) })),
-                ),
-              );
+            return Effect.catch(
+              mcpClient
+                .callTool({
+                  tool: { name } as never,
+                  arguments: args as Record<string, unknown>,
+                })
+                .pipe(Effect.map((result) => JSON.stringify(result).slice(0, 8000))),
+              (error: unknown) =>
+                Effect.succeed(JSON.stringify({ error: String(error).slice(0, 300) })),
+            );
           },
-        });
+          ...(workspace === undefined
+            ? {}
+            : {
+                workspace_exec: ({ command }: { command: string }) =>
+                  Effect.catch(
+                    workspace.exec(command).pipe(
+                      Effect.map((result) =>
+                        JSON.stringify({
+                          exitCode: result.exitCode,
+                          stdout: result.stdout,
+                          stderr: result.stderr,
+                          timedOut: result.timedOut,
+                        }).slice(0, 8000),
+                      ),
+                    ),
+                    (error: unknown) =>
+                      Effect.succeed(JSON.stringify({ error: String(error).slice(0, 300) })),
+                  ),
+                workspace_read: ({ path }: { path: string }) =>
+                  Effect.catch(
+                    workspace.read(path).pipe(Effect.map((content) => content.slice(0, 8000))),
+                    (error: unknown) =>
+                      Effect.succeed(JSON.stringify({ error: String(error).slice(0, 300) })),
+                  ),
+                workspace_write: ({ path, content }: { path: string; content: string }) =>
+                  Effect.catch(
+                    workspace
+                      .write(path, content)
+                      .pipe(Effect.map(() => JSON.stringify({ written: true, path }))),
+                    (error: unknown) =>
+                      Effect.succeed(JSON.stringify({ error: String(error).slice(0, 300) })),
+                  ),
+              }),
+        } as never) as Layer.Layer<unknown, never, never>;
 
         const response = yield* LanguageModel.generateText({ prompt: messages(), toolkit }).pipe(
-          Effect.provide(handlers),
+          Effect.provide(handlers as never),
           Effect.provideService(LanguageModel.LanguageModel, self.languageModel),
           Effect.timeoutOption("120 seconds"),
         );
@@ -220,21 +309,13 @@ export class LoopEngine {
       }
 
       self.pushItem(session, "assistant", lastText);
-    }).pipe(
-      Effect.catch((error) =>
-        Effect.sync(() => {
-          self.pushItem(
-            session,
-            "assistant",
-            `The turn failed: ${error instanceof Error ? error.message : String(error)}`,
-          );
-        }),
+    });
+
+    return Effect.catchDefect(
+      Effect.catch(handled, (error: unknown) =>
+        fail(error instanceof Error ? error.message : String(error)),
       ),
-      Effect.catchDefect((defect) =>
-        Effect.sync(() => {
-          self.pushItem(session, "assistant", `The turn failed: ${String(defect).slice(0, 300)}`);
-        }),
-      ),
-    );
+      (defect: unknown) => fail(String(defect).slice(0, 300)),
+    ) as Effect.Effect<void>;
   }
 }

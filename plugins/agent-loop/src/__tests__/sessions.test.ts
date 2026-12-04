@@ -27,6 +27,7 @@ describe("agent-loop sessions", () => {
       Effect.gen(function* () {
         const created = yield* svc.createSession({
           userId: "user-1",
+          workspace: false,
           prompt: "Run one turn of the tenant loop.",
           reqHeaders: {},
         });
@@ -61,7 +62,7 @@ describe("agent-loop sessions", () => {
     const engine = new LoopEngine(stubLanguageModel);
     const svc = service(engine);
     const created = await Effect.runPromise(
-      svc.createSession({ userId: "u", prompt: "p", reqHeaders: {} }),
+      svc.createSession({ userId: "u", prompt: "p", reqHeaders: {}, workspace: false }),
     );
     const session = engine.get(created.sessionId);
     const history = await Effect.runPromise(svc.history({ userId: "u", sessionId: session.id }));

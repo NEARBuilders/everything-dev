@@ -12,11 +12,8 @@ import { contract } from "./contract";
 import { LoopEngine } from "./engine";
 import { ContextSchema } from "./lib/context";
 import type { PluginsClient } from "./lib/plugins-client.gen";
-import {
-  AgentLoopService,
-  loopServiceLive,
-  ModelMisconfigured as ModelMisconfiguredError,
-} from "./service";
+import { AgentLoopService, loopServiceLive, ModelMisconfigured } from "./service";
+import { dockerWorkspaceProvider, WorkspaceError } from "./workspace";
 
 export default createPlugin.withPlugins<PluginsClient>()({
   variables: z.object({
@@ -55,12 +52,12 @@ export default createPlugin.withPlugins<PluginsClient>()({
           Layer.provide(FetchHttpClient.layer),
         ),
       );
-
       const languageModel = Context.getUnsafe(built, LanguageModel.LanguageModel);
 
       const service = loopServiceLive({
         engine: new LoopEngine(languageModel),
         hostOrigin: config.variables.hostOrigin,
+        workspaceProvider: dockerWorkspaceProvider({ rootDir: ".bos/agent-loop-workspaces" }),
       });
 
       return Layer.mergeAll(
@@ -74,20 +71,24 @@ export default createPlugin.withPlugins<PluginsClient>()({
       if (!context.userId) {
         return yield* Effect.fail(errors.UNAUTHORIZED());
       }
-
       const service = yield* AgentLoopService;
       return yield* service
         .createSession({
           userId: context.userId,
           prompt: input.prompt,
           reqHeaders: context.reqHeaders ?? {},
+          workspace: input.workspace,
         })
         .pipe(
-          Effect.mapError((error) =>
-            error instanceof ModelMisconfiguredError
-              ? errors.MODEL_NOT_CONFIGURED({ message: error.message })
-              : new ORPCError("INTERNAL_SERVER_ERROR", { message: error.message }),
-          ),
+          Effect.mapError((error) => {
+            if (error instanceof ModelMisconfigured) {
+              return errors.MODEL_NOT_CONFIGURED({ message: error.message });
+            }
+            if (error instanceof WorkspaceError) {
+              return errors.WORKSPACE_UNAVAILABLE({ message: error.message });
+            }
+            return new ORPCError("INTERNAL_SERVER_ERROR", { message: error.message });
+          }),
         );
     }),
 
@@ -142,6 +143,12 @@ export default createPlugin.withPlugins<PluginsClient>()({
             errors.NOT_FOUND({ message: `Session ${input.sessionId} not found` }),
           ),
         );
+    }),
+
+    sessionDelete: builder.sessionDelete.effect(function* ({ input, context, errors }) {
+      if (!context.userId) return yield* Effect.fail(errors.UNAUTHORIZED());
+      const service = yield* AgentLoopService;
+      return yield* service.deleteSession({ userId: context.userId, sessionId: input.sessionId });
     }),
 
     sessionList: builder.sessionList.effect(function* ({ context, errors }) {
