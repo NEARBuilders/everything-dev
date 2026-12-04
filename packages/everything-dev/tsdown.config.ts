@@ -124,7 +124,6 @@ export default defineConfig({
     "src/services/registry/index.ts",
     "src/services/registry/dag.ts",
     "src/services/registry/bundle-cache.ts",
-    "src/services/resolution/resolver.ts",
     "src/services/registry/digest.ts",
     "src/services/deploy/rollback.ts",
     "src/services/auth/near-signer.ts",

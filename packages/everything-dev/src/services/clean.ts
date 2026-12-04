@@ -46,7 +46,6 @@ function bosPath(configDir: string, name: string): string {
 export function planClean(configDir: string): CleanTarget[] {
   const removable: CleanTarget[] = [
     { id: "logs", path: bosPath(configDir, "logs"), kind: "files" },
-    { id: "bundles", path: bosPath(configDir, "bundles"), kind: "dir" },
     { id: "regression", path: bosPath(configDir, "regression"), kind: "dir" },
     { id: "generated", path: bosPath(configDir, "generated"), kind: "dir" },
     { id: "bundle-cache", path: bosPath(configDir, "bundle-cache"), kind: "dir" },

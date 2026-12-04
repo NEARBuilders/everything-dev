@@ -116,9 +116,6 @@ jobs:
       - name: Guard — framework-home identity is single-sourced (#1256)
         run: node scripts/framework-home-guard.mjs
 
-      - name: Guard — Dockerfile manifest COPY lists match the workspace importers (#1138)
-        run: node scripts/dockerfile-importer-guard.mjs
-
       - name: Setup workspace (pnpm + Node + store cache + frozen install)
         uses: ./.github/actions/setup-workspace
 

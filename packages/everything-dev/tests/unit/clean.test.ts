@@ -69,7 +69,6 @@ describe("planClean", () => {
     expect(ids.sort()).toEqual(
       [
         "logs",
-        "bundles",
         "regression",
         "generated",
         "bundle-cache",
@@ -91,7 +90,7 @@ describe("executeClean", () => {
     bos();
     seed(".bos/logs/dev-2026-01-01T00-00-00.log", 100, 2 * HOUR);
     seed(".bos/build-cache.json", 50);
-    seed(".bos/bundles/app/ui/remoteEntry.js", 200);
+    seed(".bos/generated/runtime-map.json", 200);
 
     const report = executeClean(dir);
 
@@ -99,9 +98,9 @@ describe("executeClean", () => {
     expect(report.dryRun).toBe(false);
     const removed = new Map(report.entries.map((e) => [e.id, e]));
     expect(removed.get("build-cache")?.action).toBe("removed");
-    expect(removed.get("bundles")?.action).toBe("removed");
+    expect(removed.get("generated")?.action).toBe("removed");
     expect(existsSync(path.join(dir, ".bos", "build-cache.json"))).toBe(false);
-    expect(existsSync(path.join(dir, ".bos", "bundles"))).toBe(false);
+    expect(existsSync(path.join(dir, ".bos", "generated"))).toBe(false);
     expect(report.freedBytes).toBeGreaterThanOrEqual(350);
   });
 
@@ -128,17 +127,17 @@ describe("executeClean", () => {
 
   it("dryRun reports the same bytes and deletes nothing", () => {
     bos();
-    seed(".bos/bundles/app/ui/remoteEntry.js", 200);
+    seed(".bos/generated/runtime-map.json", 200);
     seed(".bos/build-cache.json", 50);
 
     const report = executeClean(dir, { dryRun: true });
 
     expect(report.dryRun).toBe(true);
     const wouldRemove = new Map(report.entries.map((e) => [e.id, e]));
-    expect(wouldRemove.get("bundles")?.action).toBe("would-remove");
-    expect(wouldRemove.get("bundles")?.bytes).toBe(200);
+    expect(wouldRemove.get("generated")?.action).toBe("would-remove");
+    expect(wouldRemove.get("generated")?.bytes).toBe(200);
     expect(report.freedBytes).toBe(250);
-    expect(existsSync(path.join(dir, ".bos", "bundles", "app", "ui", "remoteEntry.js"))).toBe(true);
+    expect(existsSync(path.join(dir, ".bos", "generated", "runtime-map.json"))).toBe(true);
     expect(existsSync(path.join(dir, ".bos", "build-cache.json"))).toBe(true);
   });
 
@@ -167,8 +166,8 @@ describe("executeClean", () => {
 
   it("dirSize sums a tree recursively", () => {
     bos();
-    seed(".bos/bundles/a/one", 10);
-    seed(".bos/bundles/a/b/two", 20);
-    expect(dirSize(path.join(dir, ".bos", "bundles"))).toBe(30);
+    seed(".bos/generated/a/one", 10);
+    seed(".bos/generated/a/b/two", 20);
+    expect(dirSize(path.join(dir, ".bos", "generated"))).toBe(30);
   });
 });

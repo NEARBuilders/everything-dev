@@ -363,8 +363,8 @@ const readBuildReport = (distDir: string): BuildEntryReport | null =>
  * digests are the only production slot shape). Composes the workspace's version
  * manifest from its dist build reports + locally-computed SRI — the staged
  * static servers ARE the storage boundary here — writes it at
- * `versions/<version>.json` inside the dist (both the image copy and the
- * BOS_BUNDLE_DIR namespace copy carry it), and returns the remote's `digest`.
+ * `versions/<version>.json` inside the dist (the staged static servers serve
+ * it), and returns the remote's `digest`.
  */
 function digestDist(distDir: string, ssrDistDir?: string): RemoteDigest {
   const report = readBuildReport(distDir);
@@ -459,35 +459,6 @@ const stage = () => {
     copyDist(slot.uiDist, `${key}-ui`);
   }
 
-  // Namespace staging (plan 043): the same artifacts laid out at the exact
-  // paths the /bundles/* FS route serves — bundles/<account>/<gateway>/<ws>/.
-  // The regression image's runtime stage points BOS_BUNDLE_DIR here (the
-  // deployment `runtime` stage is CDN-only — ADR 0021). The template plugin
-  // is not staged: it stays registered and is built + uploaded by the deploy
-  // train, so at boot its own-namespace miss falls through to the network
-  // (unified resolution policy) and it loads from the CDN like a child.
-  const nsAccount = bosConfig.account;
-  const nsGateway = bosConfig.domain;
-  if (nsAccount && nsGateway) {
-    const ns = path.join(root, ".bos", "bundles", nsAccount, nsGateway);
-    rmSync(ns, { recursive: true, force: true });
-    for (const [from, to] of [
-      ["host/dist", "host"],
-      ["ui/dist", "ui"],
-      ["api/dist", "api"],
-      ["plugins/auth/ui/dist", "auth-ui"],
-      ...(authWorkspace ? [[path.join(authWorkspace, "dist"), "auth"] as const] : []),
-      ...localPlugins
-        .filter(([key]) => key !== "template")
-        .map(([key, workspace]) => [path.join(workspace, "dist"), key] as const),
-      ...[...pluginUiSlots]
-        .filter(([key]) => key !== "template")
-        .map(([key, slot]) => [slot.uiDist, `${key}-ui`] as const),
-    ]) {
-      cpSync(path.join(root, from), path.join(ns, to), { recursive: true });
-    }
-  }
-
   // The auth ui must register under its BUILT container name (the sanitized
   // plugin package name) — the authored ui.name can never match it, and the
   // sources are gone by the time the runtime stage boots.
@@ -499,6 +470,8 @@ const stage = () => {
   // harness's own static servers (the host's /bundles/* route is gone —
   // ADR 0020). The production URL carries the base path; publicUrl is not
   // needed because the browser base is the same absolute URL.
+  const nsAccount = bosConfig.account;
+  const nsGateway = bosConfig.domain;
   const nsBase = nsAccount && nsGateway ? `/bundles/${nsAccount}/${nsGateway}` : undefined;
   const slotUrl = (port: number, remote: string) =>
     nsBase ? `http://localhost:${port}${nsBase}/${remote}` : `http://localhost:${port}`;

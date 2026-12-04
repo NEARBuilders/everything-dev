@@ -3,19 +3,16 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 /**
- * Bundle disk cache (ADR 0011 amendment — foreign-namespace resilience):
- * the child tier loads base workspaces from foreign origins; this cache
- * keeps the last-known-good bytes so an origin outage degrades to stale
- * serving instead of a hard failure. One cache root, two entrances: the
- * host's `/bundles/*` proxy handler (browser traffic) and the CLI fetch
- * adapter (boot-time outbound). Keyed exactly like the staged layout —
- * `<account>/<gateway>/<rest>` — but a separate root from BOS_BUNDLE_DIR:
- * cached bytes are a resilience artifact, never a deployment (ADR 0011 —
- * never point a runtime's BOS_BUNDLE_DIR at another runtime's layout).
+ * Bundle disk cache — last-known-good bytes (ADR 0011): when origin bytes
+ * fail the MF pipeline's SRI verification, these serve instead of a hard
+ * failure. One entrance: the federation loader's pin-checked write-through,
+ * under an implicit root (cwd/.bos/bundle-cache). Keyed like the CDN layout
+ * (`<account>/<gateway>/<rest>`) and never a deployment: a fallback only
+ * serves bytes that re-verify against the current pin.
  */
 
 export function bundleCacheRoot(input?: { cacheDir?: string }): string {
-  return path.resolve(input?.cacheDir ?? process.env.BOS_BUNDLE_CACHE_DIR ?? joinDefault());
+  return path.resolve(input?.cacheDir ?? joinDefault());
 }
 
 function joinDefault(): string {

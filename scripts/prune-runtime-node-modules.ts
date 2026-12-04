@@ -1,21 +1,12 @@
 /**
- * Runtime-image node_modules prune (ticket 03, prod-builder stage).
- *
- * Derived, dev-only-deletion: the keep-set is the union of every workspace's
- * production dependency closure (dependencies + optionalDependencies,
- * transitively, walked through the installed tree). Peer dependencies are not
- * keep-edges — peers are optional by contract and every runtime-required peer
- * here is some workspace's direct production dependency. Platform-mismatched
- * optional binaries (os/cpu/libc, including the -musl/-gnu name convention)
- * are pruned even when declared. A package is deleted only when nothing
- * derives it as a runtime need — so new dev deps prune automatically.
- * Deliberately not a reachability prune (Bun has no native equivalent; a
- * synthesized production install cannot use --frozen-lockfile).
- *
- * Usage: bun scripts/prune-runtime-node-modules.ts [root]
+ * Runtime-image node_modules prune: the keep-set is every workspace's
+ * production dependency closure; peers are never keep-edges, and
+ * platform-mismatched optional binaries prune even when declared.
  */
+
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { parse } from "yaml";
 
 const DEP_FIELDS = ["dependencies", "optionalDependencies"] as const;
@@ -143,7 +134,108 @@ export function pruneNodeModules(
   return { removed };
 }
 
-function main(): void {
+/**
+ * Dist surfaces the start stack loads in-process — their bare imports must resolve against the pruned tree.
+ */
+const RUNTIME_DIST_DIRS = [
+  "packages/everything-dev/dist",
+  "packages/every-plugin/dist",
+  "packages/better-near-auth/dist",
+];
+
+const DIST_EXTENSIONS = new Set([".js", ".mjs", ".cjs"]);
+
+const SPECIFIER_PATTERNS = [
+  /\bfrom\s*["']([^"']+)["']/g,
+  /\bimport\s+["']([^"']+)["']/g,
+  /\bimport\(\s*["']([^"']+)["']\s*\)/g,
+  /\brequire\(\s*["']([^"']+)["']\s*\)/g,
+];
+
+function isBareSpecifier(specifier: string): boolean {
+  return !/^[.~/#]/.test(specifier) && !specifier.includes(":") && !specifier.includes("\0");
+}
+
+function packageRootOf(specifier: string): string {
+  const parts = specifier.split("/");
+  return specifier.startsWith("@") ? parts.slice(0, 2).join("/") : parts[0]!;
+}
+
+function* walkDistFiles(dir: string): Generator<string> {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) yield* walkDistFiles(path);
+    else if (DIST_EXTENSIONS.has(entry.name.slice(entry.name.lastIndexOf(".")))) yield path;
+  }
+}
+
+function collectBareImports(distDir: string): Map<string, Set<string>> {
+  const imports = new Map<string, Set<string>>();
+  for (const file of walkDistFiles(distDir)) {
+    const content = readFileSync(file, "utf8");
+    for (const pattern of SPECIFIER_PATTERNS) {
+      for (const match of content.matchAll(pattern)) {
+        const specifier = match[1]!;
+        if (!isBareSpecifier(specifier)) continue;
+        const pkg = packageRootOf(specifier);
+        const files = imports.get(pkg) ?? new Set();
+        files.add(file);
+        imports.set(pkg, files);
+      }
+    }
+  }
+  return imports;
+}
+
+/**
+ * Post-prune verification (the Dockerfile boot assert's replacement): every
+ * bare package imported by the framework dists must exist under node_modules,
+ * or the image build fails here instead of at boot.
+ */
+export function verifyRuntimeImports(root: string): void {
+  const distDirs = RUNTIME_DIST_DIRS.map((dir) => join(root, dir)).filter((dir) => existsSync(dir));
+  if (distDirs.length === 0) return;
+
+  const missing = new Map<string, Set<string>>();
+  for (const distDir of distDirs) {
+    for (const [pkg, files] of collectBareImports(distDir)) {
+      if (existsSync(join(root, "node_modules", pkg))) continue;
+      const known = missing.get(pkg) ?? new Set<string>();
+      for (const file of files) known.add(file);
+      missing.set(pkg, known);
+    }
+  }
+  if (missing.size === 0) return;
+
+  const details = [...missing.entries()]
+    .sort(([a], [b]) => (a < b ? -1 : 1))
+    .map(
+      ([pkg, files]) =>
+        `  ${pkg}\n    imported by:\n${[...files].map((file) => `      ${file}`).join("\n")}`,
+    )
+    .join("\n");
+  throw new Error(
+    `[prune] ${missing.size} package(s) imported by the runtime dists are missing from ` +
+      `node_modules after the prune — the keep-set is missing a production dependency:\n${details}`,
+  );
+}
+
+/**
+ * The preserved boot assert: a deep import exercises real ESM resolution across the better-near-auth link.
+ */
+export async function verifyDeepImport(root: string): Promise<void> {
+  const distDir = join(root, "packages/everything-dev/dist");
+  if (!existsSync(distDir)) return;
+  const deviceLogin = join(distDir, "services/auth/device-login.mjs");
+  if (!existsSync(deviceLogin)) {
+    throw new Error(
+      `[prune] packages/everything-dev/dist exists but services/auth/device-login.mjs is missing — incomplete dist`,
+    );
+  }
+  await import(pathToFileURL(deviceLogin).href);
+}
+
+async function main(): Promise<void> {
   const root = process.argv[2] ?? process.cwd();
   const rootPkg = readPackageJson(join(root, "package.json"));
   if (!rootPkg) throw new Error(`no package.json at ${root}`);
@@ -168,8 +260,12 @@ function main(): void {
       `[prune] removed: ${removed.slice(0, 40).join(", ")}${removed.length > 40 ? `, +${removed.length - 40} more` : ""}`,
     );
   }
+
+  verifyRuntimeImports(root);
+  await verifyDeepImport(root);
+  console.log("[prune] runtime import verification passed");
 }
 
 const isMain =
   process.argv[1] !== undefined && import.meta.url.endsWith(process.argv[1].split("/").pop() ?? "");
-if (isMain) main();
+if (isMain) await main();

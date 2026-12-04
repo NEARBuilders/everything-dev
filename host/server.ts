@@ -1,5 +1,4 @@
 import "dotenv/config";
-import { installBundleFetchFromEnv } from "everything-dev/resolution/resolver";
 import { runServerBlocking } from "./src/program";
 import type { RuntimeConfig } from "./src/services/config";
 import { installWarningFilter } from "./src/utils/warning-filter";
@@ -31,10 +30,5 @@ try {
   console.error("Failed to parse BOS_RUNTIME_CONFIG:", e);
   process.exit(1);
 }
-
-// The host shares the CLI's outbound bundle-fetch tier (resolver):
-// own-namespace staged reads + the stale-if-error cache. Installed before the
-// server boots so SSR container loads and any config fetches route through it.
-installBundleFetchFromEnv({});
 
 await runServerBlocking({ config });

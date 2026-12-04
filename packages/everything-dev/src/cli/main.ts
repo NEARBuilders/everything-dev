@@ -5,7 +5,6 @@ import { createPluginRuntime } from "every-plugin";
 import { findConfigPath } from "../config";
 import { secretsRenderers } from "../handlers/secrets";
 import bosPlugin from "../plugin";
-import { installBundleFetchFromEnv } from "../services/resolution/resolver";
 import { printBanner } from "../utils/banner";
 import { formatUnknownError } from "../utils/errors";
 import { findCommandDescriptor } from "./catalog";
@@ -105,7 +104,6 @@ const cliProgram: Effect.Effect<void, CliError> = Effect.tryPromise({
 
     const cwdConfigPath = findConfigPath();
     const configPath = bootInput.configPath ?? cwdConfigPath;
-    installBundleFetchFromEnv({ configPath });
 
     const projectDir = cwdConfigPath ? dirname(cwdConfigPath) : undefined;
     const edResolved = projectDir

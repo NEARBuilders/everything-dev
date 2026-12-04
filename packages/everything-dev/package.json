@@ -191,15 +191,6 @@
       "import": "./dist/services/registry/fastkv.mjs",
       "require": "./dist/services/registry/fastkv.cjs"
     },
-    "./resolution/resolver": {
-      "development": {
-        "types": "./src/services/resolution/resolver.ts",
-        "import": "./src/services/resolution/resolver.ts"
-      },
-      "types": "./dist/services/resolution/resolver.d.mts",
-      "import": "./dist/services/resolution/resolver.mjs",
-      "require": "./dist/services/resolution/resolver.cjs"
-    },
     "./resolution/session": {
       "development": {
         "types": "./src/services/resolution/session.ts",

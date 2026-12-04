@@ -70,7 +70,7 @@ Set these on the instance:
 - `BOS_GATEWAY` — your `domain`
 - `BETTER_AUTH_SECRET` — `openssl rand -base64 32`
 
-Also set `API_DATABASE_URL` and `AUTH_DATABASE_URL` to `postgres://` URLs for durable data. The image listens on `PORT` (default `3000`) and health-checks `/health`. At boot the host reads `BOS_ACCOUNT` and `BOS_GATEWAY`, fetches your config from FastKV, and loads its remotes from bundles on the CDN. Bundle bytes always come from the network; a disk cache exists only behind an opt-in `BOS_BUNDLE_CACHE_DIR`.
+Also set `API_DATABASE_URL` and `AUTH_DATABASE_URL` to `postgres://` URLs for durable data. The image listens on `PORT` (default `3000`) and health-checks `/health`. At boot the host reads `BOS_ACCOUNT` and `BOS_GATEWAY`, fetches your config from FastKV, and loads its remotes from bundles on the CDN. Bundle bytes always come from the network; the only disk cache is the federation loader's last-known-good fallback for integrity failures.
 
 The host rate-limits each client to 2000 requests per 15 minutes, and to 60 for non-exempt `/api/` mutations. `/api/rpc` and `/api/mcp` sit in their own bucket keyed on the API key when the request carries one (hashed — the raw key never enters the store), falling back to the client IP: 600 per 15 minutes, tunable with `RATE_LIMIT_AGENT_MAX`. Tune the rest with `RATE_LIMIT_MAX`, `RATE_LIMIT_MUTATION_MAX`, and `RATE_LIMIT_WINDOW_MS`.
 

@@ -147,7 +147,6 @@ beforeEach(() => {
   registerRemoteCalls.length = 0;
   manifestFetches.length = 0;
   loadRemoteFailure = null;
-  delete process.env.BOS_BUNDLE_DIR;
 });
 
 afterEach(() => {
@@ -161,7 +160,7 @@ describe("pinnedManifestDocumentUrl", () => {
     dir: "versions/abcdef0123456789",
   };
 
-  it("prefers the hashed manifest copy — immutable in both CDN and staged layouts", () => {
+  it("prefers the hashed manifest copy — immutable in the CDN layout", () => {
     expect(
       pinnedManifestDocumentUrl(`${base}/mf-manifest.json`, {
         ...resolved,
@@ -173,13 +172,6 @@ describe("pinnedManifestDocumentUrl", () => {
   it("prefixes the pin's immutable version dir on the CDN layout", () => {
     expect(pinnedManifestDocumentUrl(`${base}/mf-manifest.json`, resolved)).toBe(
       `${base}/versions/abcdef0123456789/mf-manifest.json`,
-    );
-  });
-
-  it("keeps the staged flat layout under BOS_BUNDLE_DIR", () => {
-    process.env.BOS_BUNDLE_DIR = "/app/.bos/bundles";
-    expect(pinnedManifestDocumentUrl(`${base}/mf-manifest.json`, resolved)).toBe(
-      `${base}/mf-manifest.json`,
     );
   });
 
