@@ -205,7 +205,7 @@ export type RailwayStep =
  * addendum): a workspace-scoped RAILWAY_API_TOKEN opts into the advanced
  * pin-following repoint, while a project-scoped RAILWAY_TOKEN — the default
  * child credential, scoped to one environment and deploy commands only —
- * gets the plain `redeploy --from-source` reload; with a platform pin
+ * gets the plain `redeploy --from-source` reload; with a release pin
  * resolved it also carries a `notice` that the service source follows the
  * pin only under the workspace token, so drift after a `bos upgrade` is
  * loud instead of silent. Without a pin, the redeploy is just a reload
@@ -278,7 +278,7 @@ export function resolveRailwayStep(input: {
       action: "redeploy",
       service: input.service,
       notice:
-        `platform pin ${input.childPin.image}:${input.childPin.tag} resolved but the service source was not repointed` +
+        `release pin ${input.childPin.image}:${input.childPin.tag} resolved but the service source was not repointed` +
         " — a project-scoped RAILWAY_TOKEN cannot run `service source connect`; the redeploy pulls whatever the source" +
         " currently points at. Set a workspace-scoped RAILWAY_API_TOKEN for pin-following, or repoint manually at `bos upgrade` time.",
     };
@@ -325,7 +325,7 @@ export interface PostPublishLegsInput {
   account?: string;
   domain?: string;
   runtimeConfig: Parameters<typeof rollbackToPreviousSnapshot>[0]["runtimeConfig"];
-  /** The authored leaf config — the platform pin + extends chain a child's
+  /** The authored leaf config — the release pin + extends chain a child's
    * image pin resolves from (ADR 0034). */
   localConfig?: Record<string, unknown>;
   repository?: string;

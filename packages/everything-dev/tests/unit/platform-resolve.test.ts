@@ -347,7 +347,7 @@ describe("resolvePlatformManifest", () => {
       ],
     });
     await expect(h.run({ ...childConfig, release: ">=2.0.0" })).rejects.toThrow(
-      /not a supported release pin/,
+      /not a supported pin/,
     );
   });
 
@@ -393,7 +393,7 @@ describe("resolvePlatformManifest", () => {
       ],
     });
     await expect(h.run({ ...childConfig, release: "^9.0.0-rc.1" })).rejects.toThrow(
-      /no published release resolves the platform range \^9\.0\.0-rc\.1/,
+      /no published release resolves the release range \^9\.0\.0-rc\.1/,
     );
   });
 

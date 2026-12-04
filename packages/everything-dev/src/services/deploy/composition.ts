@@ -106,7 +106,7 @@ export interface CompositionGateInput {
 /**
  * The deploy-train composition gate: cross-compare the shared-singleton
  * versions of every pinned UI remote in the extends-merged shape (the boot
- * guard's mirror, #546), plus — for authored platform pins — the ADR 0034
+ * guard's mirror, #546), plus — for authored release pins — the ADR 0034
  * compat check of the child against its own release. Runs after pin
  * verification, before publish.
  */
@@ -175,7 +175,7 @@ export async function compositionSkewViolations(
     violations.push(
       `Shared singleton "${name}" skew across UI sources: "${first.remote}" was built against ` +
         `${first.version}, "${diverged.remote}" against ${diverged.version} — the composition refuses to load ` +
-        `a split module graph. Redeploy the older bundle: \`bos upgrade\` realigns the platform pin, ` +
+        `a split module graph. Redeploy the older bundle: \`bos upgrade\` realigns the release pin, ` +
         `\`bos deploy\` rebuilds against it (issue #546).`,
     );
   }
@@ -195,6 +195,6 @@ export function platformCompatViolations(manifest: Manifest, configDir: string):
   });
   return violations.map(
     (violation) =>
-      `${violation.message} — run \`bos upgrade\` to realign your platform pin with \`bos deploy\``,
+      `${violation.message} — run \`bos upgrade\` to realign your release pin with \`bos deploy\``,
   );
 }

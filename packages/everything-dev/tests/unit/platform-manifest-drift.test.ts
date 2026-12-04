@@ -135,7 +135,7 @@ describe("manifest handler — release drift (issue #546)", () => {
     const resolve = vi.fn(async (opts: { localConfig: Record<string, unknown> }) => {
       if (typeof opts.localConfig.release === "string") {
         throw new Error(
-          "platform pin 2.0.0-rc.16 not found in the extends chain (bos://dev.everything.near/everything.dev) — publish the release or clear the pin",
+          "release pin 2.0.0-rc.16 not found in the extends chain (bos://dev.everything.near/everything.dev) — publish the release or clear the pin",
         );
       }
       return resolved({
