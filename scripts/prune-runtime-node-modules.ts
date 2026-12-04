@@ -5,6 +5,7 @@
  */
 
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { builtinModules } from "node:module";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parse } from "yaml";
@@ -135,13 +136,16 @@ export function pruneNodeModules(
 }
 
 /**
- * Dist surfaces the start stack loads in-process — their bare imports must resolve against the pruned tree.
+ * The dist surfaces the start stack loads in-process — every framework package under packages/ with a built dist.
  */
-const RUNTIME_DIST_DIRS = [
-  "packages/everything-dev/dist",
-  "packages/every-plugin/dist",
-  "packages/better-near-auth/dist",
-];
+function runtimeDistDirs(root: string): string[] {
+  const packagesDir = join(root, "packages");
+  if (!existsSync(packagesDir)) return [];
+  return readdirSync(packagesDir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && existsSync(join(packagesDir, entry.name, "dist")))
+    .map((entry) => join("packages", entry.name, "dist"))
+    .sort();
+}
 
 const DIST_EXTENSIONS = new Set([".js", ".mjs", ".cjs"]);
 
@@ -152,8 +156,10 @@ const SPECIFIER_PATTERNS = [
   /\brequire\(\s*["']([^"']+)["']\s*\)/g,
 ];
 
+const PACKAGE_SPECIFIER = /^@?[a-z0-9][a-z0-9._/-]*$/i;
+
 function isBareSpecifier(specifier: string): boolean {
-  return !/^[.~/#]/.test(specifier) && !specifier.includes(":") && !specifier.includes("\0");
+  return PACKAGE_SPECIFIER.test(specifier);
 }
 
 function packageRootOf(specifier: string): string {
@@ -178,6 +184,7 @@ function collectBareImports(distDir: string): Map<string, Set<string>> {
         const specifier = match[1]!;
         if (!isBareSpecifier(specifier)) continue;
         const pkg = packageRootOf(specifier);
+        if (pkg.startsWith("node:") || builtinModules.includes(pkg)) continue;
         const files = imports.get(pkg) ?? new Set();
         files.add(file);
         imports.set(pkg, files);
@@ -193,7 +200,7 @@ function collectBareImports(distDir: string): Map<string, Set<string>> {
  * or the image build fails here instead of at boot.
  */
 export function verifyRuntimeImports(root: string): void {
-  const distDirs = RUNTIME_DIST_DIRS.map((dir) => join(root, dir)).filter((dir) => existsSync(dir));
+  const distDirs = runtimeDistDirs(root).map((dir) => join(root, dir));
   if (distDirs.length === 0) return;
 
   const missing = new Map<string, Set<string>>();
