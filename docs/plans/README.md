@@ -63,6 +63,14 @@ Execute in this order unless a plan's dependencies say otherwise.
 | [090](./090-registry-layer-consolidation.md) | Registry-layer consolidation — one ref parser, pointer.ts through keys.ts, misplaced module moves, metadata-key collision · #1289 | P2 | — | DONE — `parseBosRef` delegates to `parseRuntimeRef`; pointer plane derives through `keyPathOf` (golden ≡ tests); `appMetadata`/`meta.json` kind with legacy-key read fallback; module moved to `services/release/`; drizzle vestige dropped. Deferred: the walker merge (one `walkExtendsChain` core) — needs characterization tests of its own |
 | [091](./091-alchemy-ai-agent-loop.md) | The agent loop substrate — Alchemy AI as the hosted runtime for the tenant loop (design-first spike; alchemy 2.0.0-beta.88 `@alchemy.run/ai`) | P1 | 080 | IN PROGRESS (legs 1+2 done; **`plugins/agent-loop` landed 2026-12-03** — contract, engine on `effect/ai` 4.1.4 with MCP meta-tools over a per-session scoped key, detached turns, `/agent-loop` console UI, tests green, composed+adopted in dev. Remaining: a real model key for live turns, RQ3 DO substrate when durability demands, verdict) |
 | [092](./092-agent-loop-sandbox-workspace.md) | The sandbox workspace — sessions that run `bos init` (provider seam + Docker provider implementation; stacked on 091's PR #1311) | P1 | 091 | IN PROGRESS (implementation landed 2026-12-04 on `feat/agent-loop-sandbox` — provider seam + Docker provider + workspace tools + `sessionDelete` + UI toggle, live-verified to the typed provision failure; remaining: the docker-present unattended init→compose→verify turn (needs a daemon) → verdict) |
+| [093](./093-generated-artifacts-tell-the-truth.md) | Generated artifacts tell the truth — authoring-surface stub emission keyed on workspace presence; `bos typecheck` fails loud on zero-checked · #1336 | P1 | — | TODO |
+| [094](./094-dev-session-preflight.md) | `bos dev` preflight — framework packages, plugin scripts, secrets, shared singletons probed before spawn; kernel-trusted ports · #1344 #1337 | P1 | 095 (SSR probe ordering) | TODO |
+| [095](./095-ssr-waits-correspond-to-builds.md) | SSR waits correspond to builds — per-source intent, no orphan 120s waits · #1345 #1350 | P1 | — | TODO |
+| [096](./096-authored-writes-validate-themselves.md) | Authored writes validate themselves — resolution refuses silent drops; plugin add re-resolves, registers workspace, surfaces secrets as manifest metadata; init stamps `ui.path` · #1333 #1337 | P1 | — | TODO |
+| [097](./097-release-coherence.md) | Release coherence — one recommendable-release check; status never recommends an uncomposable release; `init --source` refuses skew · #1349 #1332 | P1 | — | TODO |
+| [098](./098-browser-loop.md) | The loop closes — dev-plane singleton coherence (#1346) + browser error reports into `bos dev` over the composition-events bus (#1347) | P2 | 095 | TODO |
+| [099](./099-template-born-green.md) | Template born-green — child branding from runtime config, portable `_template`, no optional-route Links, born-green + imports-resolve guards · #1338 #1339 #1334 | P1 | — | TODO |
+| [100](./100-depollution-sweep.md) | De-pollution sweep — `release:` vocabulary in strings+skills, finish the `plugin.dev.ts` retirement, docs teach `bos init` + the two shapes + notice decode; #1315 deferred (condition unmet) · #1340 #1351 #1348 | P2 | — | TODO |
 
 Dependency notes:
 
@@ -93,6 +101,48 @@ Dependency notes:
   one-prompt contract and composition policy are 080's, unchanged. The
   `alchemy` catalog bump (beta.87 → beta.88, Effect `~4.1.7` lockstep) is a
   separate small decision the spike deliberately does not gate.
+
+Launch-readiness plans (2026-12-04, from the rc.46/rc.47 dogfooding cluster
+#1332–#1351; execute in numeric order unless a note says otherwise):
+
+- **095 before 094** — 094's SSR-intent probe reports against the invariant 095
+  establishes; landing 094 first leaves a probe that must be rewritten.
+- **095 before 098** — the #1346 repro rides the same child shape (remote core ui +
+  local folder-form plugin UI); without 095 the repro is confounded by the 120s hang.
+- **093 before 099's born-green gate** — the gate's types-gen idempotence assertion is
+  only meaningful once 093's authoring pass exists; both are safe to develop in
+  parallel, merge 093 first.
+- **096 reduces one trigger of 093** (a stamped `ui.path` makes ui resolve local), but
+  neither depends on the other; 093's authoring pass remains the safety net for
+  hand-authored configs after 096.
+- **The campaign's rule** (the review lens for every PR in this set): tooling never
+  quietly skips, silently drops, or lies — every write re-resolves, every wait
+  corresponds to a build, every skip names its reason, every recommendation is
+  composable.
+
+## Considered and deferred (launch-readiness audit, 2026-12-04)
+
+Deliberately not planned in the 093–100 campaign; pick up as separate plans/issues:
+
+- **#1353 (upload as a contract plugin)** — design-first: removes the framework's
+  last app-inlined special case, but needs an ADR-level composition decision; not a
+  launch-gate item.
+- **#1119 (published-config write path)** — eliminates the authored-hand-edit drift
+  surface; real design work in the FastKV publish plane, deferred past launch.
+- **#1035 / #348 (per-unit authored descriptor + api/ folder form)** — natural
+  plugin-authoring ergonomics; design work following ADR 0022's two-roots model.
+- **#1256 (single-source framework-home identity)** — the release record should stamp
+  framework identity; worth doing before the next repo move, not before launch.
+- **#1282 (`bos start` semantics + stale-dist guard)** — real but rarer path; the
+  staleness probes from plan 013 partially cover it.
+- **#1315 (`pluginPath` transitional regex)** — removal condition not yet met
+  (#1314's changeset is still pending; no release carries it). Re-entry recorded in
+  plan 100.
+- **Rejected for this campaign**: regex-parsing plugin source for secret names
+  (build metadata via `plugin.manifest.json` is the single source of truth instead);
+  relaxing `slot()`'s pathless-entry drop (stamping authoring intent is correct);
+  a generated-file ownership registry (one writer per file set today — verified;
+  revisit only when a second writer appears).
 
 ## Direction
 
