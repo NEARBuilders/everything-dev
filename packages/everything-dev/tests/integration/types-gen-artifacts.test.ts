@@ -1,4 +1,12 @@
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -227,5 +235,77 @@ describe("auth.ui artifact targets (#549)", () => {
     expect(readFileSync(join(authUiDir, "src/routeTree.gen.ts"), "utf-8")).toContain(
       "_public/extra",
     );
+  });
+});
+
+describe("authoring-surface stubs (#1336)", () => {
+  let projectDir: string;
+  let uiDir: string;
+
+  const remoteUiConfig = {
+    account: "test.near",
+    domain: "test.dev",
+    app: {
+      host: {
+        name: "host",
+        url: "http://localhost:3000",
+        entry: "./src/program.ts",
+        source: "local",
+      },
+      ui: {},
+      api: { name: "api", url: "http://localhost:3001", entry: "./src/index.ts", source: "local" },
+    },
+  } as unknown as BosConfig;
+
+  const remoteUiRuntime = (): RuntimeConfig =>
+    ({
+      env: "development",
+      account: "test.near",
+      networkId: "testnet",
+      host: {
+        name: "host",
+        url: "http://localhost:3000",
+        entry: "./src/program.ts",
+        source: "local",
+      },
+      ui: {
+        name: "ui",
+        url: "http://localhost:39993",
+        entry: "/mf-manifest.json",
+        source: "remote",
+      },
+      api: { name: "api", url: "http://localhost:3001", entry: "./src/index.ts", source: "local" },
+    }) as unknown as RuntimeConfig;
+
+  beforeAll(() => {
+    projectDir = mkdtempSync(join(tmpdir(), "bos-types-gen-stubs-"));
+    uiDir = join(projectDir, "ui");
+    mkdirSync(join(uiDir, "src"), { recursive: true });
+    cpSync(fixtureSrc, join(uiDir, "src"), { recursive: true });
+    writeFileSync(
+      join(uiDir, "package.json"),
+      JSON.stringify({ name: "ui", type: "module", scripts: {} }),
+    );
+    writeFileSync(join(uiDir, "tsconfig.json"), "{}\n");
+  });
+
+  afterAll(() => {
+    rmSync(projectDir, { recursive: true, force: true });
+  });
+
+  it("currently drops the five stubs when the ui workspace exists but the resolved runtime classifies ui remote (bug pin)", async () => {
+    await generateCodeArtifacts(projectDir, remoteUiConfig, {
+      runtimeConfig: remoteUiRuntime(),
+      forceRouteTree: true,
+    });
+    for (const rel of [
+      "src/entry.gen.ts",
+      "src/hydrate.gen.tsx",
+      "src/router.server.gen.tsx",
+      "src/compose.gen.ts",
+      "src/globals.gen.ts",
+    ]) {
+      expect(existsSync(join(uiDir, rel))).toBe(false);
+    }
   });
 });
