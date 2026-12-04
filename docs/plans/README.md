@@ -55,7 +55,7 @@ Execute in this order unless a plan's dependencies say otherwise.
 | [082](./082-composition-observability.md) | Composition observability — the window (`everything-dev/ui/host-surface`), the inspector (`everything-dev/ui/inspect` + the `/runtime-map` route), `bos compose`, authored `requires`, upstream ledger | P2 | — | phase 0+1 landed; phases 2–5 TODO — tracking #1235 |
 | [083](./083-multi-share-scope-trust-domains.md) | Multi-share-scope trust domains — layered remotes (mf#5279) vs the one-scope invariant (design-first spike) | P2 | — | TODO |
 | [084](./084-registry-discovery-address.md) | Discovery lists the namespace-wide FastKV address — third-party apps become visible (audit 2026-12-03) · #1283 | P1 | — | DONE — the discovery scan lists one-segment namespace-wide (`network:` explicit on ref-less primitive listings); live probe confirms third-party predecessors |
-| [085](./085-relay-guard.md) | The registry relay validates delegates — receiver whitelist, gas and deposit caps (audit 2026-12-03) · #1284 | P1 | — | TODO |
+| [085](./085-relay-guard.md) | ~~The registry relay validates delegates — receiver whitelist, gas and deposit caps (audit 2026-12-03) · #1284~~ SUPERSEDED — the relay now forwards to the auth relayer ([#1284 comment](https://github.com/everything-project/everything-dev/issues/1284)) | P1 | — | SUPERSEDED |
 | [086](./086-custody-credential-gate.md) | Custody credential endpoints refuse API-key sessions without the custody permission (audit 2026-12-03) · #1285 | P1 | — | TODO |
 | [087](./087-smoke-docker-skip.md) | The smoke gate skips loudly when docker is absent instead of rolling back a good publish (audit 2026-12-03) · #1286 | P1 | — | TODO |
 | [088](./088-headless-custody.md) | Headless custody — env-var credential ingestion (build) + machine-mintable issuance (design spike) · #1287 | P1 | 086 | TODO |
@@ -78,9 +78,10 @@ Dependency notes:
   the accepted ADR and the aligned composed route IDs.
 - **071 and 072 may run in parallel** — they prove independent halves of ADR 0059;
   neither lands implementation code without its recorded verdict.
-- **084 → 085 → 086 → 087 are the registry-audit security floor (2026-12-03)** —
+- **084 → 086 → 087 are the registry-audit security floor (2026-12-03)** —
   independent of each other; 084 first because nothing scale-related is
-  observable until third-party apps are discoverable.
+  observable until third-party apps are discoverable. 085 (the relay guard) was
+  superseded by the auth-relayer forwarding direction on #1284.
 - **086 before 088** — 086 introduces the `custody: ["read"]` permission
   vocabulary 088's phase-2 issuance design mints deliberately.
 - **090 before 089** — both touch `keys.ts`; the typed-key consolidation lands

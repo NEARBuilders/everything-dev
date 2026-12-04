@@ -6,23 +6,51 @@ import { z } from "zod";
 import { contract } from "./contract";
 import type { AuthPluginContext as AuthContext } from "./lib/auth-types.gen";
 import { ContextSchema } from "./lib/context";
+import type { PluginsClient } from "./lib/plugins-client.gen";
 import {
   bindRegistryClient,
   DEFAULT_REGISTRY_NAMESPACE,
   RegistryConfigService,
 } from "./services/config";
-import { RegistryService } from "./services/registry";
+import {
+  type RegistryRelayForwarder,
+  RegistryRelayRefused,
+  RegistryService,
+} from "./services/registry";
 
-export default createPlugin({
+export function relayRefusalToContractError(
+  refusal: RegistryRelayRefused,
+): ORPCError<string, unknown> {
+  const code =
+    refusal.status === "forbidden"
+      ? "FORBIDDEN"
+      : refusal.status === "unauthorized"
+        ? "UNAUTHORIZED"
+        : "BAD_REQUEST";
+  return new ORPCError(code, { message: refusal.message, data: { action: "relay" } });
+}
+
+function headersToRecord(
+  reqHeaders: Headers | Record<string, string> | undefined,
+): Record<string, string> | undefined {
+  if (!reqHeaders) return undefined;
+  return reqHeaders instanceof Headers ? Object.fromEntries(reqHeaders.entries()) : reqHeaders;
+}
+
+function authRelayForwarder(plugins: PluginsClient): RegistryRelayForwarder {
+  return async ({ payload, reqHeaders }) => {
+    const client = plugins.auth.client({ reqHeaders: headersToRecord(reqHeaders) });
+    const result = await client.nearRelay({ payload });
+    return { txHash: result.txHash, relayerAccountId: result.relayerAccountId ?? null };
+  };
+}
+
+export default createPlugin.withPlugins<PluginsClient>()({
   variables: z.object({
     registryNamespace: z.string().optional(),
   }),
 
-  secrets: z.object({
-    REGISTRY_RELAY_ACCOUNT_ID: z.string().optional(),
-    REGISTRY_RELAY_PRIVATE_KEY: z.string().optional(),
-    REGISTRY_RELAY_NETWORK: z.enum(["mainnet", "testnet"]).optional(),
-  }),
+  secrets: z.object({}),
 
   context: ContextSchema,
 
@@ -30,18 +58,15 @@ export default createPlugin({
 
   servicesTag: RegistryClient,
 
-  initialize: (config) =>
+  initialize: (config, plugins) =>
     Effect.gen(function* () {
       const registryConfig = RegistryConfigService.Live({
         namespace: config.variables.registryNamespace,
-        relayAccountId: config.secrets.REGISTRY_RELAY_ACCOUNT_ID,
-        relayPrivateKey: config.secrets.REGISTRY_RELAY_PRIVATE_KEY,
-        relayNetwork: config.secrets.REGISTRY_RELAY_NETWORK,
       });
 
       yield* Effect.logInfo("[Registry] Services Initialized");
       return Layer.mergeAll(
-        RegistryService.Live.pipe(Layer.provide(registryConfig)),
+        RegistryService.Live(authRelayForwarder(plugins)).pipe(Layer.provide(registryConfig)),
         Layer.succeed(
           RegistryClient,
           bindRegistryClient(config.variables.registryNamespace ?? DEFAULT_REGISTRY_NAMESPACE),
@@ -175,10 +200,16 @@ export default createPlugin({
               });
             }
 
-            const result = await registryService.relayRegistryMetadataWrite(input.payload);
+            const result = await registryService.relayRegistryMetadataWrite(
+              input.payload,
+              context.reqHeaders,
+            );
 
             return { data: result };
           } catch (error) {
+            if (error instanceof RegistryRelayRefused) {
+              throw relayRefusalToContractError(error);
+            }
             if (error instanceof ORPCError) {
               throw error;
             }
@@ -226,10 +257,13 @@ export default createPlugin({
               });
             }
 
-            const result = await registryService.kvRelayWrite(input.payload);
+            const result = await registryService.kvRelayWrite(input.payload, context.reqHeaders);
 
             return { data: result };
           } catch (error) {
+            if (error instanceof RegistryRelayRefused) {
+              throw relayRefusalToContractError(error);
+            }
             if (error instanceof ORPCError) {
               throw error;
             }

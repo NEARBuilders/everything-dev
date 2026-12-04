@@ -131,6 +131,7 @@ export default App({
   plugins: {
     registry: Plugin("registry").path("plugins/registry", {
       variables: { registryNamespace: "dev.everything.near" },
+      requires: ["auth"],
     }),
     template: Plugin("template").path("plugins/_template", {
       name: "@every-plugin/template",

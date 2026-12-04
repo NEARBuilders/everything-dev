@@ -117,6 +117,7 @@ export const nearRoutes = {
       z.object({
         txHash: z.string(),
         status: z.enum(["pending", "completed", "failed"]),
+        relayerAccountId: z.string().optional(),
       }),
     )
     .errors(Errors),
