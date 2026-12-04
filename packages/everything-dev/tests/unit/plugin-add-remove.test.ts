@@ -494,6 +494,40 @@ describe("bos plugin add (extends chain)", () => {
     expect(result.notices?.join(" ")).toContain("no pnpm-workspace.yaml");
   });
 
+  it("merges built-manifest secret names into the entry, delta, and .env placeholders", async () => {
+    const dir = newChildDir();
+    makePluginDir(dir, "plugins/secretive");
+    mkdirSync(join(dir, "plugins", "secretive", "dist"), { recursive: true });
+    writeFileSync(
+      join(dir, "plugins", "secretive", "dist", "plugin.manifest.json"),
+      JSON.stringify({ secrets: ["STORE_TOKEN", "STORE_KEY"] }),
+    );
+    const session = await sessionOf(dir);
+
+    const result = await runAdd(session, { source: "local:plugins/secretive" });
+
+    expect(result.status, result.error).toBe("added");
+    expect(result.delta?.secrets).toEqual(["STORE_TOKEN", "STORE_KEY"]);
+    expect(authoredSource(dir)).toContain("STORE_TOKEN");
+    const env = readFileSync(join(dir, ".env"), "utf-8");
+    expect(env).toContain("# STORE_TOKEN=");
+    expect(env).toContain("# STORE_KEY=");
+    expect(result.notices?.join(" ")).toContain("wrote commented .env placeholder(s)");
+  });
+
+  it("notices the missing manifest instead of guessing secrets", async () => {
+    const dir = newChildDir();
+    makePluginDir(dir, "plugins/unbuilt");
+    const session = await sessionOf(dir);
+
+    const result = await runAdd(session, { source: "local:plugins/unbuilt" });
+
+    expect(result.status, result.error).toBe("added");
+    expect(result.delta?.secrets).toEqual([]);
+    expect(result.notices?.join(" ")).toContain("build to surface declared secrets");
+    expect(existsSync(join(dir, ".env"))).toBe(false);
+  });
+
   it("fails loud on types-generation failure after the composition is saved", async () => {
     const dir = newChildDir();
     const session = await sessionOf(dir);

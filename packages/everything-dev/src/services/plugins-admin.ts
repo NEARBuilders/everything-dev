@@ -250,6 +250,10 @@ export class PluginAdminService extends Context.Service<
                 error: `local source "${sourceInput}" resolves to ${localDir} which does not exist — create the plugin workspace first, or pass a source that exists`,
               };
             }
+            const manifestSecrets =
+              isLocal && localDir
+                ? readManifestSecretNames(localDir)
+                : { names: [] as string[], present: true };
             // Adding a source is a switch, not an additive patch: a remote URL (or
             // bos:// ref) replaces a conflicting local development ref. Dual-mode
             // (local in dev, production URL in prod) remains expressible by
@@ -280,6 +284,9 @@ export class PluginAdminService extends Context.Service<
             };
 
             const entry = applyEntryDelta(authoredBase());
+            if (manifestSecrets.names.length > 0) {
+              mergeSecretNames(entry, manifestSecrets.names);
+            }
             const beforeWrite = authoredConfigState(root);
             yield* saveAuthoredEntry(entry);
             let resolvedRef: string | undefined;
@@ -312,6 +319,17 @@ export class PluginAdminService extends Context.Service<
             const notices: string[] = [];
             if (isLocal && localDir) {
               const packageGlob = sourceInput.slice("local:".length).replace(/\/+$/, "");
+              if (!manifestSecrets.present) {
+                notices.push(
+                  `no built dist/plugin.manifest.json for ${packageGlob} — run pnpm --dir ${packageGlob} build to surface declared secrets`,
+                );
+              }
+              const placeholderNames = yield* persisted(async () =>
+                appendEnvPlaceholders(root, manifestSecrets.names),
+              ).pipe(Effect.catch(() => Effect.succeed([] as string[])));
+              if (placeholderNames.length > 0) {
+                notices.push(`wrote commented .env placeholder(s): ${placeholderNames.join(", ")}`);
+              }
               const globOutcome = yield* persisted(async () =>
                 ensureWorkspacePackageGlob(root, packageGlob),
               ).pipe(Effect.catch(() => Effect.succeed("absent" as const)));
@@ -601,6 +619,51 @@ async function readAuthoredEntryAfterWrite(
 }
 
 const AUTHORED_REF_FIELDS = ["development", "extends", "production", "proxy"] as const;
+
+function readManifestSecretNames(pluginDir: string): { names: string[]; present: boolean } {
+  const manifestPath = join(pluginDir, "dist", "plugin.manifest.json");
+  if (!existsSync(manifestPath)) return { names: [], present: false };
+  try {
+    const manifest = JSON.parse(readFileSync(manifestPath, "utf-8")) as { secrets?: unknown };
+    const names = Array.isArray(manifest.secrets)
+      ? manifest.secrets.filter(
+          (name): name is string => typeof name === "string" && name.length > 0,
+        )
+      : [];
+    return { names, present: true };
+  } catch {
+    return { names: [], present: true };
+  }
+}
+
+function mergeSecretNames(entry: Record<string, unknown>, names: string[]): void {
+  if (names.length === 0) return;
+  const existing = Array.isArray(entry.secrets)
+    ? entry.secrets.filter((name): name is string => typeof name === "string")
+    : [];
+  entry.secrets = [...new Set([...existing, ...names])];
+}
+
+function appendEnvPlaceholders(projectDir: string, names: string[]): string[] {
+  if (names.length === 0) return [];
+  const envPath = join(projectDir, ".env");
+  let content = "";
+  try {
+    content = readFileSync(envPath, "utf-8");
+  } catch {}
+  const present = new Set(
+    content
+      .split("\n")
+      .map((line) => line.replace(/^#+/, "").split("=")[0]?.trim() ?? "")
+      .filter(Boolean),
+  );
+  const missing = names.filter((name) => !present.has(name));
+  if (missing.length === 0) return [];
+  const lines = missing.map((name) => `# ${name}=`);
+  const next = `${content}${content === "" || content.endsWith("\n") ? "" : "\n"}${lines.join("\n")}\n`;
+  writeFileSync(envPath, next);
+  return missing;
+}
 
 async function resolveAddedEntry(
   projectDir: string,

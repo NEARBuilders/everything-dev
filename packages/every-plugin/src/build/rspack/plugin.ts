@@ -19,7 +19,7 @@ import {
 import { BuildReportPlugin } from "./build-report-plugin";
 import { ChunkCompletenessPlugin } from "./chunk-completeness-plugin";
 import { buildSharedDependencies } from "./module-federation";
-import { getPluginInfo } from "./utils";
+import { declaredSecretNames, getPluginInfo } from "./utils";
 
 export interface EveryPluginBuildOptions {
   dts?: boolean;
@@ -132,6 +132,11 @@ export class EmitPluginManifest implements RspackPluginInstance {
         }
         if (fs.existsSync(path.join(context, "docs"))) {
           manifest.docs = { dir: "docs" };
+        }
+
+        const declaredSecrets = declaredSecretNames(context);
+        if (declaredSecrets.length > 0) {
+          manifest.secrets = declaredSecrets;
         }
 
         if (additionalArtifacts.length > 0) {
