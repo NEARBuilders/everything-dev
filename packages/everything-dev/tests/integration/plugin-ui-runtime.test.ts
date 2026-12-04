@@ -97,7 +97,7 @@ describe("plugin UI runtime config", () => {
 
     expect(runtime.plugins?.apps).toBeDefined();
     expect(runtime.plugins?.apps.name).toBe("apps");
-    expect(runtime.plugins?.apps.ui?.name).toBe("apps-ui");
+    expect(runtime.plugins?.apps.ui?.name).toBe("apps_ui");
     expect(runtime.plugins?.apps.ui?.source).toBe("local");
   });
 

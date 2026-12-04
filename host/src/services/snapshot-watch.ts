@@ -228,7 +228,7 @@ interface VerifyTarget {
  * a restart (the parent's freshly-resolved `entryIntegrity` no longer matches
  * this snapshot's (older) entry bytes).
  */
-async function verifyCurrentEntries(config: RuntimeConfig): Promise<void> {
+export async function verifyCurrentEntries(config: RuntimeConfig): Promise<void> {
   const targets: Array<VerifyTarget> = [
     {
       key: "ui",
@@ -325,6 +325,15 @@ function getRemoteForExtends(
           ? `plugins.${key.slice(0, -3)}.ui`
           : `plugins.${key}`;
 
+  const resolved = resolveConfigPath(config, targetPath);
+  if (resolved || !key.endsWith("-ui") || key === "ui-ui") return resolved;
+  return resolveConfigPath(config, "app.ui");
+}
+
+function resolveConfigPath(
+  config: Record<string, unknown>,
+  targetPath: string,
+): Record<string, unknown> | undefined {
   let current: unknown = config;
   for (const part of targetPath.split(".")) {
     if (!current || typeof current !== "object") return undefined;

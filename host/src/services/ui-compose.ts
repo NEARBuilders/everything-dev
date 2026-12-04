@@ -394,6 +394,12 @@ const resolveComposableSources = Effect.fn("resolveComposableSources")(function*
             cause: new Error("identity mismatch (ADR 0008 §2)"),
           });
         }
+        if (manifest.name === CORE_UI_KEY) {
+          yield* Effect.logInfo(
+            `[Compose] ui source "${source.key}" is a core-built ui — composing under the per-app key "${source.key}" (#1036)`,
+          );
+          return { ...manifest, name: source.key };
+        }
         yield* Effect.logWarning(
           `[Compose] dropping ui source "${source.key}" — its manifest names itself "${manifest.name}" (identity mismatch, ADR 0008 §2); its routes leave the composed tree`,
         );

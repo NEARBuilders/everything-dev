@@ -115,6 +115,26 @@ describe("composeRuntimeMap — the static model of constructTree (#594)", () =>
       ]),
     ).toThrow(/not declared by any source/);
   });
+
+  it("an app's pulled core ui composes under its per-app key, not the core key (#1036)", () => {
+    const map = composeRuntimeMap([
+      source("ui", [
+        { id: "_public", type: "layout", mount: "public" },
+        { id: "_public/index", type: "route", path: "/" },
+      ]),
+      source("appb", [{ id: "_marketing", type: "layout", mount: "marketing" }]),
+      source("appc", [{ id: "_docs", type: "layout", mount: "docs" }]),
+    ]);
+    expect(map.mounts).toEqual([
+      { id: "public", declaredBy: "ui", recordId: "_public" },
+      { id: "marketing", declaredBy: "appb", recordId: "_marketing" },
+      { id: "docs", declaredBy: "appc", recordId: "_docs" },
+    ]);
+    expect(map.routes.filter((route) => route.owner === "appb").every((route) => !route.core)).toBe(
+      true,
+    );
+    expect(map.routes.some((route) => route.owner === "ui" && route.core)).toBe(true);
+  });
 });
 
 describe("engine parity — composeRuntimeMap matches the real constructTree", () => {

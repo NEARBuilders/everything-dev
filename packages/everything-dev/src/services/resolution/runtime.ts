@@ -244,7 +244,6 @@ export const buildRuntimeConfigEffect = Effect.fn("buildRuntimeConfig")(function
           env,
           getEntryAssociatedUi(authConfig as Partial<BosPluginRef>),
           baseDir,
-          authName,
           options?.authSource,
         ),
       };
@@ -742,7 +741,6 @@ function buildRuntimePluginConfig(
     env,
     resolved.associatedUi,
     resolved.providerBaseDir,
-    apiName,
     forceSource,
   );
 
@@ -828,7 +826,6 @@ function buildRuntimeUiConfig(
   env: BosEnv,
   uiConfig: Record<string, unknown> | undefined,
   providerBaseDir: string,
-  apiName: string,
   forceSource?: "local" | "remote",
 ): RuntimePluginConfig["ui"] {
   const uiDevelopment =
@@ -853,7 +850,7 @@ function buildRuntimeUiConfig(
   if (uiRuntime.source === "remote" && !uiRuntime.url) return undefined;
 
   return {
-    name: resolveUiRuntimeName(uiConfig, uiRuntime.localPath, apiName),
+    name: resolveUiRuntimeName(uiConfig, uiRuntime.localPath, pluginId),
     url: uiRuntime.url,
     entry: uiRuntime.url
       ? `${uiRuntime.url.replace(/\/$/, "")}/${MF_MANIFEST_FILENAME}`
@@ -880,16 +877,15 @@ function buildRuntimeUiConfig(
 }
 
 /**
- * MF container identity must match the build: folder-form plugin ui sources
- * build under the sanitized plugin workspace package name (the generated
- * rsbuild config imports the plugin's package.json), so derive the same
- * value here — an authored `ui.name` is only a fallback, and can never
- * override what the container actually registers under.
+ * MF container identity must match the build (folder-form plugin ui sources
+ * build under the sanitized plugin workspace package name): the built
+ * package name wins, then the authored name, then a sanitized per-app
+ * fallback — never a remote's self-reported name (#1036).
  */
 export function resolveUiRuntimeName(
   uiConfig: Record<string, unknown> | undefined,
   localPath: string | undefined,
-  apiName: string,
+  key: string,
 ): string {
   if (localPath) {
     const uiPkgPath = join(localPath, "package.json");
@@ -903,7 +899,7 @@ export function resolveUiRuntimeName(
       console.warn(`[Config] Could not read package.json at ${pkgPath}: ${String(e)}`);
     }
   }
-  return typeof uiConfig?.name === "string" ? uiConfig.name : `${apiName}-ui`;
+  return typeof uiConfig?.name === "string" ? uiConfig.name : sanitizeContainerName(`${key}-ui`);
 }
 
 export function resolvePluginRuntimeName(
