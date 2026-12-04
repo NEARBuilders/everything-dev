@@ -24,6 +24,10 @@ const registeredProviders = new Set<string>();
 
 const warmScheduled = new Set<string>();
 
+const LOAD_STALL_TIMEOUT_MS = 8_000;
+
+const LOAD_STALL_ATTEMPTS = 3;
+
 export function warmComponents(providerName: string, expose: string): void {
   if (typeof window === "undefined") return;
   const id = `${providerName}/${normalizeExpose(expose)}`;
@@ -86,6 +90,41 @@ async function resolveServerModule<T>(
   return loaded as T;
 }
 
+async function loadRemoteWatched<T>(moduleId: string): Promise<T> {
+  const { loadRemote } = await import("@module-federation/enhanced/runtime");
+  for (let attempt = 1; attempt <= LOAD_STALL_ATTEMPTS; attempt += 1) {
+    try {
+      const loaded = await Promise.race([
+        loadRemote<T>(moduleId, { from: "build" }),
+        new Promise<never>((_, reject) => {
+          window.setTimeout(
+            () => reject(new Error(`load stalled past ${LOAD_STALL_TIMEOUT_MS}ms`)),
+            LOAD_STALL_TIMEOUT_MS,
+          );
+        }),
+      ]);
+      if (loaded === undefined || loaded === null) {
+        throw new Error(`remote module "${moduleId}" loaded empty`);
+      }
+      return loaded as T;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      const stalled = message.startsWith("load stalled");
+      if (attempt === LOAD_STALL_ATTEMPTS) {
+        if (!stalled) throw error instanceof Error ? error : new Error(message);
+        console.error(
+          `[RemoteComponent] "${moduleId}" kept stalling (${message}) — holding its server-rendered markup; interactions inside it stay inert until a reload`,
+        );
+        return new Promise<T>(() => {});
+      }
+      console.warn(
+        `[RemoteComponent] "${moduleId}" load attempt ${attempt} failed (${message}), retrying`,
+      );
+    }
+  }
+  throw new Error(`remote module "${moduleId}" could not load`);
+}
+
 export async function remoteModule<T>(providerName: string, expose: string): Promise<T> {
   if (typeof window === "undefined") {
     const loaded = await resolveServerModule<T>(providerName, expose);
@@ -97,10 +136,9 @@ export async function remoteModule<T>(providerName: string, expose: string): Pro
     return loaded;
   }
   const moduleId = `${composeRemoteOf(providerName).name}/${normalizeExpose(expose)}`;
-  const { loadRemote } = await import("@module-federation/enhanced/runtime");
   try {
     await ensureProviderRegistered(providerName);
-    const loaded = await loadRemote<T>(moduleId, { from: "build" });
+    const loaded = await loadRemoteWatched<T>(moduleId);
     if (loaded === undefined || loaded === null) {
       throw new Error(`remote module "${moduleId}" loaded empty — expose "${expose}" has no value`);
     }

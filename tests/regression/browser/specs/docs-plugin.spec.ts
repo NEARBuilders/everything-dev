@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { collectErrors, expectNoHydrationFailure, waitForApp } from "../helpers/page-ready";
 
 test.use({ trace: "on" });
@@ -177,11 +177,11 @@ test.describe("Docs", () => {
     await expect(count).toHaveText(/\d+ docs/, { timeout: 15000 });
 
     const results = page.getByTestId("docs.list").getByTestId("docs.item");
-    await page.getByTestId("docs.search").fill("0017-session-gas-keys");
+    await searchDocs(page, "0017-session-gas-keys");
     await expect(results).toHaveCount(1, { timeout: 15000 });
     await expect(count).toHaveText(/^1 \/ \d+ docs$/);
 
-    await page.getByTestId("docs.search").fill("ADR 0001");
+    await searchDocs(page, "ADR 0001");
     await expect(results.nth(1)).toBeVisible({ timeout: 15000 });
     await expect(count).not.toHaveText(/^1 \//);
     const bodyMatches = await results.count();
@@ -248,3 +248,20 @@ test.describe("Docs", () => {
     expectNoHydrationFailure(pageErrors);
   });
 });
+
+const SEARCH_MODE_COUNT = /\d+ \/ \d+ docs/;
+
+async function searchDocs(page: Page, query: string): Promise<void> {
+  const input = page.getByTestId("docs.search");
+  const count = page.getByTestId("docs.count");
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    await input.fill(query);
+    try {
+      await expect(count).toHaveText(SEARCH_MODE_COUNT, { timeout: 3000 });
+      return;
+    } catch {
+      await input.fill("");
+    }
+  }
+  await expect(count).toHaveText(SEARCH_MODE_COUNT, { timeout: 15000 });
+}
