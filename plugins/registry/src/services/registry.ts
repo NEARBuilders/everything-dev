@@ -1,4 +1,5 @@
-import { Context, Effect, Layer } from "effect";
+import { ORPCError } from "@orpc/server";
+import { Context, Data, Effect, Layer } from "effect";
 import { mergeBosConfigWithExtends, resolveExtendsRef } from "everything-dev/config";
 import {
   keyPathOf,
@@ -14,27 +15,75 @@ import {
   runtimeRefOf,
 } from "everything-dev/registry";
 import type { BosConfigInput } from "everything-dev/types";
-import { decodeSignedDelegateAction, isPrivateKey, Near } from "near-kit";
+import { decodeSignedDelegateAction } from "near-kit";
 import { type RegistryConfig, RegistryConfigService } from "./config";
 
-type PrivateKey = `ed25519:${string}` | `secp256k1:${string}`;
 type JsonObject = Record<string, unknown>;
 
-function assertPrivateKey(key: string): PrivateKey {
-  if (!isPrivateKey(key)) {
-    throw new Error(
-      `Invalid private key format: must start with "ed25519:" or "secp256k1:". Got: ${key.slice(0, 10)}...`,
-    );
-  }
-  return key as PrivateKey;
+export interface RegistryRelayForwardInput {
+  payload: string;
+  reqHeaders?: Headers | Record<string, string>;
 }
 
-function createRelayNear(accountId: string, privateKey: string, network?: "mainnet" | "testnet") {
-  return new Near({
-    network: network ?? "mainnet",
-    defaultSignerId: accountId,
-    privateKey: assertPrivateKey(privateKey),
-  });
+export interface RegistryRelayForwardResult {
+  txHash: string;
+  relayerAccountId?: string | null;
+}
+
+export type RegistryRelayForwarder = (
+  input: RegistryRelayForwardInput,
+) => Promise<RegistryRelayForwardResult>;
+
+export class RegistryRelayRefused extends Data.TaggedError("RegistryRelayRefused")<{
+  status: "forbidden" | "bad_request" | "unauthorized";
+  message: string;
+}> {}
+
+const RELAY_UNAVAILABLE_MESSAGE =
+  "Registry relay is unavailable — the auth relayer dependency did not load";
+
+export function relayRefusalFromUpstream(error: unknown): RegistryRelayRefused {
+  const code = error instanceof ORPCError ? error.code : undefined;
+  switch (code) {
+    case "FORBIDDEN":
+      return new RegistryRelayRefused({
+        status: "forbidden",
+        message: "Relay refused: the target contract is not allowlisted by the platform relayer",
+      });
+    case "BAD_REQUEST":
+      return new RegistryRelayRefused({
+        status: "bad_request",
+        message:
+          "Relay refused: the signed actions exceed the platform relayer's gas or deposit limit",
+      });
+    case "UNAUTHORIZED":
+      return new RegistryRelayRefused({
+        status: "unauthorized",
+        message: "Relay refused: the delegate sender must match your linked NEAR account",
+      });
+    default:
+      return new RegistryRelayRefused({
+        status: "bad_request",
+        message: "Relay refused by the platform relayer",
+      });
+  }
+}
+
+async function forwardToRelayer(
+  relay: RegistryRelayForwarder | undefined,
+  input: RegistryRelayForwardInput,
+): Promise<RegistryRelayForwardResult> {
+  if (!relay) {
+    throw new Error(RELAY_UNAVAILABLE_MESSAGE);
+  }
+  try {
+    return await relay(input);
+  } catch (error) {
+    if (error instanceof ORPCError) {
+      throw relayRefusalFromUpstream(error);
+    }
+    throw new Error(RELAY_UNAVAILABLE_MESSAGE);
+  }
 }
 
 export interface RegistryListInput {
@@ -314,6 +363,7 @@ export class RegistryService extends Context.Service<
     prepareRegistryConfigWrite: (input: RegistryConfigWriteInput) => PreparedRegistryConfigWrite;
     relayRegistryMetadataWrite: (
       signedDelegateActionPayload: string,
+      reqHeaders?: Headers | Record<string, string>,
     ) => Promise<RegistryRelayResult>;
     getRegistryRelaySender: (signedDelegateActionPayload: string) => string;
     getManifest: (input: ManifestReadInput) => Promise<ManifestReadResult>;
@@ -324,16 +374,20 @@ export class RegistryService extends Context.Service<
       meta: { total: number; hasMore: boolean; nextCursor: string | null };
     }>;
     kvPrepareWrite: (entries: KvWriteEntry[]) => PreparedKvWrite;
-    kvRelayWrite: (signedDelegateActionPayload: string) => Promise<RegistryRelayResult>;
+    kvRelayWrite: (
+      signedDelegateActionPayload: string,
+      reqHeaders?: Headers | Record<string, string>,
+    ) => Promise<RegistryRelayResult>;
   }
 >()("registry/RegistryService") {
-  static Live = Layer.effect(
-    RegistryService,
-    Effect.gen(function* () {
-      const config = yield* RegistryConfigService;
-      return createRegistryMethods(config);
-    }),
-  );
+  static Live = (relay: RegistryRelayForwarder) =>
+    Layer.effect(
+      RegistryService,
+      Effect.gen(function* () {
+        const config = yield* RegistryConfigService;
+        return createRegistryMethods(config, registryClientShape, relay);
+      }),
+    );
 }
 
 function canonicalConfigKey(accountId: string, gatewayId: string): string {
@@ -349,8 +403,38 @@ function getRegistryMetadataKey(accountId: string, gatewayId: string): string {
 export function createRegistryMethods(
   config: RegistryConfig,
   client: RegistryClientShape = registryClientShape,
+  relay?: RegistryRelayForwarder,
 ) {
   const namespace = config.namespace;
+
+  const assertRelayReceiver = (receiverId: string): void => {
+    if (receiverId !== namespace) {
+      throw new RegistryRelayRefused({
+        status: "forbidden",
+        message: `Signed delegate receiver must be the registry namespace contract (${namespace})`,
+      });
+    }
+  };
+
+  const relayDecodedDelegate = async (
+    signedDelegateActionPayload: string,
+    reqHeaders?: Headers | Record<string, string>,
+  ): Promise<RegistryRelayResult> => {
+    const signedDelegate = decodeSignedDelegateAction(signedDelegateActionPayload);
+    const delegateAction = signedDelegate.signedDelegate.delegateAction;
+    assertRelayReceiver(delegateAction.receiverId);
+
+    const forwarded = await forwardToRelayer(relay, {
+      payload: signedDelegateActionPayload,
+      reqHeaders,
+    });
+
+    return {
+      transactionHash: forwarded.txHash,
+      relayerAccountId: forwarded.relayerAccountId ?? "",
+      senderId: delegateAction.senderId,
+    };
+  };
 
   let discoveryCache: DiscoveryCache | null = null;
   let discoveryInflight: Promise<DiscoveredConfig[]> | null = null;
@@ -756,8 +840,8 @@ export function createRegistryMethods(
         discoveredApps: discovered.length,
         metadataContractId: namespace,
         metadataFastKvUrl: registryBaseUrlForNetwork(networkIdForAccount(namespace)),
-        relayEnabled: Boolean(config.relayAccountId && config.relayPrivateKey),
-        relayAccountId: config.relayAccountId ?? null,
+        relayEnabled: Boolean(relay),
+        relayAccountId: null,
         timestamp: new Date().toISOString(),
       };
     },
@@ -794,31 +878,10 @@ export function createRegistryMethods(
       };
     },
 
-    relayRegistryMetadataWrite: async (signedDelegateActionPayload: string) => {
-      if (!config.relayAccountId || !config.relayPrivateKey) {
-        throw new Error("Registry relay is not configured on this server.");
-      }
-
-      const signedDelegate = decodeSignedDelegateAction(signedDelegateActionPayload);
-      const senderId = signedDelegate.signedDelegate.delegateAction.senderId;
-
-      const near = createRelayNear(
-        config.relayAccountId,
-        config.relayPrivateKey,
-        config.relayNetwork,
-      );
-
-      const result = await near
-        .transaction(config.relayAccountId)
-        .signedDelegateAction(signedDelegate)
-        .send({ waitUntil: "NONE" });
-
-      return {
-        transactionHash: result?.transaction?.hash ?? null,
-        relayerAccountId: config.relayAccountId,
-        senderId,
-      };
-    },
+    relayRegistryMetadataWrite: (
+      signedDelegateActionPayload: string,
+      reqHeaders?: Headers | Record<string, string>,
+    ) => relayDecodedDelegate(signedDelegateActionPayload, reqHeaders),
 
     getRegistryRelaySender: (signedDelegateActionPayload: string) => {
       const signedDelegate = decodeSignedDelegateAction(signedDelegateActionPayload);
@@ -956,31 +1019,10 @@ export function createRegistryMethods(
       };
     },
 
-    kvRelayWrite: async (signedDelegateActionPayload: string) => {
-      if (!config.relayAccountId || !config.relayPrivateKey) {
-        throw new Error("Registry relay is not configured on this server.");
-      }
-
-      const signedDelegate = decodeSignedDelegateAction(signedDelegateActionPayload);
-      const senderId = signedDelegate.signedDelegate.delegateAction.senderId;
-
-      const near = createRelayNear(
-        config.relayAccountId,
-        config.relayPrivateKey,
-        config.relayNetwork,
-      );
-
-      const result = await near
-        .transaction(config.relayAccountId)
-        .signedDelegateAction(signedDelegate)
-        .send({ waitUntil: "NONE" });
-
-      return {
-        transactionHash: result?.transaction?.hash ?? null,
-        relayerAccountId: config.relayAccountId,
-        senderId,
-      };
-    },
+    kvRelayWrite: (
+      signedDelegateActionPayload: string,
+      reqHeaders?: Headers | Record<string, string>,
+    ) => relayDecodedDelegate(signedDelegateActionPayload, reqHeaders),
   };
 }
 

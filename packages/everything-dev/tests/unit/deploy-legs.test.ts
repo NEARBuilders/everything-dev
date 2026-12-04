@@ -138,7 +138,7 @@ describe("resolveDeployPlan", () => {
       tier: "child",
       childPin: pin,
       imageRef,
-      hasDocker: false,
+      hasDocker: true,
       hasDockerfile: false,
       smokeRequested: true,
     });
@@ -152,7 +152,7 @@ describe("resolveDeployPlan", () => {
       tier: "root",
       imageRef,
       digestHandover: digest64,
-      hasDocker: false,
+      hasDocker: true,
       hasDockerfile: false,
       smokeRequested: true,
     });
@@ -178,7 +178,7 @@ describe("resolveDeployPlan", () => {
     const floatChild = resolveDeployPlan({
       tier: "child",
       imageRef,
-      hasDocker: false,
+      hasDocker: true,
       hasDockerfile: false,
       smokeRequested: true,
     });
@@ -197,6 +197,73 @@ describe("resolveDeployPlan", () => {
     expect(rootNoDigest.smoke).toEqual({
       action: "skip",
       reason: expect.stringContaining("BOS_IMAGE_DIGEST"),
+    });
+  });
+
+  it("a docker-less host plans the smoke as a loud skip even when a digest exists — the #1286 regression case", () => {
+    const pinnedChild = resolveDeployPlan({
+      tier: "child",
+      childPin: pin,
+      imageRef,
+      hasDocker: false,
+      hasDockerfile: false,
+      smokeRequested: true,
+    });
+    expect(pinnedChild.image).toEqual({
+      action: "pinned",
+      image: pin.image,
+      tag: pin.tag,
+      digest: digest64,
+    });
+    expect(pinnedChild.smoke).toEqual({
+      action: "skip",
+      reason: "docker is not available — boot gate not run",
+    });
+
+    const prebuiltRoot = resolveDeployPlan({
+      tier: "root",
+      imageRef,
+      digestHandover: digest64,
+      hasDocker: false,
+      hasDockerfile: false,
+      smokeRequested: true,
+    });
+    expect(prebuiltRoot.image.action).toBe("prebuilt");
+    expect(prebuiltRoot.smoke).toEqual({
+      action: "skip",
+      reason: "docker is not available — boot gate not run",
+    });
+  });
+
+  it("a docker-present child with a pin still boots", () => {
+    const plan = resolveDeployPlan({
+      tier: "child",
+      childPin: pin,
+      imageRef,
+      hasDocker: true,
+      hasDockerfile: false,
+      smokeRequested: true,
+    });
+    expect(plan.image.action).toBe("pinned");
+    expect(plan.smoke).toEqual({
+      action: "boot",
+      image: imageRef.image,
+      ref: `${imageRef.image}@${digest64}`,
+    });
+  });
+
+  it("a docker-less root skips both the image build and the smoke", () => {
+    const plan = resolveDeployPlan({
+      tier: "root",
+      imageRef,
+      hasDocker: false,
+      hasDockerfile: true,
+      smokeRequested: true,
+    });
+    expect(plan.image).toEqual({ action: "skip", reason: "docker is not available" });
+    expect(plan.smoke).toEqual({
+      action: "skip",
+      reason: "docker is not available — boot gate not run",
     });
   });
 
@@ -464,7 +531,7 @@ describe("runPostPublishLegs", () => {
   function baseDeps() {
     return {
       buildAndPushImage: vi.fn(),
-      hasDocker: vi.fn().mockResolvedValue(false),
+      hasDocker: vi.fn().mockResolvedValue(true),
       runSmoke: vi.fn().mockResolvedValue({ ok: true, image: "x", summary: "boot ok" }),
       deployImageToRailway: vi.fn().mockResolvedValue(undefined),
       repointServiceSource: vi.fn().mockResolvedValue(undefined),
@@ -834,6 +901,46 @@ describe("runPostPublishLegs", () => {
       configDir: sessionRoot,
     });
     expect(outcome.legs.railway?.detail).toBe("redeployed app");
+  });
+
+  it("a docker-less pinned child skips the smoke loud instead of rolling the publish back (#1286)", async () => {
+    sessionRoot = mkdtempSync(join(tmpdir(), "bos-legs-no-docker-"));
+    vi.stubEnv("RAILWAY_TOKEN", "project-token");
+    vi.stubEnv("BOS_IMAGE", "");
+    const deps = {
+      ...baseDeps(),
+      hasDocker: vi.fn().mockResolvedValue(false),
+      resolveChildImagePin: vi.fn().mockResolvedValue(pin),
+      rollbackToPreviousSnapshot: vi.fn(),
+    };
+
+    const outcome = await runPostPublishLegs(
+      {
+        sessionRoot,
+        env: "production",
+        smoke: true,
+        railwayService: "app",
+        runtimeConfig: null,
+        account: "acct",
+        domain: "gw",
+        localConfig: { extends: "bos://acct/gateway" },
+      },
+      deps,
+    );
+
+    expect(outcome.failure).toBeUndefined();
+    expect(deps.hasDocker).toHaveBeenCalled();
+    expect(deps.runSmoke).not.toHaveBeenCalled();
+    expect(deps.rollbackToPreviousSnapshot).not.toHaveBeenCalled();
+    expect(outcome.legs.image?.status).toBe("ok");
+    expect(outcome.legs.smoke).toEqual({
+      status: "skipped",
+      detail: "docker is not available — boot gate not run",
+    });
+    expect(deps.deployImageToRailway).toHaveBeenCalledWith({
+      service: "app",
+      configDir: sessionRoot,
+    });
   });
 
   it("root: keeps the prebuilt path — no pin resolution, no repoint", async () => {

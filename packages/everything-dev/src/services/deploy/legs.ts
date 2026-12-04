@@ -98,7 +98,7 @@ export async function resolveChildImagePin(input: {
  * place. Precedence for the image leg: an explicit digest handover
  * (`BOS_IMAGE_DIGEST`, any tier) wins; a child pins the platform manifest's
  * ref or skips with the inheritance reason; a root runs the
- * build/prebuilt/skip chain. Smoke boots only pinned/known-digest refs.
+ * build/prebuilt/skip chain. Smoke boots only known-digest refs, only under docker (#1286).
  * Every step is executable without further decisions; the railway step is
  * decided separately (`resolveRailwayStep`) because it legitimately depends
  * on the image leg's execution outcome (the captured digest).
@@ -166,7 +166,9 @@ export function resolveDeployPlan(input: {
 
   let smoke: SmokeStep | undefined;
   if (input.smokeRequested) {
-    if (image.action === "pinned" || image.action === "prebuilt") {
+    if (!input.hasDocker) {
+      smoke = { action: "skip", reason: "docker is not available — boot gate not run" };
+    } else if (image.action === "pinned" || image.action === "prebuilt") {
       smoke = {
         action: "boot",
         image: image.image,
@@ -432,7 +434,7 @@ export async function runPostPublishLegs(
       env: process.env,
     }),
     digestHandover: input.imageDigestInput,
-    hasDocker: tier === "root" ? await deps.hasDocker() : false,
+    hasDocker: await deps.hasDocker(),
     hasDockerfile,
     smokeRequested: input.smoke,
   });

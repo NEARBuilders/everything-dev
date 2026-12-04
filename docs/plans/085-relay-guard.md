@@ -1,5 +1,13 @@
 # Plan 085: The registry relay validates delegate actions — receiver whitelist, gas cap, deposit cap
 
+> **SUPERSEDED (2026-12-03)** — the maintainer narrowed #1284 to a different
+> direction: the registry forwards the signed delegate to the auth plugin's
+> relayer in-process (`pluginsClient` + a `requires: ["auth"]` edge) instead of
+> porting the relayer's checks into a registry-local guard. Whitelist, gas and
+> deposit caps, signing, and audit all live in the one relayer implementation.
+> See the [narrowed direction on the issue](https://github.com/everything-project/everything-dev/issues/1284).
+> Do not execute this plan.
+
 > **Executor instructions**: Follow this plan step by step. Run every
 > verification command and confirm the expected result before moving to the
 > next step. If anything in the "STOP conditions" section occurs, stop and

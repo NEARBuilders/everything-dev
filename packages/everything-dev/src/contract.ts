@@ -550,6 +550,12 @@ export const DeployOptionsSchema = z.object({
     .describe(
       "After publish, boot the runtime image against the just-published config and gate the Railway promotion on it — a red smoke rolls the config back to the previous snapshot",
     ),
+  requireSmoke: z
+    .boolean()
+    .default(false)
+    .describe(
+      "Fail the deploy before publish when the smoke gate cannot run on this host (no docker daemon) — pass alongside --smoke in CI to demand the gate actually ran",
+    ),
   forceRailway: z
     .boolean()
     .default(false)
