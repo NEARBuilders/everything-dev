@@ -416,6 +416,7 @@ export function planInfra(input: InfraInput): Effect.Effect<InfraPlan, InfraErro
     const apiIsLocal = input.bosConfig.api?.source === "local";
     const uiIsLocal = input.bosConfig.ui?.source === "local";
     const authIsLocal = input.bosConfig.auth?.source === "local";
+    const ssrBuildRequested = input.cli.ssr === true;
     // Host-paths mode (plan 069 phase 2, dev only): local backend slots keep
     // their allocated port (the block contract is untouched) but nothing binds
     // it — the dist is served by the host at /__dev/slots/{key} and the slot
@@ -452,6 +453,7 @@ export function planInfra(input: InfraInput): Effect.Effect<InfraPlan, InfraErro
               port: resolvedPorts.ui,
               url: `http://localhost:${resolvedPorts.ui}`,
               ssrUrl: undefined,
+              ssrBuildRequested,
             }
           : input.bosConfig.ui,
       auth:
@@ -476,6 +478,7 @@ export function planInfra(input: InfraInput): Effect.Effect<InfraPlan, InfraErro
                   port: pluginPort.ui,
                   url: `http://localhost:${pluginPort.ui}`,
                   ssrUrl: undefined,
+                  ssrBuildRequested,
                 };
               })();
               if (isAuthMirror) {
