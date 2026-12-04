@@ -30,6 +30,9 @@ export const remoteName = (name: string): string =>
 
 export const containerName = (pkgName: string): string => pkgName.replace(/[^A-Za-z0-9_]/g, "_");
 
+export const containerNameFromKey = (key: string): string =>
+  `${key}-ui`.toLowerCase().replace(/[^a-z0-9-]/g, "_");
+
 export const identity = (key: string): PluginIdentity => {
   const npm = `@everything-dev/${key}-plugin`;
   return { key, npm, remote: remoteName(npm), container: containerName(npm) };

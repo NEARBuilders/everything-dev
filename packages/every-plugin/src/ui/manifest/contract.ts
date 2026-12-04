@@ -58,4 +58,4 @@ export type SsrExposeResolver = (providerKey: string, expose: string) => Promise
  * the built container declares. Delegates to the canonical identity module
  * (`every-plugin/identity`), which owns the derivation.
  */
-export { containerName as sanitizeContainerName } from "../../identity";
+export { containerName as sanitizeContainerName, containerNameFromKey } from "../../identity";

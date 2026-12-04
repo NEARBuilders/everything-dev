@@ -72,10 +72,10 @@ describe("resolveUiRuntimeName", () => {
     expect(resolveUiRuntimeName({ name: "auth-ui" }, undefined, "auth-plugin")).toBe("auth-ui");
   });
 
-  it("the no-stamp fallback derives from the entry's layout key, sanitized (#1036)", () => {
-    expect(resolveUiRuntimeName(undefined, undefined, "appb")).toBe("appb_ui");
-    expect(resolveUiRuntimeName(undefined, undefined, "@scope/app c")).toBe("_scope_app_c_ui");
-    expect(resolveUiRuntimeName(undefined, undefined, "auth")).toBe("auth_ui");
+  it("the no-stamp fallback derives from the entry's layout key, kebab-preserving (#1036)", () => {
+    expect(resolveUiRuntimeName(undefined, undefined, "appb")).toBe("appb-ui");
+    expect(resolveUiRuntimeName(undefined, undefined, "@scope/app c")).toBe("_scope_app_c-ui");
+    expect(resolveUiRuntimeName(undefined, undefined, "auth")).toBe("auth-ui");
   });
 });
 
