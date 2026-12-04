@@ -55,6 +55,7 @@ COPY ui/package.json ui/package.json
 COPY host/package.json host/package.json
 COPY plugins/_template/package.json plugins/_template/package.json
 COPY plugins/agent-connect/package.json plugins/agent-connect/package.json
+COPY plugins/agent-loop/package.json plugins/agent-loop/package.json
 COPY plugins/ai/package.json plugins/ai/package.json
 COPY plugins/auth/package.json plugins/auth/package.json
 COPY plugins/deployments/package.json plugins/deployments/package.json

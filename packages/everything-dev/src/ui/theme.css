@@ -80,3 +80,76 @@
 
 @source "./";
 @source "../../dist/ui";
+
+.host-frame {
+  box-shadow:
+    inset 1px 1px 0 var(--window-bevel-highlight),
+    inset -1px -1px 0 var(--window-bevel-shadow);
+}
+
+.host-toolbar {
+  background: linear-gradient(to bottom, var(--window-toolbar-top), var(--window-toolbar-bottom));
+}
+
+.host-panel {
+  box-shadow:
+    0 2px 8px var(--window-panel-shadow),
+    inset 1px 1px 0 var(--window-bevel-highlight),
+    inset -1px -1px 0 var(--window-bevel-shadow);
+}
+
+.host-sphere-ring {
+  box-shadow: 0 0 0 2px var(--window-sphere-ring, transparent);
+  transition: box-shadow 200ms var(--ease-out);
+}
+
+.host-sphere-orb {
+  background:
+    radial-gradient(circle at 30% 25%, var(--window-sphere-highlight) 0%, transparent 46%),
+    radial-gradient(circle at 68% 80%, var(--window-sphere-shadow) 0%, transparent 58%),
+    var(--window-sphere-core);
+  box-shadow:
+    inset 0 1px 1px var(--window-sphere-highlight),
+    inset 0 -2px 3px var(--window-sphere-shadow);
+  transition:
+    transform 100ms ease-out,
+    box-shadow 100ms ease-out;
+}
+
+.host-sphere[data-status="ok"] {
+  --window-sphere-ring: color-mix(in oklab, var(--success) 45%, transparent);
+}
+
+.host-sphere[data-status="pending"] {
+  --window-sphere-ring: color-mix(in oklab, var(--warning) 55%, transparent);
+}
+
+.host-sphere[data-status="restart"] {
+  --window-sphere-ring: color-mix(in oklab, var(--destructive) 55%, transparent);
+}
+
+.host-sphere[data-status="unknown"] {
+  --window-sphere-ring: color-mix(in oklab, var(--muted-foreground) 28%, transparent);
+}
+
+.host-sphere:hover .host-sphere-ring {
+  box-shadow: 0 0 0 2.5px var(--window-sphere-ring);
+}
+
+.host-sphere:active .host-sphere-orb {
+  transform: translateY(1px);
+  box-shadow:
+    inset 0 2px 3px var(--window-sphere-shadow),
+    inset 0 -1px 1px var(--window-sphere-highlight);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .host-sphere-ring,
+  .host-sphere-orb {
+    transition: none;
+  }
+
+  .host-sphere:active .host-sphere-orb {
+    transform: none;
+  }
+}

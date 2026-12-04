@@ -163,6 +163,11 @@ function RootComponent() {
   const { cspNonce, session, runtimeConfig } = Route.useRouteContext();
   const isDesktop = useMediaQuery("(min-width: 640px)");
   const isSsr = typeof window === "undefined";
+
+  useEffect(() => {
+    document.documentElement.dataset.everythingHydrated = "true";
+  }, []);
+
   return (
     <html
       lang="en"

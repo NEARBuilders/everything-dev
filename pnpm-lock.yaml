@@ -1964,9 +1964,6 @@ importers:
       '@module-federation/runtime-tools':
         specifier: 'catalog:'
         version: 2.9.5
-      '@proj-airi/unplugin-drizzle-orm-migrations':
-        specifier: ^0.1.4
-        version: 0.1.6(vite@8.3.2(@types/node@25.9.9)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
       '@rspack/cli':
         specifier: 'catalog:'
         version: 2.2.6(@rspack/core@2.2.8(@module-federation/runtime-tools@2.9.5)(@swc/helpers@0.5.23))

@@ -78,6 +78,7 @@ One row per record; the status column restates the record's own `Status` line.
 | [0063](./0063-ssr-composition-pin.md) | SSR is a composition pin — one verified-entry rule for dev, prod, base, and tenant | Accepted |
 | [0064](./0064-nears-role-authority-attestation.md) | NEAR's role — the authority and attestation layer (attestation, authority, settlement; not storage, compute, or a user graph) | Accepted |
 | [0065](./0065-facade-ssr-and-primitive-expose.md) | The `@/ui` facade renders server-side; the components expose ships primitives only (ADR 0059 §4 amendment) | Accepted |
+| [0066](./0066-registry-discovery-index.md) | The registry discovery index family — `index/<account>/<gateway>.json` written in the publish batch; index-first discovery with a zero-entry legacy fallback | Accepted |
 
 ## Gaps and renumberings
 

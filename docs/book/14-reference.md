@@ -18,6 +18,7 @@ The lookup tables the rest of the book points back at.
 | Build | `pnpm run build [target]` — the train; `bos build` for the workspaces alone |
 | Scaffold and evolve | `bos init` · `bos import` · `bos upgrade` |
 | Freeze and inspect | `bos lock` (`--check`) · `bos manifest` (`--check`) · `bos status` |
+| Inspect composition | `bos compose status` · `bos compose log` · `bos compose explain` |
 | Publish | `bos login` · `bos secrets set\|list\|remove` · `bos publish` · `bos deploy` · `bos plugin publish` |
 | Verify | `bos verify` · `bos mf check` · `bos upgrade --check` |
 | Types and data | `bos types gen` · `bos db studio\|doctor\|repair` · `bos seed` |
@@ -34,7 +35,9 @@ credentials — a session or an `x-api-key` header:
 | Surface | Path | Use |
 |---|---|---|
 | LLM index | `/llms.txt` | The short list of where to read next |
-| Agent skill | `/skill.md`, `/skill` | Picks the one skill for the task in front of you |
+| Agent tasks | `/skill`, `/skill.md` | The task router and its raw markdown |
+| Connect an agent | `/connect` | MCP setup, API keys, `bos login` |
+| Customize | `/customize` | Change a page, swap a capability, tenant variants |
 | Skill family | `/skills/<package>/<skill>/SKILL.md` | The task walkthroughs |
 | Docs | `/docs`, `/docs/book`, `/docs/adr` | The map, the manual, the ledger — as pages |
 | Docs read API | `/api/docs`, `/api/docs/{slug}`, `/api/docs/nav` | The same corpus as JSON, with raw markdown |
@@ -42,6 +45,8 @@ credentials — a session or an `x-api-key` header:
 | OpenAPI | `/api`, `/api/spec.json` | Scalar docs; the machine-readable spec |
 | Typed RPC | `/api/rpc/{procedure}`, `/api/rpc/{plugin}/{procedure}` | Typed JSON-RPC |
 | Deployed state | `/.well-known/version` | Deployment digest and per-remote digests |
+| Deploys console | `/deploys` (session) | Stage status, publish, rollback |
+| Runtime map | `/runtime-map` (session) | The serving composition, polled live |
 
 ## Reading the runtime's own state
 

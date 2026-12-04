@@ -26,17 +26,25 @@ function flattenSlugs(items: SidebarItem[]): string[] {
 }
 
 describe("sidebar navigation", () => {
-  it("orders the sidebar as Home, About, Organization, Things, Admin", () => {
+  it("orders the sidebar as Home, About, Docs, For agents, Organization, Things, Admin", () => {
     const labels = filterSidebarByRole(buildNavItems({ isAdmin: true }), "admin").map(
       (item) => item.label,
     );
-    expect(labels).toEqual(["Home", "About", "Organization", "Things", "Admin"]);
+    expect(labels).toEqual([
+      "Home",
+      "About",
+      "Docs",
+      "For agents",
+      "Organization",
+      "Things",
+      "Admin",
+    ]);
   });
 
   it("keeps the test ids the browser specs rely on", () => {
     const slugs = flattenSlugs(filterSidebarByRole(buildNavItems({ isAdmin: true }), "admin"));
     expect(slugs).toEqual(
-      expect.arrayContaining(["dashboard", "about", "orgs", "things", "admin"]),
+      expect.arrayContaining(["dashboard", "about", "docs", "agents", "orgs", "things", "admin"]),
     );
   });
 
@@ -102,7 +110,7 @@ describe("route-aware filtering", () => {
   it("reduces to the public shell for a simple-level child", () => {
     const simpleChildPaths = new Set(["/", "/about", "/login", "/skill"]);
     const filtered = filterSidebarByRoutes(buildNavItems({ isAdmin: true }), simpleChildPaths);
-    expect(filtered.map((item) => item.to)).toEqual(["/about"]);
+    expect(filtered.map((item) => item.to)).toEqual(["/about", "/skill"]);
   });
 
   it("drops unshipped routes and their admin children for an advanced-level child", () => {

@@ -70,6 +70,8 @@ After cloning, read **`AGENTS.md`** at the repo root — operational guidance, t
 
 For the model behind a task, read the matching chapter of the book at `/docs/book` — start at `/docs`, the documentation map. Each chapter is short, names the commands that check its claims, and cites the ADRs it rests on.
 
+To inspect a running composition: `bos compose status`, `bos compose log`, `bos compose explain <remote|route>`.
+
 To scaffold a **new app** instead of modifying this one, use `bos init` — `everything-dev#init-upgrade` walks it.
 
 ## Rules to work by
@@ -81,14 +83,18 @@ To scaffold a **new app** instead of modifying this one, use `bos init` — `eve
 - **Typecheck before you publish.** `pnpm run typecheck` generates types first and is self-sufficient.
 - **Authored config is `bos.app.ts`.** The resolved config under `.bos/` is generated; never commit it.
 
-## Public entry points
+## Entry points
 
 - `/` — landing
-- `/about` — renders the repo README
+- `/about` — this runtime, then the repository README
+- `/connect` — connect your agent: MCP setup, API keys, `bos login`
+- `/customize` — change a page, swap a capability, create a tenant variant
 - `/docs` — the documentation map; `/docs/book` — the manual; `/docs/adr` — the decision ledger
-- `/skill` — this page rendered
+- `/skill` — the agent task router
 - `/skill.md`, `/llms.txt` — raw doc endpoints
 - `/skills/<package>/<skill>/SKILL.md` — the skill family
+- `/deploys` — the deployment console (requires a session)
+- `/runtime-map` — the serving composition, live (requires a session)
 - `/.well-known/mcp.json` — MCP discovery
 - `/.well-known/version` — deployment digest + per-remote digests
 - `/api` (Scalar docs), `/api/spec.json` (OpenAPI), `/api/mcp` (MCP server)

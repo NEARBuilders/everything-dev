@@ -153,10 +153,35 @@ async function openInspector(initialPath = "/") {
   await screen.findByTestId("inspect.panel");
 }
 
+type StorageLessWindow = { localStorage?: Storage };
+
+const clearStorage = (): void => {
+  (window as unknown as StorageLessWindow).localStorage?.clear();
+};
+
 describe("HostSurface", () => {
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
+  });
+
+  it("the first-visit invitation shows once on the landing and never again", async () => {
+    clearStorage();
+    hangingFetch();
+    await renderInRouter(
+      <HostSurface runtimeConfig={runtimeConfig} runtimeMap={runtimeMap}>
+        <span>app</span>
+      </HostSurface>,
+    );
+    expect(screen.getByTestId("host-surface.intro")).toBeDefined();
+
+    cleanup();
+    await renderInRouter(
+      <HostSurface runtimeConfig={runtimeConfig} runtimeMap={runtimeMap}>
+        <span>app</span>
+      </HostSurface>,
+    );
+    expect(screen.queryByTestId("host-surface.intro")).toBeNull();
   });
 
   it("renders exactly one sphere with an accessible label and the frame", async () => {
@@ -354,5 +379,54 @@ describe("HostSurface", () => {
     fireEvent.click(screen.getByTestId("inspect.tab.modules"));
     expect(screen.getByTestId("inspect.modules.docs").textContent).toContain("build = serving");
     expect(screen.getByTestId("inspect.modules.auth").textContent).not.toContain("build = serving");
+  });
+
+  it("the popover names the status, publishing namespace, and page owner", async () => {
+    clearStorage();
+    stubFetch((url) =>
+      url.includes("/.well-known/version") ? versionPayload({}) : { status: "ready" },
+    );
+    await renderInRouter(
+      <HostSurface runtimeConfig={runtimeConfig} runtimeMap={runtimeMap}>
+        <span>app</span>
+      </HostSurface>,
+      "/settings",
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId("host-surface.sphere").getAttribute("data-status")).toBe("ok"),
+    );
+    fireEvent.click(screen.getByTestId("host-surface.sphere"));
+    expect(screen.getByTestId("host-surface.status").textContent).toBe(
+      "Serving matches the pinned composition",
+    );
+    expect(screen.getByTestId("host-surface.published").textContent).toBe(
+      "Published under spike.near",
+    );
+    expect(screen.getByTestId("host-surface.owner").textContent).toBe("This page · auth");
+  });
+
+  it("give this page to my agent copies a prompt with origin, path, and the safety line", async () => {
+    clearStorage();
+    hangingFetch();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    await renderInRouter(
+      <HostSurface runtimeConfig={runtimeConfig} runtimeMap={runtimeMap}>
+        <span>app</span>
+      </HostSurface>,
+    );
+    fireEvent.click(screen.getByTestId("host-surface.sphere"));
+    fireEvent.click(screen.getByTestId("host-surface.handoff-item"));
+    await waitFor(() => expect(writeText).toHaveBeenCalled());
+    const prompt = writeText.mock.calls[0][0] as string;
+    expect(prompt).toContain("/llms.txt");
+    expect(prompt).toContain("/api/mcp");
+    expect(prompt).toContain("The current page is");
+    expect(prompt.endsWith("Use bos login when needed; ask before publishing or spending.")).toBe(
+      true,
+    );
   });
 });
