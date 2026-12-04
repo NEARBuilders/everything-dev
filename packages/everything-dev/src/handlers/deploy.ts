@@ -8,7 +8,7 @@ import type {
   WorkspaceDeployResult,
 } from "../contract";
 import type { PublishTrainError, PublishTrainOk } from "../services/deploy/errors";
-import { isValidImageDigest } from "../services/deploy/image";
+import { hasDocker, isValidImageDigest } from "../services/deploy/image";
 import { runPostPublishLegs } from "../services/deploy/legs";
 import { summarizeRemoteDigests, verifyRollbackSnapshot } from "../services/deploy/rollback";
 import {
@@ -385,6 +385,7 @@ async function deployBody(
     imageDigest?: string;
     fullUpload: boolean;
     smoke: boolean;
+    requireSmoke: boolean;
     forceRailway: boolean;
   },
 ): Promise<DeployResult> {
@@ -432,6 +433,15 @@ async function deployBody(
       status: "error",
       registryUrl: "",
       error: `Invalid image digest "${imageDigestInput}" — expected sha256:<64 hex characters> (--image-digest / BOS_IMAGE_DIGEST)`,
+    };
+  }
+
+  if (input.requireSmoke && !(await hasDocker())) {
+    return {
+      status: "error",
+      registryUrl: "",
+      error:
+        "smoke gate required (--require-smoke) but it cannot run on this host: docker is not available",
     };
   }
 
