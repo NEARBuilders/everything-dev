@@ -7,18 +7,18 @@ packages:
   - apps/*
   - "!apps/ejlbraem.com"
 catalog:
-  "@alchemy.run/docker": 2.0.0-beta.87
-  "@alchemy.run/fly": 2.0.0-beta.87
   "@alchemy.run/acme": 2.0.0-beta.87
   "@alchemy.run/cloudflare": 2.0.0-beta.87
+  "@alchemy.run/docker": 2.0.0-beta.87
+  "@alchemy.run/fly": 2.0.0-beta.87
   "@alchemy.run/neon": 2.0.0-beta.87
-  "@distilled.cloud/fly-io": 1.0.0-rc.20
-  "@effect/ai-openai": 4.1.4
   "@ast-grep/napi": 0.51.3
   "@better-auth/api-key": 1.7.28
   "@better-auth/core": 1.7.28
   "@better-auth/passkey": 1.7.28
   "@better-fetch/fetch": 1.3.3
+  "@distilled.cloud/fly-io": 1.0.0-rc.20
+  "@effect/ai-openai": 4.1.4
   "@effect/platform-node": 4.1.4
   "@effect/platform-node-shared": 4.1.4
   "@electric-sql/pglite": ^0.6.1
@@ -59,9 +59,9 @@ catalog:
   "@tanstack/ai": 0.61.0
   "@tanstack/ai-openai": 0.24.1
   "@tanstack/ai-react": 0.29.1
+  "@tanstack/devtools-event-client": ^0.5.1
   "@tanstack/intent": ^0.5.6
   "@tanstack/react-devtools": ^0.10.13
-  "@tanstack/devtools-event-client": ^0.5.1
   "@tanstack/react-form": ^1.33.5
   "@tanstack/react-query": 5.104.5
   "@tanstack/react-query-devtools": ^5.104.5
@@ -78,12 +78,12 @@ catalog:
   alchemy: 2.0.0-beta.87
   aws4fetch: ^1.0.20
   better-auth: 1.7.28
-  better-near-auth: ^2.0.0-rc.9
+  better-near-auth: ^2.0.0-rc.10
   drizzle-kit: ^0.31.11
   drizzle-orm: ^0.45.4
   effect: 4.1.4
-  every-plugin: ^3.0.0-rc.19
-  everything-dev: ^2.0.0-rc.47
+  every-plugin: ^3.0.0-rc.20
+  everything-dev: ^2.0.0-rc.48
   near-kit: ^0.20.2
   pg: ^8.12.0
   react: 19.3.1

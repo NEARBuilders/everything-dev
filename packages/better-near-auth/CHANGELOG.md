@@ -1,5 +1,17 @@
 # better-near-auth
 
+## 2.0.0-rc.10
+
+### Minor Changes
+
+- aa01654: Export `getImageUrl` from the package root so integrations resolve a NEAR social-profile image (url or ipfs_cid) to a served URL without re-implementing the ipfs gateway fallback.
+- aa14f75: Passkey hygiene batch (#1039): the wallet proof now derives its curve from the WebAuthn assertion's COSE algorithm (`publicKeyAlgorithm`) instead of a signature-length heuristic, and throws a named error when the assertion carries no algorithm; a failed credential-id listing only falls back to the browser's resident-key prompt for typed `BetterFetchError`s (unexpected errors rethrow); `derivePasskeyAccountId` accepts an optional `timeoutSecs` so apps can configure the serialized wallet-state timeout instead of the hardcoded 3600 default; the factory-address registry is typed exhaustively per network; and the inline CBOR reader is isolated behind a typed decoder module (`cbor.ts`).
+
+### Patch Changes
+
+- 7fd8b7e: Harden the passkey-wallet proof path. `decodeCborItem` throws `CBOR: truncated payload` on out-of-bounds reads instead of silently misdecoding past-the-end bytes as major-0/value-0 (`#1147`). The COSE algorithm→curve mapping now lives in one place — `coseCurve` (with `COSE_ALG_ES256`/`COSE_ALG_EDDSA`) exported from `better-near-auth/passkey` next to `parseCosePublicKey`, which uses the named constants; the browser client imports it and keeps zero crypto constants (`#1145`). `timeoutSecs` is now a required parameter on the private wallet-state/state-init serializers — only the public `derivePasskeyAccountId` keeps the 3600s default — and `verifyPasskeyNep413Signature` states its derivation defaults explicitly, because the timeout is baked into the state-init hash: deriving with any value other than the one the wallet was created with yields a different `0s…` account (`#1146`).
+- e4c2362: Repository moved to everything-project/everything-dev: the publishable packages' repository/bugs/homepage metadata, the scaffolded child surface (issue links, AGENTS copy, consumer workflow `uses:` refs), and the platform image namespace default now point at the new location.
+
 ## 2.0.0-rc.9
 
 ### Patch Changes

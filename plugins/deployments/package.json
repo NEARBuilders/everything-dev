@@ -1,7 +1,7 @@
 {
   "name": "@everything-dev/deployments-plugin",
   "version": "0.1.0",
-  "description": "The deployment plane \u2014 stage orchestration, domain mapping, and the deployment console (ADR 0035/0062)",
+  "description": "The deployment plane — stage orchestration, domain mapping, and the deployment console (ADR 0035/0062)",
   "type": "module",
   "exports": {
     ".": {
