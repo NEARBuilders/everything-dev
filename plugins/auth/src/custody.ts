@@ -1,16 +1,63 @@
 import { randomUUID } from "node:crypto";
+import type { apiKey } from "@better-auth/api-key";
 import { OutlayerClient } from "@outlayer/sdk";
-import type { BetterAuthPlugin } from "better-auth";
-import { APIError, createAuthEndpoint, sessionMiddleware } from "better-auth/api";
+import type { BetterAuthPlugin, GenericEndpointContext } from "better-auth";
+import {
+  APIError,
+  createAuthEndpoint,
+  dispatchAuthEndpoint,
+  sessionMiddleware,
+} from "better-auth/api";
 import { and, eq } from "drizzle-orm";
 import { checkCustodyBalance, custodyFundUrl } from "everything-dev/auth/custody";
 import { z } from "zod";
+import { API_KEY_CONFIG_IDS } from "./config-schemas";
 import type { Database } from "./db/layer";
 import * as schema from "./db/schema";
 import { createSealedBox } from "./sealed-box";
 
 const KEY_SALT = "everything-dev-custody-wallet";
 const NETWORKS = ["mainnet", "testnet"] as const;
+
+const API_KEY_HEADER = "x-api-key";
+const CUSTODY_READ_PERMISSIONS: Record<string, string[]> = { custody: ["read"] };
+const CUSTODY_READ_REQUIRED = "API keys need the custody:read permission for this endpoint";
+
+type VerifyApiKeyEndpoint = ReturnType<typeof apiKey>["endpoints"]["verifyApiKey"];
+
+async function keyVerifiesWithCustodyRead(
+  ctx: GenericEndpointContext,
+  verifyApiKey: VerifyApiKeyEndpoint,
+  key: string,
+): Promise<boolean> {
+  for (const configId of API_KEY_CONFIG_IDS) {
+    const result: unknown = await dispatchAuthEndpoint(verifyApiKey, {
+      body: { key, configId, permissions: CUSTODY_READ_PERMISSIONS },
+      context: ctx.context,
+    });
+    if (
+      typeof result === "object" &&
+      result !== null &&
+      "valid" in result &&
+      result.valid === true
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+async function refuseApiKeyWithoutCustodyPermission(ctx: GenericEndpointContext) {
+  const key = ctx.headers?.get(API_KEY_HEADER);
+  if (!key) return;
+  const verifyApiKey = ctx.context.getPlugin("api-key")?.endpoints?.verifyApiKey as
+    | VerifyApiKeyEndpoint
+    | undefined;
+  const allowed = verifyApiKey ? await keyVerifiesWithCustodyRead(ctx, verifyApiKey, key) : false;
+  if (!allowed) {
+    throw new APIError("FORBIDDEN", { message: CUSTODY_READ_REQUIRED });
+  }
+}
 
 const registerBody = z.object({
   network: z.enum(NETWORKS).optional(),
@@ -31,6 +78,7 @@ export function custody(db: Database, secret: string, defaultNetwork: (typeof NE
         "/custody/register",
         { method: "POST", body: registerBody, use: [sessionMiddleware] },
         async (ctx) => {
+          await refuseApiKeyWithoutCustodyPermission(ctx);
           const { user } = ctx.context.session;
           const network = ctx.body.network ?? defaultNetwork;
           const [existing] = await db
@@ -71,6 +119,7 @@ export function custody(db: Database, secret: string, defaultNetwork: (typeof NE
         "/custody/credential",
         { method: "POST", body: registerBody, use: [sessionMiddleware] },
         async (ctx) => {
+          await refuseApiKeyWithoutCustodyPermission(ctx);
           const { user } = ctx.context.session;
           const network = ctx.body.network ?? defaultNetwork;
           const [row] = await db
