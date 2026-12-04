@@ -10,15 +10,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { redirect } from "@tanstack/react-router";
 import type { AuthClient, SessionData } from "./auth";
 import { sessionQueryKey, sessionQueryOptions } from "./auth";
-
-function loginHref(search?: Record<string, string | undefined>): string {
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(search ?? {})) {
-    if (value !== undefined) params.set(key, value);
-  }
-  const query = params.toString();
-  return `/login${query ? `?${query}` : ""}`;
-}
+import { LOGIN_BANNED_HASH, LOGIN_PATH, loginHref } from "./login-contract";
 
 export interface AuthContext {
   isAuthenticated: boolean;
@@ -63,7 +55,7 @@ export async function requireSession({ context, location }: AuthGuardArgs) {
     throw redirect({ href: loginHref({ redirect: location.href }) });
   }
   if (session.user.banned) {
-    throw redirect({ href: "/login#banned" });
+    throw redirect({ href: `${LOGIN_PATH}#${LOGIN_BANNED_HASH}` });
   }
   return { auth: buildAuthContext(session), session };
 }

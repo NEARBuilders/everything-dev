@@ -1,4 +1,4 @@
-# 0066 — Route composition's merge rules are formally verified — the model checker is the safety net for the precedence migration
+# 0067 — Route composition's merge rules are formally verified — the model checker is the safety net for the precedence migration
 
 Date: 2026-12-03
 Status: Accepted

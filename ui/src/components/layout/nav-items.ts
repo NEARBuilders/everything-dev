@@ -105,6 +105,22 @@ export function buildNavItems(context: NavContext = {}): SidebarItem[] {
       section: "main",
     },
     {
+      icon: BookOpenIcon,
+      label: "Docs",
+      slug: "docs",
+      to: "/docs",
+      roleRequired: "anon",
+      section: "main",
+    },
+    {
+      icon: SparkleIcon,
+      label: "For agents",
+      slug: "agents",
+      to: "/skill",
+      roleRequired: "anon",
+      section: "main",
+    },
+    {
       icon: BuildingsIcon,
       label: "Organization",
       slug: "orgs",

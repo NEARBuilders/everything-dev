@@ -6,12 +6,19 @@ import {
   registryClientShape,
   registryNamespaceForNetwork,
 } from "../../src/services/registry/client";
+import { deployRecordTsOf } from "../../src/services/registry/deploy-record";
 import {
   keyPathOf,
   parseRuntimeRef,
   RegistryRefError,
   runtimeRefOf,
+  versionsPrefixOf,
 } from "../../src/services/registry/keys";
+import {
+  deployAuditKeyOf,
+  getManifestKey,
+  getVersionKey,
+} from "../../src/services/registry/pointer";
 
 /**
  * Golden wire-key tests (sprint registry-primitive, ticket 01): every
@@ -187,5 +194,49 @@ describe("RegistryClient — read semantics", () => {
       "https://kv.main.fastnear.com/v0/latest/dev.everything.near/dev.everything.near/" +
         "apps%2Fdev.everything.near%2Feverything.dev%2Fmanifest.json".replace(/\s/g, ""),
     );
+  });
+});
+
+describe("pointer plane derives through the key model", () => {
+  const accountId = "a.near";
+  const gatewayId = "app.dev";
+  const ref = runtimeRefOf({ accountId, gatewayId });
+
+  it("getManifestKey is byte-identical to keyPathOf's manifest key", () => {
+    expect(getManifestKey(accountId, gatewayId)).toBe(keyPathOf({ kind: "manifest", ref }));
+    expect(getManifestKey(accountId, gatewayId)).toBe("apps/a.near/app.dev/manifest.json");
+  });
+
+  it("getVersionKey is byte-identical to keyPathOf's version key", () => {
+    const version = "2.0.0-rc.14";
+    expect(getVersionKey(accountId, gatewayId, version)).toBe(
+      keyPathOf({ kind: "version", ref, version }),
+    );
+    expect(getVersionKey(accountId, gatewayId, version)).toBe(
+      "apps/a.near/app.dev/versions/2.0.0-rc.14.json",
+    );
+  });
+
+  it("deployAuditKeyOf is byte-identical to keyPathOf's deployRecord key", () => {
+    const publishedAt = "2026-12-03T19:00:00.000Z";
+    expect(deployAuditKeyOf(accountId, gatewayId, publishedAt)).toBe(
+      keyPathOf({
+        kind: "deployRecord",
+        ref,
+        ts: deployRecordTsOf(publishedAt),
+      }),
+    );
+  });
+
+  it("the appMetadata key pins the meta.json wire form", () => {
+    expect(keyPathOf({ kind: "appMetadata", ref })).toBe("apps/a.near/app.dev/meta.json");
+  });
+
+  it("versionsPrefixOf yields the trailing-slash prefix", () => {
+    expect(versionsPrefixOf(ref)).toBe("apps/a.near/app.dev/versions/");
+  });
+
+  it("the discovery key pins the index/ wire form", () => {
+    expect(keyPathOf({ kind: "discovery", ref })).toBe("index/a.near/app.dev.json");
   });
 });

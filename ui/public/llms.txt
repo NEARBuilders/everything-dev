@@ -5,13 +5,16 @@
 ## Documentation
 
 - [Documentation map](/docs): what this repository is, where every document lives, and where to start.
-- [The book](/docs/book): the manual — the model, authoring, running, publishing, and trusting a runtime. Thirteen short chapters, each citing its decisions.
+- [The book](/docs/book): the manual — the model, authoring, running, publishing, and trusting a runtime. Short chapters, each citing its decisions.
 - [Decisions](/docs/adr): Architecture Decision Records — context, decision, consequences. The reasoning behind every statement in the book.
 - Machine-readable: `GET /api/docs` lists every page, `GET /api/docs/{slug}` returns one as raw markdown (e.g. `/api/docs/book/01-the-model`).
 
 ## Skills
 
-- [Skill](/skill.md): Entry-point router — pick the one skill for the task in front of you. Load ONE skill, not all.
+- [For agents](/skill): task router — pick the one skill for the task in front of you. Load ONE skill, not all.
+- [Skill prompt](/skill.md): the same router as raw markdown — the fetchable form for an agent without a browser.
+- [Connect your agent](/connect): MCP setup, API keys, and `bos login`.
+- [Customize](/customize): change a page, swap a capability, or create a tenant variant.
 - [Talk to the app](/skills/everything-dev/talk-to-the-app/SKILL.md): MCP, REST, oRPC RPC, API keys, discovery — work the running app without cloning it.
 - [Add a route](/skills/everything-dev/add-a-route/SKILL.md): one complete API endpoint end to end — contract, router, UI route, typecheck, publish.
 - [UI integration](/skills/everything-dev/ui-integration/SKILL.md): file-based routing, API client, auth client, SSR hydration, sidebar.
@@ -19,7 +22,12 @@
 - [API and auth](/skills/everything-dev/api-and-auth/SKILL.md): auth middleware, plugin-client composition, session handling.
 - [Auth plugin](/skills/better-near-auth/auth-plugin/SKILL.md): mount and consume better-near-auth; SIWN, API keys, organizations, passkeys.
 - [every-plugin skills](/skills/every-plugin/plugin-development/SKILL.md): the oRPC/Effect/Module Federation machinery under every plugin.
-- All 20 skills: `/skills/{everything-dev,every-plugin,better-near-auth}/<skill>/SKILL.md` — also loadable with `npx @tanstack/intent@latest load <package>#<skill>`.
+- The full skill family: `/skills/{everything-dev,every-plugin,better-near-auth}/<skill>/SKILL.md` — also loadable with `npx @tanstack/intent@latest load <package>#<skill>`.
+
+## Runtime
+
+- [Deploys](/deploys): the deployment console — stage status, publish, rollback (requires a session).
+- [Runtime map](/runtime-map): the serving composition, polled live (requires a session).
 
 ## API
 

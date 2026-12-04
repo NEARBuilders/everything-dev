@@ -9,6 +9,7 @@ import {
   bootChild,
   buildChild,
   type GateReport,
+  gateError,
   installChild,
   linkLocalFramework,
   runLane,
@@ -69,19 +70,22 @@ describe("provider replacement — a child ui is the active provider (verdict 07
           },
           {
             gate: "replace",
-            effect: Effect.sync(() => {
-              const indexPath = join(child.dir, "ui", "src", "routes", "_public", "index.tsx");
-              const source = readFileSync(indexPath, "utf8");
-              const next = source.replace(
-                'const HEADLINE = "The open runtime for composable apps";',
-                `const HEADLINE = ${JSON.stringify(MARKER)};`,
-              );
-              if (next === source) {
-                throw new Error(
-                  `the index headline was not found in ${indexPath} — the scaffold template drifted`,
+            effect: Effect.try({
+              try: () => {
+                const indexPath = join(child.dir, "ui", "src", "routes", "_public", "index.tsx");
+                const source = readFileSync(indexPath, "utf8");
+                const next = source.replace(
+                  /const HEADLINE = "[^"]*";/,
+                  `const HEADLINE = ${JSON.stringify(MARKER)};`,
                 );
-              }
-              writeFileSync(indexPath, next);
+                if (next === source) {
+                  throw new Error(
+                    `the index headline was not found in ${indexPath} — the scaffold template drifted`,
+                  );
+                }
+                writeFileSync(indexPath, next);
+              },
+              catch: gateError("replace", "edit the scaffolded landing headline"),
             }),
           },
           {

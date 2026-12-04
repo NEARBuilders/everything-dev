@@ -102,3 +102,16 @@ across two remotes owned pieces of one concern.
   `bos.dev.ts`, per-unit authored descriptors) is ticketed as the
   plugin-shape slice of the 028 arc (issues 15/16; CI train consumption is
   issue 17).
+
+## Amendment (2026-12-03): the login surface is a contract; guards redirect by href
+
+The guard family redirects by `href`, never typed `to`: policy code must fire
+in every tree shape, including the core-only fallback where the login route is
+absent — a guard that navigates through the graph can itself fail exactly when
+it is most needed. The login surface those hrefs target is a cross-source
+contract owned by the framework (`src/ui/login-contract.ts`: the path, the
+banned hash, the href builder); the auth plugin ui's login route implements it
+(`redirect` search param, `#banned` hash) and imports the same constants, so
+neither side drifts. ADR 0010 decision 5's typed composed paths cover graph
+navigation; redirect targets in the guard family are runtime data (return-to
+locations), not graph edges.

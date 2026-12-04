@@ -14,6 +14,7 @@ import type { ApiClient } from "../../src/ui/api";
 import type { AuthClient, SessionData } from "../../src/ui/auth";
 import { resolveSessionFromCache, sessionQueryKey } from "../../src/ui/auth";
 import { clearAuthenticatedQueries, requireSession } from "../../src/ui/auth-guards";
+import { LOGIN_BANNED_HASH, LOGIN_PATH, loginHref } from "../../src/ui/login-contract";
 
 const signedInSession = {
   user: { id: "user-1", name: "Tester", banned: false, role: "user" },
@@ -100,7 +101,7 @@ describe("requireSession", () => {
 
     expect(thrown).toBeDefined();
     expect((thrown as { options: { href?: string } }).options.href).toBe(
-      "/login?redirect=%2Fdashboard",
+      loginHref({ redirect: "/dashboard" }),
     );
     expect(authClient.getSession).not.toHaveBeenCalled();
   });
@@ -121,7 +122,7 @@ describe("requireSession", () => {
 
     expect(thrown).toBeDefined();
     expect((thrown as { options: { href?: string } }).options.href).toBe(
-      "/login?redirect=%2Fdashboard%3Ftab%3Dstuff",
+      loginHref({ redirect: "/dashboard?tab=stuff" }),
     );
   });
 
@@ -141,7 +142,9 @@ describe("requireSession", () => {
     }
 
     expect(thrown).toBeDefined();
-    expect((thrown as { options: { href?: string } }).options.href).toBe("/login#banned");
+    expect((thrown as { options: { href?: string } }).options.href).toBe(
+      `${LOGIN_PATH}#${LOGIN_BANNED_HASH}`,
+    );
   });
 });
 
