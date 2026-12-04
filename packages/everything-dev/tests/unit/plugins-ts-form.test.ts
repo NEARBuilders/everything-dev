@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Effect, Layer } from "effect";
@@ -13,6 +13,19 @@ import type { BosConfig, BosConfigInput, RuntimeConfig } from "../../src/types";
 vi.mock("../../src/services/codegen/artifacts", () => ({
   generateCodeArtifacts: vi.fn(),
 }));
+
+vi.mock("../../src/descriptor/serialize", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../src/descriptor/serialize")>();
+  return {
+    ...actual,
+    serializeAppDescriptorSource: (config: import("../../src/types").BosConfigInput) =>
+      actual
+        .serializeAppDescriptorSource(config)
+        .replace('import { App } from "everything-dev/descriptor";\n\n', "")
+        .replace("export default App({", "export default {")
+        .replace(/\}\);\n$/, "};\n"),
+  };
+});
 
 const authoredInput = {
   account: "child.near",
@@ -98,6 +111,11 @@ function getHandler(name: string): (args: unknown) => Promise<any> {
 beforeEach(() => {
   configDir = mkdtempSync(join(tmpdir(), "bos-plugins-ts-"));
   writeFileSync(join(configDir, "bos.app.ts"), "export default {};");
+  mkdirSync(join(configDir, "plugins", "newplugin"), { recursive: true });
+  writeFileSync(
+    join(configDir, "plugins", "newplugin", "package.json"),
+    JSON.stringify({ name: "newplugin", version: "0.0.0" }),
+  );
 });
 
 afterEach(() => {
