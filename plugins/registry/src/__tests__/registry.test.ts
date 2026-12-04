@@ -6,9 +6,24 @@ import {
   type RegistryListResult,
   registryNamespaceForNetwork,
 } from "everything-dev/registry";
+import { encodeSignedDelegateAction, type SignedDelegateAction } from "near-kit";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_REGISTRY_NAMESPACE, type RegistryConfig } from "../services/config";
 import { createRegistryMethods, resolvePublishedRuntime } from "../services/registry";
+
+const { relaySendMock } = vi.hoisted(() => ({ relaySendMock: vi.fn() }));
+
+vi.mock("near-kit", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("near-kit")>();
+  return {
+    ...actual,
+    Near: class {
+      transaction() {
+        return { signedDelegateAction: () => ({ send: relaySendMock }) };
+      }
+    },
+  };
+});
 
 function listResult(entries: Array<{ key: string; value: unknown }>): RegistryListResult {
   const mapped: RegistryEntry[] = entries.map((entry) => ({
@@ -768,5 +783,132 @@ describe("resolveRuntime — the resolution machine over the client", () => {
     if (result.outcome.state === "Unresolved") {
       expect(result.outcome.detail).toContain("9.9.9");
     }
+  });
+});
+
+type DelegateActionVariant =
+  SignedDelegateAction["signedDelegate"]["delegateAction"]["actions"][number];
+
+const RELAY_CONFIG: RegistryConfig = {
+  namespace: "dev.everything.near",
+  relayAccountId: "registry-relay.near",
+  relayPrivateKey: "ed25519:2ShUkbwtRh2ea8a1idXcAdW6YdZpnRQDeneRcbTprRmSxUqFkfV4TvgE7PcTLPmuVwe",
+};
+
+const DELEGATE_PUBLIC_KEY = { ed25519Key: { data: Array.from({ length: 32 }, (_, i) => i + 1) } };
+const DELEGATE_SIGNATURE = {
+  ed25519Signature: { data: Array.from({ length: 64 }, (_, i) => (i * 7) % 256) },
+};
+
+function encodedDelegatePayload(
+  action: DelegateActionVariant,
+  receiverId = "dev.everything.near",
+): string {
+  return encodeSignedDelegateAction({
+    signedDelegate: {
+      delegateAction: {
+        senderId: "writer.near",
+        receiverId,
+        actions: [action],
+        nonce: 1n,
+        maxBlockHeight: 10_000_000n,
+        publicKey: DELEGATE_PUBLIC_KEY,
+      },
+      signature: DELEGATE_SIGNATURE,
+    },
+  });
+}
+
+describe("relay guard — the delegate policy gate", () => {
+  const TGAS = 1_000_000_000_000n;
+
+  const namespaceFunctionCall = (gas: bigint, deposit: bigint): DelegateActionVariant => ({
+    functionCall: { methodName: "__fastdata_kv", args: new Uint8Array([1, 2, 3]), gas, deposit },
+  });
+
+  beforeEach(() => {
+    relaySendMock.mockReset();
+    relaySendMock.mockResolvedValue({ transaction: { hash: "relay-tx-123" } });
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.spyOn(console, "log").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("submits a namespace delegate at the 300 Tgas gas cap with zero deposit", async () => {
+    const service = createRegistryMethods(RELAY_CONFIG, fakeClient());
+    const payload = encodedDelegatePayload(namespaceFunctionCall(300n * TGAS, 0n));
+
+    const result = await service.relayRegistryMetadataWrite(payload);
+
+    expect(result).toEqual({
+      transactionHash: "relay-tx-123",
+      relayerAccountId: "registry-relay.near",
+      senderId: "writer.near",
+    });
+    expect(relaySendMock).toHaveBeenCalledTimes(1);
+    expect(console.log).toHaveBeenCalledWith(
+      expect.stringContaining(
+        "[registry:relay] submitted sender=writer.near receiver=dev.everything.near",
+      ),
+    );
+  });
+
+  it("refuses a delegate to a foreign receiver before any send", async () => {
+    const service = createRegistryMethods(RELAY_CONFIG, fakeClient());
+    const payload = encodedDelegatePayload({ transfer: { deposit: 0n } }, "drain.near");
+
+    await expect(service.relayRegistryMetadataWrite(payload)).rejects.toThrow(
+      "Delegate receiver drain.near is not whitelisted",
+    );
+    expect(relaySendMock).not.toHaveBeenCalled();
+    expect(console.warn).toHaveBeenCalledWith(
+      expect.stringContaining("[registry:relay] refused sender=writer.near receiver=drain.near"),
+    );
+  });
+
+  it("refuses a Transfer carrying any deposit — the default cap is zero", async () => {
+    const service = createRegistryMethods(RELAY_CONFIG, fakeClient());
+    const payload = encodedDelegatePayload({ transfer: { deposit: 1n } });
+
+    await expect(service.kvRelayWrite(payload)).rejects.toThrow(
+      "Delegate deposit 1 exceeds the registry relay cap of 0",
+    );
+    expect(relaySendMock).not.toHaveBeenCalled();
+  });
+
+  it("refuses a delegate whose gas exceeds the 300 Tgas cap", async () => {
+    const service = createRegistryMethods(RELAY_CONFIG, fakeClient());
+    const payload = encodedDelegatePayload(namespaceFunctionCall(301n * TGAS, 0n));
+
+    await expect(service.kvRelayWrite(payload)).rejects.toThrow(
+      `Delegate gas ${301n * TGAS} exceeds the registry relay cap of ${300n * TGAS}`,
+    );
+    expect(relaySendMock).not.toHaveBeenCalled();
+  });
+
+  it("honors an explicit comma-separated whitelist override", async () => {
+    const service = createRegistryMethods(
+      { ...RELAY_CONFIG, relayWhitelistedContracts: " other.near , dev.everything.near " },
+      fakeClient(),
+    );
+    const payload = encodedDelegatePayload({ transfer: { deposit: 0n } }, "other.near");
+
+    await expect(service.kvRelayWrite(payload)).resolves.toMatchObject({
+      senderId: "writer.near",
+      relayerAccountId: "registry-relay.near",
+    });
+    expect(relaySendMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("fails loud at construction when the configured deposit cap is not a yoctoNEAR integer", () => {
+    expect(() =>
+      createRegistryMethods(
+        { ...RELAY_CONFIG, relayMaxDepositPerTransaction: "1 NEAR" },
+        fakeClient(),
+      ),
+    ).toThrow("Invalid relayMaxDepositPerTransaction");
   });
 });

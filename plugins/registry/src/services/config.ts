@@ -18,6 +18,9 @@ export interface RegistryConfig {
   relayAccountId?: string;
   relayPrivateKey?: string;
   relayNetwork?: NetworkId;
+  relayWhitelistedContracts?: string;
+  relayMaxGasPerTransaction?: string;
+  relayMaxDepositPerTransaction?: string;
 }
 
 export const DEFAULT_REGISTRY_NAMESPACE = registryNamespaceForNetwork("mainnet");
@@ -30,12 +33,18 @@ export class RegistryConfigService extends Context.Service<RegistryConfigService
     relayAccountId?: string;
     relayPrivateKey?: string;
     relayNetwork?: NetworkId;
+    relayWhitelistedContracts?: string;
+    relayMaxGasPerTransaction?: string;
+    relayMaxDepositPerTransaction?: string;
   }) =>
     Layer.succeed(RegistryConfigService, {
       namespace: config.namespace ?? DEFAULT_REGISTRY_NAMESPACE,
       relayAccountId: config.relayAccountId,
       relayPrivateKey: config.relayPrivateKey,
       relayNetwork: config.relayNetwork,
+      relayWhitelistedContracts: config.relayWhitelistedContracts,
+      relayMaxGasPerTransaction: config.relayMaxGasPerTransaction,
+      relayMaxDepositPerTransaction: config.relayMaxDepositPerTransaction,
     });
 }
 

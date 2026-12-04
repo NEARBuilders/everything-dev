@@ -14,7 +14,13 @@ import {
   runtimeRefOf,
 } from "everything-dev/registry";
 import type { BosConfigInput } from "everything-dev/types";
-import { decodeSignedDelegateAction, isPrivateKey, Near } from "near-kit";
+import {
+  decodeSignedDelegateAction,
+  isPrivateKey,
+  Near,
+  parseGas,
+  type SignedDelegateAction,
+} from "near-kit";
 import { type RegistryConfig, RegistryConfigService } from "./config";
 
 type PrivateKey = `ed25519:${string}` | `secp256k1:${string}`;
@@ -35,6 +41,104 @@ function createRelayNear(accountId: string, privateKey: string, network?: "mainn
     defaultSignerId: accountId,
     privateKey: assertPrivateKey(privateKey),
   });
+}
+
+export type RelayPolicy = {
+  whitelistedContracts: string[];
+  maxGas: bigint;
+  maxDeposit: bigint;
+};
+
+export class RelayPolicyError extends Error {
+  constructor(
+    readonly status: "FORBIDDEN" | "BAD_REQUEST",
+    message: string,
+  ) {
+    super(message);
+    this.name = "RelayPolicyError";
+  }
+}
+
+export function assertRelayableDelegate(
+  signedDelegate: SignedDelegateAction,
+  policy: RelayPolicy,
+): void {
+  const delegateAction = signedDelegate.signedDelegate.delegateAction;
+
+  if (!policy.whitelistedContracts.includes(delegateAction.receiverId)) {
+    throw new RelayPolicyError(
+      "FORBIDDEN",
+      `Delegate receiver ${delegateAction.receiverId} is not whitelisted for registry relay`,
+    );
+  }
+
+  const totalGas = delegateAction.actions.reduce(
+    (sum, action) => sum + ("functionCall" in action ? action.functionCall.gas : 0n),
+    0n,
+  );
+  if (totalGas > policy.maxGas) {
+    throw new RelayPolicyError(
+      "BAD_REQUEST",
+      `Delegate gas ${totalGas} exceeds the registry relay cap of ${policy.maxGas}`,
+    );
+  }
+
+  const totalDeposit = delegateAction.actions.reduce((sum, action) => {
+    if ("functionCall" in action) return sum + action.functionCall.deposit;
+    if ("transfer" in action) return sum + action.transfer.deposit;
+    return sum;
+  }, 0n);
+  if (totalDeposit > policy.maxDeposit) {
+    throw new RelayPolicyError(
+      "BAD_REQUEST",
+      `Delegate deposit ${totalDeposit} exceeds the registry relay cap of ${policy.maxDeposit}`,
+    );
+  }
+}
+
+const DEFAULT_RELAY_MAX_GAS = "300 Tgas";
+const DEFAULT_RELAY_MAX_DEPOSIT = "0";
+
+function parseGasCap(text: string): bigint {
+  return BigInt(parseGas(text as `${number} Tgas`));
+}
+
+function parseDepositCap(text: string): bigint {
+  const match = text.trim().match(/^(\d+)(?:\s+yocto)?$/i);
+  if (!match?.[1]) {
+    throw new Error(
+      `Invalid relayMaxDepositPerTransaction: "${text}". Use a yoctoNEAR integer, e.g. "0" or "0 yocto".`,
+    );
+  }
+  return BigInt(match[1]);
+}
+
+function parseRelayWhitelist(text: string | undefined, namespace: string): string[] {
+  if (text === undefined || text.trim().length === 0) {
+    return [namespace];
+  }
+  const entries = text
+    .split(",")
+    .map((id) => id.trim())
+    .filter((id) => id.length > 0);
+  if (entries.length === 0) {
+    throw new Error("relayWhitelistedContracts is set but contains no account IDs.");
+  }
+  return entries;
+}
+
+function logRelayAudit(entry: {
+  status: "submitted" | "refused";
+  senderId: string;
+  receiverId: string;
+  detail: string;
+}): void {
+  const line = `[registry:relay] ${entry.status} sender=${entry.senderId} receiver=${entry.receiverId} ${entry.detail}`;
+  if (entry.status === "refused") {
+    console.warn(line);
+  } else {
+    console.log(line);
+  }
 }
 
 export interface RegistryListInput {
@@ -351,6 +455,55 @@ export function createRegistryMethods(
   client: RegistryClientShape = registryClientShape,
 ) {
   const namespace = config.namespace;
+
+  const relayPolicy: RelayPolicy = {
+    whitelistedContracts: parseRelayWhitelist(config.relayWhitelistedContracts, namespace),
+    maxGas: parseGasCap(config.relayMaxGasPerTransaction ?? DEFAULT_RELAY_MAX_GAS),
+    maxDeposit: parseDepositCap(config.relayMaxDepositPerTransaction ?? DEFAULT_RELAY_MAX_DEPOSIT),
+  };
+
+  const relaySignedDelegate = async (
+    signedDelegateActionPayload: string,
+  ): Promise<RegistryRelayResult> => {
+    if (!config.relayAccountId || !config.relayPrivateKey) {
+      throw new Error("Registry relay is not configured on this server.");
+    }
+
+    const signedDelegate = decodeSignedDelegateAction(signedDelegateActionPayload);
+    const { senderId, receiverId } = signedDelegate.signedDelegate.delegateAction;
+
+    try {
+      assertRelayableDelegate(signedDelegate, relayPolicy);
+    } catch (error) {
+      logRelayAudit({
+        status: "refused",
+        senderId,
+        receiverId,
+        detail: error instanceof Error ? error.message : String(error),
+      });
+      throw error;
+    }
+
+    const near = createRelayNear(
+      config.relayAccountId,
+      config.relayPrivateKey,
+      config.relayNetwork,
+    );
+    const result = await near
+      .transaction(config.relayAccountId)
+      .signedDelegateAction(signedDelegate)
+      .send({ waitUntil: "NONE" });
+
+    const transactionHash = result?.transaction?.hash ?? null;
+    logRelayAudit({
+      status: "submitted",
+      senderId,
+      receiverId,
+      detail: `tx=${transactionHash ?? "pending"}`,
+    });
+
+    return { transactionHash, relayerAccountId: config.relayAccountId, senderId };
+  };
 
   let discoveryCache: DiscoveryCache | null = null;
   let discoveryInflight: Promise<DiscoveredConfig[]> | null = null;
@@ -794,31 +947,7 @@ export function createRegistryMethods(
       };
     },
 
-    relayRegistryMetadataWrite: async (signedDelegateActionPayload: string) => {
-      if (!config.relayAccountId || !config.relayPrivateKey) {
-        throw new Error("Registry relay is not configured on this server.");
-      }
-
-      const signedDelegate = decodeSignedDelegateAction(signedDelegateActionPayload);
-      const senderId = signedDelegate.signedDelegate.delegateAction.senderId;
-
-      const near = createRelayNear(
-        config.relayAccountId,
-        config.relayPrivateKey,
-        config.relayNetwork,
-      );
-
-      const result = await near
-        .transaction(config.relayAccountId)
-        .signedDelegateAction(signedDelegate)
-        .send({ waitUntil: "NONE" });
-
-      return {
-        transactionHash: result?.transaction?.hash ?? null,
-        relayerAccountId: config.relayAccountId,
-        senderId,
-      };
-    },
+    relayRegistryMetadataWrite: relaySignedDelegate,
 
     getRegistryRelaySender: (signedDelegateActionPayload: string) => {
       const signedDelegate = decodeSignedDelegateAction(signedDelegateActionPayload);
@@ -956,31 +1085,7 @@ export function createRegistryMethods(
       };
     },
 
-    kvRelayWrite: async (signedDelegateActionPayload: string) => {
-      if (!config.relayAccountId || !config.relayPrivateKey) {
-        throw new Error("Registry relay is not configured on this server.");
-      }
-
-      const signedDelegate = decodeSignedDelegateAction(signedDelegateActionPayload);
-      const senderId = signedDelegate.signedDelegate.delegateAction.senderId;
-
-      const near = createRelayNear(
-        config.relayAccountId,
-        config.relayPrivateKey,
-        config.relayNetwork,
-      );
-
-      const result = await near
-        .transaction(config.relayAccountId)
-        .signedDelegateAction(signedDelegate)
-        .send({ waitUntil: "NONE" });
-
-      return {
-        transactionHash: result?.transaction?.hash ?? null,
-        relayerAccountId: config.relayAccountId,
-        senderId,
-      };
-    },
+    kvRelayWrite: relaySignedDelegate,
   };
 }
 

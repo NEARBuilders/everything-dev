@@ -11,11 +11,14 @@ import {
   DEFAULT_REGISTRY_NAMESPACE,
   RegistryConfigService,
 } from "./services/config";
-import { RegistryService } from "./services/registry";
+import { RegistryService, RelayPolicyError } from "./services/registry";
 
 export default createPlugin({
   variables: z.object({
     registryNamespace: z.string().optional(),
+    relayWhitelistedContracts: z.string().optional(),
+    relayMaxGasPerTransaction: z.string().optional(),
+    relayMaxDepositPerTransaction: z.string().optional(),
   }),
 
   secrets: z.object({
@@ -37,6 +40,9 @@ export default createPlugin({
         relayAccountId: config.secrets.REGISTRY_RELAY_ACCOUNT_ID,
         relayPrivateKey: config.secrets.REGISTRY_RELAY_PRIVATE_KEY,
         relayNetwork: config.secrets.REGISTRY_RELAY_NETWORK,
+        relayWhitelistedContracts: config.variables.relayWhitelistedContracts,
+        relayMaxGasPerTransaction: config.variables.relayMaxGasPerTransaction,
+        relayMaxDepositPerTransaction: config.variables.relayMaxDepositPerTransaction,
       });
 
       yield* Effect.logInfo("[Registry] Services Initialized");
@@ -183,6 +189,13 @@ export default createPlugin({
               throw error;
             }
 
+            if (error instanceof RelayPolicyError) {
+              if (error.status === "FORBIDDEN") {
+                throw errors.FORBIDDEN({ message: error.message, data: { action: "relay" } });
+              }
+              throw errors.BAD_REQUEST({ message: error.message, data: {} });
+            }
+
             throw errors.BAD_REQUEST({
               message: error instanceof Error ? error.message : "Failed to relay metadata write",
               data: {},
@@ -232,6 +245,13 @@ export default createPlugin({
           } catch (error) {
             if (error instanceof ORPCError) {
               throw error;
+            }
+
+            if (error instanceof RelayPolicyError) {
+              if (error.status === "FORBIDDEN") {
+                throw errors.FORBIDDEN({ message: error.message, data: { action: "relay" } });
+              }
+              throw errors.BAD_REQUEST({ message: error.message, data: {} });
             }
 
             throw errors.BAD_REQUEST({
