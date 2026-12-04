@@ -23,6 +23,14 @@ vi.mock("../../src/utils/save-config", async (importOriginal) => {
   return { ...actual, saveBosConfig: vi.fn(actual.saveBosConfig) };
 });
 
+const { execaMock } = vi.hoisted(() => ({
+  execaMock: vi.fn(() => Promise.resolve({})),
+}));
+
+vi.mock("execa", () => ({
+  execa: execaMock,
+}));
+
 vi.mock("../../src/descriptor/serialize", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../src/descriptor/serialize")>();
   return {
@@ -432,6 +440,58 @@ describe("bos plugin add (extends chain)", () => {
     expect(result.status, result.error).toBe("added");
     expect(result.resolved).toBe(join(dir, "plugins", "realplugin"));
     expect(result.delta?.ref).toBe("local:plugins/realplugin");
+  });
+
+  it("registers the plugin dir in the workspace and installs", async () => {
+    const dir = newChildDir();
+    makePluginDir(dir, "plugins/registered");
+    writeFileSync(join(dir, "pnpm-workspace.yaml"), "packages:\n  - ui\n");
+    const session = await sessionOf(dir);
+    execaMock.mockClear();
+
+    const result = await runAdd(session, { source: "local:plugins/registered" });
+
+    expect(result.status, result.error).toBe("added");
+    const yaml = readFileSync(join(dir, "pnpm-workspace.yaml"), "utf-8");
+    expect(yaml).toContain("plugins/registered");
+    expect(yaml).toContain("ui");
+    expect(result.notices, JSON.stringify(result)).toContain(
+      "registered plugins/registered in pnpm-workspace.yaml",
+    );
+    expect(execaMock).toHaveBeenCalledWith(
+      "pnpm",
+      ["install", "--ignore-scripts"],
+      expect.objectContaining({ cwd: dir }),
+    );
+  });
+
+  it("treats an existing plugins/* glob as covering the dir but still installs", async () => {
+    const dir = newChildDir();
+    makePluginDir(dir, "plugins/covered");
+    const yamlBefore = "packages:\n  - ui\n  - plugins/*\n";
+    writeFileSync(join(dir, "pnpm-workspace.yaml"), yamlBefore);
+    const session = await sessionOf(dir);
+    execaMock.mockClear();
+
+    const result = await runAdd(session, { source: "local:plugins/covered" });
+
+    expect(result.status, result.error).toBe("added");
+    expect(readFileSync(join(dir, "pnpm-workspace.yaml"), "utf-8")).toBe(yamlBefore);
+    expect(execaMock).toHaveBeenCalled();
+    expect(result.notices?.some((notice) => notice.includes("registered"))).toBeFalsy();
+  });
+
+  it("skips workspace registration loudly when no workspace file exists", async () => {
+    const dir = newChildDir();
+    makePluginDir(dir, "plugins/freestanding");
+    const session = await sessionOf(dir);
+    execaMock.mockClear();
+
+    const result = await runAdd(session, { source: "local:plugins/freestanding" });
+
+    expect(result.status, result.error).toBe("added");
+    expect(execaMock).not.toHaveBeenCalled();
+    expect(result.notices?.join(" ")).toContain("no pnpm-workspace.yaml");
   });
 
   it("fails loud on types-generation failure after the composition is saved", async () => {

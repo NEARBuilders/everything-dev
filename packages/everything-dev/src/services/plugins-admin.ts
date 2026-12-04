@@ -28,6 +28,8 @@ import { fetchRemotePluginManifest } from "./registry/fastkv";
 import { isAppDescriptorPath, parseAppDescriptorModule } from "./resolution/load";
 import { buildRuntimePluginsForConfig } from "./resolution/runtime";
 import { openResolution, type ResolutionSession } from "./resolution/session";
+import { runPnpmInstall } from "./scaffold/init";
+import { ensureWorkspacePackageGlob } from "./scaffold/workspace-packages";
 import { getPluginRef } from "./workspace/build-train";
 
 export class PluginAdminError extends Data.TaggedError("PluginAdminError")<{
@@ -145,6 +147,7 @@ export class PluginAdminService extends Context.Service<
               mounts: string[],
               secrets: string[],
               resolved?: string,
+              notices?: string[],
             ): PluginAddResult => ({
               status: "added" as const,
               key,
@@ -163,6 +166,7 @@ export class PluginAdminService extends Context.Service<
                 skill: intentSkillFor(key),
               },
               ...(resolved ? { resolved } : {}),
+              ...(notices && notices.length > 0 ? { notices } : {}),
             });
 
             const regenerationFailed = (
@@ -305,8 +309,43 @@ export class PluginAdminService extends Context.Service<
                 skill: intentSkillFor(key),
               });
             }
+            const notices: string[] = [];
+            if (isLocal && localDir) {
+              const packageGlob = sourceInput.slice("local:".length).replace(/\/+$/, "");
+              const globOutcome = yield* persisted(async () =>
+                ensureWorkspacePackageGlob(root, packageGlob),
+              ).pipe(Effect.catch(() => Effect.succeed("absent" as const)));
+              if (globOutcome === "absent") {
+                notices.push(
+                  "no pnpm-workspace.yaml here — not a pnpm workspace; skipping workspace registration and install",
+                );
+              } else {
+                if (globOutcome === "added") {
+                  notices.push(`registered ${packageGlob} in pnpm-workspace.yaml`);
+                }
+                const installFailure = yield* persisted(() => runPnpmInstall(root)).pipe(
+                  Effect.catch((failure) => Effect.succeed(failure)),
+                );
+                if (installFailure instanceof PluginAdminError) {
+                  return {
+                    status: "error" as const,
+                    key,
+                    scope,
+                    delta: {
+                      event: "added" as const,
+                      key,
+                      scope,
+                      ...entryMountsAndSecrets(entry),
+                      ref: entryRef(entry),
+                      skill: intentSkillFor(key),
+                    },
+                    error: `composition saved, but the workspace install failed — run \`pnpm install\` and retry: ${formatUnknownError(installFailure)}`,
+                  };
+                }
+              }
+            }
             const { mounts, secrets } = entryMountsAndSecrets(entry);
-            return addedResult(entry, mounts, secrets, resolvedRef);
+            return addedResult(entry, mounts, secrets, resolvedRef, notices);
           }),
 
         remove: (session, input) =>
