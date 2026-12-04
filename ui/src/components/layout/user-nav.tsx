@@ -1,6 +1,6 @@
 import { UserIcon } from "@phosphor-icons/react";
 import { ClientOnly, Link } from "@tanstack/react-router";
-import { pluginPath } from "@/app";
+
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -23,11 +23,7 @@ export function UserNav({ showSignIn = true }: UserNavProps) {
 export function SignInButton() {
   const t = useAppTranslation();
   return (
-    <Button
-      nativeButton={false}
-      render={<Link to={pluginPath("/login")} />}
-      data-testid="public-header-signin"
-    >
+    <Button nativeButton={false} render={<Link to="/login" />} data-testid="public-header-signin">
       {t("nav.signIn")}
     </Button>
   );

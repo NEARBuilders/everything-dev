@@ -1676,6 +1676,22 @@ exports[`public-surface guard > symbol list per entry matches the snapshot (upda
     "name": "isUnsupportedAuthenticatorError",
   },
   {
+    "kind": "reexport",
+    "name": "LOGIN_BANNED_HASH",
+  },
+  {
+    "kind": "reexport",
+    "name": "LOGIN_PATH",
+  },
+  {
+    "kind": "reexport",
+    "name": "LOGIN_REDIRECT_PARAM",
+  },
+  {
+    "kind": "reexport",
+    "name": "loginHref",
+  },
+  {
     "kind": "interface",
     "name": "Organization",
   },
@@ -1690,18 +1706,6 @@ exports[`public-surface guard > symbol list per entry matches the snapshot (upda
   {
     "kind": "interface",
     "name": "Passkey",
-  },
-  {
-    "kind": "reexport",
-    "name": "pluginHref",
-  },
-  {
-    "kind": "reexport",
-    "name": "pluginPath",
-  },
-  {
-    "kind": "reexport",
-    "name": "pluginSearch",
   },
   {
     "kind": "interface",

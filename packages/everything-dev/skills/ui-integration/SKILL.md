@@ -481,6 +481,8 @@ function Component() {
 
 **"Add an auth-only page."** Nest under `_authenticated/` — the mount's `beforeLoad` (`requireSession`) already redirects to `/login?redirect=<path>` and returns `{ auth, session }` to type the context downstream.
 
+**"Link to another plugin's route."** Plain TanStack Router — `to="/settings"`, `to="/orgs/invites/$id" params={{ id }}` — the composed plugin paths are part of the route-tree types (`bos types gen` widens them from the manifests; ADR 0010 decision 5). Valid while the owning plugin is composed; core-only fallbacks 404. Runtime-dynamic strings (content URLs, tenant overrides) pass as plain `string`; a literal not in the union is a type error.
+
 **"Call the API in a component."** `const apiClient = useApiClient()` for one-shot calls; for cached reads, build options in `ui/src/lib/queries/<domain>.ts` and consume the factory (see Query Options Seam); `const orpc = useOrpc()` for quick one-off cached reads.
 
 ## What comes back when it fails

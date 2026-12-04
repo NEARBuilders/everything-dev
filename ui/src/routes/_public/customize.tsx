@@ -8,7 +8,6 @@ import {
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
-import { pluginPath } from "@/app";
 import { Button } from "@/components";
 import { PageContainer, PageHeader } from "@/components/app-components";
 import { type CustomizeTask, customizeTaskPrompt } from "@/lib/agent-handoff";
@@ -116,7 +115,7 @@ function CustomizePage() {
                 {copied === row.task ? "Copied" : "Copy this task for your agent"}
               </Button>
               <Link
-                to={pluginPath(row.docPath)}
+                to={row.docPath}
                 preload="intent"
                 className="inline-flex items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
               >

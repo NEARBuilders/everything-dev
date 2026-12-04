@@ -10,7 +10,7 @@ import {
 import { ClientOnly, createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
-import { useSession } from "@/app";
+import { loginHref, useSession } from "@/app";
 import { Button } from "@/components";
 import { PageContainer, PageHeader } from "@/components/app-components";
 import { agentConnectorPrompt } from "@/lib/agent-handoff";
@@ -76,7 +76,7 @@ function ConnectPage() {
 
   const apiKeyReturn = "/connect?key=created";
   const apiKeysHref = `/settings/api-keys?create=1&redirect=${encodeURIComponent(apiKeyReturn)}`;
-  const loginHref = `/login?redirect=${encodeURIComponent(apiKeysHref)}`;
+  const loginUrl = loginHref({ redirect: apiKeysHref });
 
   const snippet = format === "claude" ? claudeSnippet(origin) : jsonSnippet(origin);
 
@@ -209,7 +209,7 @@ function ConnectPage() {
               render={(props) => (
                 <a
                   {...props}
-                  href={signedIn ? apiKeysHref : loginHref}
+                  href={signedIn ? apiKeysHref : loginUrl}
                   data-testid="connect.auth-api-key"
                 />
               )}

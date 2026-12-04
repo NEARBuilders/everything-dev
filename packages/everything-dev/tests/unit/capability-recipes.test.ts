@@ -425,7 +425,8 @@ describe("auth capability recipe", () => {
     expect(publicRoute).toContain('from "@/components/layout/sign-in-button"');
     expect(publicRoute.indexOf("<SignInButton />")).toBeLessThan(publicRoute.indexOf("<Outlet />"));
     const button = readFileSync(join(dir, "ui/src/components/layout/sign-in-button.tsx"), "utf-8");
-    expect(button).toContain('pluginPath("/login")');
+    expect(button).toContain('to="/login"');
+    expect(button).not.toContain("pluginPath");
     expect(button).toContain("useSession");
     const second = await runCapabilityAdd("auth", {
       projectDir: dir,

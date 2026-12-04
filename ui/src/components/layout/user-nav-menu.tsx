@@ -1,6 +1,6 @@
 import { GearIcon, SignOutIcon, UserIcon } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
-import { pluginPath } from "@/app";
+
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   DropdownMenuContent,
@@ -56,10 +56,7 @@ export function UserNavMenuContent({
       </DropdownMenuGroup>
       <DropdownMenuSeparator />
       <DropdownMenuGroup>
-        <DropdownMenuItem
-          render={<Link to={pluginPath("/settings")} />}
-          data-testid="account.settings-menuitem"
-        >
+        <DropdownMenuItem render={<Link to="/settings" />} data-testid="account.settings-menuitem">
           <GearIcon />
           Settings
         </DropdownMenuItem>

@@ -2,7 +2,7 @@ import { Collapsible as CollapsiblePrimitive } from "@base-ui/react/collapsible"
 import { BookOpenIcon, CaretRightIcon, GearIcon } from "@phosphor-icons/react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { pluginPath } from "@/app";
+
 import {
   Sidebar,
   SidebarContent,
@@ -103,7 +103,7 @@ export function AppSidebar({ items, appName, pathname }: AppSidebarProps) {
             <SidebarMenuButton
               isActive={pathname.startsWith("/settings")}
               tooltip="Settings"
-              render={<Link to={pluginPath("/settings")} data-testid="sidebar-nav-settings" />}
+              render={<Link to="/settings" data-testid="sidebar-nav-settings" />}
             >
               <GearIcon />
               <span>Settings</span>

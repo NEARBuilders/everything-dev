@@ -1,6 +1,5 @@
 import { ClientOnly, Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { pluginPath } from "@/app";
 import { useAppTranslation } from "@/i18n/runtime";
 import { LanguageSelector } from "./language-selector";
 import { NearBranding } from "./near-branding";
@@ -54,7 +53,7 @@ export function PublicShellFooter() {
           <Link to="/about" className="hover:text-foreground">
             {t("footer.about")}
           </Link>
-          <Link to={pluginPath("/docs")} className="hover:text-foreground">
+          <Link to="/docs" className="hover:text-foreground">
             {t("footer.docs")}
           </Link>
           <Link to="/skill" className="hover:text-foreground">

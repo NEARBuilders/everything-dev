@@ -3,7 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { getSocialImageMeta } from "everything-dev/ui/metadata";
 import { useState } from "react";
 import { toast } from "sonner";
-import { getAppName, pluginPath } from "@/app";
+import { getAppName } from "@/app";
 import { Button } from "@/components";
 import { PageContainer } from "@/components/layout/page-container";
 import { agentConnectorPrompt } from "@/lib/agent-handoff";
@@ -143,22 +143,19 @@ function LandingPage() {
 
       <section className="flex flex-col gap-8" data-testid="landing-features">
         <div className="grid gap-x-8 gap-y-10 sm:grid-cols-2">
-          {CONCEPTS.map((concept) => {
-            const href = concept.href.startsWith("/docs") ? pluginPath(concept.href) : concept.href;
-            return (
-              <Link
-                key={concept.title}
-                to={href}
-                preload="intent"
-                className="group flex flex-col gap-2"
-              >
-                <span className="text-3xl font-semibold text-foreground transition-colors group-hover:text-foreground/80 sm:text-4xl">
-                  {concept.title}
-                </span>
-                <span className="text-sm leading-6 text-muted-foreground">{concept.body}</span>
-              </Link>
-            );
-          })}
+          {CONCEPTS.map((concept) => (
+            <Link
+              key={concept.title}
+              to={concept.href}
+              preload="intent"
+              className="group flex flex-col gap-2"
+            >
+              <span className="text-3xl font-semibold text-foreground transition-colors group-hover:text-foreground/80 sm:text-4xl">
+                {concept.title}
+              </span>
+              <span className="text-sm leading-6 text-muted-foreground">{concept.body}</span>
+            </Link>
+          ))}
         </div>
         <p className="max-w-xl text-sm text-muted-foreground">
           What it's not: a hosted site builder. You write TypeScript, own your config, and run your

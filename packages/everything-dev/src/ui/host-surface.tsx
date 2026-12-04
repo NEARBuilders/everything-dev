@@ -3,7 +3,6 @@ import type { ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RuntimeMapData, RuntimeWindowConfig, VersionPayload, WindowStatus } from "./inspect";
 import { deriveWindowStatus, Inspector, matchRouteOwner, useHostEndpoint } from "./inspect";
-import { pluginPath } from "./plugin-path";
 
 export type { RuntimeMapData, RuntimeWindowConfig, WindowStatus };
 
@@ -209,7 +208,7 @@ export function HostSurface({ children, runtimeConfig, runtimeMap }: HostSurface
                 </span>
               </button>
               <Link
-                to={pluginPath("/customize")}
+                to="/customize"
                 role="menuitem"
                 data-testid="host-surface.customize-item"
                 onClick={() => setMenuOpen(false)}
@@ -266,7 +265,7 @@ export function HostSurface({ children, runtimeConfig, runtimeMap }: HostSurface
                   Inspect this page
                 </button>
                 <Link
-                  to={pluginPath("/customize")}
+                  to="/customize"
                   data-testid="host-surface.intro-customize"
                   onClick={() => setIntroOpen(false)}
                   className="text-xs text-muted-foreground transition-colors hover:text-foreground"

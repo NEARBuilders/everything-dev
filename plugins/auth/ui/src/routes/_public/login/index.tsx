@@ -7,6 +7,7 @@ import {
   createAccountWithPasskey,
   isPasskeyCeremonyAborted,
   isUnsupportedAuthenticatorError,
+  LOGIN_BANNED_HASH,
   refreshSessionCache,
   type SessionData,
   sessionQueryKey,
@@ -132,7 +133,9 @@ function LoginPageContent() {
   const redirectTo = sanitizeRedirect(Route.useSearch().redirect);
   const wantsPhone = Route.useSearch().method === "phone";
   const referralCode = Route.useSearch().ref;
-  const banned = useRouterState({ select: (state) => state.location.hash === "banned" });
+  const banned = useRouterState({
+    select: (state) => state.location.hash === LOGIN_BANNED_HASH,
+  });
   const networkId = useNetworkId();
   const isDesktop = useIsDesktop();
 

@@ -25,6 +25,7 @@ const harness = vi.hoisted(() => ({
 }));
 
 vi.mock("everything-dev/ui/auth", () => ({
+  LOGIN_BANNED_HASH: "banned",
   sessionQueryKey: ["session"],
   sessionQueryOptions: () => ({
     queryKey: ["session"],
@@ -110,6 +111,13 @@ describe("login page", () => {
     const router = renderLogin();
 
     await waitFor(() => expect(router.state.location.pathname).toBe("/orgs"));
+  });
+
+  it("shows the suspended notice to a visitor arriving with the banned hash", async () => {
+    renderLogin("/login#banned");
+
+    expect(await screen.findByTestId("login.banned")).toBeTruthy();
+    expect(await screen.findByTestId("login.passkey-button")).toBeTruthy();
   });
 
   it("leads with passkey sign-in and hints at other methods when none is found", async () => {

@@ -79,6 +79,7 @@ One row per record; the status column restates the record's own `Status` line.
 | [0064](./0064-nears-role-authority-attestation.md) | NEAR's role — the authority and attestation layer (attestation, authority, settlement; not storage, compute, or a user graph) | Accepted |
 | [0065](./0065-facade-ssr-and-primitive-expose.md) | The `@/ui` facade renders server-side; the components expose ships primitives only (ADR 0059 §4 amendment) | Accepted |
 | [0066](./0066-registry-discovery-index.md) | The registry discovery index family — `index/<account>/<gateway>.json` written in the publish batch; index-first discovery with a zero-entry legacy fallback | Accepted |
+| [0067](./0067-route-composition-formal-verification.md) | Route composition's merge rules are formally verified — the model checker is the safety net for the precedence migration | Accepted |
 
 ## Gaps and renumberings
 
@@ -88,11 +89,13 @@ One row per record; the status column restates the record's own `Status` line.
   parallel efforts.
 - Manifest attribution was the second record to take the number 0046; it was
   renumbered to 0056 on 2026-11-28 ([0055](./0055-the-book.md), amendment).
+- Route composition's formal verification was the second record to take the
+  number 0066; it was renumbered to 0067 on 2026-12-03.
 
 ## Number assignment discipline
 
 - Take the next free number (`ls docs/adr | sort | grep -v README | tail -1`, then
-  +1 — next free is **0066**). Never reuse a number, even for a rejected ADR.
+  +1 — next free is **0068**). Never reuse a number, even for a rejected ADR.
 - Every record starts with a title line, a `Date:` line and a `Status:` line of its
   own (the docs reader parses it for the status badge): *Accepted*, *Proposed*,
   *Superseded* or *Deferred*.

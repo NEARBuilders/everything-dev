@@ -1,6 +1,6 @@
 import { EnvelopeSimpleIcon } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
-import { type ApiClient, pluginPath } from "@/app";
+import type { ApiClient } from "@/app";
 import { Button, LocalDate } from "@/components";
 import {
   Item,
@@ -40,7 +40,7 @@ export function InvitationSteps({ invitations }: { invitations: HomeInvitation[]
               className="flex-1 sm:flex-none"
               variant={index === 0 ? "default" : "outline"}
               nativeButton={false}
-              render={<Link to={pluginPath(`/orgs/invites/${invitation.id}`)} />}
+              render={<Link to="/orgs/invites/$id" params={{ id: invitation.id }} />}
               data-testid={`home-invitation-review-${invitation.id}`}
             >
               Review
