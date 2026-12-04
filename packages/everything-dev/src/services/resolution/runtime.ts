@@ -878,9 +878,9 @@ function buildRuntimeUiConfig(
 
 /**
  * MF container identity must match the build (folder-form plugin ui sources
- * build under the sanitized plugin workspace package name): authored names
- * win, then the built package name, then a sanitized per-app fallback —
- * never a remote's self-reported name (#1036).
+ * build under the sanitized plugin workspace package name): the built
+ * package name wins, then the authored name, then a sanitized per-app
+ * fallback — never a remote's self-reported name (#1036).
  */
 export function resolveUiRuntimeName(
   uiConfig: Record<string, unknown> | undefined,
