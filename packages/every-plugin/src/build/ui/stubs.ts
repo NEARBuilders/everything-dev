@@ -2,9 +2,9 @@
  * The core ui's generated bootstrap stubs — the mechanical files an app must
  * never author or edit (ADR 0023): the web MF entry, the `./Hydrate`
  * bootstrap, the SSR router module, the `./compose` expose, and the ambient
- * globals. Emitted into the ui source root by the framework's code-artifact
- * generation pass, regenerated from the installed package version, and
- * gitignored (`*.gen.*`) — never synced, never hand-maintained.
+ * globals. `generateCodeArtifacts` emits them whenever the core-ui workspace
+ * exists on disk — independent of the resolved environment (#1336) —
+ * regenerated from the installed package version, gitignored (`*.gen.*`).
  *
  * The generated hydrate/SSR stubs wire the app's AUTHORED seams into the
  * framework machinery: the router policy factory (`src/router.tsx`) and the

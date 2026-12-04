@@ -2,8 +2,10 @@ import { existsSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import process from "node:process";
 import { Effect } from "effect";
+import { CORE_UI_STUBS } from "every-plugin/build/ui";
+import { CORE_UI_PLUGIN_KEY } from "every-plugin/ui/manifest";
 import { findConfigPath, MISSING_CONFIG_MESSAGE, RESOLVED_CONFIG_FILENAME } from "../config";
-import { generateCodeArtifacts } from "../services/codegen/artifacts";
+import { authoringUiTargets, generateCodeArtifacts } from "../services/codegen/artifacts";
 import { uiFacadeConsumers } from "../services/codegen/ui-facade";
 import { openResolution } from "../services/resolution/session";
 import type { BosBuilder } from "./shared";
@@ -86,11 +88,17 @@ export function registerTypesGen(builder: BosBuilder) {
               }
             }
 
-            const generated = [
-              "ui/src/lib/api-types.gen.ts",
-              "ui/src/lib/auth-types.gen.ts",
-              `.bos/${RESOLVED_CONFIG_FILENAME}`,
-            ];
+            const generated = ["ui/src/lib/api-types.gen.ts"];
+            if (runtime.auth && (runtime.auth.source !== "local" || runtime.auth.localPath)) {
+              generated.push("ui/src/lib/auth-types.gen.ts");
+            }
+            generated.push(`.bos/${RESOLVED_CONFIG_FILENAME}`);
+            for (const target of authoringUiTargets(projectDir, resolvedConfig, true)) {
+              if (target.pluginName !== CORE_UI_PLUGIN_KEY) continue;
+              for (const rel of Object.keys(CORE_UI_STUBS)) {
+                generated.push(relative(projectDir, join(target.workspaceRoot, rel)));
+              }
+            }
             if (hasLocalApiWorkspace) {
               generated.push("api/src/lib/plugins-types.gen.ts", "api/src/lib/auth-types.gen.ts");
             }
@@ -135,7 +143,7 @@ export function registerTypesGen(builder: BosBuilder) {
           });
 
           const hasLocalApiWorkspace = existsSync(join(projectDir, "api", "src"));
-          const generated = ["ui/src/lib/api-types.gen.ts"];
+          const generated = ["ui/src/lib/api-types.gen.ts", ...(artifacts?.uiStubs ?? [])];
           if (hasLocalApiWorkspace) {
             generated.push("api/src/lib/plugins-types.gen.ts", "api/src/lib/auth-types.gen.ts");
           }

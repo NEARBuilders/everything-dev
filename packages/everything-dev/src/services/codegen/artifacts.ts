@@ -41,7 +41,7 @@ export class ArtifactGenError extends Schema.TaggedError<ArtifactGenError>()("Ar
 interface GeneratedArtifacts {
   resolvedConfigPath?: string;
   contractBridgePath: string;
-  /** Authoring-surface stub paths (project-relative) the pass wrote this run — consumed by the types-gen report. */
+  /** Authoring-surface stub paths (project-relative) the pass wrote this run. */
   uiStubs: string[];
   /** Emitted `@/ui` facade paths (ADR 0059 §4) — consumed by the types-gen report. */
   uiFacades: string[];
@@ -60,9 +60,8 @@ interface UiManifestTarget {
 const UI_EXPORTS_ENTRY = "src/ui-exports.ts";
 const CORE_EXPOSE_ENTRY = "src/components/expose.ts";
 
-/** The source's component-expose convention file — the core publishes
- * `./components` from its primitives expose, a plugin publishes `./ui` from
- * the ui-exports convention file (ADR 0010 §3, issue #1265). */
+/** Component-expose convention file — the core publishes `./components` from
+ * its primitives expose, a plugin publishes `./ui` (ADR 0010 §3, #1265). */
 const componentExposeFileOf = (
   workspaceRoot: string,
   isCore: boolean,
