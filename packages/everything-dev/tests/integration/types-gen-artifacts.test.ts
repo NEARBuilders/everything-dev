@@ -1,6 +1,15 @@
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { CORE_UI_STUBS } from "every-plugin/build/ui";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { getResolvedConfigPath } from "../../src/config";
 import { generateCodeArtifacts } from "../../src/services/codegen/artifacts";
@@ -227,5 +236,158 @@ describe("auth.ui artifact targets (#549)", () => {
     expect(readFileSync(join(authUiDir, "src/routeTree.gen.ts"), "utf-8")).toContain(
       "_public/extra",
     );
+  });
+});
+
+describe("authoring-surface stubs (#1336)", () => {
+  let projectDir: string;
+  let uiDir: string;
+
+  const remoteUiConfig = {
+    account: "test.near",
+    domain: "test.dev",
+    app: {
+      host: {
+        name: "host",
+        url: "http://localhost:3000",
+        entry: "./src/program.ts",
+        source: "local",
+      },
+      ui: {},
+      api: { name: "api", url: "http://localhost:3001", entry: "./src/index.ts", source: "local" },
+    },
+  } as unknown as BosConfig;
+
+  const remoteUiRuntime = (): RuntimeConfig =>
+    ({
+      env: "development",
+      account: "test.near",
+      networkId: "testnet",
+      host: {
+        name: "host",
+        url: "http://localhost:3000",
+        entry: "./src/program.ts",
+        source: "local",
+      },
+      ui: {
+        name: "ui",
+        url: "http://localhost:39993",
+        entry: "/mf-manifest.json",
+        source: "remote",
+      },
+      api: { name: "api", url: "http://localhost:3001", entry: "./src/index.ts", source: "local" },
+    }) as unknown as RuntimeConfig;
+
+  beforeAll(() => {
+    projectDir = mkdtempSync(join(tmpdir(), "bos-types-gen-stubs-"));
+    uiDir = join(projectDir, "ui");
+    mkdirSync(join(uiDir, "src"), { recursive: true });
+    cpSync(fixtureSrc, join(uiDir, "src"), { recursive: true });
+    writeFileSync(
+      join(uiDir, "package.json"),
+      JSON.stringify({ name: "ui", type: "module", scripts: {} }),
+    );
+    writeFileSync(join(uiDir, "tsconfig.json"), "{}\n");
+  });
+
+  afterAll(() => {
+    rmSync(projectDir, { recursive: true, force: true });
+  });
+
+  it("emits all five stubs when the ui workspace exists but the resolved runtime classifies ui remote", async () => {
+    const result = await generateCodeArtifacts(projectDir, remoteUiConfig, {
+      runtimeConfig: remoteUiRuntime(),
+      forceRouteTree: true,
+    });
+    expect(result?.uiStubs.sort()).toEqual(
+      Object.keys(CORE_UI_STUBS)
+        .map((rel) => `ui/${rel}`)
+        .sort(),
+    );
+    for (const [rel, content] of Object.entries(CORE_UI_STUBS)) {
+      expect(readFileSync(join(uiDir, rel), "utf-8")).toBe(content);
+    }
+  });
+
+  it("emits the stubs for an explicitly authored local ui slot that resolves remote", async () => {
+    const authoredLocalConfig = {
+      ...remoteUiConfig,
+      app: { ...remoteUiConfig.app, ui: { development: "local:ui" } },
+    } as unknown as BosConfig;
+    rmSync(join(uiDir, "src/entry.gen.ts"), { force: true });
+    const result = await generateCodeArtifacts(projectDir, authoredLocalConfig, {
+      runtimeConfig: remoteUiRuntime(),
+      forceRouteTree: true,
+    });
+    expect(result?.uiStubs).toContain("ui/src/entry.gen.ts");
+    expect(readFileSync(join(uiDir, "src/entry.gen.ts"), "utf-8")).toBe(
+      CORE_UI_STUBS["src/entry.gen.ts"],
+    );
+  });
+
+  it("creates no ui workspace when the workspace does not exist on disk", async () => {
+    const bareDir = mkdtempSync(join(tmpdir(), "bos-types-gen-noui-"));
+    try {
+      const result = await generateCodeArtifacts(bareDir, remoteUiConfig, {
+        runtimeConfig: remoteUiRuntime(),
+        forceRouteTree: true,
+      });
+      expect(result?.uiStubs).toEqual([]);
+      expect(existsSync(join(bareDir, "ui"))).toBe(false);
+    } finally {
+      rmSync(bareDir, { recursive: true, force: true });
+    }
+  });
+
+  it("emits a plugin ui manifest from authored presence when composition classifies it remote", async () => {
+    const wikiUi = join(projectDir, "plugins/wiki/ui");
+    cpSync(fixtureSrc, join(wikiUi, "src"), { recursive: true });
+    mkdirSync(join(wikiUi, "node_modules/.cache/manifest-compose"), { recursive: true });
+    const wikiConfig = {
+      account: "test.near",
+      domain: "test.dev",
+      app: remoteUiConfig.app,
+      plugins: {
+        wiki: { development: "local:plugins/wiki", ui: { development: "local:plugins/wiki/ui" } },
+      },
+    } as unknown as BosConfig;
+    await generateCodeArtifacts(projectDir, wikiConfig, {
+      runtimeConfig: remoteUiRuntime(),
+      forceRouteTree: true,
+    });
+    const manifest = JSON.parse(readFileSync(join(wikiUi, "src/manifest.gen.json"), "utf-8")) as {
+      name: string;
+    };
+    expect(manifest.name).toBe("wiki");
+  });
+
+  it("is idempotent on a healthy local tree — second run writes nothing, bytes identical", async () => {
+    const localDir = mkdtempSync(join(tmpdir(), "bos-types-gen-idem-"));
+    const localUiDir = join(localDir, "ui");
+    mkdirSync(join(localUiDir, "src"), { recursive: true });
+    cpSync(fixtureSrc, join(localUiDir, "src"), { recursive: true });
+    writeFileSync(join(localUiDir, "package.json"), JSON.stringify({ name: "ui" }));
+    writeFileSync(join(localUiDir, "tsconfig.json"), "{}\n");
+    try {
+      await generateCodeArtifacts(localDir, remoteUiConfig, {
+        runtimeConfig: buildRuntimeConfig(localUiDir),
+        forceRouteTree: true,
+      });
+      const before = Object.fromEntries(
+        [...Object.keys(CORE_UI_STUBS), "src/manifest.gen.json", "src/routeTree.gen.ts"].map(
+          (rel) => [rel, readFileSync(join(localUiDir, rel), "utf-8")],
+        ),
+      );
+      const second = await generateCodeArtifacts(localDir, remoteUiConfig, {
+        runtimeConfig: buildRuntimeConfig(localUiDir),
+        forceRouteTree: true,
+      });
+      expect(second?.uiStubs).toEqual([]);
+      for (const [rel, content] of Object.entries(before)) {
+        expect(readFileSync(join(localUiDir, rel), "utf-8")).toBe(content);
+      }
+    } finally {
+      rmSync(localDir, { recursive: true, force: true });
+    }
   });
 });

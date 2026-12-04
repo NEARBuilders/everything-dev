@@ -35,7 +35,7 @@ import { renderCause, UpgradePhaseFailure } from "../services/scaffold/upgrade-p
 import { selectWorkspaceTargets } from "../services/workspace/build-train";
 import { readWorkspaceCatalog } from "../services/workspace/catalog";
 import { findWorkspaceRoot } from "../services/workspace/workspace";
-import type { BosConfig } from "../types";
+import type { BosConfig, RuntimeConfig } from "../types";
 import { regenerationRemedy } from "../utils/checkout-bootstrap";
 import { colors } from "../utils/theme";
 import type { BosBuilder } from "./shared";
@@ -56,6 +56,80 @@ const gateBlockResult = (gate: GateBlocked): UpgradeResult => ({
   packages: [],
   blockers: gate.findings.map(toPlainFinding),
 });
+
+export interface TypecheckWorkspaceEntry {
+  key: string;
+  label: string;
+  dir: string;
+  ui?: boolean;
+}
+
+export interface TypecheckSkippedEntry {
+  key: string;
+  label: string;
+  reason: string;
+}
+
+export const formatTypecheckSkip = (entry: TypecheckSkippedEntry): string =>
+  `${entry.label} (${entry.reason})`;
+
+const typecheckSkipReason = (
+  target: { source?: string; localPath?: string } | undefined,
+): string => {
+  if (!target || target.source !== "local") return "no authored local target";
+  if (!target.localPath) return "localPath missing on disk";
+  if (!existsSync(join(target.localPath, "tsconfig.json"))) return "no tsconfig.json";
+  return "";
+};
+
+export function selectTypecheckWorkspaces(runtime: RuntimeConfig): {
+  workspaces: TypecheckWorkspaceEntry[];
+  skipped: TypecheckSkippedEntry[];
+} {
+  const workspaces: TypecheckWorkspaceEntry[] = [];
+  const skipped: TypecheckSkippedEntry[] = [];
+  const appTargets: Array<{
+    key: string;
+    label: string;
+    target: { source?: string; localPath?: string };
+  }> = [
+    { key: "host", label: "host", target: runtime.host },
+    { key: "ui", label: "ui", target: runtime.ui },
+    { key: "api", label: "api", target: runtime.api },
+  ];
+  if (runtime.auth) {
+    appTargets.push({ key: "auth", label: "auth", target: runtime.auth });
+  }
+  for (const entry of appTargets) {
+    const reason = typecheckSkipReason(entry.target);
+    const localPath = reason ? undefined : entry.target?.localPath;
+    if (reason || !localPath) {
+      skipped.push({
+        key: entry.key,
+        label: entry.label,
+        reason: reason || "localPath missing on disk",
+      });
+    } else {
+      workspaces.push({ key: entry.key, label: entry.label, dir: localPath });
+    }
+  }
+  for (const [key, plugin] of Object.entries(runtime.plugins ?? {})) {
+    const label = `plugins/${key}`;
+    const localPath = plugin.source === "local" ? plugin.localPath : undefined;
+    const reason = typecheckSkipReason(plugin);
+    if (reason || !localPath) {
+      skipped.push({ key, label, reason: reason || "localPath missing on disk" });
+    } else {
+      workspaces.push({ key, label, dir: localPath });
+    }
+    // Plugin UIs are not in the plugin root tsconfig — they typecheck
+    // through their own ui/tsconfig.json (the typecheck:ui script).
+    if (localPath && existsSync(join(localPath, "ui", "tsconfig.json"))) {
+      workspaces.push({ key, label: `${label}/ui`, dir: localPath, ui: true });
+    }
+  }
+  return { workspaces, skipped };
+}
 
 const v1Train = Effect.fn("upgrade.v1Train")(function* (
   projectDir: string,
@@ -223,58 +297,7 @@ export function registerUpgrade(builder: BosBuilder) {
           } catch (error) {
             return failWithRemedy(error);
           }
-          type AppTarget = { source?: string; localPath?: string };
-          const workspaceEntries: Array<{
-            key: string;
-            label: string;
-            dir: string;
-            ui?: boolean;
-          }> = [];
-          const skipped: Array<{ key: string; label: string }> = [];
-
-          const appTargets: Array<{
-            key: string;
-            label: string;
-            target: AppTarget | undefined;
-          }> = [
-            { key: "host", label: "host", target: runtime.host },
-            { key: "ui", label: "ui", target: runtime.ui },
-            { key: "api", label: "api", target: runtime.api },
-          ];
-          if (runtime.auth) {
-            appTargets.push({ key: "auth", label: "auth", target: runtime.auth });
-          }
-
-          for (const entry of appTargets) {
-            if (
-              entry.target?.source === "local" &&
-              entry.target.localPath &&
-              existsSync(join(entry.target.localPath, "tsconfig.json"))
-            ) {
-              workspaceEntries.push({
-                key: entry.key,
-                label: entry.label,
-                dir: entry.target.localPath,
-              });
-            } else {
-              skipped.push({ key: entry.key, label: entry.label });
-            }
-          }
-
-          for (const [key, plugin] of Object.entries(runtime.plugins ?? {})) {
-            const label = `plugins/${key}`;
-            const localPath = plugin.source === "local" ? plugin.localPath : undefined;
-            if (localPath && existsSync(join(localPath, "tsconfig.json"))) {
-              workspaceEntries.push({ key, label, dir: localPath });
-            } else {
-              skipped.push({ key, label });
-            }
-            // Plugin UIs are not in the plugin root tsconfig — they typecheck
-            // through their own ui/tsconfig.json (the typecheck:ui script).
-            if (localPath && existsSync(join(localPath, "ui", "tsconfig.json"))) {
-              workspaceEntries.push({ key, label: `${label}/ui`, dir: localPath, ui: true });
-            }
-          }
+          const { workspaces: workspaceEntries, skipped } = selectTypecheckWorkspaces(runtime);
 
           const selected = selectWorkspaceTargets(input.packages, resolvedConfig);
           const targets =
@@ -285,6 +308,19 @@ export function registerUpgrade(builder: BosBuilder) {
             input.packages === "all"
               ? skipped
               : skipped.filter((entry) => selected.includes(entry.key));
+
+          if (targets.length === 0) {
+            const listing = skippedEntries
+              .map((entry) => `  ${entry.label} (${entry.reason})`)
+              .join("\n");
+            return {
+              status: "error" as const,
+              checked: [],
+              skipped: skippedEntries.map(formatTypecheckSkip),
+              results: [],
+              error: `No workspace was typechecked — every candidate was skipped:\n${listing}\nAuthored local workspaces must resolve as local: check the authored ui:/plugins.<id> entries (path/development) and re-run.`,
+            };
+          }
 
           const checked: string[] = [];
           const results: Array<{
@@ -351,7 +387,7 @@ export function registerUpgrade(builder: BosBuilder) {
           return {
             status: "success" as const,
             checked,
-            skipped: skippedEntries.map((entry) => entry.label),
+            skipped: skippedEntries.map(formatTypecheckSkip),
             results,
           };
         },
