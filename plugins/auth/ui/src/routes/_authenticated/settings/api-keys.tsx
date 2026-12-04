@@ -7,7 +7,7 @@ import {
   WarningCircleIcon,
 } from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { sessionQueryOptions, useAuthClient } from "everything-dev/ui/auth";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -35,7 +35,28 @@ import {
 import { ApiKeyCreateDialog, type ApiKeyFormValues } from "./-api-key-create-dialog";
 import { ApiKeyRevealDialog, type CreatedApiKey } from "./-api-key-reveal-dialog";
 
+type ApiKeysSearch = {
+  create?: boolean;
+  redirect?: string;
+};
+
+function sanitizeReturnRedirect(url: unknown): string | undefined {
+  if (
+    typeof url !== "string" ||
+    !url.startsWith("/") ||
+    url.startsWith("//") ||
+    url.startsWith("/\\")
+  ) {
+    return undefined;
+  }
+  return url;
+}
+
 export const Route = createFileRoute("/_authenticated/settings/api-keys")({
+  validateSearch: (search: Record<string, unknown>): ApiKeysSearch => ({
+    create: search.create === "1" || search.create === true ? true : undefined,
+    redirect: sanitizeReturnRedirect(search.redirect),
+  }),
   head: () => ({
     meta: [
       { title: "API keys · Settings" },
@@ -72,11 +93,20 @@ function ApiKeysSettings() {
   const t = useLoginTranslation();
   const auth = useAuthClient();
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const { create: autoCreate, redirect: returnTo } = Route.useSearch();
   const { data: session } = useQuery(sessionQueryOptions(auth));
   const user = session?.user;
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState(!!autoCreate);
   const [createdApiKey, setCreatedApiKey] = useState<CreatedApiKey | null>(null);
   const [keyToDelete, setKeyToDelete] = useState<ApiKeyItem | null>(null);
+
+  const dismissReveal = () => {
+    setCreatedApiKey(null);
+    if (returnTo) {
+      void navigate({ href: returnTo, replace: true });
+    }
+  };
 
   const apiKeysQuery = useQuery({
     queryKey: userApiKeysQueryKey,
@@ -264,7 +294,7 @@ function ApiKeysSettings() {
         onCreate={(values) => createApiKeyMutation.mutate(values)}
         isPending={createApiKeyMutation.isPending}
       />
-      <ApiKeyRevealDialog apiKey={createdApiKey} onDismiss={() => setCreatedApiKey(null)} />
+      <ApiKeyRevealDialog apiKey={createdApiKey} onDismiss={dismissReveal} />
       <ConfirmDialog
         open={!!keyToDelete}
         onOpenChange={(open: boolean) => {

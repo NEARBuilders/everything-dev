@@ -13,6 +13,7 @@ import { migrateLegacyComposeState } from "./env/legacy-databases";
 import { ProjectEnv, ProjectEnvLive } from "./env/project-env";
 import { registerBuild } from "./handlers/build";
 import { registerCapability } from "./handlers/capability";
+import { registerCheck } from "./handlers/check";
 import { registerClean } from "./handlers/clean";
 import { registerCompose } from "./handlers/compose";
 import { registerConfig } from "./handlers/config";
@@ -21,6 +22,7 @@ import { registerDeploy } from "./handlers/deploy";
 import { registerDev } from "./handlers/dev";
 import { registerImport } from "./handlers/import";
 import { registerInit } from "./handlers/init";
+import { registerInstall } from "./handlers/install";
 import { registerKeys } from "./handlers/keys";
 import { registerLock } from "./handlers/lock";
 import { registerOps } from "./handlers/ops";
@@ -157,6 +159,7 @@ export default createPlugin({
     ...registerConfig(builder),
     ...registerPlugins(builder),
     ...registerCapability(builder),
+    ...registerCheck(builder),
     ...registerDev(builder),
     ...registerBuild(builder),
     ...registerDeploy(builder),
@@ -167,6 +170,7 @@ export default createPlugin({
     ...registerSecrets(builder),
     ...registerProcesses(builder),
     ...registerInit(builder),
+    ...registerInstall(builder),
     ...registerImport(builder),
     ...registerUpgrade(builder),
     ...registerCompose(builder),

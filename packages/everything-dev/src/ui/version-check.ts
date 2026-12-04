@@ -10,6 +10,7 @@
 import { WELL_KNOWN_VERSION_PATH } from "../contract-strings";
 
 const DEFAULT_POLL_INTERVAL_MS = 60_000;
+const VERSION_WATCH_HEADER = "x-everything-version-watch";
 
 export interface VersionWatchHandle {
   stop: () => void;
@@ -34,7 +35,9 @@ export function startVersionWatch(input: {
   const poll = async () => {
     if (reported) return;
     try {
-      const response = await fetchImpl(endpoint, { headers: { accept: "application/json" } });
+      const response = await fetchImpl(endpoint, {
+        headers: { accept: "application/json", [VERSION_WATCH_HEADER]: "1" },
+      });
       if (!response.ok) return;
       const body = (await response.json()) as { deploymentDigest?: string };
       if (body.deploymentDigest && body.deploymentDigest !== input.currentDeploymentDigest) {

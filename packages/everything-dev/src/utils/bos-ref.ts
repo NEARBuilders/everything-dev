@@ -12,8 +12,13 @@ export function getExtendsRef(config: Record<string, unknown>): string | undefin
   return undefined;
 }
 
+import { parseRuntimeRef } from "../services/registry/keys";
+
 export function parseBosRef(ref: string): { account: string; gateway: string } | null {
-  const match = ref.match(/^bos:\/\/([^/]+)\/(.+)$/);
-  if (!match?.[1] || !match[2]) return null;
-  return { account: match[1], gateway: match[2] };
+  try {
+    const { accountId, gatewayId } = parseRuntimeRef(ref as `bos://${string}`);
+    return { account: accountId, gateway: gatewayId };
+  } catch {
+    return null;
+  }
 }

@@ -80,6 +80,7 @@ export interface RegistryHistoryEntry {
 export interface RegistryListInput {
   /** Defaults to the namespace's whole latest-state listing. */
   ref?: RegistryKey["ref"];
+  network?: NetworkId;
   keyPrefix?: string;
   limit?: number;
   pageToken?: string;
@@ -169,7 +170,7 @@ async function listLatest(
 ): Promise<RegistryListResult> {
   const ref = input.ref;
   const accountId = ref ? parseRuntimeRef(ref).accountId : REGISTRY_NAMESPACE_MAINNET;
-  const network = networkIdForAccount(accountId);
+  const network = input.network ?? (ref ? networkIdForAccount(accountId) : "mainnet");
   const namespace = registryNamespaceForNetwork(network, opts?.registry);
   const base = registryBaseUrlForNetwork(network);
   const path = ref

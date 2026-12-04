@@ -78,7 +78,7 @@ export interface Typed extends Installed {
 
 const childBos = (dir: string): string => join(dir, "node_modules", ".bin", "bos");
 
-const gateError = (gate: string, command: string) => (e: unknown) =>
+export const gateError = (gate: string, command: string) => (e: unknown) =>
   new GateError({
     gate,
     command,
