@@ -31,6 +31,15 @@ RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
 # Build framework packages before copying the full repo to maximize layer caching
 COPY tsconfig.base.json ./
 COPY packages/ packages/
+# The upload app is not a framework package, but the everything-dev build
+# inlines its src-only client (tsdown deps.alwaysBundle). Without package.json
+# + src in the builder, rolldown cannot resolve the import and emits a bare
+# specifier the runtime image cannot resolve. Directory sources copy by
+# CONTENTS, so the whole dir (context carries only package.json + src,
+# .dockerignore) — a `COPY apps/upload/src ./apps/upload/` form would flatten
+# src/ and leave the exports map dangling. Runtime stages never carry apps/ —
+# the strip removes it after the inline.
+COPY apps/upload/ ./apps/upload/
 RUN pnpm --filter "./packages/**" run build
 
 # Pass 2: materialize the full workspace closure (context hygiene: .dockerignore)
@@ -55,10 +64,15 @@ RUN node --import tsx scripts/generate-platform-manifest.ts && \
 
 # ── Prod prune ───────────────────────────────────────────────────────────────
 FROM builder AS prod-builder
-# Union prod-closure prune + dist-import verification (prune-runtime-node-modules.ts);
-# the strip script drops what the CDN serves (strip-runtime-surface.sh)
-RUN node --import tsx scripts/prune-runtime-node-modules.ts /app && \
-    sh scripts/strip-runtime-surface.sh
+# Union prod-closure prune (prune-runtime-node-modules.ts) → the strip drops
+# what the CDN serves (strip-runtime-surface.sh) → dist-import verification.
+# The verify deliberately runs AFTER the strip: it must judge the surface the
+# final stages COPY, so a bare import that only resolves through a workspace
+# tree the image drops (apps/, plugins/, …) fails the build here instead of
+# the boot.
+RUN node --import tsx scripts/prune-runtime-node-modules.ts /app prune && \
+    sh scripts/strip-runtime-surface.sh && \
+    node --import tsx scripts/prune-runtime-node-modules.ts /app verify
 
 # ── Regression dist build (ADR 0009) ─────────────────────────────────────────
 FROM builder AS dist-builder
@@ -94,6 +108,14 @@ EXPOSE 4100
 # Tighter healthcheck cycling for the suite's boot window
 HEALTHCHECK --interval=10s --timeout=3s --start-period=180s --retries=5 \
   CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||4100)+'/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+
+# The fixture is a test harness, not the deployment artifact (ADR 0009): it
+# boots the workspace's real install — dev deps included — so plugins whose
+# services resolve consumer-provided peers (the deploy-plane hosting adapters
+# the deployments plugin imports) load as they do on a checkout. The runtime
+# target keeps the pruned tree; #1328's runtime-base consolidation dropped
+# this from the fixture and the deployments plugin stopped loading.
+COPY --from=dist-builder --chown=appuser:appgroup /app/node_modules ./node_modules
 
 COPY --from=dist-builder --chown=appuser:appgroup /app/scripts/regression ./scripts/regression
 COPY --from=dist-builder --chown=appuser:appgroup /app/.bos/regression/image ./.bos/regression/image

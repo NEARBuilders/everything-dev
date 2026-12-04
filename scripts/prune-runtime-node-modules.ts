@@ -1,5 +1,7 @@
 /**
  * Runtime-image prune: the keep-set is every workspace's production dependency closure; peers are never keep-edges.
+ * Phases (argv[3], default "all"): "prune" walks node_modules down to the keep-set; "verify" checks every bare
+ * import of the runtime dists against the shipping node_modules — run it AFTER strip-runtime-surface.sh (see the Dockerfile).
  */
 
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -256,10 +258,9 @@ function collectBareImports(distDir: string): Map<string, Set<string>> {
 }
 
 /**
- * Post-prune verification (the Dockerfile boot assert's replacement): every bare package the
- * framework dists import must exist under node_modules, or the build fails here instead of at
- * boot. Declared peers are exempt — consumer-provided by the keep-set's own rule; the
- * deploy-plane hosting adapters that import them load only where a consumer's install exists.
+ * Post-prune verification: every bare package the framework dists import must exist under
+ * node_modules, or the build fails here instead of at boot. Declared peers are exempt —
+ * consumer-provided by the keep-set's own rule.
  */
 export function verifyRuntimeImports(root: string): void {
   const distDirs = runtimeDistDirs(root).map((dir) => join(root, dir));
@@ -293,9 +294,7 @@ export function verifyRuntimeImports(root: string): void {
   );
 }
 
-/**
- * The preserved boot assert: a deep import exercises real ESM resolution across the better-near-auth link.
- */
+// The preserved boot assert: a deep import exercises real ESM resolution across the better-near-auth link.
 export async function verifyDeepImport(root: string): Promise<void> {
   const distDir = join(root, "packages/everything-dev/dist");
   if (!existsSync(distDir)) return;
@@ -310,33 +309,41 @@ export async function verifyDeepImport(root: string): Promise<void> {
 
 async function main(): Promise<void> {
   const root = process.argv[2] ?? process.cwd();
+  const phase = process.argv[3] ?? "all";
+  if (phase !== "prune" && phase !== "verify" && phase !== "all") {
+    throw new Error(`unknown phase "${phase}" — expected prune | verify | all`);
+  }
   const rootPkg = readPackageJson(join(root, "package.json"));
   if (!rootPkg) throw new Error(`no package.json at ${root}`);
 
-  const workspacePatterns = readWorkspacePackageGlobs(root);
-  const workspaceDirs = expandWorkspaceGlobs(root, workspacePatterns);
-  const seedPackageJsons = [
-    join(root, "package.json"),
-    ...workspaceDirs.map((d) => join(d, "package.json")),
-  ];
+  if (phase === "prune" || phase === "all") {
+    const workspacePatterns = readWorkspacePackageGlobs(root);
+    const workspaceDirs = expandWorkspaceGlobs(root, workspacePatterns);
+    const seedPackageJsons = [
+      join(root, "package.json"),
+      ...workspaceDirs.map((d) => join(d, "package.json")),
+    ];
 
-  const nodeModulesDir = join(root, "node_modules");
-  const before = existsSync(nodeModulesDir) ? readdirSync(nodeModulesDir).length : 0;
-  const keep = computeKeepSet(nodeModulesDir, seedPackageJsons);
-  const { removed } = pruneNodeModules(nodeModulesDir, keep);
+    const nodeModulesDir = join(root, "node_modules");
+    const before = existsSync(nodeModulesDir) ? readdirSync(nodeModulesDir).length : 0;
+    const keep = computeKeepSet(nodeModulesDir, seedPackageJsons);
+    const { removed } = pruneNodeModules(nodeModulesDir, keep);
 
-  console.log(
-    `[prune] node_modules: ${before} top-level entries → kept ${keep.size} packages (of ${before}), removed ${removed.length}`,
-  );
-  if (removed.length > 0) {
     console.log(
-      `[prune] removed: ${removed.slice(0, 40).join(", ")}${removed.length > 40 ? `, +${removed.length - 40} more` : ""}`,
+      `[prune] node_modules: ${before} top-level entries → kept ${keep.size} packages (of ${before}), removed ${removed.length}`,
     );
+    if (removed.length > 0) {
+      console.log(
+        `[prune] removed: ${removed.slice(0, 40).join(", ")}${removed.length > 40 ? `, +${removed.length - 40} more` : ""}`,
+      );
+    }
   }
 
-  verifyRuntimeImports(root);
-  await verifyDeepImport(root);
-  console.log("[prune] runtime import verification passed");
+  if (phase === "verify" || phase === "all") {
+    verifyRuntimeImports(root);
+    await verifyDeepImport(root);
+    console.log("[prune] runtime import verification passed");
+  }
 }
 
 const isMain =

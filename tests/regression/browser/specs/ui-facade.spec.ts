@@ -1,15 +1,17 @@
 import { expect, test } from "@playwright/test";
 
 test.describe("ui facade", () => {
-  test("the docs index is server-rendered with the remote Input's markup", async ({ request }) => {
+  test("the docs index is server-rendered with the remote search row's markup", async ({
+    request,
+  }) => {
     const response = await request.get("/docs");
     expect(response.status()).toBe(200);
     const html = await response.text();
 
     expect(html, "page must be server-rendered").toContain("data-everything-ssr");
     expect(html, "the docs search row must be server-rendered").toContain("docs.search");
-    expect(html, "the @/ui Input must render real markup server-side").toContain(
-      'data-slot="input"',
+    expect(html, "the @/ui InputGroup must render real markup server-side").toContain(
+      'data-slot="input-group"',
     );
   });
 

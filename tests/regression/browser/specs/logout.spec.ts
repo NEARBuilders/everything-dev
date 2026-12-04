@@ -1,5 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { collectErrors, expectNoHydrationFailure, waitForApp } from "../helpers/page-ready";
+import {
+  collectErrors,
+  dismissHostIntro,
+  expectNoHydrationFailure,
+  waitForApp,
+} from "../helpers/page-ready";
 import { injectLogoutCookies, loadAdminSeedData } from "../helpers/seeded";
 
 test.describe("logout", () => {
@@ -16,6 +21,7 @@ test.describe("logout", () => {
     await page.goto("/", { waitUntil: "domcontentloaded" });
     await page.waitForLoadState("networkidle");
     await waitForApp(page);
+    await dismissHostIntro(page);
     await expect(page).toHaveURL(/\/$/, { timeout: 15000, waitUntil: "commit" });
 
     const accountButton = page.getByRole("button", { name: new RegExp(logoutName) }).first();

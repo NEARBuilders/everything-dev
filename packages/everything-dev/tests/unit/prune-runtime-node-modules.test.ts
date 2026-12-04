@@ -1,4 +1,4 @@
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import {
@@ -179,5 +179,37 @@ describe("verifyRuntimeImports", () => {
       peers: { alchemy: "*" },
     });
     expect(() => verifyRuntimeImports(root)).toThrow(/missing from node_modules.*\bgone\b/s);
+  });
+
+  function workspaceLink(root: string): () => void {
+    const target = join(root, "apps/thing");
+    const link = join(root, "node_modules", "upload-thing");
+    mkdirSync(target, { recursive: true });
+    symlinkSync(target, link, "dir");
+    return () => {
+      rmSync(link, { force: true });
+      rmSync(join(root, "apps"), { recursive: true, force: true });
+    };
+  }
+
+  it("fails when the import only resolves through a workspace link to a stripped tree", () => {
+    const root = verifyFixture({ dist: `import { x } from "upload-thing/client";\n` });
+    const cleanup = workspaceLink(root);
+    rmSync(join(root, "apps"), { recursive: true, force: true });
+    try {
+      expect(() => verifyRuntimeImports(root)).toThrow(/missing from node_modules.*upload-thing/s);
+    } finally {
+      cleanup();
+    }
+  });
+
+  it("passes when the workspace link still resolves", () => {
+    const root = verifyFixture({ dist: `import { x } from "upload-thing/client";\n` });
+    const cleanup = workspaceLink(root);
+    try {
+      expect(() => verifyRuntimeImports(root)).not.toThrow();
+    } finally {
+      cleanup();
+    }
   });
 });

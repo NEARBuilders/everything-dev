@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { VersionRefreshBanner } from "./version-refresh-banner";
 
 const auth = vi.hoisted(() => ({
-  getSession: vi.fn(),
+  useSession: vi.fn(),
 }));
 
 const versionCheck = vi.hoisted(() => ({
@@ -13,14 +13,14 @@ const versionCheck = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/auth", () => ({
-  useAuthClient: () => ({ getSession: auth.getSession }),
+  useSession: auth.useSession,
 }));
 vi.mock("everything-dev/ui/version-check", () => ({
   startVersionWatch: versionCheck.startVersionWatch,
 }));
 
 beforeEach(() => {
-  auth.getSession.mockReset();
+  auth.useSession.mockReset();
   versionCheck.startVersionWatch.mockReset();
 });
 
@@ -32,7 +32,7 @@ const runtimeConfig = { deploymentDigest: "v1" } as never;
 
 describe("VersionRefreshBanner", () => {
   it("renders nothing before a new version is reported", async () => {
-    auth.getSession.mockResolvedValue({ data: { user: {} } });
+    auth.useSession.mockReturnValue({ data: { user: {} } });
     versionCheck.startVersionWatch.mockImplementation(() => ({ stop: () => {} }));
     render(<VersionRefreshBanner runtimeConfig={runtimeConfig} />);
     await waitFor(() => expect(versionCheck.startVersionWatch).toHaveBeenCalled());
@@ -40,7 +40,7 @@ describe("VersionRefreshBanner", () => {
   });
 
   it("shows the banner for a signed-in session when a new version lands", async () => {
-    auth.getSession.mockResolvedValue({ data: { user: {} } });
+    auth.useSession.mockReturnValue({ data: { user: {} } });
     versionCheck.startVersionWatch.mockImplementation((input: { onNewVersion: () => void }) => {
       input.onNewVersion();
       return { stop: () => {} };
@@ -50,17 +50,16 @@ describe("VersionRefreshBanner", () => {
   });
 
   it("does not arm the poller for anonymous sessions", async () => {
-    auth.getSession.mockResolvedValue({ data: null });
+    auth.useSession.mockReturnValue({ data: null });
     render(<VersionRefreshBanner runtimeConfig={runtimeConfig} />);
-    await waitFor(() => expect(auth.getSession).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 20));
     expect(versionCheck.startVersionWatch).not.toHaveBeenCalled();
   });
 
   it("does not arm the poller without a serving digest", async () => {
-    auth.getSession.mockResolvedValue({ data: { user: {} } });
+    auth.useSession.mockReturnValue({ data: { user: {} } });
     render(<VersionRefreshBanner runtimeConfig={{}} />);
     await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(auth.getSession).not.toHaveBeenCalled();
     expect(versionCheck.startVersionWatch).not.toHaveBeenCalled();
   });
 });

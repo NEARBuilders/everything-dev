@@ -31,9 +31,7 @@ export function collectErrors(page: Page): PageErrors {
 
 const CSP_CONSOLE_RE = /Refused to (?:execute|load)|Content Security Policy/i;
 
-/** A violated CSP means scripts were blocked — every later wait is doomed to
- * the full timeout, and the useful signal is in the violation, not the
- * timeout. Races the pending wait against the first violation. */
+/** A CSP violation blocks every script — the useful signal is the violation, not a timeout. */
 async function waitForAppOrCspBlock(page: Page): Promise<void> {
   const violations: string[] = [];
   const onConsole = (msg: { type(): string; text(): string }) => {
@@ -97,6 +95,18 @@ export async function waitForApp(page: Page): Promise<void> {
       { timeout: 15000 },
     );
   }
+}
+
+/** Dismiss the host surface's once-per-origin intro — its backdrop intercepts header clicks. */
+export async function dismissHostIntro(page: Page): Promise<void> {
+  const intro = page.getByTestId("host-surface.intro");
+  try {
+    await intro.waitFor({ state: "visible", timeout: 2000 });
+  } catch {
+    return;
+  }
+  await page.getByTestId("host-surface.intro-close").click();
+  await expect(intro).toBeHidden({ timeout: 5000 });
 }
 
 export function expectNoHydrationFailure(errors: PageErrors) {
