@@ -1,13 +1,12 @@
 import type { ClientRuntimeConfig } from "everything-dev/types";
-import { startVersionWatch, type VersionWatchHandle } from "everything-dev/ui/version-check";
+import { startVersionWatch } from "everything-dev/ui/version-check";
 import { useEffect, useState } from "react";
-import { useAuthClient } from "@/lib/auth";
+import { useSession } from "@/lib/auth";
 
 /**
- * Soft refresh: polls the host's version endpoint while
- * the document is visible and offers a reload when a newer deploy is served
- * — for signed-in sessions only (anonymous navigation picks the new version
- * up naturally). The reload is always safe: old bytes are retained, so the
+ * Soft refresh: polls the host's version endpoint while the document is visible and offers a
+ * reload when a newer deploy is served — signed-in sessions only (anonymous navigation picks
+ * the new version up naturally). The reload is always safe: old bytes are retained, so the
  * old session keeps running until the user chooses to refresh.
  */
 const VERSION_DISMISSED_KEY = "version-refresh-dismissed";
@@ -17,7 +16,7 @@ export function VersionRefreshBanner({
 }: {
   runtimeConfig?: Partial<ClientRuntimeConfig>;
 }) {
-  const authClient = useAuthClient();
+  const { data: session } = useSession();
   const [show, setShow] = useState(false);
   const [dismissed, setDismissed] = useState(
     () =>
@@ -27,31 +26,18 @@ export function VersionRefreshBanner({
   useEffect(() => {
     const deploymentDigest = runtimeConfig?.deploymentDigest;
     if (!deploymentDigest || dismissed) return;
+    // The SSR-seeded session cache answers this in-process (#689).
+    if (!session?.user) return;
 
-    let cancelled = false;
-    let handle: VersionWatchHandle | null = null;
-
-    const arm = async () => {
-      let signedIn = false;
-      try {
-        const { data: session } = await authClient.getSession();
-        signedIn = Boolean(session?.user);
-      } catch {
-        signedIn = false;
-      }
-      if (cancelled || !signedIn) return;
-      handle = startVersionWatch({
-        currentDeploymentDigest: deploymentDigest,
-        onNewVersion: () => setShow(true),
-      });
-    };
-    void arm();
+    const handle = startVersionWatch({
+      currentDeploymentDigest: deploymentDigest,
+      onNewVersion: () => setShow(true),
+    });
 
     return () => {
-      cancelled = true;
       handle?.stop();
     };
-  }, [runtimeConfig?.deploymentDigest, dismissed, authClient]);
+  }, [runtimeConfig?.deploymentDigest, dismissed, session?.user]);
 
   if (!show || dismissed) return null;
 

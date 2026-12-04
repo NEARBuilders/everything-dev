@@ -19,5 +19,7 @@ for pkg in packages/*; do
          "$pkg"/tsconfig*.json "$pkg"/vitest*.ts
 done
 
-# Clean broken workspace symlinks (the stripped workspaces leave dead links)
-find node_modules -maxdepth 1 -type l ! -exec test -e {} \; -print -delete 2>/dev/null || true
+# Clean broken workspace symlinks (the stripped workspaces leave dead links —
+# scoped entries at node_modules/@scope/name and per-package trees too)
+find node_modules packages/*/node_modules -type l \
+  ! -exec test -e {} \; -print -delete 2>/dev/null || true

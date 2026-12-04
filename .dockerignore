@@ -102,10 +102,14 @@ packages/everything-dev/tests
 # the host machine
 tests
 
-# The upload app deploys from its own Dockerfile; image builds need only its
-# workspace manifest (frozen-lockfile importer + prune seed)
+# The upload app deploys from its own Dockerfile; image builds need its
+# workspace manifest (frozen-lockfile importer + prune seed) and the client
+# source — the everything-dev build inlines the src-only client
+# (tsdown deps.alwaysBundle); without src in the context the import stays a
+# bare specifier the runtime image cannot resolve
 apps/upload/*
 !apps/upload/package.json
+!apps/upload/src
 
 # Docs — README/LLM/CONTRIBUTING are image hygiene only; the repository docs
 # tree must stay in the build context: the docs plugin's velite config roots

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { dismissHostIntro } from "../helpers/page-ready";
 
 /**
  * Plugin route laziness pin (ADR 0024 / ADR 0008's flagged coupling): in a
@@ -57,6 +58,7 @@ test.describe("plugin route chunk laziness", () => {
     expect(beforeNavigation.length, "compose must register the auth remote").toBeGreaterThan(0);
 
     // Client-navigate into the plugin route via the header's sign-in link.
+    await dismissHostIntro(page);
     const signIn = page.getByTestId("public-header-signin");
     await expect(signIn).toBeVisible();
     await signIn.click();
