@@ -8,8 +8,10 @@
 # manifests of the filtered importers only — pnpm's frozen check tolerates
 # importers missing from disk when they sit outside the filter, so a new
 # plugin never touches this file. `COPY . .` then lands the sources and a
-# second full frozen install re-links everything (store and node_modules
-# warm — a fast verify, not a re-resolution). The workspace context comes
+# second full frozen install re-links everything; the first pass's
+# node_modules trees are dropped first — they sit in a lower image layer and
+# the reshaping install's rename() of them answers EXDEV on OverlayFS (the
+# store cache mount keeps the re-link cheap). The workspace context comes
 # from the repo root: docker build -f apps/upload/Dockerfile .
 
 FROM public.ecr.aws/docker/library/node:24-alpine@sha256:6a1c190e17215d844926b0677f4bf87273ff7d5e54db06d3b5b5863ab0b09a3d
@@ -41,6 +43,7 @@ RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
 COPY . .
 
 RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
+    find . -type d -name node_modules -prune -exec rm -rf {} + && \
     pnpm install --frozen-lockfile --ignore-scripts
 
 # Required in production:
