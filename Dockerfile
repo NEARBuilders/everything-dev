@@ -35,7 +35,12 @@ RUN pnpm --filter "./packages/**" run build
 
 # Pass 2: materialize the full workspace closure (context hygiene: .dockerignore)
 COPY . .
+# Pass 1's filtered node_modules trees sit in a lower image layer; this install
+# reshapes them (hoisted cross-importer symlinks), and OverlayFS answers rename()
+# of a lower-layer directory with EXDEV. Drop them so every entry links into this
+# layer — the store cache mount keeps the re-link cheap.
 RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
+    find . -type d -name node_modules -prune -exec rm -rf {} + && \
     pnpm install --frozen-lockfile --ignore-scripts && \
     test -e node_modules/.bin/every-plugin \
       || { echo "workspace bin not linked"; exit 1; }
