@@ -99,7 +99,7 @@ skills:
       - 'elliotBraem/better-near-auth:examples/auth.everything.dev/plugins/auth/src/config-schemas.ts'
       - 'elliotBraem/better-near-auth:examples/auth.everything.dev/plugins/auth/src/index.ts'
       - 'elliotBraem/better-near-auth:examples/auth.everything.dev/plugins/auth/README.md'
-      - 'elliotBraem/better-near-auth:examples/auth.everything.dev/plugins/auth/plugin.dev.ts'
+      - 'elliotBraem/better-near-auth:examples/auth.everything.dev/plugins/auth/bos.dev.ts'
       - 'elliotBraem/better-near-auth:examples/auth.everything.dev/ui/src/lib/auth.ts'
       - 'elliotBraem/better-near-auth:examples/auth.everything.dev/ui/src/app.ts'
       - 'elliotBraem/better-near-auth:examples/auth.everything.dev/ui/src/routes/_layout/_authenticated.tsx'

@@ -88,6 +88,9 @@ roles as explicit grant maps, and everything undeclared denied.
   the auth plugin's test fixture, and `plugin.dev.ts`'s standalone-dev fallback.
   All except `bos.app.ts` must mirror it verbatim; the golden test enforces the
   root/flatten pair.
+  *(Correction, 2026-12-04: the standalone-dev overlay file is `bos.dev.ts` —
+  the legacy `plugin.dev.ts` name was retired (#920) and the fallback reads the
+  overlay from `bos.dev.ts`.)*
 - Team-scoped roles are restriction-only by decision (2026-10): they grant within
   a team via `requirePermission`'s team scope; they do not bypass Better Auth's
   org-role checks on team management routes, and no route may bypass Better Auth.
