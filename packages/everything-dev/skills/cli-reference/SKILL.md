@@ -105,7 +105,7 @@ composition; delete lines to slim it.
 
 ### `bos upgrade`
 
-Upgrade a child behind a pinned parent to the parent's latest platform release, moving the `platform` pin (ADR 0034). Fails out on unresolvable local conflicts — the template wins; conflicting copies are backed up to `.bos/sync-backup/` only with `--force`.
+Upgrade a child behind a pinned parent to the parent's latest platform release, moving the authored release pin (`release:`, ADR 0034). Fails out on unresolvable local conflicts — the template wins; conflicting copies are backed up to `.bos/sync-backup/` only with `--force`.
 
 **Flags:** `--dry-run` `--check` `--no-install` `--no-sync` `--force` (`--from <version>` is passed internally by the scheduled re-exec, not user-facing)
 
@@ -117,7 +117,7 @@ bos upgrade --no-sync       # only upgrade packages, skip the template sync
 bos upgrade --force         # accept the template, back up conflicting local edits, continue
 ```
 
-When a platform release manifest resolves, its catalog is the version source (one registry read); `--check` diffs the recorded `platform` pin against the latest published manifest and exits nonzero on drift. The pre-flight runs the staged `dryRun` `dry-run` sync first: any file the child hand-edited past its init snapshot aborts the whole run with the conflicted list and the upstream-issue URL — re-run with `--force` to back up the forks and take the template. Framework-owned files are reconciled only when the framework version actually changes (ADR 0032).
+When a platform release manifest resolves, its catalog is the version source (one registry read); `--check` diffs the recorded release pin (`release:`) against the latest published manifest and exits nonzero on drift. The pre-flight runs the staged `dryRun` `dry-run` sync first: any file the child hand-edited past its init snapshot aborts the whole run with the conflicted list and the upstream-issue URL — re-run with `--force` to back up the forks and take the template. Framework-owned files are reconciled only when the framework version actually changes (ADR 0032).
 
 → [`init-upgrade`](.) skill for catalog strategy, snapshot conflict gates, and upgrade+publish flow.
 

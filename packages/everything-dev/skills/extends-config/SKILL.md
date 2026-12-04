@@ -31,7 +31,7 @@ The `extends` field in the authored config (`bos.app.ts`, or legacy `bos.config.
 
 Fallback chain: requested env → `production` → first defined value.
 
-## platform pin (ADR 0034)
+## release pin (ADR 0034)
 
 The root-level `release` field pins the framework release this runtime tracks (the original authored key was `platform`; `bos upgrade` rewrites it surgically and the old key still parses):
 
@@ -39,7 +39,7 @@ The root-level `release` field pins the framework release this runtime tracks (t
 { "release": "2.0.0-rc.14" }
 ```
 
-- **Exact string in v1 — no ranges.** Resolution picks exactly one platform release manifest (the root's published `manifest.json` thin tag naming its immutable `versions/<v>.json` record, ADR 0040); a pin whose record never published fails loud. The tag is a **pointer**: a root republish overwrites it, but pinned resolution is **slot-first** — the chain is scanned for the release's immutable version record, and a record that once published resolves forever, so a republish never strands a child (#574). The offline `.bos/manifest.json` cache (24h TTL) stands in only when a record read fails, never to satisfy an absent record. A pin that truly never published fails loud (`platform pin <release>: no version record in the extends chain …`), and `bos upgrade` (the re-pin pathway) is how you move forward (#546).
+- **Exact string in v1 — no ranges.** Resolution picks exactly one platform release manifest (the root's published `manifest.json` thin tag naming its immutable `versions/<v>.json` record, ADR 0040); a pin whose record never published fails loud. The tag is a **pointer**: a root republish overwrites it, but pinned resolution is **slot-first** — the chain is scanned for the release's immutable version record, and a record that once published resolves forever, so a republish never strands a child (#574). The offline `.bos/manifest.json` cache (24h TTL) stands in only when a record read fails, never to satisfy an absent record. A pin that truly never published fails loud (`release pin <release>: no version record in the extends chain …`), and `bos upgrade` (the re-pin pathway) is how you move forward (#546).
 - **Absent → latest via the extends chain** (nearest ancestor publishing a manifest wins). Sync/upgrade resolve it explicitly — they read the authored config, not just the merged result.
 - It is a scalar for merge purposes: child overrides parent, parent inherited when child omits.
 - The field is on sync's managed-key list, so it survives template personalization.
@@ -167,7 +167,7 @@ The `_resolved` metadata is stripped before use.
 | `bos publish --deploy` | Yes | Snapshot moment — pins production URLs + versions |
 | `bos plugin publish` | Yes | Records production URL + integrity |
 | `bos plugin add/remove` | Yes | Changes project's own plugin list |
-| `bos upgrade` | Yes | Stamps/moves the `platform` pin (ADR 0034) |
+| `bos upgrade` | Yes | Stamps/moves the release pin (`release:`, ADR 0034) |
 
 ### Remote host mode (bos->catalog)
 
@@ -196,7 +196,7 @@ Detection occurs in `resolveExtendsRef()` → `mergeBosConfigWithExtends()`. The
 7. `staging`
 8. `repository`
 9. `publish`
-10. `platform`
+10. `release`
 11. `ci`
 12. `app`
 13. `plugins`
