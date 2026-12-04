@@ -4,8 +4,10 @@ import { MISSING_CONFIG_MESSAGE, readAuthoredConfigInput } from "../config";
 import type { StalenessFinding, StatusResult } from "../contract";
 import { checkEnvironmentStaleness } from "../infra/staleness";
 import { fetchJsonOrNull } from "../utils/http-client";
+import { compareSemver } from "../utils/semver";
 import { readInstalledFrameworkVersion, resolveFrameworkPackage } from "./framework-version";
 import { fetchBosConfigFromFastKv } from "./registry/fastkv";
+import { recommendableRelease } from "./release/recommendable";
 import { readSnapshot } from "./scaffold/snapshot";
 import { findWorkspaceRoot } from "./workspace/workspace";
 
@@ -138,6 +140,31 @@ export async function getStatus(projectDir: string): Promise<StatusResult> {
 
   const snapshot = await readSnapshot(projectDir);
 
+  const behindFramework = packages.filter(
+    (p) =>
+      FRAMEWORK_PACKAGES.includes(p.name) &&
+      !p.isLinked &&
+      p.installed !== undefined &&
+      p.latest !== undefined &&
+      compareSemver(p.installed, p.latest) < 0,
+  );
+  const lead = behindFramework[0];
+  let updateTarget: string | null | undefined;
+  let blockedUpdate: string | undefined;
+  if (lead?.latest) {
+    const target = lead.latest;
+    const outcome = await recommendableRelease(projectDir, target);
+    if (outcome.recommendable) {
+      updateTarget = target;
+    } else {
+      updateTarget = null;
+      blockedUpdate =
+        outcome.reason === "record-absent"
+          ? `${target} is published to npm but its release record never published — not a valid upgrade target yet; stay pinned`
+          : `${target} could not be verified against the release records (${outcome.detail ?? "registry read failed"}) — upgrade advice withheld until it verifies; stay pinned`;
+    }
+  }
+
   const extendsRef = config.extends as string | undefined;
   const parent = await checkParentReachable(extendsRef);
 
@@ -160,5 +187,7 @@ export async function getStatus(projectDir: string): Promise<StatusResult> {
     envFile: checkEnvFile(projectDir),
     parentReachable: parent?.reachable,
     ...(parent?.reachable === false && parent.detail ? { parentUnreachable: parent.detail } : {}),
+    ...(updateTarget !== undefined ? { updateTarget } : {}),
+    ...(blockedUpdate !== undefined ? { blockedUpdate } : {}),
   };
 }

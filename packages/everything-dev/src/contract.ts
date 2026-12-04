@@ -755,6 +755,12 @@ export const InitOptionsSchema = z.object({
 
   domain: z.string().optional().describe("New project domain (e.g. myapp.everything.dev)"),
   source: z.string().optional().describe("Local source dir (skips GitHub download)"),
+  allowUnreleasedSource: z
+    .boolean()
+    .default(false)
+    .describe(
+      "With --source: scaffold from an unverified local tree with NO release pin — skips the release-record coherence check",
+    ),
 
   plugins: z
     .array(z.string())
@@ -1107,6 +1113,8 @@ export const StatusResultSchema = z.object({
   account: z.string().optional(),
   domain: z.string().optional(),
   parentUnreachable: z.string().optional(),
+  updateTarget: z.string().nullable().optional(),
+  blockedUpdate: z.string().optional(),
   packages: z.array(
     z.object({
       name: z.string(),
