@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { Effect } from "effect";
 import {
+  containerNameFromKey,
   MANIFEST_FILENAME,
   MF_MANIFEST_FILENAME,
   sanitizeContainerName,
@@ -899,7 +900,7 @@ export function resolveUiRuntimeName(
       console.warn(`[Config] Could not read package.json at ${pkgPath}: ${String(e)}`);
     }
   }
-  return typeof uiConfig?.name === "string" ? uiConfig.name : sanitizeContainerName(`${key}-ui`);
+  return typeof uiConfig?.name === "string" ? uiConfig.name : containerNameFromKey(key);
 }
 
 export function resolvePluginRuntimeName(
