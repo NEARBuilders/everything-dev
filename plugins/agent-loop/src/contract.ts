@@ -15,6 +15,9 @@ const Errors = {
   MODEL_NOT_CONFIGURED: {
     message: "The model endpoint is not configured — set AI_API_KEY (and baseUrl/model)",
   },
+  WORKSPACE_UNAVAILABLE: {
+    message: "The sandbox workspace could not be provisioned",
+  },
 };
 
 export const SessionItemSchema = z.object({
@@ -45,6 +48,12 @@ export const contract = oc.errors(Errors).router({
           .min(1)
           .max(20000)
           .describe("The session's standing instruction (the one-prompt)"),
+        workspace: z
+          .boolean()
+          .default(false)
+          .describe(
+            "Provision a sandbox workspace (plan 092): a lease-scoped container driven with workspace_exec/read/write",
+          ),
       }),
     )
     .output(SessionSummarySchema)
@@ -97,6 +106,16 @@ export const contract = oc.errors(Errors).router({
       }),
     )
     .output(z.object({ items: z.array(SessionItemSchema) }))
+    .errors(Errors),
+
+  sessionDelete: oc
+    .route({
+      method: "POST",
+      path: "/sessions/delete",
+      description: "Delete a session and release its workspace (the lease dies with the session)",
+    })
+    .input(z.object({ sessionId: z.string().min(1) }))
+    .output(z.object({ success: z.boolean() }))
     .errors(Errors),
 
   sessionList: oc

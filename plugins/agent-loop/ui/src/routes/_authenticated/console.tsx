@@ -57,6 +57,7 @@ function AgentLoopConsole() {
   const queryClient = useQueryClient();
 
   const [prompt, setPrompt] = useState("");
+  const [withWorkspace, setWithWorkspace] = useState(false);
   const [activeId, setActiveId] = useState<string | undefined>(undefined);
 
   const sessions = useQuery({
@@ -80,13 +81,25 @@ function AgentLoopConsole() {
     mutationFn: async () => {
       const trimmed = prompt.trim();
       if (!trimmed) return;
-      const created = await client.sessionCreate({ prompt: trimmed });
+      const created = await client.sessionCreate({ prompt: trimmed, workspace: withWorkspace });
       setPrompt("");
       setActiveId(created.sessionId);
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["agent-loop", "sessions"] });
       toast.success("Session created");
+    },
+    onError: (error) => toast.error(String(error).slice(0, 200)),
+  });
+
+  const deleteSession = useMutation({
+    mutationFn: async (sessionId: string) => {
+      await client.sessionDelete({ sessionId });
+      if (activeId === sessionId) setActiveId(undefined);
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["agent-loop", "sessions"] });
+      toast.success("Session deleted — its workspace is released");
     },
     onError: (error) => toast.error(String(error).slice(0, 200)),
   });
@@ -128,15 +141,25 @@ function AgentLoopConsole() {
           placeholder="The one-prompt: compose → verify → publish for this namespace…"
           rows={3}
         />
-        <Button
-          data-testid="agent-loop.create"
-          className="self-end"
-          disabled={createSession.isPending || prompt.trim().length === 0}
-          onClick={() => createSession.mutate()}
-        >
-          <PlusIcon className="size-4" />
-          {createSession.isPending ? "Creating…" : "Create session"}
-        </Button>
+        <div className="flex items-center justify-between gap-3">
+          <label className="flex items-center gap-2 text-xs text-muted-foreground">
+            <input
+              type="checkbox"
+              data-testid="agent-loop.workspace-toggle"
+              checked={withWorkspace}
+              onChange={(event) => setWithWorkspace(event.target.checked)}
+            />
+            sandbox workspace (a lease-scoped container: init, compose, verify inside)
+          </label>
+          <Button
+            data-testid="agent-loop.create"
+            disabled={createSession.isPending || prompt.trim().length === 0}
+            onClick={() => createSession.mutate()}
+          >
+            <PlusIcon className="size-4" />
+            {createSession.isPending ? "Creating…" : "Create session"}
+          </Button>
+        </div>
       </section>
 
       {sessions.data !== undefined && sessions.data.length > 0 && (
@@ -144,26 +167,39 @@ function AgentLoopConsole() {
           <p className="text-xs font-medium text-muted-foreground">Sessions</p>
           <div className="flex flex-col gap-1">
             {sessions.data.map((session) => (
-              <button
+              <div
                 key={session.sessionId}
-                type="button"
-                onClick={() => setActiveId(session.sessionId)}
-                className={`flex items-center justify-between gap-3 rounded-md border px-3 py-2 text-left text-sm hover:bg-accent ${
+                className={`flex items-center justify-between gap-3 rounded-md border px-3 py-2 text-left text-sm ${
                   session.sessionId === activeId ? "border-primary" : ""
                 }`}
               >
-                <span className="truncate">{session.prompt}</span>
-                <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
-                  {session.status === "working" && <Spinner className="size-3" />}
-                  <span
-                    className={
-                      session.status === "working" ? "text-foreground" : "text-muted-foreground"
-                    }
-                  >
-                    {session.status}
+                <button
+                  type="button"
+                  onClick={() => setActiveId(session.sessionId)}
+                  className="flex min-w-0 flex-1 items-center justify-between gap-3 hover:bg-accent"
+                >
+                  <span className="truncate">{session.prompt}</span>
+                  <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
+                    {session.status === "working" && <Spinner className="size-3" />}
+                    <span
+                      className={
+                        session.status === "working" ? "text-foreground" : "text-muted-foreground"
+                      }
+                    >
+                      {session.status}
+                    </span>
                   </span>
-                </span>
-              </button>
+                </button>
+                <button
+                  type="button"
+                  data-testid="agent-loop.delete"
+                  aria-label="Delete session"
+                  className="shrink-0 rounded px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-destructive hover:text-destructive-foreground"
+                  onClick={() => deleteSession.mutate(session.sessionId)}
+                >
+                  ✕
+                </button>
+              </div>
             ))}
           </div>
         </section>

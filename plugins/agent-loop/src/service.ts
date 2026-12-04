@@ -1,6 +1,7 @@
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import { type LoopEngine, type SessionItem, SessionNotFound } from "./engine";
+import type { WorkspaceHandle, WorkspaceProvider } from "./workspace";
 
 export interface CreateResult {
   readonly sessionId: string;
@@ -20,6 +21,7 @@ export interface AgentLoopServiceShape {
     readonly userId: string;
     readonly prompt: string;
     readonly reqHeaders: Record<string, string> | Headers;
+    readonly workspace: boolean;
   }) => Effect.Effect<CreateResult, ModelMisconfigured | Error>;
 
   readonly send: (input: {
@@ -46,6 +48,11 @@ export interface AgentLoopServiceShape {
     readonly take?: number | undefined;
   }) => Effect.Effect<{ items: Array<SessionItem> }, SessionNotFound>;
 
+  readonly deleteSession: (input: {
+    readonly userId: string;
+    readonly sessionId: string;
+  }) => Effect.Effect<{ success: boolean }, never>;
+
   readonly list: (userId: string) => Effect.Effect<
     Array<{
       readonly sessionId: string;
@@ -59,18 +66,16 @@ export interface AgentLoopServiceShape {
 export const loopServiceLive = (input: {
   readonly engine: LoopEngine;
   readonly hostOrigin: string;
+  readonly workspaceProvider?: WorkspaceProvider;
   readonly mintApiKey?: (input: {
     readonly reqHeaders: Record<string, string> | Headers;
     readonly name: string;
   }) => Effect.Effect<string, Error>;
 }): AgentLoopServiceShape => ({
-  createSession: ({ userId, prompt, reqHeaders }) =>
+  createSession: ({ userId, prompt, reqHeaders, workspace }) =>
     Effect.gen(function* () {
       const mint = input.mintApiKey ?? loopbackMint(input.hostOrigin);
-      const apiKey = yield* mint({
-        reqHeaders,
-        name: `agent-loop:${prompt.slice(0, 40)}`,
-      }).pipe(
+      const apiKey = yield* mint({ reqHeaders, name: `agent-loop:${prompt.slice(0, 40)}` }).pipe(
         Effect.mapError((error) =>
           error instanceof ModelMisconfigured
             ? error
@@ -79,12 +84,18 @@ export const loopServiceLive = (input: {
       );
 
       const sessionId = `sess_${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36)}`;
+      const workspaceHandle: WorkspaceHandle | undefined =
+        workspace && input.workspaceProvider !== undefined
+          ? yield* input.workspaceProvider.provision({ sessionId })
+          : undefined;
+
       yield* input.engine.create({
         id: sessionId,
         userId,
         prompt,
         hostOrigin: input.hostOrigin,
         apiKey,
+        workspace: workspaceHandle,
       });
 
       return {
@@ -124,6 +135,9 @@ export const loopServiceLive = (input: {
       const session = yield* owned(input.engine, userId, sessionId);
       return { items: input.engine.history(session, after ?? 0, take ?? 100) };
     }),
+
+  deleteSession: ({ userId, sessionId }) =>
+    Effect.sync(() => ({ success: input.engine.remove(sessionId, userId) })),
 
   list: (userId) =>
     Effect.sync(() =>
