@@ -14,6 +14,8 @@ export default {
   plugins: {
     registry: Plugin("registry").path("plugins/registry", {
       variables: { registryNamespace: "dev.everything.near" },
+      // Mirrors bos.app.ts — the overlay re-declares the full map.
+      requires: ["auth"],
     }),
     template: Plugin("template").path("plugins/_template", {
       name: "@every-plugin/template",

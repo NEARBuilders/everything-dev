@@ -1,3 +1,4 @@
+import { ORPCError } from "@orpc/server";
 import {
   type RegistryClientShape,
   type RegistryEntry,
@@ -6,9 +7,19 @@ import {
   type RegistryListResult,
   registryNamespaceForNetwork,
 } from "everything-dev/registry";
+import { encodeSignedDelegateAction } from "near-kit";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { relayRefusalToContractError } from "../index";
 import { DEFAULT_REGISTRY_NAMESPACE, type RegistryConfig } from "../services/config";
-import { createRegistryMethods, resolvePublishedRuntime } from "../services/registry";
+import {
+  createRegistryMethods,
+  type RegistryRelayForwarder,
+  type RegistryRelayForwardInput,
+  type RegistryRelayForwardResult,
+  RegistryRelayRefused,
+  relayRefusalFromUpstream,
+  resolvePublishedRuntime,
+} from "../services/registry";
 
 function listResult(entries: Array<{ key: string; value: unknown }>): RegistryListResult {
   const mapped: RegistryEntry[] = entries.map((entry) => ({
@@ -768,5 +779,218 @@ describe("resolveRuntime — the resolution machine over the client", () => {
     if (result.outcome.state === "Unresolved") {
       expect(result.outcome.detail).toContain("9.9.9");
     }
+  });
+});
+
+type DelegateActionSpec = Parameters<
+  typeof encodeSignedDelegateAction
+>[0]["signedDelegate"]["delegateAction"]["actions"];
+
+function signedDelegatePayload(input: {
+  senderId?: string;
+  receiverId?: string;
+  actions?: DelegateActionSpec;
+}): string {
+  return encodeSignedDelegateAction({
+    signedDelegate: {
+      delegateAction: {
+        senderId: input.senderId ?? "alice.near",
+        receiverId: input.receiverId ?? registryConfig.namespace,
+        actions: input.actions ?? [
+          {
+            functionCall: {
+              methodName: "__fastdata_kv",
+              args: new TextEncoder().encode("{}"),
+              gas: 10_000_000_000_000n,
+              deposit: 0n,
+            },
+          },
+        ],
+        nonce: 1n,
+        maxBlockHeight: 1000n,
+        publicKey: { ed25519Key: { data: Array.from({ length: 32 }, (_, i) => i) } },
+      },
+      signature: { ed25519Signature: { data: Array.from({ length: 64 }, () => 0) } },
+    },
+  });
+}
+
+function forwardMock(
+  impl: (input: RegistryRelayForwardInput) => Promise<RegistryRelayForwardResult> = async () => ({
+    txHash: "tx-1",
+    relayerAccountId: "relayer.near",
+  }),
+) {
+  return vi.fn(impl) as unknown as RegistryRelayForwarder & ReturnType<typeof vi.fn>;
+}
+
+const relayMethodNames = ["relayRegistryMetadataWrite", "kvRelayWrite"] as const;
+
+describe("relay — forwarded to the auth relayer", () => {
+  it.each(
+    relayMethodNames,
+  )("%s forwards the signed delegate and returns the tx hash", async (method) => {
+    const forward = forwardMock();
+    const service = createRegistryMethods(registryConfig, fakeClient(), forward);
+    const payload = signedDelegatePayload({});
+
+    const result = await service[method](payload, { cookie: "session=1" });
+
+    expect(result).toEqual({
+      transactionHash: "tx-1",
+      relayerAccountId: "relayer.near",
+      senderId: "alice.near",
+    });
+    expect(forward).toHaveBeenCalledTimes(1);
+    expect(forward).toHaveBeenCalledWith({ payload, reqHeaders: { cookie: "session=1" } });
+  });
+
+  it.each(
+    relayMethodNames,
+  )("%s falls back to an empty relayer id when auth omits it", async (method) => {
+    const forward = forwardMock(async () => ({ txHash: "tx-2", relayerAccountId: null }));
+    const service = createRegistryMethods(registryConfig, fakeClient(), forward);
+
+    const result = await service[method](signedDelegatePayload({}));
+
+    expect(result.transactionHash).toBe("tx-2");
+    expect(result.relayerAccountId).toBe("");
+  });
+
+  it.each(
+    relayMethodNames,
+  )("%s refuses a foreign receiver locally before forwarding", async (method) => {
+    const forward = forwardMock();
+    const service = createRegistryMethods(registryConfig, fakeClient(), forward);
+
+    await expect(
+      service[method](signedDelegatePayload({ receiverId: "evil.near" })),
+    ).rejects.toMatchObject({ _tag: "RegistryRelayRefused", status: "forbidden" });
+    expect(forward).not.toHaveBeenCalled();
+  });
+
+  it.each(
+    relayMethodNames,
+  )("%s maps a relayer whitelist refusal to forbidden without raw text", async (method) => {
+    const forward = forwardMock(async () => {
+      throw new ORPCError("FORBIDDEN", {
+        message: "Contract dev.everything.near is not whitelisted for relay",
+      });
+    });
+    const service = createRegistryMethods(registryConfig, fakeClient(), forward);
+
+    const refusal = await service[method](signedDelegatePayload({})).catch(
+      (error: unknown) => error,
+    );
+    expect(refusal).toBeInstanceOf(RegistryRelayRefused);
+    expect(refusal).toMatchObject({ status: "forbidden" });
+    expect((refusal as RegistryRelayRefused).message).not.toContain("not whitelisted");
+  });
+
+  it.each(relayMethodNames)("%s maps a relayer cap refusal to bad_request", async (method) => {
+    const forward = forwardMock(async () => {
+      throw new ORPCError("BAD_REQUEST", {
+        message: "Transaction gas (999) exceeds relayer limit (300)",
+      });
+    });
+    const service = createRegistryMethods(registryConfig, fakeClient(), forward);
+
+    await expect(service[method](signedDelegatePayload({}))).rejects.toMatchObject({
+      _tag: "RegistryRelayRefused",
+      status: "bad_request",
+    });
+  });
+
+  it.each(relayMethodNames)("%s maps a relayer sender mismatch to unauthorized", async (method) => {
+    const forward = forwardMock(async () => {
+      throw new ORPCError("UNAUTHORIZED", {
+        message: "Delegate action sender does not match session account",
+      });
+    });
+    const service = createRegistryMethods(registryConfig, fakeClient(), forward);
+
+    await expect(service[method](signedDelegatePayload({}))).rejects.toMatchObject({
+      _tag: "RegistryRelayRefused",
+      status: "unauthorized",
+    });
+  });
+
+  it.each(
+    relayMethodNames,
+  )("%s hides internal text on an unknown relayer error code", async (method) => {
+    const forward = forwardMock(async () => {
+      throw new ORPCError("INTERNAL_SERVER_ERROR", {
+        message: "db down at 10.0.0.14:5432",
+      });
+    });
+    const service = createRegistryMethods(registryConfig, fakeClient(), forward);
+
+    const refusal = await service[method](signedDelegatePayload({})).catch(
+      (error: unknown) => error,
+    );
+    expect(refusal).toMatchObject({ status: "bad_request" });
+    expect((refusal as RegistryRelayRefused).message).not.toContain("10.0.0.14");
+  });
+
+  it.each(
+    relayMethodNames,
+  )("%s reports an unwired relayer dependency as unavailable", async (method) => {
+    const service = createRegistryMethods(registryConfig, fakeClient());
+
+    await expect(service[method](signedDelegatePayload({}))).rejects.toThrow(
+      "Registry relay is unavailable",
+    );
+  });
+
+  it("keeps sender extraction intact for the handler's session check", () => {
+    const service = createRegistryMethods(registryConfig, fakeClient());
+
+    expect(service.getRegistryRelaySender(signedDelegatePayload({ senderId: "bob.near" }))).toBe(
+      "bob.near",
+    );
+  });
+
+  it("reports the relay as enabled with no registry-side relayer account", async () => {
+    const service = createRegistryMethods(registryConfig, fakeClient(), forwardMock());
+
+    const status = await service.getRegistryStatus();
+
+    expect(status.relayEnabled).toBe(true);
+    expect(status.relayAccountId).toBeNull();
+  });
+});
+
+describe("relayRefusalFromUpstream — the auth-relayer refusal table", () => {
+  it.each([
+    ["FORBIDDEN", "forbidden"],
+    ["BAD_REQUEST", "bad_request"],
+    ["UNAUTHORIZED", "unauthorized"],
+  ] as const)("%s maps to %s", (code, status) => {
+    const refusal = relayRefusalFromUpstream(new ORPCError(code, { message: "raw internal" }));
+    expect(refusal).toMatchObject({ status });
+    expect(refusal.message).not.toContain("raw internal");
+  });
+
+  it("treats unknown codes as a generic bad_request refusal", () => {
+    const refusal = relayRefusalFromUpstream(
+      new ORPCError("INTERNAL_SERVER_ERROR", { message: "raw internal" }),
+    );
+    expect(refusal).toMatchObject({ status: "bad_request" });
+    expect(refusal.message).not.toContain("raw internal");
+  });
+});
+
+describe("relayRefusalToContractError — the route's declared error shapes", () => {
+  it.each([
+    ["forbidden", "FORBIDDEN"],
+    ["bad_request", "BAD_REQUEST"],
+    ["unauthorized", "UNAUTHORIZED"],
+  ] as const)("%s refusal surfaces as the declared %s error", (status, code) => {
+    const error = relayRefusalToContractError(
+      new RegistryRelayRefused({ status, message: "Relay refused" }),
+    );
+    expect(error.code).toBe(code);
+    expect(error.message).toBe("Relay refused");
+    expect(error.data).toEqual({ action: "relay" });
   });
 });

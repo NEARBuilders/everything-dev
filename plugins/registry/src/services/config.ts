@@ -5,19 +5,14 @@ import {
   registryNamespaceForNetwork,
 } from "everything-dev/registry";
 
-export type NetworkId = "mainnet" | "testnet";
-
 /**
- * The plugin's configuration — the namespace override and the relay
- * credentials. There is no transport here: reads flow through the
- * primitive's client (`everything-dev/registry`), pre-bound to the
- * namespace override by {@link bindRegistryClient}.
+ * The plugin's configuration — the namespace override. There is no transport
+ * here: reads flow through the primitive's client (`everything-dev/registry`),
+ * pre-bound to the namespace override by {@link bindRegistryClient}. Relay
+ * submission rides the auth plugin's relayer — no local relay credentials.
  */
 export interface RegistryConfig {
   namespace: string;
-  relayAccountId?: string;
-  relayPrivateKey?: string;
-  relayNetwork?: NetworkId;
 }
 
 export const DEFAULT_REGISTRY_NAMESPACE = registryNamespaceForNetwork("mainnet");
@@ -25,17 +20,9 @@ export const DEFAULT_REGISTRY_NAMESPACE = registryNamespaceForNetwork("mainnet")
 export class RegistryConfigService extends Context.Service<RegistryConfigService, RegistryConfig>()(
   "registry/RegistryConfigService",
 ) {
-  static Live = (config: {
-    namespace?: string;
-    relayAccountId?: string;
-    relayPrivateKey?: string;
-    relayNetwork?: NetworkId;
-  }) =>
+  static Live = (config: { namespace?: string }) =>
     Layer.succeed(RegistryConfigService, {
       namespace: config.namespace ?? DEFAULT_REGISTRY_NAMESPACE,
-      relayAccountId: config.relayAccountId,
-      relayPrivateKey: config.relayPrivateKey,
-      relayNetwork: config.relayNetwork,
     });
 }
 

@@ -156,12 +156,24 @@ export const buildNearService = ({ auth }: { auth: Auth }) => {
     nearListAccounts: (headers) => attemptAuth(() => auth.api.listNearAccounts({ headers })),
 
     nearRelay: (headers, payload) =>
-      attemptAuth(() =>
-        auth.api.relayNearTransaction({
-          headers,
-          body: { payload },
-        }),
-      ),
+      Effect.gen(function* () {
+        const relayed = yield* attemptAuth(() =>
+          auth.api.relayNearTransaction({
+            headers,
+            body: { payload },
+          }),
+        );
+        const info = yield* attemptAuth(() =>
+          auth.api.getRelayerInfo({
+            headers,
+            body: {},
+          }),
+        ).pipe(Effect.orElseSucceed(() => null));
+        if (info?.enabled && info.accountId) {
+          return { ...relayed, relayerAccountId: info.accountId };
+        }
+        return relayed;
+      }),
 
     nearRelayStatus: (headers, txHash) =>
       attemptAuth(() =>
