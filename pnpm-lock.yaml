@@ -350,6 +350,12 @@ catalogs:
     effect:
       specifier: 4.1.4
       version: 4.1.4
+    every-plugin:
+      specifier: ^3.0.0-rc.20
+      version: ^3.0.0-rc.20
+    everything-dev:
+      specifier: ^2.0.0-rc.48
+      version: ^2.0.0-rc.48
     near-kit:
       specifier: ^0.20.2
       version: 0.20.2
@@ -1183,10 +1189,10 @@ importers:
         specifier: 'catalog:'
         version: 0.31.11
       every-plugin:
-        specifier: workspace:^
+        specifier: 'catalog:'
         version: link:../../packages/every-plugin
       everything-dev:
-        specifier: workspace:^
+        specifier: 'catalog:'
         version: link:../../packages/everything-dev
       vite-tsconfig-paths:
         specifier: ^5.1.4
