@@ -27,15 +27,16 @@ COPY package.json ./
 RUN corepack enable && pnpm --version
 
 COPY pnpm-workspace.yaml pnpm-lock.yaml ./
-COPY packages/every-plugin/package.json packages/every-plugin/
+# framework-packages:begin (rendered — scripts/render-framework-packages.mjs)
 COPY packages/better-near-auth/package.json packages/better-near-auth/
+COPY packages/every-plugin/package.json packages/every-plugin/
 COPY packages/everything-dev/package.json packages/everything-dev/
+# framework-packages:end
 COPY apps/upload/package.json apps/upload/
 
 RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile --ignore-scripts \
-      --filter every-plugin --filter better-near-auth --filter everything-dev \
-      --filter @everything-dev/upload-app
+      --filter "./packages/**" --filter ./apps/upload
 
 COPY . .
 

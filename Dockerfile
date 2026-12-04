@@ -15,24 +15,23 @@ ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 COPY package.json ./
 RUN corepack enable && pnpm --version
 
-# Pass 1: filtered frozen install for framework packages only — pnpm's frozen
+# Pass 1: filtered frozen install for the framework packages — pnpm's frozen
 # check tolerates importers missing from disk when they sit outside the filter
-# (ADR 0026)
+# (ADR 0026). The manifest list renders from packages/ (single inventory,
+# #1329): a framework package is a directory, not a Dockerfile edit.
 COPY pnpm-workspace.yaml pnpm-lock.yaml ./
-COPY packages/every-plugin/package.json packages/every-plugin/
+# framework-packages:begin (rendered — scripts/render-framework-packages.mjs)
 COPY packages/better-near-auth/package.json packages/better-near-auth/
+COPY packages/every-plugin/package.json packages/every-plugin/
 COPY packages/everything-dev/package.json packages/everything-dev/
-
+# framework-packages:end
 RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
-    pnpm install --frozen-lockfile --ignore-scripts \
-      --filter every-plugin --filter better-near-auth --filter everything-dev
+    pnpm install --frozen-lockfile --ignore-scripts --filter "./packages/**"
 
 # Build framework packages before copying the full repo to maximize layer caching
 COPY tsconfig.base.json ./
 COPY packages/ packages/
-RUN pnpm --filter every-plugin build && \
-    pnpm --filter better-near-auth build && \
-    pnpm --filter everything-dev build
+RUN pnpm --filter "./packages/**" run build
 
 # Pass 2: materialize the full workspace closure (context hygiene: .dockerignore)
 COPY . .
@@ -76,9 +75,7 @@ ENV NODE_ENV=production \
 
 COPY --from=prod-builder --chown=appuser:appgroup /app/node_modules ./node_modules
 COPY --from=prod-builder --chown=appuser:appgroup /app/package.json ./
-COPY --from=prod-builder --chown=appuser:appgroup /app/packages/everything-dev ./packages/everything-dev
-COPY --from=prod-builder --chown=appuser:appgroup /app/packages/every-plugin ./packages/every-plugin
-COPY --from=prod-builder --chown=appuser:appgroup /app/packages/better-near-auth ./packages/better-near-auth
+COPY --from=prod-builder --chown=appuser:appgroup /app/packages/ ./packages/
 
 HEALTHCHECK --interval=30s --timeout=3s --start-period=120s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
