@@ -171,6 +171,28 @@ describe("generateCodeArtifactsEffect — strict types gen on a fresh checkout",
     expect(map.routes.some((route: { owner: string }) => route.owner === "ai")).toBe(true);
   });
 
+  it("the artifact step leaves the complete generated set for every plugin ui target (#1350 ordering)", async () => {
+    tempDir = mkdtempSync(join(tmpdir(), "artifact-gen-complete-"));
+    const runtime = fixtureRuntime(tempDir);
+    stubCdn();
+
+    await Effect.runPromise(
+      generateCodeArtifactsEffect(tempDir, { release: null } as never, {
+        runtimeConfig: runtime,
+        runtimeMapStrict: true,
+      }),
+    );
+
+    const uiDir = join(tempDir, "plugins", "ai", "ui");
+    expect(existsSync(join(uiDir, "src", "manifest.gen.json"))).toBe(true);
+    const routeConfig = readFileSync(join(uiDir, "src", "routeConfig.gen.ts"), "utf8");
+    expect(routeConfig).toContain("routeConfigLoaders");
+    expect(routeConfig).toContain("rootMeta");
+    expect(
+      existsSync(join(uiDir, "node_modules", ".cache", "manifest-compose", "routeTree.gen.ts")),
+    ).toBe(true);
+  });
+
   it("a remote host is inventoried source-level — never probed for a plugin manifest (pre-fix: strict fail on the 404)", async () => {
     tempDir = mkdtempSync(join(tmpdir(), "artifact-gen-host-"));
     const runtime = fixtureRuntime(tempDir);
