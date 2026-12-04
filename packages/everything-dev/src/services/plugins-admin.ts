@@ -1,13 +1,15 @@
-import { basename, join } from "node:path";
+import { existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { basename, join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { Context, Data, Effect, Layer } from "effect";
-import { MISSING_CONFIG_MESSAGE } from "../config";
+import { type BosEnv, localConfigEntryPath, MISSING_CONFIG_MESSAGE } from "../config";
 import type {
   PluginAddResult,
   PluginListResult,
   PluginPublishResult,
   PluginRemoveResult,
 } from "../contract";
-import type { BosConfig } from "../types";
+import type { BosConfig, RuntimePluginConfig } from "../types";
 import { formatUnknownError } from "../utils/errors";
 import { saveBosConfig } from "../utils/save-config";
 import { generateCodeArtifacts } from "./codegen/artifacts";
@@ -23,6 +25,8 @@ import {
   type Scope,
 } from "./plugin-composition";
 import { fetchRemotePluginManifest } from "./registry/fastkv";
+import { isAppDescriptorPath, parseAppDescriptorModule } from "./resolution/load";
+import { buildRuntimePluginsForConfig } from "./resolution/runtime";
 import { openResolution, type ResolutionSession } from "./resolution/session";
 import { getPluginRef } from "./workspace/build-train";
 
@@ -140,6 +144,7 @@ export class PluginAdminService extends Context.Service<
               entry: Record<string, unknown>,
               mounts: string[],
               secrets: string[],
+              resolved?: string,
             ): PluginAddResult => ({
               status: "added" as const,
               key,
@@ -157,6 +162,7 @@ export class PluginAdminService extends Context.Service<
                 ref: entryRef(entry),
                 skill: intentSkillFor(key),
               },
+              ...(resolved ? { resolved } : {}),
             });
 
             const regenerationFailed = (
@@ -232,6 +238,14 @@ export class PluginAdminService extends Context.Service<
 
             const isBosRef = sourceInput.startsWith("bos://");
             const isLocal = sourceInput.startsWith("local:");
+            const localDir = isLocal ? resolve(root, sourceInput.slice("local:".length)) : null;
+            if (localDir && (!existsSync(localDir) || !statSync(localDir).isDirectory())) {
+              return {
+                status: "error" as const,
+                key,
+                error: `local source "${sourceInput}" resolves to ${localDir} which does not exist — create the plugin workspace first, or pass a source that exists`,
+              };
+            }
             // Adding a source is a switch, not an additive patch: a remote URL (or
             // bos:// ref) replaces a conflicting local development ref. Dual-mode
             // (local in dev, production URL in prod) remains expressible by
@@ -262,7 +276,24 @@ export class PluginAdminService extends Context.Service<
             };
 
             const entry = applyEntryDelta(authoredBase());
+            const beforeWrite = authoredConfigState(root);
             yield* saveAuthoredEntry(entry);
+            let resolvedRef: string | undefined;
+            if (scope === "plugins" && !isBosRef) {
+              const gate = yield* persisted(() =>
+                resolveAddedEntry(root, config, key, session.runtime?.env ?? "development"),
+              ).pipe(Effect.catch((failure) => Effect.succeed(failure)));
+              if (gate instanceof PluginAdminError) {
+                yield* persisted(async () => restoreAuthoredConfig(beforeWrite));
+                return {
+                  status: "error" as const,
+                  key,
+                  scope,
+                  error: `added entry does not resolve — rolled the authored config back: ${gate.message}`,
+                };
+              }
+              resolvedRef = gate.localPath ?? gate.url;
+            }
             const genFailure = yield* regenerate();
             if (genFailure) {
               return regenerationFailed(genFailure, {
@@ -275,7 +306,7 @@ export class PluginAdminService extends Context.Service<
               });
             }
             const { mounts, secrets } = entryMountsAndSecrets(entry);
-            return addedResult(entry, mounts, secrets);
+            return addedResult(entry, mounts, secrets, resolvedRef);
           }),
 
         remove: (session, input) =>
@@ -486,6 +517,88 @@ export class PluginAdminService extends Context.Service<
 }
 
 type PluginAttachmentConfig = NonNullable<BosConfig["plugins"]>[string];
+
+interface AuthoredConfigState {
+  path: string;
+  bytes: Buffer | null;
+}
+
+function authoredConfigState(root: string): AuthoredConfigState | null {
+  const entryPath = localConfigEntryPath(root);
+  if (!entryPath) return null;
+  return { path: entryPath, bytes: existsSync(entryPath) ? readFileSync(entryPath) : null };
+}
+
+function restoreAuthoredConfig(state: AuthoredConfigState | null): void {
+  if (!state) return;
+  if (state.bytes === null) {
+    rmSync(state.path, { force: true });
+    return;
+  }
+  const tempPath = `${state.path}.${process.pid}.tmp`;
+  writeFileSync(tempPath, state.bytes);
+  renameSync(tempPath, state.path);
+}
+
+async function readAuthoredEntryAfterWrite(
+  projectDir: string,
+  pluginKey: string,
+): Promise<unknown> {
+  const entryPath = localConfigEntryPath(projectDir);
+  if (!entryPath) {
+    throw new PluginAdminError({
+      message: "no authored config file to validate the write against",
+    });
+  }
+  if (isAppDescriptorPath(entryPath)) {
+    const mod = (await import(
+      `${pathToFileURL(entryPath).href}?writeGate=${Date.now()}`
+    )) as Record<string, unknown>;
+    const authored = parseAppDescriptorModule(mod, entryPath);
+    return isPlainObject(authored.plugins) ? authored.plugins[pluginKey] : undefined;
+  }
+  const authored = JSON.parse(readFileSync(entryPath, "utf-8")) as Record<string, unknown>;
+  return isPlainObject(authored.plugins) ? authored.plugins[pluginKey] : undefined;
+}
+
+const AUTHORED_REF_FIELDS = ["development", "extends", "production", "proxy"] as const;
+
+async function resolveAddedEntry(
+  projectDir: string,
+  baseConfig: BosConfig,
+  pluginKey: string,
+  env: BosEnv,
+): Promise<RuntimePluginConfig> {
+  const raw = await readAuthoredEntryAfterWrite(projectDir, pluginKey);
+  if (raw === undefined || raw === null) {
+    throw new PluginAdminError({
+      message: `plugins.${pluginKey} did not survive the authored-config write`,
+    });
+  }
+  const entry = typeof raw === "string" ? { extends: raw } : raw;
+  const carriesRef = AUTHORED_REF_FIELDS.some(
+    (field) => typeof entry[field] === "string" && (entry[field] as string).length > 0,
+  );
+  if (!carriesRef) {
+    throw new PluginAdminError({
+      message: `the authored surface carries no resolvable ref for plugins.${pluginKey} (production URLs are pipeline-owned, never authored) — vendor the plugin with a local: source or compose it from the extends chain`,
+    });
+  }
+  const plugins = await buildRuntimePluginsForConfig(
+    { ...baseConfig, plugins: { [pluginKey]: entry } } as unknown as BosConfig,
+    projectDir,
+    env,
+    undefined,
+    new Set([pluginKey]),
+  );
+  const resolved = plugins?.[pluginKey];
+  if (!resolved) {
+    throw new PluginAdminError({
+      message: `plugins.${pluginKey} resolves to nothing after the write`,
+    });
+  }
+  return resolved;
+}
 
 function sanitizePluginKey(value: string): string {
   return value

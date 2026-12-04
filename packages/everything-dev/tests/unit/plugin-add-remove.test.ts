@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Effect, Layer } from "effect";
@@ -12,10 +12,29 @@ import {
 import { PluginAdminService } from "../../src/services/plugins-admin";
 import * as initSource from "../../src/services/resolution/init-source";
 import { openResolution, type ResolutionSession } from "../../src/services/resolution/session";
+import { saveBosConfig } from "../../src/utils/save-config";
 
 vi.mock("../../src/services/codegen/artifacts", () => ({
   generateCodeArtifacts: vi.fn(async () => null),
 }));
+
+vi.mock("../../src/utils/save-config", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../src/utils/save-config")>();
+  return { ...actual, saveBosConfig: vi.fn(actual.saveBosConfig) };
+});
+
+vi.mock("../../src/descriptor/serialize", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../src/descriptor/serialize")>();
+  return {
+    ...actual,
+    serializeAppDescriptorSource: (config: import("../../src/types").BosConfigInput) =>
+      actual
+        .serializeAppDescriptorSource(config)
+        .replace('import { App } from "everything-dev/descriptor";\n\n', "")
+        .replace("export default App({", "export default {")
+        .replace(/\}\);\n$/, "};\n"),
+  };
+});
 
 const PARENT_REF = "bos://base.near/base.dev";
 
@@ -80,6 +99,15 @@ const sessionOf = async (dir: string): Promise<ResolutionSession> => {
   const session = await openResolution({ cwd: dir }, parentIo);
   if (!session?.config || !session.rawConfig) throw new Error("no resolution session");
   return session;
+};
+
+const makePluginDir = (dir: string, rel: string): void => {
+  const pluginDir = join(dir, ...rel.split("/"));
+  mkdirSync(pluginDir, { recursive: true });
+  writeFileSync(
+    join(pluginDir, "package.json"),
+    JSON.stringify({ name: rel.split("/").pop(), version: "0.0.0" }),
+  );
 };
 
 const fakeTrain = DeployTrainService.of({
@@ -205,7 +233,7 @@ describe("bos plugin add (extends chain)", () => {
 
     const result = await runAdd(session, { key: "docs" });
 
-    expect(result.status).toBe("added");
+    expect(result.status, result.error).toBe("added");
     expect(result.scope).toBe("plugins");
     expect(result.delta).toEqual({
       event: "added",
@@ -229,6 +257,7 @@ describe("bos plugin add (extends chain)", () => {
     const dir = newChildDir({
       plugins: { docs: { development: "local:plugins/docs" } },
     });
+    makePluginDir(dir, "plugins/docs");
     const before = authoredSource(dir);
     const session = await sessionOf(dir);
 
@@ -269,7 +298,7 @@ describe("bos plugin add (extends chain)", () => {
 
     const result = await runAdd(session, { key: "auth" });
 
-    expect(result.status).toBe("added");
+    expect(result.status, result.error).toBe("added");
     expect(result.scope).toBe("app");
     expect(result.delta).toMatchObject({
       event: "added",
@@ -299,8 +328,9 @@ describe("bos plugin add (extends chain)", () => {
     expect(authoredSource(dir)).toBe(before);
   });
 
-  it("still composes from an explicit source that wins over the chain", async () => {
+  it("fails loud when an explicit URL source cannot survive the authored surface", async () => {
     const dir = newChildDir();
+    const before = authoredSource(dir);
     const session = await sessionOf(dir);
 
     const result = await runAdd(session, {
@@ -308,29 +338,100 @@ describe("bos plugin add (extends chain)", () => {
       source: "https://third-party.test/plugin/",
     });
 
-    expect(result.status).toBe("added");
+    expect(result.status).toBe("error");
+    expect(result.error).toContain("no resolvable ref for plugins.docs");
+    expect(result.error).toContain("rolled the authored config back");
+    expect(authoredSource(dir)).toBe(before);
+  });
+
+  it("still composes a bos:// explicit source that wins over the chain", async () => {
+    const dir = newChildDir();
+    const session = await sessionOf(dir);
+
+    const result = await runAdd(session, {
+      key: "docs",
+      source: "bos://other.near/other.dev#plugins.docs",
+    });
+
+    expect(result.status, result.error).toBe("added");
     expect(result.key).toBe("docs");
     expect(result.scope).toBe("plugins");
-    expect(result.production).toBe("https://third-party.test/plugin/");
     expect(result.delta).toMatchObject({
       event: "added",
       key: "docs",
       scope: "plugins",
-      ref: "https://third-party.test/plugin/",
+      ref: "bos://other.near/other.dev#plugins.docs",
     });
-    expect(authoredSource(dir)).toContain('name: "docs"');
-    expect(authoredSource(dir)).not.toContain("#plugins.docs");
+    expect(authoredSource(dir)).toContain("bos://other.near/other.dev#plugins.docs");
+    expect(authoredSource(dir)).not.toContain("bos://base.near/base.dev#plugins.docs");
   });
 
   it("treats a source-shaped positional as the source (back-compat)", async () => {
     const dir = newChildDir();
+    mkdirSync(join(dir, "plugins", "newplugin"), { recursive: true });
+    writeFileSync(
+      join(dir, "plugins", "newplugin", "package.json"),
+      JSON.stringify({ name: "newplugin", version: "0.0.0" }),
+    );
     const session = await sessionOf(dir);
 
     const result = await runAdd(session, { key: "local:plugins/newplugin" });
 
-    expect(result.status).toBe("added");
+    expect(result.status, result.error).toBe("added");
     expect(result.key).toBe("newplugin");
     expect(result.development).toBe("local:plugins/newplugin");
+  });
+
+  it("fails loud before writing when a local source does not exist", async () => {
+    const dir = newChildDir();
+    const before = authoredSource(dir);
+    const session = await sessionOf(dir);
+
+    const result = await runAdd(session, { source: "local:plugins/missing" });
+
+    expect(result.status).toBe("error");
+    expect(result.error).toContain("local:plugins/missing");
+    expect(result.error).toContain("does not exist");
+    expect(authoredSource(dir)).toBe(before);
+  });
+
+  it("rolls the authored config back when the written entry resolves to nothing", async () => {
+    const dir = newChildDir();
+    const before = authoredSource(dir);
+    const session = await sessionOf(dir);
+    const pluginDir = join(dir, "plugins", "vanishing");
+    mkdirSync(pluginDir, { recursive: true });
+    writeFileSync(
+      join(pluginDir, "package.json"),
+      JSON.stringify({ name: "vanishing", version: "0.0.0" }),
+    );
+    const yamlWithCoverage = join(dir, "pnpm-workspace.yaml");
+    writeFileSync(yamlWithCoverage, "packages:\n  - plugins/*\n");
+    vi.mocked(saveBosConfig).mockImplementationOnce(async () => {});
+
+    const result = await runAdd(session, { source: "local:plugins/vanishing" });
+
+    expect(result.status).toBe("error");
+    expect(result.error).toContain("did not survive the authored-config write");
+    expect(result.error).toContain("rolled the authored config back");
+    expect(authoredSource(dir)).toBe(before);
+    expect(readFileSync(yamlWithCoverage, "utf-8")).not.toContain("vanishing");
+  });
+
+  it("surfaces the resolved ref when the write validates itself", async () => {
+    const dir = newChildDir();
+    mkdirSync(join(dir, "plugins", "realplugin"), { recursive: true });
+    writeFileSync(
+      join(dir, "plugins", "realplugin", "package.json"),
+      JSON.stringify({ name: "realplugin", version: "0.0.0" }),
+    );
+    const session = await sessionOf(dir);
+
+    const result = await runAdd(session, { source: "local:plugins/realplugin" });
+
+    expect(result.status, result.error).toBe("added");
+    expect(result.resolved).toBe(join(dir, "plugins", "realplugin"));
+    expect(result.delta?.ref).toBe("local:plugins/realplugin");
   });
 
   it("fails loud on types-generation failure after the composition is saved", async () => {
@@ -391,6 +492,7 @@ describe("bos plugin remove", () => {
     const dir = newChildDir({
       plugins: { docs: { development: "local:plugins/docs" } },
     });
+    makePluginDir(dir, "plugins/docs");
     const session = await sessionOf(dir);
 
     const result = await runRemove(session, { key: "docs" });
@@ -409,6 +511,8 @@ describe("bos plugin remove", () => {
         votes: { development: "local:plugins/votes" },
       },
     });
+    makePluginDir(dir, "plugins/docs");
+    makePluginDir(dir, "plugins/votes");
     const session = await sessionOf(dir);
 
     const result = await runRemove(session, { key: "docs" });

@@ -188,6 +188,11 @@ export const PluginAddResultSchema = z.object({
     .string()
     .optional()
     .describe("Block height (or timestamp) of the snapshot from the listing"),
+  resolved: z
+    .string()
+    .optional()
+    .describe("The ref resolution produced when the write validated itself"),
+  notices: z.array(z.string()).optional().describe("Loud one-line follow-ups from the add"),
   delta: PluginCompositionDeltaSchema.optional(),
   error: z.string().optional(),
 });
