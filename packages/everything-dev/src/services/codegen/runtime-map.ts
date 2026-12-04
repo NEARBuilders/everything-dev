@@ -514,7 +514,7 @@ export interface RuntimeMapResult {
   unresolved: UnresolvedSource[];
   jsonPath: string;
   tsPath: string | undefined;
-  /** composed plugin paths the core route tree's types were widened with (#346) */
+  /** KEEP: composed plugin paths the core route tree's types were widened with (#346) */
   widenedPaths?: number;
   widenedNodes?: number;
 }
@@ -1034,7 +1034,6 @@ export const generateRuntimeMapEffect = Effect.fn("generateRuntimeMap")(function
     mkdirSync(dirname(tsPath), { recursive: true });
     writeFileSync(tsPath, renderTypeScript(map));
 
-    // #346/ADR 0067: widen the core route tree types with the composed plugin paths
     try {
       widened = widenRouteTreeWithComposedRoutes(
         uiLocalPath,

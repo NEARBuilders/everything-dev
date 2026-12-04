@@ -113,6 +113,22 @@ npx everystate -config RouteGraphNoCoreFirstPrecedence.cfg RouteGraph.tla
 - `#346` proceeds on the #345 verdict (full typegen regeneration) with this
   model as its safety argument: generated types are faithful because
   composition is verified total, deterministic, and loud on decline.
+- **The widening's limits — the #345 verdict's must-document list, recorded here:**
+  - **The union freezes at generation time.** Runtime tenant overrides
+    (`plugins.<id>.ui`) sit outside it; the `as string` widening stays the
+    single documented escape there, advisory only.
+  - **Cadence:** a plugin route change lands in the types on the next
+    generation (`bos types gen`, `bos dev`, or the train's build → typegen
+    order); a stale widening after core route edits self-heals the same way.
+  - **TanStack-upgrade fragility:** the widening is downstream surgery on the
+    stock generator's output — interface-name and anchor-line matching
+    (e.g. `"\n  id:\n"`) — not a generator fork. A TanStack Router release
+    that reshapes `routeTree.gen.ts` breaks the anchors; the widening fails
+    loud at generation (strict throws, dev warns) instead of silently
+    shrinking, and the fix is updating the anchors in
+    `route-tree-composed.ts`.
+  - **Search schemas** are not in manifests (#345): the fabricated nodes
+    carry a loose record schema until schemas ride the manifests.
 - The precedence migration has a named prerequisite: pin the normative plugin
   order in the ADR text and the code before replacing the throws, then
   re-verify (finding 2). A first-wins world also adds a fourth decline cause

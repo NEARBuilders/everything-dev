@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { join } from "node:path";
 import { Effect } from "effect";
 import type { CapabilityAddResult, PluginAddResult } from "../contract";
+import { LOGIN_PATH } from "../ui/login-contract";
 import {
   entryMountsAndSecrets,
   expressChainEntry,
@@ -43,7 +44,11 @@ const SIGN_IN_BUTTON = "ui/src/components/layout/sign-in-button.tsx";
 const UI_BUTTON = "ui/src/components/ui/button.tsx";
 const UI_SELECT = "ui/src/components/ui/select.tsx";
 
-const LOGIN_PATH_MARKER = /to=["'`]?\/login["'`]?|pluginPath\(["'`]\/login["'`]\)/;
+// TODO(#1315): the pluginPath alternative detects pre-retirement children; drop it after the retirement release cycle.
+const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const LOGIN_PATH_MARKER = new RegExp(
+  `to=["'\`]?${escapeRegExp(LOGIN_PATH)}["'\`]?|pluginPath\\(["'\`]${escapeRegExp(LOGIN_PATH)}["'\`]\\)`,
+);
 const SIGN_IN_TESTID_MARKER = /data-testid=["']public-header-signin["']/;
 const LANGUAGE_SELECTOR_MARKER = /<LanguageSelector/;
 const SIGN_IN_MOUNT_MARKER = /<SignInButton/;

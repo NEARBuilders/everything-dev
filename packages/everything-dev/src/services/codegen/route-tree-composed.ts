@@ -3,20 +3,20 @@ import { join } from "node:path";
 import type { ComposedRoute } from "./runtime-map";
 
 /**
- * Widens the core ui's route tree TYPES with the composed plugin paths, so
+ * KEEP: Widens the core ui's route tree TYPES with the composed plugin paths, so
  * literal `to` paths type-check against the tree that actually serves
  * (#346). Contract and limits: docs/agents/runtime-map.md, ADR 0067.
  */
-const BEGIN_MARKER = "/* ==== composed-plugin-route widening: BEGIN";
-const END_MARKER = "==== composed-plugin-route widening: END ==== */";
+const BEGIN_MARKER = "/* ==== composed-plugin-route widening: BEGIN ====";
+const END_MARKER = "// ==== composed-plugin-route widening: END ====";
 const LINE_MARKER = "// composed";
 
 interface ComposedNode {
   varName: string;
   body: string;
-  /** full-path key for FileRoutesByFullPath/fullPaths (null for pathless layouts) */
+  /** KEEP: full-path key for FileRoutesByFullPath/fullPaths (null for pathless layouts) */
   fullPath: string | null;
-  /** to-key for FileRoutesByTo/to (trailing slashes stripped, core convention) */
+  /** KEEP: to-key for FileRoutesByTo/to (trailing slashes stripped, core convention) */
   to: string | null;
   idKey: string;
 }
@@ -52,15 +52,20 @@ function stripPrevious(source: string): string {
     .join("\n");
 }
 
-/** Insert `lines` before the closing brace of a `export interface X { ... }`
- * block, comma-terminating the previous last member when needed. */
-function insertInterfaceMembers(source: string, interfaceName: string, lines: string[]): string {
+/** KEEP: Insert `lines` before an interface's closing brace, comma-terminating
+ * the previous member. Unrecognized layout → null, never a silent skip. */
+function insertInterfaceMembers(
+  source: string,
+  interfaceName: string,
+  lines: string[],
+): string | null {
+  if (lines.length === 0) return source;
   const header = `export interface ${interfaceName} {`;
   const start = source.indexOf(header);
-  if (start === -1) return source;
+  if (start === -1) return null;
   const bodyStart = start + header.length;
   const end = source.indexOf("\n}", bodyStart);
-  if (end === -1) return source;
+  if (end === -1) return null;
   const before = source.slice(0, end);
   const after = source.slice(end);
   const bodyEnd = before.replace(/\s+$/, "");
@@ -68,12 +73,15 @@ function insertInterfaceMembers(source: string, interfaceName: string, lines: st
   return `${bodyEnd}${needsComma ? "," : ""}\n${lines.join("\n")}${after}`;
 }
 
-/** Insert union lines immediately before an exact anchor line. Bare union
- * members anchor as `id:\n`; value-bearing members on their full line. */
-function insertUnionLines(source: string, anchor: string, lines: string[]): string {
+/** KEEP: Insert union lines after the anchor line; stripping must restore the
+ * byte-identical original (bare re-runs stay idempotent). No anchor → null. */
+function insertUnionLines(source: string, anchor: string, lines: string[]): string | null {
+  if (lines.length === 0) return source;
   const at = source.indexOf(anchor);
-  if (at === -1) return source;
-  return `${source.slice(0, at)}\n${lines.join("\n")}\n${source.slice(at)}`;
+  if (at === -1) return null;
+  const lineEnd = source.indexOf("\n", at);
+  if (lineEnd === -1) return null;
+  return `${source.slice(0, lineEnd)}\n${lines.join("\n")}${source.slice(lineEnd)}`;
 }
 
 export function widenRouteTreeWithComposedRoutes(
@@ -90,7 +98,7 @@ export function widenRouteTreeWithComposedRoutes(
   }
   const source = stripPrevious(readFileSync(treePath, "utf8"));
 
-  // mount declarations are not routes: children parent onto the mount's tree
+  // KEEP: mount declarations are not routes: children parent onto the mount's tree
   // variable (the core's, or the declaring plugin's own mount)
   const pathRoutes = routes.filter(
     (route): route is ComposedRoute & { path: string } =>
@@ -122,11 +130,11 @@ export function widenRouteTreeWithComposedRoutes(
     return candidate;
   };
   for (const route of pathRoutes) {
-    // a plugin route and its index share a full path (`/settings`) — one
+    // KEEP: a plugin route and its index share a full path (`/settings`) — one
     // typed node per full path; the interface keys must stay unique
     if (seenFullPaths.has(route.fullPath)) continue;
     seenFullPaths.add(route.fullPath);
-    // flat node under the mount — the node's path is the segment chain from
+    // KEEP: flat node under the mount — the node's path is the segment chain from
     // the mount, matching the runtime route's fullPath; index-style paths
     // keep the core file's trailing-slash convention (`/things/` in
     // fullPaths, `/things` as the to-key)
@@ -159,50 +167,81 @@ export function widenRouteTreeWithComposedRoutes(
 
   const byFullPath = nodes.filter((node) => node.fullPath !== null);
   const byTo = nodes.filter((node) => node.to !== null);
-  patched = insertInterfaceMembers(
-    patched,
+  const missingAnchors: string[] = [];
+  const apply = (anchor: string, next: string | null): void => {
+    if (next === null) missingAnchors.push(anchor);
+    else patched = next;
+  };
+  apply(
     "FileRoutesByFullPath",
-    byFullPath.map(
-      (node) => `  ${JSON.stringify(node.fullPath)}: typeof ${node.varName}, ${LINE_MARKER}`,
+    insertInterfaceMembers(
+      patched,
+      "FileRoutesByFullPath",
+      byFullPath.map(
+        (node) => `  ${JSON.stringify(node.fullPath)}: typeof ${node.varName}, ${LINE_MARKER}`,
+      ),
     ),
   );
-  patched = insertInterfaceMembers(
-    patched,
+  apply(
     "FileRoutesByTo",
-    byTo.map((node) => `  ${JSON.stringify(node.to)}: typeof ${node.varName}, ${LINE_MARKER}`),
+    insertInterfaceMembers(
+      patched,
+      "FileRoutesByTo",
+      byTo.map((node) => `  ${JSON.stringify(node.to)}: typeof ${node.varName}, ${LINE_MARKER}`),
+    ),
   );
-  patched = insertInterfaceMembers(
-    patched,
+  apply(
     "FileRoutesById",
-    nodes.map((node) => `  ${JSON.stringify(node.idKey)}: typeof ${node.varName}, ${LINE_MARKER}`),
+    insertInterfaceMembers(
+      patched,
+      "FileRoutesById",
+      nodes.map(
+        (node) => `  ${JSON.stringify(node.idKey)}: typeof ${node.varName}, ${LINE_MARKER}`,
+      ),
+    ),
   );
-  patched = insertUnionLines(
-    patched,
-    "\n  fileRoutesByTo: FileRoutesByTo",
-    byFullPath.map((node) => `    | ${JSON.stringify(node.fullPath)} ${LINE_MARKER}`),
+  apply(
+    "fullPaths union",
+    insertUnionLines(
+      patched,
+      "\n  fileRoutesByTo: FileRoutesByTo",
+      byFullPath.map((node) => `    | ${JSON.stringify(node.fullPath)} ${LINE_MARKER}`),
+    ),
   );
-  patched = insertUnionLines(
-    patched,
-    "\n  id:\n",
-    byTo.map((node) => `    | ${JSON.stringify(node.to)} ${LINE_MARKER}`),
+  apply(
+    "to union",
+    insertUnionLines(
+      patched,
+      "\n  id:\n",
+      byTo.map((node) => `    | ${JSON.stringify(node.to)} ${LINE_MARKER}`),
+    ),
   );
-  patched = insertUnionLines(
-    patched,
-    "\n  fileRoutesById: FileRoutesById",
-    nodes.map((node) => `    | ${JSON.stringify(node.idKey)} ${LINE_MARKER}`),
+  apply(
+    "fileRoutesById union",
+    insertUnionLines(
+      patched,
+      "\n  fileRoutesById: FileRoutesById",
+      nodes.map((node) => `    | ${JSON.stringify(node.idKey)} ${LINE_MARKER}`),
+    ),
   );
+  if (missingAnchors.length > 0) {
+    const detail = `routeTree.gen.ts layout not recognized — missing ${missingAnchors.join(", ")}; update the anchors in route-tree-composed.ts`;
+    if (opts?.strict) throw new Error(`route-tree widening: ${detail}`);
+    notes.push(detail);
+    return { path: treePath, paths: 0, nodes: 0, notes };
+  }
 
   const block = [
-    `${BEGIN_MARKER}
- * Composed plugin routes — appended by \`bos types gen\` (ADR 0067, #346).
- * The composed runtime tree (constructTree) serves these paths; this widening
- * keeps the app's route TYPES describing the tree that actually serves, so
- * literal \`to\` paths type-check natively. The nodes below exist for typing
- * only — they are NOT wired into the route tree value, so the core-only
- * fallback keeps its documented 404-on-plugin-path behavior. Search schemas
- * are not in manifests (#345): nodes carry a loose record schema. The paths
- * are valid only while the owning plugin ui is composed in.
-${END_MARKER}`,
+    BEGIN_MARKER,
+    " * KEEP: Composed plugin routes — appended by `bos types gen` (ADR 0067, #346).",
+    " * The composed runtime tree (constructTree) serves these paths; this widening",
+    " * keeps the app's route TYPES describing the tree that actually serves, so",
+    " * literal `to` paths type-check natively. The nodes below exist for typing",
+    " * only — they are NOT wired into the route tree value, so the core-only",
+    " * fallback keeps its documented 404-on-plugin-path behavior. Search schemas",
+    " * are not in manifests (#345): nodes carry a loose record schema. The paths",
+    " * are valid only while the owning plugin ui is composed in.",
+    " */",
     `import { createRoute as composedCreateRoute } from "@tanstack/react-router";`,
     ``,
     `const composedValidateSearch = (`,
@@ -211,6 +250,7 @@ ${END_MARKER}`,
     `  Object.fromEntries(Object.entries(search).map(([key, value]) => [key, String(value)]));`,
     ``,
     ...nodes.map((node) => node.body),
+    END_MARKER,
   ].join("\n");
 
   patched = `${patched.replace(/\n+$/, "\n")}\n${block}\n`;
