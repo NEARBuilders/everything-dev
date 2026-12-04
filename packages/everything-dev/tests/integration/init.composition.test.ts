@@ -1,12 +1,17 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Effect } from "effect";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { STARTER_PLUGIN_SET } from "../../src/cli/init";
 import { loadAppDescriptorConfig, resetConfigPathCache } from "../../src/config";
+import * as platformManifest from "../../src/services/platform/manifest";
+import * as fastkvModule from "../../src/services/registry/fastkv";
+import { clearRecommendableReleaseMemo } from "../../src/services/release/recommendable";
+import * as initSourceModule from "../../src/services/resolution/init-source";
 import { loadInProcessDescriptor } from "../../src/services/resolution/load";
 import { InitFlowService, type InitOptions } from "../../src/services/scaffold/init-flow";
+import * as httpClient from "../../src/utils/http-client";
 
 const REPO_ROOT = join(import.meta.dirname, "../../../..");
 
@@ -62,6 +67,7 @@ async function scaffoldChild(input: Partial<InitOptions> & { level?: "simple" | 
       source: REPO_ROOT,
       parentConfig: fixtureParentConfig,
       noInstall: true,
+      allowUnreleasedSource: true,
       ...input,
     } as InitOptions),
   );
@@ -92,6 +98,7 @@ describe("init writes declared maps (ADR 0057 rule 3)", () => {
     expect(result.status).toBe("initialized");
     const config = await readChildConfig(dir);
     expect(config.plugins).toEqual({});
+    expect(config.release).toBeUndefined();
     expect(result.composition?.declared).toEqual([]);
     expect(result.composition?.inherited).toEqual(["core", "host", "api", "auth"]);
   });
@@ -166,5 +173,79 @@ describe("init writes declared maps (ADR 0057 rule 3)", () => {
     const config = await readChildConfig(dir);
     const authoredKeys = Object.keys((config.plugins ?? {}) as Record<string, unknown>).sort();
     expect(result.composition?.declared.map((entry) => entry.key).sort()).toEqual(authoredKeys);
+  });
+});
+
+describe("init --source release coherence (#1349, #1332)", () => {
+  const repoFrameworkVersion = (): string => {
+    const pkg = JSON.parse(
+      readFileSync(join(REPO_ROOT, "packages", "everything-dev", "package.json"), "utf-8"),
+    ) as { version: string };
+    return pkg.version;
+  };
+
+  function mockPublishedRecord(version: string) {
+    const manifest = platformManifest.composePlatformManifest({
+      frameworkVersion: version,
+      everyPluginVersion: version,
+      imageRef: "ghcr.io/everything-project/everything-dev",
+      catalog: { "everything-dev": `^${version}`, "every-plugin": `^${version}` },
+      templateInventory: [],
+      compatMinChild: version,
+    });
+    const read = async (_account: string, _gateway: string, keyPath: string) =>
+      keyPath === `versions/${version}.json` ? manifest : null;
+    vi.spyOn(fastkvModule, "fetchRegistryKey").mockImplementation(read);
+    vi.spyOn(fastkvModule, "fetchRegistryKeyOrNull").mockImplementation(read);
+    vi.spyOn(fastkvModule, "fetchBosConfigFromFastKv").mockResolvedValue({} as never);
+    vi.spyOn(initSourceModule, "fetchParentConfig").mockResolvedValue({} as never);
+    vi.spyOn(httpClient, "fetchJsonOrNull").mockResolvedValue(null);
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    clearRecommendableReleaseMemo();
+  });
+
+  it("a published source stamps release: with the version it was cut from", async () => {
+    const version = repoFrameworkVersion();
+    mockPublishedRecord(version);
+    const { dir, result } = await scaffoldChild({
+      level: "simple",
+      overrides: ["ui"],
+      allowUnreleasedSource: false,
+    });
+    expect(result.status).toBe("initialized");
+    const config = await readChildConfig(dir);
+    expect(config.release).toBe(version);
+  });
+
+  it("an unreleased source refuses by default, naming the two escapes", async () => {
+    const read = async () => null;
+    vi.spyOn(fastkvModule, "fetchRegistryKey").mockImplementation(read);
+    vi.spyOn(fastkvModule, "fetchRegistryKeyOrNull").mockImplementation(read);
+    vi.spyOn(fastkvModule, "fetchBosConfigFromFastKv").mockResolvedValue({} as never);
+    vi.spyOn(initSourceModule, "fetchParentConfig").mockResolvedValue({} as never);
+    vi.spyOn(httpClient, "fetchJsonOrNull").mockResolvedValue(null);
+    const dir = mkdtempSync(join(tmpdir(), "bos-init-composition-refusal-"));
+    pendingCleanup.push(dir);
+    const flow = await Effect.runPromise(Effect.provide(InitFlowService, InitFlowService.Live));
+    const result = await Effect.runPromise(
+      flow.run({
+        directory: dir,
+        account: "test.near",
+        domain: "test.dev",
+        extends: "bos://dev.everything.near/everything.dev",
+        source: REPO_ROOT,
+        parentConfig: fixtureParentConfig,
+        noInstall: true,
+      } as InitOptions),
+    );
+    expect(result.status).toBe("error");
+    if (result.status === "error") {
+      expect(result.error).toContain("no published release record");
+      expect(result.error).toContain("without --source");
+      expect(result.error).toContain("--allow-unreleased-source");
+    }
   });
 });

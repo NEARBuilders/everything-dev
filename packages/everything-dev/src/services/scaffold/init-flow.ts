@@ -7,11 +7,15 @@ import { makeProjectEnv } from "../../env/project-env";
 import { materializeViaLayer } from "../../infra/materializer";
 import type { BosConfig, BosConfigInput, StarterLevel } from "../../types";
 import { saveBosConfig } from "../../utils/save-config";
+import { parsePlatformPin } from "../../utils/semver";
 import { generateCodeArtifacts } from "../codegen/artifacts";
 import { timePhase } from "../dev/progress";
 import type { ResolvedPlatformManifest } from "../platform/manifest";
 import { resolvePlatformManifest } from "../platform/manifest";
 import { parseRuntimeRef } from "../registry/keys";
+import type { ResolutionSeams } from "../registry/resolution";
+import { recommendableRelease } from "../release/recommendable";
+import { sourcePackageVersion } from "../resolution/init-source";
 import { openResolution } from "../resolution/session";
 import { syncResolvedSharedDeps } from "../workspace/shared-deps";
 import {
@@ -61,6 +65,54 @@ export async function fetchInitParent(
       ? Object.keys(parentConfig.plugins)
       : [];
   return { parentConfig, parentPluginKeys };
+}
+
+export interface SourceReleaseGate {
+  stamp?: string;
+  refusal?: string;
+  warning?: string;
+}
+
+export async function resolveSourceReleaseStamp(input: {
+  sourceDir: string;
+  parentConfig?: Record<string, unknown> | null;
+  allowUnreleasedSource?: boolean;
+  fetchParent?: (account: string, gateway: string) => Promise<Record<string, unknown> | null>;
+  seams?: Partial<ResolutionSeams>;
+}): Promise<SourceReleaseGate> {
+  if (input.allowUnreleasedSource) {
+    return {
+      warning: `[init] --allow-unreleased-source: scaffolding from ${input.sourceDir} without a release-record check — the child gets no release pin; run \`bos init\` without --source to cut from the release tag`,
+    };
+  }
+  const authored = input.parentConfig?.release;
+  const authoredPin =
+    typeof authored === "string" && authored ? parsePlatformPin(authored) : undefined;
+  const candidate =
+    authoredPin?.kind === "exact" ? authoredPin.release : sourcePackageVersion(input.sourceDir);
+  const version =
+    candidate && parsePlatformPin(candidate)?.kind === "exact" ? candidate : undefined;
+  if (!version) {
+    return {
+      refusal:
+        `Cannot determine the framework version of --source ${input.sourceDir} (no exact authored \`release\` field and no packages/everything-dev/package.json version) — ` +
+        "run `bos init` without --source (a release-pinned template from the chain) or pass --allow-unreleased-source to proceed with no release pin",
+    };
+  }
+  const outcome = await recommendableRelease(input.sourceDir, version, {
+    ...(input.fetchParent ? { fetchParent: input.fetchParent } : {}),
+    ...(input.seams ? { seams: input.seams } : {}),
+  });
+  if (outcome.recommendable) return { stamp: version };
+  const why =
+    outcome.reason === "record-absent"
+      ? `${version} has no published release record in the source's extends chain — the source tree is ahead of everything published`
+      : `the release record for ${version} could not be read (${outcome.detail ?? "registry read failed"})`;
+  return {
+    refusal:
+      `Refusing to scaffold from ${input.sourceDir}: ${why}. ` +
+      "Run `bos init` without --source (a release-pinned template from the chain) or pass --allow-unreleased-source to proceed with no release pin",
+  };
 }
 
 function flowWarn(message: string): void {
@@ -203,6 +255,7 @@ export class InitFlowService extends Context.Service<
             // release ref and the authored config's `release` field. No
             // manifest and no explicit --source → fail loud.
             let platform: ResolvedPlatformManifest | undefined;
+            let sourceRelease: string | undefined;
             if (!input.source) {
               const chainManifest = await timePhase(timings, "platform manifest", () =>
                 resolvePlatformManifest({
@@ -235,10 +288,38 @@ export class InitFlowService extends Context.Service<
                 };
               }
               platform = chainManifest;
+            } else {
+              const sourceRoot = resolve(input.source);
+              const gate = await timePhase(timings, "source release check", () =>
+                resolveSourceReleaseStamp({
+                  sourceDir: sourceRoot,
+                  parentConfig: (parentConfig as Record<string, unknown> | null) ?? null,
+                  ...(input.allowUnreleasedSource
+                    ? { allowUnreleasedSource: input.allowUnreleasedSource }
+                    : {}),
+                }),
+              );
+              if (gate.refusal) {
+                flowWarn(`[init] ${gate.refusal}`);
+                return {
+                  status: "error" as const,
+                  directory,
+                  extendsRef,
+                  account,
+                  domain,
+                  extends: extendsRef,
+                  plugins,
+                  overrides,
+                  filesCopied: 0,
+                  timings,
+                  error: gate.refusal,
+                };
+              }
+              if (gate.warning) flowWarn(gate.warning);
+              sourceRelease = gate.stamp;
             }
-            const releaseRef = platform
-              ? releaseRefCandidates(platform.manifest.frameworkVersion)
-              : undefined;
+            const releaseStamp = platform ? platform.manifest.frameworkVersion : sourceRelease;
+            const releaseRef = releaseStamp ? releaseRefCandidates(releaseStamp) : undefined;
 
             const {
               sourceDir,
@@ -305,7 +386,7 @@ export class InitFlowService extends Context.Service<
                     description: parentConfig?.description,
                     starter: level,
                     catalog: platform?.manifest.catalog,
-                    release: platform?.manifest.frameworkVersion,
+                    release: releaseStamp,
                     declaredPlugins,
                   }),
                 );
@@ -326,7 +407,7 @@ export class InitFlowService extends Context.Service<
                     staging: parentConfig?.staging,
                     starter: level,
                     catalog: platform?.manifest.catalog,
-                    release: platform?.manifest.frameworkVersion,
+                    release: releaseStamp,
                     declaredPlugins,
                   }),
                 );
@@ -391,7 +472,7 @@ export class InitFlowService extends Context.Service<
                     staging: parentConfig?.staging,
                     starter: level,
                     catalog: platform?.manifest.catalog,
-                    release: platform?.manifest.frameworkVersion,
+                    release: releaseStamp,
                     declaredPlugins,
                   }),
                 );
@@ -535,6 +616,7 @@ export type InitOptions = {
   overrides?: OverrideSection[] | undefined;
   level?: StarterLevel | undefined;
   source?: string | undefined;
+  allowUnreleasedSource?: boolean | undefined;
   noInstall?: boolean | undefined;
   /** The parent config, pre-resolved — skips the FastKV fetch. Test/hermetic
    * seam: the scaffold phase still re-loads the parent config from `source`

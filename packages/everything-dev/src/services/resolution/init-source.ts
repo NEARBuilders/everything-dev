@@ -1,4 +1,4 @@
-import { createWriteStream, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { createWriteStream, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { pipeline } from "node:stream/promises";
@@ -10,6 +10,7 @@ import { getExtendsRef, parseBosRef } from "../../utils/bos-ref";
 import { fetchResponse } from "../../utils/http-client";
 import { fetchBosConfigFromFastKv } from "../registry/fastkv";
 import { readWorkspaceCatalog } from "../workspace/catalog";
+import { findWorkspaceRoot } from "../workspace/workspace";
 import { walkExtendsChain } from "./session";
 
 export { readWorkspaceCatalog };
@@ -89,9 +90,6 @@ export async function resolveSourceDir(opts: {
   extendsAccount: string;
   extendsGateway: string;
   source?: string;
-  /** Release ref pinning the tarball (ADR 0034): the canonical `v<version>`
-   * tag. Absent → fail loud — the scaffold surface never pulls a moving
-   * branch head, only released bytes. */
   ref?: string;
 }): Promise<SourceResult> {
   if (opts.source) {
@@ -196,6 +194,21 @@ export async function resolveRepositoryViaExtendsChain(
  */
 export function releaseRefCandidates(frameworkVersion: string): string {
   return `v${frameworkVersion}`;
+}
+
+/** The framework version a local source tree carries: its authored `release`
+ * field when it names an exact release, else the version in its
+ * `packages/everything-dev/package.json` — never inferred from git state. */
+export function sourcePackageVersion(sourceDir: string): string | undefined {
+  const root = findWorkspaceRoot(sourceDir)?.dir ?? sourceDir;
+  const pkgPath = join(root, "packages", "everything-dev", "package.json");
+  if (!existsSync(pkgPath)) return undefined;
+  try {
+    const pkg = JSON.parse(readFileSync(pkgPath, "utf-8")) as { version?: unknown };
+    return typeof pkg.version === "string" && pkg.version ? pkg.version : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 export async function downloadTarball(
