@@ -53,8 +53,10 @@ flowchart TD
 ```
 
 A mount is a gate plus a pathless layout position (a root-level `_`-prefixed route
-file). A plugin source that fails to load is dropped, so its paths 404 — which is
-why `pluginPath()` exists as the string-typed way to link to them.
+file). A plugin source that fails to load is dropped, so its paths 404 — and the
+same composed paths are typed: `bos types gen` widens the core route tree with
+them, so `<Link to="/settings">` is ordinary TanStack Router, valid while the
+owning plugin is composed.
 [04 · Composition](../book/04-composition.md) has the rest.
 
 ## Typed by generation, never hand-maintained

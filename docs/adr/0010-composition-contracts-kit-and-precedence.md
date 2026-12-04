@@ -77,7 +77,7 @@ plugin paths (`route-tree-composed.ts`, feeding `routeTree.gen.ts`), so
 natively in the core ui. `pluginPath`/`pluginHref`/`pluginSearch` are deleted
 with their call sites migrated, closing this ADR's decision 5 and issue #346.
 The safety argument is the model-checked composition contract
-([ADR 0066](./0066-route-composition-formal-verification.md)): the widened
+([ADR 0067](./0067-route-composition-formal-verification.md)): the widened
 union is faithful because `constructTree` is verified to compose exactly one
 owner per path, deterministically, and to decline loudly. The framework's own
 guards (`auth-guards.ts`) keep `href`-based redirects — they compile outside

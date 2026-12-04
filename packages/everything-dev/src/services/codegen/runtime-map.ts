@@ -665,7 +665,7 @@ export interface DeclinedClaimEntry {
 
 export const REMOTE_ROUTES: RemoteRouteEntry[] = ${json(remoteRoutes)};
 export type RemoteRoute = RemoteRouteEntry;
-/** The composed plugin full paths as a literal union — the native "to" vocabulary for plugin-owned routes (#346, ADR 0066). */
+/** The composed plugin full paths as a literal union — the native "to" vocabulary for plugin-owned routes (#346, ADR 0067). */
 export type RemotePath = ${[...new Set(remoteRoutes.map((route) => route.path))]
     .map((path) => JSON.stringify(path))
     .join(" |\n  ")};
@@ -1034,7 +1034,7 @@ export const generateRuntimeMapEffect = Effect.fn("generateRuntimeMap")(function
     mkdirSync(dirname(tsPath), { recursive: true });
     writeFileSync(tsPath, renderTypeScript(map));
 
-    // #346/ADR 0066: widen the core route tree types with the composed plugin paths
+    // #346/ADR 0067: widen the core route tree types with the composed plugin paths
     try {
       widened = widenRouteTreeWithComposedRoutes(
         uiLocalPath,

@@ -26,7 +26,7 @@ What it does, in order:
    The composition delta prints as
    `plugin.added key=auth scope=app mounts=… secrets=… ref=…`.
 2. **Affordance** — checks the authored public shell (`ui/src/components/layout/*`,
-   `ui/src/routes/_public.tsx`) for a sign-in affordance (a `pluginPath("/login")`
+   `ui/src/routes/_public.tsx`) for a sign-in affordance (a `to="/login"`
    link or the `public-header-signin` test id). Present → reported, nothing written.
    Missing → scaffolds `sign-in-button.tsx` into the child's
    `ui/src/components/layout/` (session-aware:
@@ -77,5 +77,5 @@ warnings name the missing half per provider.
 ## Read next
 
 - `everything-dev#api-and-auth` — the auth plugin's server surface, middleware, session handling
-- `everything-dev#ui-integration` — the `@/app` surface (`useSession`, `pluginPath`) the affordance imports
+- `everything-dev#ui-integration` — the `@/app` surface (`useSession`) the affordance imports
 - `everything-dev#extends-config` — how the chain resolution picked the entry

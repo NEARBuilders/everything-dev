@@ -5,7 +5,7 @@ import type { ComposedRoute } from "./runtime-map";
 /**
  * Widens the core ui's route tree TYPES with the composed plugin paths, so
  * literal `to` paths type-check against the tree that actually serves
- * (#346). Contract and limits: docs/agents/runtime-map.md, ADR 0066.
+ * (#346). Contract and limits: docs/agents/runtime-map.md, ADR 0067.
  */
 const BEGIN_MARKER = "/* ==== composed-plugin-route widening: BEGIN";
 const END_MARKER = "==== composed-plugin-route widening: END ==== */";
@@ -194,7 +194,7 @@ export function widenRouteTreeWithComposedRoutes(
 
   const block = [
     `${BEGIN_MARKER}
- * Composed plugin routes — appended by \`bos types gen\` (ADR 0066, #346).
+ * Composed plugin routes — appended by \`bos types gen\` (ADR 0067, #346).
  * The composed runtime tree (constructTree) serves these paths; this widening
  * keeps the app's route TYPES describing the tree that actually serves, so
  * literal \`to\` paths type-check natively. The nodes below exist for typing
