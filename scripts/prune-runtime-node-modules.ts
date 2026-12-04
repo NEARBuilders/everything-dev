@@ -1,7 +1,5 @@
 /**
- * Runtime-image node_modules prune: the keep-set is every workspace's
- * production dependency closure; peers are never keep-edges, and
- * platform-mismatched optional binaries prune even when declared.
+ * Runtime-image prune: the keep-set is every workspace's production dependency closure; peers are never keep-edges.
  */
 
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -175,12 +173,75 @@ function* walkDistFiles(dir: string): Generator<string> {
   }
 }
 
+// Skip imports whose keyword sits inside a string, template literal, or comment — generated source is not an import.
+function codeMask(source: string): Uint8Array {
+  const mask = new Uint8Array(source.length);
+  const templateDepths: number[] = [];
+  let depth = 0;
+  let inTemplate = false;
+  let i = 0;
+  while (i < source.length) {
+    const ch = source[i]!;
+    if (inTemplate) {
+      if (ch === "\\") {
+        i += 2;
+      } else if (ch === "`") {
+        inTemplate = false;
+        mask[i] = 1;
+        i++;
+      } else if (ch === "$" && source[i + 1] === "{") {
+        templateDepths.push(depth);
+        inTemplate = false;
+        mask[i] = 1;
+        mask[i + 1] = 1;
+        i += 2;
+      } else {
+        i++;
+      }
+      continue;
+    }
+    const two = source.slice(i, i + 2);
+    if (two === "//") {
+      while (i < source.length && source[i] !== "\n") i++;
+    } else if (two === "/*") {
+      i += 2;
+      while (i < source.length && source.slice(i, i + 2) !== "*/") i++;
+      i = Math.min(i + 2, source.length);
+    } else if (ch === '"' || ch === "'") {
+      i++;
+      while (i < source.length && source[i] !== ch) {
+        if (source[i] === "\\") i++;
+        i++;
+      }
+      i++;
+    } else if (ch === "`") {
+      inTemplate = true;
+      mask[i] = 1;
+      i++;
+    } else {
+      mask[i] = 1;
+      if (ch === "{") depth++;
+      if (ch === "}" && templateDepths.length > 0 && depth === templateDepths.at(-1)) {
+        templateDepths.pop();
+        inTemplate = true;
+        i++;
+        continue;
+      }
+      if (ch === "}") depth--;
+      i++;
+    }
+  }
+  return mask;
+}
+
 function collectBareImports(distDir: string): Map<string, Set<string>> {
   const imports = new Map<string, Set<string>>();
   for (const file of walkDistFiles(distDir)) {
     const content = readFileSync(file, "utf8");
+    const mask = codeMask(content);
     for (const pattern of SPECIFIER_PATTERNS) {
       for (const match of content.matchAll(pattern)) {
+        if (!mask[match.index ?? 0]) continue;
         const specifier = match[1]!;
         if (!isBareSpecifier(specifier)) continue;
         const pkg = packageRootOf(specifier);
@@ -195,9 +256,10 @@ function collectBareImports(distDir: string): Map<string, Set<string>> {
 }
 
 /**
- * Post-prune verification (the Dockerfile boot assert's replacement): every
- * bare package imported by the framework dists must exist under node_modules,
- * or the image build fails here instead of at boot.
+ * Post-prune verification (the Dockerfile boot assert's replacement): every bare package the
+ * framework dists import must exist under node_modules, or the build fails here instead of at
+ * boot. Declared peers are exempt — consumer-provided by the keep-set's own rule; the
+ * deploy-plane hosting adapters that import them load only where a consumer's install exists.
  */
 export function verifyRuntimeImports(root: string): void {
   const distDirs = runtimeDistDirs(root).map((dir) => join(root, dir));
@@ -205,7 +267,11 @@ export function verifyRuntimeImports(root: string): void {
 
   const missing = new Map<string, Set<string>>();
   for (const distDir of distDirs) {
+    const peers = new Set(
+      Object.keys(readPackageJson(join(distDir, "..", "package.json"))?.peerDependencies ?? {}),
+    );
     for (const [pkg, files] of collectBareImports(distDir)) {
+      if (peers.has(pkg)) continue;
       if (existsSync(join(root, "node_modules", pkg))) continue;
       const known = missing.get(pkg) ?? new Set<string>();
       for (const file of files) known.add(file);
