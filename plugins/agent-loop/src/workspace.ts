@@ -86,7 +86,6 @@ function checkedPath(root: string, relative: string): string {
 }
 
 export interface DockerWorkspaceOptions {
-  /** Host directory workspaces are created under (bind-mounted into containers). */
   readonly rootDir: string;
   readonly image?: string | undefined;
   readonly execTimeoutMs?: number | undefined;
@@ -101,13 +100,6 @@ interface DockerWorkspace {
 
 const WORKDIR = "/home/node/workspace";
 
-/**
- * The Docker workspace provider (plan 092): one container per workspace from
- * a node+git image, the workspace directory bind-mounted in, exec as a
- * non-root user with resource caps, reads/writes served host-side from the
- * bind mount. The lease is the session's lifetime — dispose removes the
- * container and the host directory.
- */
 export function dockerWorkspaceProvider(options: DockerWorkspaceOptions): WorkspaceProvider {
   const root = resolve(options.rootDir);
   const image = options.image ?? "node:22-bookworm";

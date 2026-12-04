@@ -15,15 +15,6 @@ import type { PluginsClient } from "./lib/plugins-client.gen";
 import { AgentLoopService, loopServiceLive, ModelMisconfigured } from "./service";
 import { dockerWorkspaceProvider, WorkspaceError } from "./workspace";
 
-/**
- * The agent loop substrate (plan 091): hosted sessions whose tools are the
- * runtime's own MCP surface, driven by an OpenAI-compatible model. Sessions
- * act as the calling namespace — their authority is a fresh scoped api_ key
- * minted at creation, so the blast radius is one namespace (ADR 0064). With
- * `workspace: true` the session also gets a lease-scoped sandbox container
- * (plan 092) whose local legs — init, compose, verify — become session
- * tools.
- */
 export default createPlugin.withPlugins<PluginsClient>()({
   variables: z.object({
     baseUrl: z

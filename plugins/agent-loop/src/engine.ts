@@ -51,19 +51,6 @@ const mcpClientLayer = (hostOrigin: string, apiKey: string) =>
     headers: { "x-api-key": apiKey },
   }).pipe(Layer.provide(FetchHttpClient.layer));
 
-/**
- * The in-process harness engine for agent-loop sessions (plan 091). Each
- * session drives `effect/ai`'s model loop over the runtime's MCP surface
- * (`platform_mcp_list` / `platform_mcp_call`) reached with the session's
- * scoped key — authority stays at the platform boundary, the model never
- * sees a credential. With a workspace (plan 092) the session also gets
- * `workspace_exec` / `workspace_read` / `workspace_write` in a lease-scoped
- * sandbox.
- *
- * Turns run detached: `send` queues and starts a background fiber, so the
- * HTTP request that delivered the message returns at once. `steer` adds to
- * the queue the working turn reads before its next model round.
- */
 export class LoopEngine {
   private readonly sessions = new Map<string, Session>();
 
