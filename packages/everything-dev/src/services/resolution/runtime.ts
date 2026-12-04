@@ -60,6 +60,7 @@ export async function buildRuntimePluginsForConfig(
   baseDir: string,
   env: BosEnv,
   remotePlugins?: string[],
+  authoredPluginKeys?: ReadonlySet<string>,
 ): Promise<Record<string, RuntimePluginConfig> | undefined> {
   const plugins = await resolveRuntimePlugins(
     config.plugins ?? {},
@@ -67,6 +68,7 @@ export async function buildRuntimePluginsForConfig(
     env,
     config,
     remotePlugins,
+    authoredPluginKeys,
   );
   return Object.keys(plugins).length > 0 ? plugins : undefined;
 }
@@ -574,6 +576,7 @@ const resolveRuntimePluginsEffect = Effect.fn("resolveRuntimePlugins")(function*
   env: BosEnv,
   config: BosConfig,
   remotePlugins?: string[],
+  authoredPluginKeys?: ReadonlySet<string>,
 ): Effect.fn.Return<Record<string, RuntimePluginConfig>, ConfigExtendsError> {
   const entries = Object.entries(plugins)
     .map(([pluginId, rawInput]) => ({
@@ -593,6 +596,7 @@ const resolveRuntimePluginsEffect = Effect.fn("resolveRuntimePlugins")(function*
       ? yield* publishedProductionEffect(config)
       : null;
 
+  const droppedInherited: string[] = [];
   const resolved = yield* Effect.forEach(
     entries,
     ({ pluginId, normalized }) =>
@@ -654,6 +658,12 @@ const resolveRuntimePluginsEffect = Effect.fn("resolveRuntimePlugins")(function*
               ),
             });
           }
+          if (authoredPluginKeys?.has(pluginId)) {
+            throw new ConfigExtendsError({
+              message: `plugins.${pluginId} is authored as a local plugin but resolves to nothing — check the path exists, or pin a production URL`,
+            });
+          }
+          droppedInherited.push(pluginId);
           return null;
         }
 
@@ -681,6 +691,13 @@ const resolveRuntimePluginsEffect = Effect.fn("resolveRuntimePlugins")(function*
     }
   }
 
+  const dropped = [...droppedInherited].sort();
+  if (dropped.length > 0) {
+    emitConfigWarning(
+      `dropped ${dropped.length} inherited plugins that resolve to nothing: ${dropped.join(", ")}`,
+    );
+  }
+
   return out;
 });
 
@@ -690,9 +707,10 @@ function resolveRuntimePlugins(
   env: BosEnv,
   config: BosConfig,
   remotePlugins?: string[],
+  authoredPluginKeys?: ReadonlySet<string>,
 ): Promise<Record<string, RuntimePluginConfig>> {
   return Effect.runPromise(
-    resolveRuntimePluginsEffect(plugins, baseDir, env, config, remotePlugins),
+    resolveRuntimePluginsEffect(plugins, baseDir, env, config, remotePlugins, authoredPluginKeys),
   );
 }
 
