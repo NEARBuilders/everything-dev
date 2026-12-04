@@ -1,0 +1,8 @@
+packages: []
+minimumReleaseAgeExclude:
+  - '@alchemy.run/ai@2.0.0-beta.88'
+  - '@alchemy.run/node-utils@2.0.0-beta.88'
+  - alchemy@2.0.0-beta.88
+  - '@effect/platform-node@4.2.0'
+onlyBuiltDependencies:
+  - esbuild

@@ -61,6 +61,7 @@ Execute in this order unless a plan's dependencies say otherwise.
 | [088](./088-headless-custody.md) | Headless custody — env-var credential ingestion (build) + machine-mintable issuance (design spike) · #1287 | P1 | 086 | TODO |
 | [089](./089-discovery-index.md) | Index-driven discovery — `index/` key family written in the publish batch, scan as fallback · #1288 | P2 | 084, 090 (recommended) | DONE — `index/` family + train-batch write; plugin index-first with zero-entry fallback, resolve fan-out capped at 8; ADR 0066; mixed window + backfill recorded in the ADR |
 | [090](./090-registry-layer-consolidation.md) | Registry-layer consolidation — one ref parser, pointer.ts through keys.ts, misplaced module moves, metadata-key collision · #1289 | P2 | — | DONE — `parseBosRef` delegates to `parseRuntimeRef`; pointer plane derives through `keyPathOf` (golden ≡ tests); `appMetadata`/`meta.json` kind with legacy-key read fallback; module moved to `services/release/`; drizzle vestige dropped. Deferred: the walker merge (one `walkExtendsChain` core) — needs characterization tests of its own |
+| [091](./091-alchemy-ai-agent-loop.md) | The agent loop substrate — Alchemy AI as the hosted runtime for the tenant loop (design-first spike; alchemy 2.0.0-beta.88 `@alchemy.run/ai`) | P1 | 080 | IN PROGRESS (legs 1+2 done; **`plugins/agent-loop` landed 2026-12-03** — contract, engine on `effect/ai` 4.1.4 with MCP meta-tools over a per-session scoped key, detached turns, `/agent-loop` console UI, tests green, composed+adopted in dev. Remaining: a real model key for live turns, RQ3 DO substrate when durability demands, verdict) |
 
 Dependency notes:
 
@@ -85,6 +86,11 @@ Dependency notes:
   before the new `index/` family so the family is derived, not hand-built.
 - **089 depends on 084** — the index listing must target the corrected
   namespace-wide address.
+- **091 rides 080** — the spike proves the loop's *substrate* (hosted Alchemy
+  AI sessions over the platform's MCP surface), not its contract; the
+  one-prompt contract and composition policy are 080's, unchanged. The
+  `alchemy` catalog bump (beta.87 → beta.88, Effect `~4.1.7` lockstep) is a
+  separate small decision the spike deliberately does not gate.
 
 ## Direction
 

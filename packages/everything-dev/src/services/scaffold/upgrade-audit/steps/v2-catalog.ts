@@ -14,6 +14,7 @@ export const V2_CATALOG: Readonly<Record<string, string>> = {
   "@better-auth/passkey": "1.7.28",
   "@better-fetch/fetch": "1.3.3",
   "@distilled.cloud/fly-io": "1.0.0-rc.20",
+  "@effect/ai-openai": "4.1.4",
   "@effect/platform-node": "4.1.4",
   "@effect/platform-node-shared": "4.1.4",
   "@electric-sql/pglite": "^0.6.1",
