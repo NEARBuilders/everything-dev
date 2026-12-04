@@ -2,7 +2,6 @@ import { ClientOnly, Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { useAppTranslation } from "@/i18n/runtime";
 import { LanguageSelector } from "./language-selector";
-import { NearBranding } from "./near-branding";
 import { NetworkToggle } from "./network-toggle";
 import { PublicHeader } from "./public-header";
 
@@ -68,9 +67,6 @@ export function PublicShellFooter() {
         <ClientOnly>
           <NetworkToggle />
         </ClientOnly>
-        <div className="ml-3">
-          <NearBranding />
-        </div>
       </div>
     </div>
   );
