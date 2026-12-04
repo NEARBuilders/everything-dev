@@ -499,10 +499,11 @@ export async function openResolution(
         }
 
         const unknownAuthoredKeys = [...collectUnknownKeys(rawConfig ?? null, BosConfigSchema)];
+        const authoredPlugins = rawConfig
+          ? (rawConfig as Record<string, unknown>).plugins
+          : undefined;
         const authoredPluginKeys = new Set(
-          rawConfig && isPlainObject((rawConfig as Record<string, unknown>).plugins)
-            ? Object.keys((rawConfig as Record<string, unknown>).plugins)
-            : [],
+          isPlainObject(authoredPlugins) ? Object.keys(authoredPlugins) : [],
         );
         const config = await resolveConfigComposableEntries(
           BosConfigSchema.parse(overlayMerged),

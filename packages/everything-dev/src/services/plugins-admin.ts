@@ -686,7 +686,8 @@ async function resolveAddedEntry(
       message: `plugins.${pluginKey} did not survive the authored-config write`,
     });
   }
-  const entry = typeof raw === "string" ? { extends: raw } : raw;
+  const entry: Record<string, unknown> =
+    typeof raw === "string" ? { extends: raw } : isPlainObject(raw) ? raw : {};
   const carriesRef = AUTHORED_REF_FIELDS.some(
     (field) => typeof entry[field] === "string" && (entry[field] as string).length > 0,
   );
