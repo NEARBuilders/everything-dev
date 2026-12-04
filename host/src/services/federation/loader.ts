@@ -1,4 +1,4 @@
-import { Cache, Clock, Context, Duration, Effect, Exit, Layer, Schedule } from "effect";
+import { Cache, Cause, Clock, Context, Duration, Effect, Exit, Layer, Schedule } from "effect";
 import type { BosEnv } from "everything-dev/config";
 import { verifySriForUrl } from "everything-dev/deploy/integrity";
 import {
@@ -249,9 +249,9 @@ const rememberLoad = (
 
 /**
  * One expose load through the compose-pinned session: serialized share-scope
- * init, retry-bounded load, unwrap per the expose's contract. The session's
- * instance already carries this remote at this entry — reconciliation
- * happened when the compose opened its session.
+ * init, retry-bounded load, unwrap per the expose's contract — reconciliation
+ * happened when the compose opened its session. Each attempt logs its number,
+ * outcome, and duration at debug level: six wedged 30s attempts saturate the 180s readiness deadline (#1203).
  */ const loadExposeLookup = <T>(
   runtime: CompositionRuntime["Service"],
   cached: CachedLoad,
@@ -259,34 +259,53 @@ const rememberLoad = (
   Effect.gen(function* () {
     const { session, params } = cached;
     const { remoteName, entryUrl, expose, unwrapDefault, bypassModuleCache } = params;
-    if (bypassModuleCache) {
-      runtime.bypassModuleCache(session, remoteName);
-    }
 
-    const startedAt = yield* Clock.currentTimeMillis;
-    yield* runtime.initializeShareScope(session.mf);
-    const result = yield* Effect.tryPromise({
-      try: () => session.mf.loadRemote<any>(expose, { from: "build" }),
-      catch: (cause) => new FederationError({ remoteName, remoteUrl: entryUrl, cause }),
-    }).pipe(Effect.timeout("30 seconds"));
-    yield* Effect.logDebug("expose load").pipe(
-      Effect.annotateLogs({
-        remote: remoteName,
-        expose,
-        generation: session.generation,
-        bypassModuleCache,
-        durationMs: (yield* Clock.currentTimeMillis) - startedAt,
-      }),
+    let attempt = 0;
+    let startedAt = 0;
+    const logAttempt = (outcome: string, detail?: string) =>
+      Effect.gen(function* () {
+        const annotations: Record<string, string | number | boolean> = {
+          remote: remoteName,
+          expose,
+          generation: session.generation,
+          attempt,
+          outcome,
+          durationMs: (yield* Clock.currentTimeMillis) - startedAt,
+        };
+        if (bypassModuleCache) annotations.bypassModuleCache = true;
+        if (detail) annotations.detail = detail;
+        yield* Effect.logDebug("expose load").pipe(Effect.annotateLogs(annotations));
+      });
+
+    return yield* Effect.gen(function* () {
+      if (bypassModuleCache) {
+        runtime.bypassModuleCache(session, remoteName);
+      }
+      attempt += 1;
+      startedAt = yield* Clock.currentTimeMillis;
+      yield* runtime.initializeShareScope(session.mf);
+      const result = yield* Effect.tryPromise({
+        try: () => session.mf.loadRemote<any>(expose, { from: "build" }),
+        catch: (cause) => new FederationError({ remoteName, remoteUrl: entryUrl, cause }),
+      }).pipe(Effect.timeout("30 seconds"));
+      yield* logAttempt("ok");
+      if (!result) {
+        return yield* new ExposeModuleMissing({ expose, reason: "not-found" });
+      }
+      const module = result as { default?: T } | undefined;
+      return unwrapDefault
+        ? (module?.default ?? (yield* new ExposeModuleMissing({ expose, reason: "no-default" })))
+        : (module as T);
+    }).pipe(
+      Effect.tapError((error) =>
+        logAttempt(
+          Cause.isTimeoutError(error) ? "timeout" : "failed",
+          error instanceof Error ? error.message : String(error),
+        ),
+      ),
+      Effect.retry(retrySchedule),
     );
-    if (!result) {
-      return yield* new ExposeModuleMissing({ expose, reason: "not-found" });
-    }
-    const module = result as { default?: T } | undefined;
-    return unwrapDefault
-      ? (module?.default ?? (yield* new ExposeModuleMissing({ expose, reason: "no-default" })))
-      : (module as T);
   }).pipe(
-    Effect.retry(retrySchedule),
     Effect.mapError((error) =>
       error instanceof FederationError
         ? error

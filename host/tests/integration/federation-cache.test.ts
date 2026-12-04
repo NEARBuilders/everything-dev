@@ -1,4 +1,4 @@
-import { Effect, ManagedRuntime } from "effect";
+import { Effect, Logger, ManagedRuntime, References } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RuntimeConfig } from "../../src/services/config";
 
@@ -399,6 +399,82 @@ describe("ui expose loads (routeConfig / compose)", () => {
     await expect(runLoaded(loadCoreUiRouteConfig(entry, "development", session))).rejects.toThrow(
       /routeConfigLoaders/,
     );
+  });
+});
+
+describe("loadExposeLookup attempt diagnostics", () => {
+  beforeEach(async () => {
+    await startFederationLifecycle();
+    vi.clearAllMocks();
+    verifySriForUrlMock.mockResolvedValue(undefined);
+  });
+
+  it("logs one debug line per attempt — number, outcome, duration — across retries (#1203)", async () => {
+    const router = {
+      default: { renderToStream: vi.fn(), getRouteHead: vi.fn(), createRouter: vi.fn() },
+    };
+    loadRemoteMock
+      .mockRejectedValueOnce(new Error("remote wedged"))
+      .mockRejectedValueOnce(new Error("remote wedged"))
+      .mockResolvedValueOnce(router);
+
+    const entries: Array<{ message: unknown; annotations: Record<string, unknown> }> = [];
+    const capture = Logger.map(Logger.formatStructured, (structured) => {
+      entries.push({ message: structured.message, annotations: structured.annotations });
+    });
+
+    const config = createRuntimeConfig({
+      ssrIntegrity: "sha384-ssr-a",
+      ssrEntryUrl: "https://cdn.example.com/ui-ssr/remoteEntry.server.aaa.js",
+    });
+    const session = await openSession("https://cdn.example.com/ui-ssr/remoteEntry.server.aaa.js");
+
+    const loaded = await runLoaded(
+      loadRouterModule(config, undefined, session).pipe(
+        Effect.provide(Logger.layer([capture])),
+        Effect.provideService(References.MinimumLogLevel, "Debug"),
+      ),
+    );
+
+    expect(loaded).toBe(router.default);
+    expect(loadRemoteMock).toHaveBeenCalledTimes(3);
+
+    const attemptLines = entries.filter((entry) => entry.message === "expose load");
+    expect(attemptLines.map((entry) => entry.annotations.attempt)).toEqual([1, 2, 3]);
+    expect(attemptLines.slice(0, 2).map((entry) => entry.annotations.outcome)).toEqual([
+      "failed",
+      "failed",
+    ]);
+    expect(attemptLines[2]?.annotations.outcome).toBe("ok");
+    for (const entry of attemptLines) {
+      expect(entry.annotations.durationMs).toEqual(expect.any(Number));
+    }
+    expect(attemptLines[0]?.annotations.detail).toContain("remote wedged");
+    expect(attemptLines[2]?.annotations).not.toHaveProperty("detail");
+  });
+
+  it("stays quiet at the default log level", async () => {
+    const router = {
+      default: { renderToStream: vi.fn(), getRouteHead: vi.fn(), createRouter: vi.fn() },
+    };
+    loadRemoteMock.mockResolvedValue(router);
+
+    const entries: Array<{ message: unknown }> = [];
+    const capture = Logger.map(Logger.formatStructured, (structured) => {
+      entries.push({ message: structured.message });
+    });
+
+    const config = createRuntimeConfig({
+      ssrIntegrity: "sha384-ssr-a",
+      ssrEntryUrl: "https://cdn.example.com/ui-ssr/remoteEntry.server.aaa.js",
+    });
+    const session = await openSession("https://cdn.example.com/ui-ssr/remoteEntry.server.aaa.js");
+
+    await runLoaded(
+      loadRouterModule(config, undefined, session).pipe(Effect.provide(Logger.layer([capture]))),
+    );
+
+    expect(entries.filter((entry) => entry.message === "expose load")).toHaveLength(0);
   });
 });
 
