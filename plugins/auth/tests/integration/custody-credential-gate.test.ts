@@ -80,5 +80,55 @@ describe("custody credential API-key gate (#1285)", () => {
     expect(String(result.body.message)).toMatch(/custody:read/);
     const row = await services.db.query.custodyWallet.findFirst();
     expect(row?.lastUsedAt).toBeNull();
+    expect(getBalanceMock).not.toHaveBeenCalled();
+  });
+
+  it("refuses the register endpoint to a deploy-scoped API key before any OutLayer work", async () => {
+    const { services } = await createTestServices();
+    const user = await createTestUser(services);
+    const deployKey = await mintKey(services, user.userId, { bundles: ["write"] });
+    registerMock.mockClear();
+
+    const result = await custodyCall(services, "register", { "x-api-key": deployKey });
+
+    expect(result.status).toBe(403);
+    expect(registerMock).not.toHaveBeenCalled();
+    const row = await services.db.query.custodyWallet.findFirst();
+    expect(row).toBeUndefined();
+  });
+
+  it("admits an API key that carries the custody:read permission", async () => {
+    const { services } = await createTestServices();
+    const user = await createTestUser(services);
+    await registerWallet(services, user);
+    const custodyKey = await mintKey(services, user.userId, { custody: ["read"] });
+
+    const result = await custodyCall(services, "credential", { "x-api-key": custodyKey });
+
+    expect(result.status).toBe(200);
+    expect(result.body.apiKey).toBe(CUSTODY_CREDENTIAL);
+  });
+
+  it("keeps the cookie-session path working unchanged", async () => {
+    const { services } = await createTestServices();
+    const user = await createTestUser(services);
+    await registerWallet(services, user);
+
+    const result = await custodyCall(services, "credential", user.reqHeaders);
+
+    expect(result.status).toBe(200);
+    expect(result.body.apiKey).toBe(CUSTODY_CREDENTIAL);
+  });
+
+  it("still refuses an invalid API key outright", async () => {
+    const { services } = await createTestServices();
+    const user = await createTestUser(services);
+    await registerWallet(services, user);
+
+    const result = await custodyCall(services, "credential", {
+      "x-api-key": "api_not_a_real_key_000000",
+    });
+
+    expect(result.status).toBe(403);
   });
 });
