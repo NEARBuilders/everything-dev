@@ -490,7 +490,7 @@ describe.each(INSTALL_CELLS)("init $level@$composition — born healthy (install
             gate: "born-green:stub-presence",
             effect: Effect.gen(function* () {
               const missing = Object.keys(CORE_UI_STUBS).filter(
-                (relative) => !existsSync(join(child.dir, "ui", "src", relative)),
+                (relative) => !existsSync(join(child.dir, "ui", relative)),
               );
               if (missing.length > 0) {
                 return yield* new GateError({
