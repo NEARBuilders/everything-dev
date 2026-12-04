@@ -28,6 +28,7 @@ import { fetchRemotePluginManifest } from "./registry/fastkv";
 import { isAppDescriptorPath, parseAppDescriptorModule } from "./resolution/load";
 import { buildRuntimePluginsForConfig } from "./resolution/runtime";
 import { openResolution, type ResolutionSession } from "./resolution/session";
+import { renameLegacyDevOverlay } from "./scaffold/dev-overlay-migration";
 import { runPnpmInstall } from "./scaffold/init";
 import { ensureWorkspacePackageGlob } from "./scaffold/workspace-packages";
 import { getPluginRef } from "./workspace/build-train";
@@ -319,6 +320,14 @@ export class PluginAdminService extends Context.Service<
             const notices: string[] = [];
             if (isLocal && localDir) {
               const packageGlob = sourceInput.slice("local:".length).replace(/\/+$/, "");
+              const renamedOverlay = yield* persisted(async () =>
+                renameLegacyDevOverlay(root, packageGlob),
+              ).pipe(Effect.catch(() => Effect.succeed(null)));
+              if (renamedOverlay) {
+                notices.push(
+                  `renamed ${renamedOverlay} to ${join(packageGlob, "bos.dev.ts")} (original preserved under .bos/sync-backup/${packageGlob})`,
+                );
+              }
               if (!manifestSecrets.present) {
                 notices.push(
                   `no built dist/plugin.manifest.json for ${packageGlob} — run pnpm --dir ${packageGlob} build to surface declared secrets`,

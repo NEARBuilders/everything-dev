@@ -36,21 +36,31 @@ export async function renameLegacyPluginDevOverlays(projectDir: string): Promise
   const renamed: string[] = [];
 
   for (const rel of unitDirs(projectDir)) {
-    const legacyPath = join(projectDir, rel, LEGACY_NAME);
-    if (!existsSync(legacyPath)) continue;
-
-    const backupDir = join(projectDir, ".bos", "sync-backup", rel);
-    mkdirSync(backupDir, { recursive: true });
-    copyFileSync(legacyPath, join(backupDir, LEGACY_NAME));
-
-    const canonicalPath = join(projectDir, rel, CANONICAL_NAME);
-    if (existsSync(canonicalPath)) {
-      rmSync(legacyPath, { force: true });
-    } else {
-      renameSync(legacyPath, canonicalPath);
-    }
-    renamed.push(join(rel, LEGACY_NAME));
+    const legacy = renameLegacyDevOverlay(projectDir, rel);
+    if (legacy) renamed.push(legacy);
   }
 
   return renamed;
+}
+
+/**
+ * The single-unit slice: rename `plugin.dev.ts` to `bos.dev.ts` inside one
+ * unit directory (backup under `.bos/sync-backup/<rel>`), or return null
+ * when the unit carries no legacy overlay.
+ */
+export function renameLegacyDevOverlay(projectDir: string, rel: string): string | null {
+  const legacyPath = join(projectDir, rel, LEGACY_NAME);
+  if (!existsSync(legacyPath)) return null;
+
+  const backupDir = join(projectDir, ".bos", "sync-backup", rel);
+  mkdirSync(backupDir, { recursive: true });
+  copyFileSync(legacyPath, join(backupDir, LEGACY_NAME));
+
+  const canonicalPath = join(projectDir, rel, CANONICAL_NAME);
+  if (existsSync(canonicalPath)) {
+    rmSync(legacyPath, { force: true });
+  } else {
+    renameSync(legacyPath, canonicalPath);
+  }
+  return join(rel, LEGACY_NAME);
 }

@@ -528,6 +528,46 @@ describe("bos plugin add (extends chain)", () => {
     expect(existsSync(join(dir, ".env"))).toBe(false);
   });
 
+  it("renames a vendored plugin.dev.ts overlay with a backup and a notice", async () => {
+    const dir = newChildDir();
+    makePluginDir(dir, "plugins/legacy");
+    writeFileSync(join(dir, "plugins", "legacy", "plugin.dev.ts"), "export default {};\n");
+    const session = await sessionOf(dir);
+
+    const result = await runAdd(session, { source: "local:plugins/legacy" });
+
+    expect(result.status, result.error).toBe("added");
+    expect(existsSync(join(dir, "plugins", "legacy", "bos.dev.ts"))).toBe(true);
+    expect(existsSync(join(dir, "plugins", "legacy", "plugin.dev.ts"))).toBe(false);
+    expect(existsSync(join(dir, ".bos", "sync-backup", "plugins", "legacy", "plugin.dev.ts"))).toBe(
+      true,
+    );
+    expect(result.notices?.join(" ")).toContain("renamed plugins/legacy/plugin.dev.ts");
+    expect(result.notices?.join(" ")).toContain("bos.dev.ts");
+  });
+
+  it("backs up and removes the legacy overlay when bos.dev.ts already exists", async () => {
+    const dir = newChildDir();
+    makePluginDir(dir, "plugins/dual");
+    writeFileSync(join(dir, "plugins", "dual", "plugin.dev.ts"), "export default {};\n");
+    writeFileSync(
+      join(dir, "plugins", "dual", "bos.dev.ts"),
+      "export default { canonical: true };\n",
+    );
+    const session = await sessionOf(dir);
+
+    const result = await runAdd(session, { source: "local:plugins/dual" });
+
+    expect(result.status, result.error).toBe("added");
+    expect(existsSync(join(dir, "plugins", "dual", "plugin.dev.ts"))).toBe(false);
+    expect(readFileSync(join(dir, "plugins", "dual", "bos.dev.ts"), "utf-8")).toContain(
+      "canonical",
+    );
+    expect(existsSync(join(dir, ".bos", "sync-backup", "plugins", "dual", "plugin.dev.ts"))).toBe(
+      true,
+    );
+  });
+
   it("fails loud on types-generation failure after the composition is saved", async () => {
     const dir = newChildDir();
     const session = await sessionOf(dir);
