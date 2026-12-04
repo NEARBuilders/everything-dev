@@ -84,3 +84,21 @@ otherwise competes with the index route); a `_mount/` directory without its layo
 file is an error; pathed routes cannot take a custom id — namespacing applies to
 pathless layouts only. Remote containers resolve chunks from the remote's origin
 (`publicPath: "auto"`), or the composing page's origin answers 404 (`ChunkLoadError`).
+
+## Amendment (2026-12): app-pulled core uis compose under per-app keys (#1036)
+
+The generator invariant above (`manifest.gen.json`'s `name` equals the descriptor's
+plugin key) has one named exception. A plugin entry that extends an app pulls that
+app's core ui — a bundle built with the fixed core key (`ui`) as its manifest
+identity and its container name. Composed into the consuming host it would collide
+with the consumer's own core under the shared name (the `window.ui` overwrite class
+of #636), so the composition boundary re-keys it: a non-core source whose manifest
+names itself the fixed core key composes under the pulling entry's layout key —
+routes, claims, digest, and the client payload all carry the per-app key, and the
+manifest lookup invariant holds against the re-keyed identity. The consumer's own
+core keeps the fixed key; core-wins precedence applies to pulled uis as to any
+plugin source. Resolution names the pulled ui's MF container from the pulling
+entry's key too (`<key>-ui`, sanitized — never a provider-reported name, which can
+repeat across providers), so two app pulls in one host cannot share a container.
+Any other manifest-name mismatch still drops the source (identity mismatch, as
+before).

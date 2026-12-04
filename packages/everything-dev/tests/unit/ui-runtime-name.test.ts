@@ -54,7 +54,7 @@ describe("resolveUiRuntimeName", () => {
             ? "@everything-dev/auth-ui"
             : fixture.name === "folder-form"
               ? "@everything-dev/auth-plugin"
-              : "auth-ui",
+              : "auth-plugin-ui",
         );
         if (fixture.name === "bare") {
           expect(name).toBe("auth-ui");
@@ -70,6 +70,12 @@ describe("resolveUiRuntimeName", () => {
 
   it("prefers the authored name when no local path exists (remote source)", () => {
     expect(resolveUiRuntimeName({ name: "auth-ui" }, undefined, "auth-plugin")).toBe("auth-ui");
+  });
+
+  it("the no-stamp fallback derives from the entry's layout key, sanitized (#1036)", () => {
+    expect(resolveUiRuntimeName(undefined, undefined, "appb")).toBe("appb_ui");
+    expect(resolveUiRuntimeName(undefined, undefined, "@scope/app c")).toBe("_scope_app_c_ui");
+    expect(resolveUiRuntimeName(undefined, undefined, "auth")).toBe("auth_ui");
   });
 });
 

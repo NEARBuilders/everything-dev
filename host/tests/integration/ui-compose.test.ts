@@ -653,6 +653,138 @@ describe("composeUi", () => {
   });
 });
 
+describe("two apps with different uis compose in one host (#1036)", () => {
+  const APPB_CORE_MANIFEST = {
+    name: "ui",
+    manifestVersion: 2,
+    routes: [{ id: "_admin", type: "layout", mount: "admin", file: "_admin.tsx" }],
+  };
+  const APPC_CORE_MANIFEST = {
+    name: "ui",
+    manifestVersion: 2,
+    routes: [{ id: "_org", type: "layout", mount: "org", file: "_org.tsx" }],
+  };
+
+  const appPullPlugin = (key: string) =>
+    ({
+      name: key,
+      url: `https://cdn.example.com/${key}-api`,
+      entry: `https://cdn.example.com/${key}-api/mf-manifest.json`,
+      source: "remote",
+      ui: {
+        name: `${key}-ui`,
+        url: `https://cdn.example.com/${key}-ui`,
+        entry: `https://cdn.example.com/${key}-ui/mf-manifest.json`,
+        browserManifestUrl: `https://cdn.example.com/${key}-ui/mf-manifest.json`,
+        entryUrl: `https://cdn.example.com/${key}-ui/remoteEntry.aaa.js`,
+        source: "remote",
+        ssrUrl: `https://cdn.example.com/${key}-ui-ssr`,
+        ssrIntegrity: `sha384-${key}`,
+        ssrEntryUrl: `https://cdn.example.com/${key}-ui-ssr/remoteEntry.server.aaa.js`,
+      },
+    }) as never;
+
+  const configWithTwoAppPulls = (): RuntimeConfig => {
+    const config = createBaseRuntimeConfig();
+    config.plugins = {
+      appb: appPullPlugin("appb"),
+      appc: appPullPlugin("appc"),
+    };
+    return config;
+  };
+
+  const serveAppPulls = (): void => {
+    fetchMock.mockImplementation(async (url: unknown) => {
+      const target = String(url);
+      if (target.startsWith("https://cdn.example.com/appb-ui/")) {
+        return manifestResponse(APPB_CORE_MANIFEST);
+      }
+      if (target.startsWith("https://cdn.example.com/appc-ui/")) {
+        return manifestResponse(APPC_CORE_MANIFEST);
+      }
+      return manifestResponse(CORE_MANIFEST);
+    });
+    cache.remoteManifests.clear();
+  };
+
+  it("composes each pulled app's core ui under its per-app key without container-name collision", async () => {
+    serveAppPulls();
+    const config = configWithTwoAppPulls();
+
+    expect(uiSources(config).map((source) => [source.key, source.mfName])).toEqual([
+      ["appb", "appb-ui"],
+      ["appc", "appc-ui"],
+      ["ui", "ui"],
+    ]);
+
+    const variant = await compose(config);
+
+    const constructInput = construct.mock.calls[0]![0] as {
+      plugins: Array<{ key: string; mfName: string }>;
+    };
+    expect(constructInput.plugins).toEqual([
+      { key: "appb", mfName: "appb-ui" },
+      { key: "appc", mfName: "appc-ui" },
+      { key: "ui", mfName: "ui" },
+    ]);
+
+    expect(variant.clientPayload.remotes).toEqual([
+      {
+        key: "appb",
+        name: "appb-ui",
+        entry: "https://cdn.example.com/appb-ui/remoteEntry.aaa.js",
+        manifestUrl: "https://cdn.example.com/appb-ui/mf-manifest.json",
+      },
+      {
+        key: "appc",
+        name: "appc-ui",
+        entry: "https://cdn.example.com/appc-ui/remoteEntry.aaa.js",
+        manifestUrl: "https://cdn.example.com/appc-ui/mf-manifest.json",
+      },
+      CORE_REMOTE,
+    ]);
+    expect(variant.clientPayload.manifests.map((manifest) => manifest.name)).toEqual([
+      "appb",
+      "appc",
+      "ui",
+    ]);
+  });
+
+  it("mirrors the per-app keys into the client payload — SSR/client digest parity holds", async () => {
+    serveAppPulls();
+    const config = configWithTwoAppPulls();
+    const variant = await compose(config);
+    const client = await composeClient(config);
+
+    expect(client?.digest).toBe(variant.digest);
+    expect(client?.clientPayload).toEqual(variant.clientPayload);
+  });
+
+  it("still drops a source whose manifest names itself neither its key nor the core key", async () => {
+    serveAppPulls();
+    fetchMock.mockImplementation(async (url: unknown) => {
+      const target = String(url);
+      if (target.startsWith("https://cdn.example.com/appb-ui/")) {
+        const misnamed = { ...APPB_CORE_MANIFEST, name: "something-else" };
+        return manifestResponse(misnamed);
+      }
+      if (target.startsWith("https://cdn.example.com/appc-ui/")) {
+        return manifestResponse(APPC_CORE_MANIFEST);
+      }
+      return manifestResponse(CORE_MANIFEST);
+    });
+    cache.remoteManifests.clear();
+
+    const variant = await compose(configWithTwoAppPulls());
+
+    expect(variant.clientPayload.remotes.map((remote) => remote.key)).toEqual(["appc", "ui"]);
+    expect(variant.clientPayload.manifests.map((manifest) => manifest.name)).toEqual([
+      "appc",
+      "ui",
+    ]);
+  });
+});
+
 describe("composeClientPayload", () => {
   it("mirrors the SSR variant's client payload and digest exactly", async () => {
     const config = configWithPlugin();
