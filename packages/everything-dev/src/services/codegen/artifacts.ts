@@ -137,7 +137,7 @@ export function authoringUiTargets(
   for (const [key, plugin] of Object.entries(config.plugins ?? {})) {
     if (typeof plugin === "string") continue;
     const uiRef = plugin.ui;
-    if (!uiRef || uiRef === false) continue;
+    if (!uiRef) continue;
     const uiRoot = resolveLocalDevelopmentPath(uiRef.development, configDir);
     if (!uiRoot || !existsSync(join(uiRoot, "src/routes"))) continue;
     targets.push({
