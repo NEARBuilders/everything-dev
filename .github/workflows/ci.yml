@@ -814,6 +814,11 @@ jobs:
           done' >> resource-watchdog.log 2>&1 &
 
       - name: Run browser regression suite (${{ matrix.mode }}, shard ${{ matrix.shard }})
+        env:
+          # The playwright config reads the stack mode from the environment;
+          # --project only filters specs. Without this the shard boots the
+          # dev:ssr stack and start-only assertions fail against it.
+          REGRESSION_MODE: ${{ matrix.mode }}
         run: pnpm exec playwright test -c tests/regression/browser/playwright.config.mjs --project=${{ matrix.mode }} --shard=${{ matrix.shard }}
 
       - name: Upload regression artifacts on failure or cancel

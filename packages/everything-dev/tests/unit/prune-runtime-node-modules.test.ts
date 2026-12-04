@@ -6,6 +6,7 @@ import {
   expandWorkspaceGlobs,
   pruneNodeModules,
   readWorkspacePackageGlobs,
+  verifyRuntimeImports,
 } from "../../../../scripts/prune-runtime-node-modules";
 
 const tmpRoot = join(import.meta.dirname, ".prune-fixture");
@@ -118,5 +119,65 @@ describe("expandWorkspaceGlobs", () => {
     const dirs = expandWorkspaceGlobs(join(tmpRoot, "ws"), ["plugins/*"]);
     expect(dirs).toHaveLength(1);
     expect(dirs[0]).toContain("one");
+  });
+});
+
+describe("verifyRuntimeImports", () => {
+  function verifyFixture(bodies: {
+    dist: string;
+    peers?: Record<string, string>;
+    installed?: string[];
+  }) {
+    const root = join(tmpRoot, "verify");
+    const distDir = join(root, "packages/framework/dist");
+    mkdirSync(distDir, { recursive: true });
+    writeFileSync(join(distDir, "index.mjs"), bodies.dist);
+    pkg(join(root, "packages/framework"), {
+      name: "framework",
+      peerDependencies: bodies.peers ?? {},
+    });
+    for (const name of bodies.installed ?? []) {
+      pkg(join(root, "node_modules", name), { name });
+    }
+    return root;
+  }
+
+  it("fails when a runtime dist imports a package the prune removed", () => {
+    const root = verifyFixture({ dist: `import { x } from "gone";\nexport { x };\n` });
+    expect(() => verifyRuntimeImports(root)).toThrow(/missing from/);
+  });
+
+  it("passes when every bare import resolves", () => {
+    const root = verifyFixture({ dist: `import { x } from "here";\n`, installed: ["here"] });
+    expect(() => verifyRuntimeImports(root)).not.toThrow();
+  });
+
+  it("ignores import statements embedded in template literals", () => {
+    const root = verifyFixture({
+      dist: [
+        "const generated = `",
+        'import { context } from "velite";',
+        "export default {};",
+        "`;",
+        "export { generated };",
+      ].join("\n"),
+    });
+    expect(() => verifyRuntimeImports(root)).not.toThrow();
+  });
+
+  it("exempts the importing package's declared peers", () => {
+    const root = verifyFixture({
+      dist: `import * as Alchemy from "alchemy";\nimport * as Provider from "@scope/provider";\n`,
+      peers: { alchemy: "*", "@scope/provider": "*" },
+    });
+    expect(() => verifyRuntimeImports(root)).not.toThrow();
+  });
+
+  it("still verifies a missing import that is not a declared peer", () => {
+    const root = verifyFixture({
+      dist: `import * as Alchemy from "alchemy";\nimport { x } from "gone";\n`,
+      peers: { alchemy: "*" },
+    });
+    expect(() => verifyRuntimeImports(root)).toThrow(/missing from node_modules.*\bgone\b/s);
   });
 });
