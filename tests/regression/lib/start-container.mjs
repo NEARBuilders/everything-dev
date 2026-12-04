@@ -217,7 +217,7 @@ const main = async () => {
     await run("docker", ["pull", prebuilt]);
     await run("docker", ["tag", prebuilt, image]);
   } else {
-    log(`building the deployment image (docker build --target regression)…`);
+    log(`building the regression fixture image (docker build --target regression)…`);
     await run("docker", ["build", "--target", "regression", "-t", image, "."]);
   }
 

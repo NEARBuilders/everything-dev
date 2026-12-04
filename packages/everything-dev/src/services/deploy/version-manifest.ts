@@ -1,5 +1,5 @@
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import path, { join } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import {
   type BuildEntryReport,
   BuildEntryReportSchema,
@@ -12,7 +12,6 @@ import {
   WorkspaceVersionManifestSchema,
 } from "every-plugin/version-manifest";
 import { BUILD_REPORT_FILENAME } from "../../infra/filenames";
-import { bundleUrlToStagedPath, resolveContained } from "../resolution/resolver";
 import {
   asDigest,
   clearVerifiedCache,
@@ -187,58 +186,11 @@ export function resolvedIntegrityMap(r: ResolvedRemoteVersion): Record<string, s
 }
 
 /**
- * Staged-remote preference (ADR 0020/0021 self-contained tier): when a runtime
- * stages its own namespace under `BOS_BUNDLE_DIR`, a remote resolves from the
- * staged dist's own version manifest instead of the config's pin — pinned
- * manifest bytes that predate the image (deploy lag after a release bump)
- * cannot exist in the staged namespace, so their hashed files would 404 the
- * disk and fall through to the network, where the stale immutable bytes
- * still answer 200 and boot a foreign build. The staged manifest is trusted
- * (staged by the image build itself) and skipped entirely when the remote is
- * absent from the staged namespace or the pinned manifest is present (the
- * normal healthy case, which keeps the pin's SRI check).
- */
-function readStagedRemoteVersion(base: string, digest: RemoteDigest): ResolvedRemoteVersion | null {
-  const bundleDir = process.env.BOS_BUNDLE_DIR;
-  if (!bundleDir) return null;
-
-  const slotDir = bundleUrlToStagedPath(base, bundleDir);
-  if (!slotDir || !existsSync(slotDir)) return null;
-
-  const pinnedManifestPath = resolveContained(slotDir, digest.manifest);
-  if (!pinnedManifestPath || existsSync(pinnedManifestPath)) return null;
-
-  const versionsDir = path.join(slotDir, "versions");
-  if (!existsSync(versionsDir)) return null;
-  const manifests = readdirSync(versionsDir)
-    .filter((name) => name.endsWith(".json"))
-    .map((name) => path.join(versionsDir, name))
-    .filter((file) => statSync(file).isFile())
-    .sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs || (a < b ? -1 : 1));
-  if (manifests.length === 0) return null;
-  const manifestPath = manifests[0];
-  if (!manifestPath) return null;
-
-  try {
-    const manifest = WorkspaceVersionManifestSchema.parse(
-      JSON.parse(readFileSync(manifestPath, "utf8")),
-    );
-    // Staged dists materialize flat at the slot dir — `versions/<dirId>/` is
-    // a CDN-layout concept the disk does not carry, so the manifest's dir
-    // must not prefix the staged coordinates.
-    return remoteVersionFromManifest(base, manifest, { ignoreDir: true });
-  } catch {
-    return null;
-  }
-}
-
-/**
  * The container manifest document a pinned boot registers (#874): the pin's
- * hashed browser manifest copy when the build emitted one — immutable in both
- * the CDN layout and the staged flat layout — else the fixed name under the
- * pin's immutable version directory (#826; CDN only — staged dists are flat
- * on disk), else the fixed name at the slot root. The last tier is the
- * legacy/dev shape, and the tier the #874 incident rode: reading the fixed
+ * hashed browser manifest copy when the build emitted one — immutable in the
+ * CDN layout — else the fixed name under the pin's immutable version
+ * directory (#826), else the fixed name at the slot root. The last tier is
+ * the legacy/dev shape, and the tier the #874 incident rode: reading the fixed
  * name at the mutable slot root lets a later root publish move bytes the
  * child's pin never named.
  */
@@ -247,7 +199,7 @@ export function pinnedManifestDocumentUrl(
   resolved: Pick<ResolvedRemoteVersion, "base" | "dir" | "browserManifestUrl">,
 ): string {
   if (resolved.browserManifestUrl) return resolved.browserManifestUrl;
-  if (resolved.dir && !process.env.BOS_BUNDLE_DIR) {
+  if (resolved.dir) {
     return `${resolved.base.replace(/\/$/, "")}/${resolved.dir}/${MF_MANIFEST_FILENAME}`;
   }
   return fallbackUrl;
@@ -258,9 +210,6 @@ export async function resolveRemoteVersion(input: {
   digest: RemoteDigest;
   fetchImpl?: typeof fetch;
 }): Promise<Verified<ResolvedRemoteVersion>> {
-  const staged = readStagedRemoteVersion(input.base, input.digest);
-  if (staged) return mark(staged);
-
   const manifestUrl = manifestDocumentUrl(input.base, input.digest.manifest);
   try {
     const manifest = await verifyDocument({

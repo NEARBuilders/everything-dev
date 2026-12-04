@@ -1300,39 +1300,6 @@ exports[`public-surface guard > symbol list per entry matches the snapshot (upda
 ]
 `;
 
-exports[`public-surface guard > symbol list per entry matches the snapshot (update it in the same PR as the export change) > ./resolution/resolver 1`] = `
-[
-  {
-    "kind": "interface",
-    "name": "BundleNamespace",
-  },
-  {
-    "kind": "class",
-    "name": "BundleResolver",
-  },
-  {
-    "kind": "function",
-    "name": "bundleUrlToLocalPath",
-  },
-  {
-    "kind": "function",
-    "name": "bundleUrlToStagedPath",
-  },
-  {
-    "kind": "function",
-    "name": "installBundleFetchFromEnv",
-  },
-  {
-    "kind": "function",
-    "name": "installGlobalBundleFetch",
-  },
-  {
-    "kind": "function",
-    "name": "resolveContained",
-  },
-]
-`;
-
 exports[`public-surface guard > symbol list per entry matches the snapshot (update it in the same PR as the export change) > ./resolution/session 1`] = `
 [
   {

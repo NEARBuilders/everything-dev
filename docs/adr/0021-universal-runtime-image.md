@@ -1,7 +1,10 @@
 # ADR 0021: Universal runtime image — one image, identity-selected tiers
 
 Date: 2026-09-26
-Status: Accepted
+Status: Accepted (amended 2026-12-03 — the self-contained tier and
+`BOS_BUNDLE_DIR` were removed end-to-end; every runtime boots registry-tier
+over the CDN. The bundle cache survives as the federation loader's SRI
+last-known-good)
 
 Amended 2026-11-27 (ADR 0048): the container's PID 1 is the boot session supervising exactly one `host-module` unit (the in-process MF host); the container's exit code is the boot verdict — a production boot that cannot bring a unit up exits non-zero, which is the contract the deploy smoke's exit watch consumes.Complements: [ADR 0020](0020-child-bundle-storage-r2.md) (child bundle storage), [ADR 0011](0011-image-native-artifacts.md) (image-native boot)
 
@@ -32,13 +35,11 @@ the identity selects the tier at boot.**
    the regression fixture is named `regression` (built explicitly with
    `--target regression`). The regression harness entry keeps its baked
    local-config boot for deterministic browser suites.
-2. **Tier auto-detection:** `installBundleFetchFromEnv` checks whether
-   `<BOS_BUNDLE_DIR>/<account>/<gateway>/` exists for the effective identity
-   (`BOS_ACCOUNT`/`BOS_GATEWAY` env, else the config's `account`/`domain`).
-   Staged → self-contained tier (own-namespace URLs resolve from disk).
-   Unstaged → registry tier (network fetch, outbound stale-if-error cache),
-   with a one-line notice. No env overrides required; a child can never
-   accidentally 404 its own namespace against the root's staged bytes.
+2. **Tier auto-detection** (removed 2026-12-03 — see the status amendment):
+   the self-contained tier is gone and the resolver that performed this
+   detection (`installBundleFetchFromEnv`) no longer exists. Every runtime
+   boots registry-tier: pin-verified CDN fetch through the federation
+   loader's pipeline.
 3. **Inbound namespace guard (transitional):** until all URLs move to the CDN
    (ADR 0020), the host's `/bundles/*` FS handler serves only the runtime's
    own namespace; foreign namespaces fall through to the proxy+cache handler
@@ -156,16 +157,15 @@ this:
   should boot from identity (`BOS_ACCOUNT`/`BOS_GATEWAY` → FastKV) or a
   mounted config — never from config materialized at image-build time.
 
-Decision 2's tier auto-detection stays as written: with `BOS_BUNDLE_DIR`
-unset (the image default), every namespace takes the network fetch +
-write-through + stale-if-error cache path — the path every registry-tier
-instance already booted through. An operator may still opt into a staged
-namespace by mounting one and setting `BOS_BUNDLE_DIR`; `bos mf check`
-resolves its config from the registry identity when no local authored config
-exists. The `regression` target keeps its staged dists and baked local config
-— it is a test fixture, built explicitly with `--target regression`, never
-the deployment artifact. A bare `bos start` with no identity and no mounted
-config fails with `StartConfigMissing` — loud, by design.
+Decision 2's tier auto-detection is gone (amended 2026-12-03): every
+namespace takes the registry-tier path — the federation loader's
+pin-checked CDN fetch, with the bundle cache as SRI last-known-good.
+`bos mf check` resolves its config from the registry identity when no local
+authored config exists. The `regression` target is a test fixture, built
+explicitly with `--target regression`: it serves its dists over
+container-local HTTP like production and bakes no config. A bare `bos start`
+with no identity and no mounted config fails with `StartConfigMissing` —
+loud, by design.
 
 ## Amendment (2026-10-21): child pins via the platform manifest — `ci.image` is gone
 

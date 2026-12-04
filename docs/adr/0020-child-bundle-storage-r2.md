@@ -1,7 +1,11 @@
 # ADR 0020: Child bundle storage — R2-backed CDN distribution for all namespaces
 
 Date: 2026-09-26
-Status: Accepted
+Status: Accepted (amended 2026-12-03 — the self-contained `BOS_BUNDLE_DIR`
+tier was removed end-to-end: the resolver's staged namespace, the
+staged-manifest boot preference, and the regression fixture's staging. Boot is
+registry-tier only — pin-verified CDN fetch, with the bundle cache surviving
+as the federation loader's SRI last-known-good)
 Amends: [ADR 0011](0011-image-native-artifacts.md) (image-native stays for the root's *boot*, not its *distribution*)
 Un-supersedes: the child-storage half of [ADR 0015](0015-platform-bundle-storage-orpc-file-transport.md) (the oRPC storage route design returns, with an object-store backend replacing the deleted Postgres flow)
 
@@ -78,8 +82,9 @@ ADR 0011 rejected a central CDN for two reasons, both re-examined:
 - **The shared failure point**: accepted consciously. Children already depend
   on the base for host code the moment they `extends`; the CDN moves that
   dependency from the base's host process to Cloudflare's edge (higher
-  uptime, not lower). Outbound stale-if-error caches
-  (`BOS_BUNDLE_CACHE_DIR`) cover outages with last-known-good bytes.
+  uptime, not lower). The federation loader's last-known-good bundle cache
+  covers outages with stale bytes (an implicit root; the operator knob is
+  gone).
   Decentralization is provided by competing bases, not by every child
   carrying its own bytes.
 
@@ -217,7 +222,7 @@ hashes diverged). With the boot policy preferring staged bytes, the root
 rendered image-built filenames while browsers fetched the published CDN pins
 — a 404 and broken hydration. The CDN is now the single distribution source
 for every namespace, root included: a cold boot fetches the published pins
-over the network once, then `BOS_BUNDLE_CACHE_DIR`'s stale-if-error cache
-covers upstream outages. The image is the runtime process, not a
-distribution artifact. `BOS_BUNDLE_DIR` survives as an operator opt-in (a
-mounted staged namespace) and as the regression fixture's serving mechanism.
+over the network once, then the federation loader's last-known-good bundle
+cache covers upstream outages. The image is the runtime process, not a
+distribution artifact; the regression fixture serves its dists over
+container-local HTTP.

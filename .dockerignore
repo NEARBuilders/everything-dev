@@ -97,6 +97,16 @@ packages/every-plugin/tests
 !packages/every-plugin/tests/types.d.ts
 packages/everything-dev/tests
 
+# Root test suites run from a checkout — the in-container fixture needs only
+# scripts/regression + the staged .bos artifacts; the browser specs run on
+# the host machine
+tests
+
+# The upload app deploys from its own Dockerfile; image builds need only its
+# workspace manifest (frozen-lockfile importer + prune seed)
+apps/upload/*
+!apps/upload/package.json
+
 # Docs — README/LLM/CONTRIBUTING are image hygiene only; the repository docs
 # tree must stay in the build context: the docs plugin's velite config roots
 # there (plugins/docs/velite.config.ts) and compiles content into the

@@ -22,7 +22,7 @@ architecture.
 | 1 | Image | — | Node and the framework dists, nothing else | at build time |
 | 2 | Identity | env, or a mounted config | which runtime to boot | fail-loud before any fetch |
 | 3 | Config fetch | `bos://<account>/<gateway>` | the runtime config | `StartFetchFailed` · `StartRemoteConfigMissing` |
-| 4 | Bundle fetch | the config's pins | verified bytes | bounded retry, then fail-loud |
+| 4 | Bundle fetch | the config's pins | verified bytes | pin-verified fetch; SRI failure → last-known-good; outage fails loud |
 | 5 | Federation boot | the host slot's URL | `runServer` serving | named stage + URL, deadline-bounded |
 | 6 | Plugins | the DAG, api last | the `pluginsClient` map | contained; visible at `/health` |
 | 7 | Tenants | each request's hostname | an effective runtime config | per-request, permission-gated |
@@ -32,8 +32,9 @@ architecture.
 The runtime stage of the [universal image](../../Dockerfile) holds three package dists
 (`everything-dev`, `every-plugin`, `better-near-auth`) and their node_modules — and
 nothing else. The build strips the workspaces, the authored descriptor
-(`bos.app.ts`/`bos.dev.ts`), and any staged bundles: no `BOS_BUNDLE_DIR`, no
-`BOS_BUNDLE_CACHE_DIR`, no baked config. The point is a pin-divergence bug that once
+(`bos.app.ts`/`bos.dev.ts`), and any staged bundles or bundle-tier env — the
+self-contained tier is gone; the CDN is the only distribution source — and
+bakes no config. The point is a pin-divergence bug that once
 shipped: when the image staged its own dists, the SSR host rendered its own hashed
 filenames while browsers fetched the published CDN pins — 404s and broken hydration.
 Exactly one build of the runtime's bytes now exists anywhere: the deploy train's, on
@@ -96,23 +97,16 @@ remote pins before anything loads, and a stale lockfile degrades to warnings —
 
 ## 4 · The bundle fetch
 
-Every boot-time byte — manifests, remote entries, module chunks — moves through one
-layered fetch policy, installed as a global fetch interceptor:
-**staged disk → network → an explicitly opted-in stale-if-error cache**
-([`installBundleFetchFromEnv`](../../packages/everything-dev/src/services/resolution/resolver.ts)).
-In the CDN-only image the disk tiers are unconfigured, so the policy is network-only
-— and the network tier itself is bounded:
-
-- one attempt deadline (30 s default; each call site may tune it),
-- 429/5xx statuses and network errors retry on a capped exponential schedule
-  (250 ms base, 5 s cap, four attempts) — a cold boot must survive one edge hiccup,
-- non-GETs and caller-initiated cancellations never spend the schedule.
-
-The cache half is **never implicit**. A cache that activates itself can serve
-pre-reset bundles after a deploy or a rollback — the exact bug the tier existed to
-prevent — so `BOS_BUNDLE_CACHE_DIR` is an operator opt-in via `docker run -e`, its
-hits marked `x-bundle-cache: stale`. Transient CDN blips are the retry schedule's job;
-a real outage fails loud instead of serving last-known-good bytes nobody asked for.
+Every boot-time byte — manifests, remote entries, module chunks — moves through the
+federation loader's pin-checked fetch: a bounded per-attempt deadline, the bytes
+verified against the pin's SRI, and — when origin bytes fail that verification — the
+last-known-good bytes from the bundle cache serve instead
+([`bundle-cache.ts`](../../packages/everything-dev/src/services/registry/bundle-cache.ts)),
+marked `x-bundle-cache: stale`. The cache is written through only by pin-verified
+fetches, and its fallback serves only bytes that re-verify against the *current*
+pin — so a post-reset boot can never satisfy itself with pre-reset bytes. A real
+outage fails loud. The cache root is implicit (`cwd/.bos/bundle-cache`) — a
+resilience artifact, never a deployment.
 
 ## 5 · The federation boot
 
