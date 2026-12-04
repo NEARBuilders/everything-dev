@@ -20,6 +20,7 @@ import {
   normalizePackageManifestsInTree,
 } from "../release/manifest-normalizer";
 import { resolveCatalogChainSource } from "../resolution/init-source";
+import { isPlainObject } from "../resolution/merge";
 import { writeSnapshot } from "./snapshot";
 
 export {
@@ -474,6 +475,17 @@ function stripProductionFields(entry: Record<string, unknown>): void {
 }
 
 /**
+ * The copied ui workspace must author its own slot entry: a pathless ui
+ * entry (inherit-then-strip leaves `{}` for published parents) is dropped
+ * at serialization, so dev resolves UI as remote and never runs the local
+ * workspace. `path` is honored when the entry already carries one.
+ */
+function stampLocalUiWorkspace(entry: Record<string, unknown>): void {
+  if (typeof entry.development === "string" || typeof entry.path === "string") return;
+  entry.development = "local:ui";
+}
+
+/**
  * Scaffold the authored config as the TS form: the personalized
  * bos.config.json materializes into an authored `bos.app.ts` descriptor and
  * the JSON copy is removed — publish/sync still canonicalize to JSON for
@@ -778,6 +790,12 @@ export async function personalizeConfig(
         app.auth = preservedAuth;
       }
 
+      if (has("ui") && app.ui !== false && existsSync(join(destination, "ui"))) {
+        const ui = isPlainObject(app.ui) ? { ...app.ui } : {};
+        stampLocalUiWorkspace(ui);
+        app.ui = ui;
+      }
+
       if (Object.keys(app).length === 0) {
         delete config.app;
       }
@@ -876,6 +894,12 @@ export async function personalizeConfig(
 
       if (preservedAuth !== undefined) {
         app.auth = preservedAuth;
+      }
+
+      if (has("ui") && app.ui !== false && existsSync(join(destination, "ui"))) {
+        const ui = isPlainObject(app.ui) ? { ...app.ui } : {};
+        stampLocalUiWorkspace(ui);
+        app.ui = ui;
       }
 
       if (Object.keys(app).length === 0) {
@@ -1405,9 +1429,11 @@ export async function scaffoldMinimalProject(
       stripProductionFields(app.host as Record<string, unknown>);
     }
 
-    if (has("ui") && parentApp.ui) {
-      app.ui = { ...parentApp.ui };
-      stripProductionFields(app.ui as Record<string, unknown>);
+    if (has("ui")) {
+      const ui = parentApp.ui ? { ...parentApp.ui } : {};
+      stripProductionFields(ui);
+      stampLocalUiWorkspace(ui);
+      app.ui = ui;
     }
 
     if (has("api") && parentApp.api) {
