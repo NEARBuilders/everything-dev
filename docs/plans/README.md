@@ -62,6 +62,7 @@ Execute in this order unless a plan's dependencies say otherwise.
 | [089](./089-discovery-index.md) | Index-driven discovery — `index/` key family written in the publish batch, scan as fallback · #1288 | P2 | 084, 090 (recommended) | TODO |
 | [090](./090-registry-layer-consolidation.md) | Registry-layer consolidation — one ref parser, pointer.ts through keys.ts, misplaced module moves, metadata-key collision · #1289 | P2 | — | TODO |
 | [091](./091-alchemy-ai-agent-loop.md) | The agent loop substrate — Alchemy AI as the hosted runtime for the tenant loop (design-first spike; alchemy 2.0.0-beta.88 `@alchemy.run/ai`) | P1 | 080 | IN PROGRESS (legs 1+2 done; **`plugins/agent-loop` landed 2026-12-03** — contract, engine on `effect/ai` 4.1.4 with MCP meta-tools over a per-session scoped key, detached turns, `/agent-loop` console UI, tests green, composed+adopted in dev. Remaining: a real model key for live turns, RQ3 DO substrate when durability demands, verdict) |
+| [092](./092-agent-loop-sandbox-workspace.md) | The sandbox workspace — sessions that run `bos init` (provider seam + Docker provider implementation; stacked on 091's PR #1311) | P1 | 091 | IN PROGRESS (implementation landed 2026-12-04 on `feat/agent-loop-sandbox` — provider seam + Docker provider + workspace tools + `sessionDelete` + UI toggle, live-verified to the typed provision failure; remaining: the docker-present unattended init→compose→verify turn (needs a daemon) → verdict) |
 
 Dependency notes:
 

@@ -124,6 +124,51 @@ process prose (the one-prompt contract) gains the loop's local legs:
   hosted loop stays operate-only and the tenant loop keeps its local-agent
   form).
 
+## Implementation status (2026-12-04, on `feat/agent-loop-sandbox`)
+
+Built and live-verified, pending one daemon:
+
+- **The seam + Docker provider** (`plugins/agent-loop/src/workspace.ts`):
+  provision (container per workspace — node:22-bookworm, non-root
+  `--user node`, `--memory 1g --cpus 1 --pids-limit 128`, bind-mounted
+  workspace dir, chown-on-provision), exec (timeout 120s, stdout 8KB /
+  stderr 2KB caps, SIGKILL on timeout), host-side reads/writes through the
+  bind mount with path-traversal checks and size caps, dispose (container +
+  host dir removed). The lease is the session's lifetime:
+  `sessionDelete` releases it.
+- **Session integration**: `sessionCreate({workspace: true})` provisions;
+  `workspace_exec` / `workspace_read` / `workspace_write` join the toolkit
+  beside the platform MCP meta-tools; the session's prose gains the
+  workspace guidance; `sessionDelete` added to the contract; the UI gained
+  the workspace toggle and per-session delete.
+- **Live-verified (docker daemon down)**: mint → provision engages → fails
+  **loud and typed** — `WORKSPACE_UNAVAILABLE` carries the exact docker
+  cause (`defined: true`, 400); plain sessions unaffected; error channel
+  (`NOT_FOUND`) intact.
+- **Pending**: the docker-present turn (init → compose → verify) — needs a
+  running daemon (OrbStack was down during this leg); the provider test
+  suite is skip-guarded and covers the full lifecycle when one exists.
+
+Frictions found while landing (framework findings):
+
+1. **Plain `throw` inside an `Effect.gen` body is a defect, not a failure** —
+   it bypasses `mapError` entirely and surfaces as a masked 500 with the
+   host logging "Unhandled error". Failures must be `yield* Effect.fail` (or
+   the effect must be `Effect.try`-wrapped). Cost: one masked-error debug
+   loop against a hot-adopting dev session.
+2. **The dev adopt's post-move refresh can wedge the composed /api surface
+   on an orphaned data-dir holder** — an api child surviving its parent
+   holds the PGlite lock, every later generation move fails its refresh
+   silently-keeps-the-old-contract, and new contract errors mask as 500s
+   until the whole session restarts. Worth a framework ticket: the refresh
+   should name the holder and the adopt should retry after the lock clears.
+3. `Effect.catch` is data-first-only on effect 4.1.4 (pipe form misbehaves
+   silently); `Effect.fail` of a plain Error is the yieldable failure path
+   for untagged errors.
+4. The port-block drift (sibling sessions) makes `hostOrigin` an
+   environment fact — the `bos.dev.ts` overlay carries this checkout's
+   value; see the ADR 0057 note in plan 091.
+
 ## Out of scope
 
 Remote sandbox providers (entered on demand); lease pricing (economy layer);
