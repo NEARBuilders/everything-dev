@@ -137,6 +137,7 @@ const PluginRuntimeUiSchema = z.object({
   url: z.string(),
   entry: z.string(),
   source: SourceModeSchema,
+  ssrBuildRequested: z.boolean().optional(),
   /** The slot's pin coordinates (what is pinned) — stamped at resolution so
    * the serving-generation digest derives from pointer inputs + resolved
    * coordinates (ADR 0046). */
@@ -543,6 +544,7 @@ export const RuntimeConfigSchema = z.object({
     ssrUrl: z.string().optional(),
     ssrIntegrity: z.string().optional(),
     ssrEntryUrl: z.string().optional(),
+    ssrBuildRequested: z.boolean().optional(),
     /** pin-derived hashed browser manifest (mf-manifest) */
     browserManifestUrl: z.string().optional(),
     /** SRI of the pinned compose manifest (manifest.gen.json) — verified by
