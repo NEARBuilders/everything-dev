@@ -972,7 +972,7 @@ describe("upgrade coherence — the mixed-tree replay (caret rows cannot float)"
   }
 
   /** The pre-upgrade child: caret rows from the PREVIOUS release, no node_modules,
-   * no platform pin — exactly the tree an `bos upgrade` arrives at. */
+   * no release pin — exactly the tree an `bos upgrade` arrives at. */
   function caretChildFixture(): string {
     const dir = mkdtempSync(join(tmpdir(), "platform-e2e-caret-child-"));
     tempDirs.push(dir);

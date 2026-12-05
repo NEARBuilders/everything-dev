@@ -249,6 +249,16 @@ there instead of restating them.
 
 ## Quick Reference
 
+**Start an app:**
+
+```bash
+bos init        # Scaffold a child app from a published runtime (--extends/--domain/--overrides/--level/--no-interactive)
+```
+
+Never hand-write an app; hand-written apps have no sync baseline and `bos upgrade`
+cannot update them cleanly. The two app shapes and the after-init extension
+contract are decoded in the `everything-dev#init-upgrade` skill.
+
 **Start Development:**
 
 ```bash

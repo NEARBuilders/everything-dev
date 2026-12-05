@@ -85,12 +85,12 @@ After that one-time setup, `bos deploy` (with `RAILWAY_TOKEN` + `ci.railway.serv
 
 ## Upgrade (ADR 0034)
 
-Template updates arrive only through `bos upgrade`, which re-pins the child's `platform` field to the parent's latest release and reconciles framework-owned files at that **release tag** (not `main` HEAD). Conflicting local edits abort the run with the upstream-issue URL; `--force` backs them up under `.bos/sync-backup/` and continues. See `everything-dev#init-upgrade` for the full flow.
+Template updates arrive only through `bos upgrade`, which re-pins the child's release pin (`release:`) to the parent's latest release and reconciles framework-owned files at that **release tag** (not `main` HEAD). Conflicting local edits abort the run with the upstream-issue URL; `--force` backs them up under `.bos/sync-backup/` and continues. See `everything-dev#init-upgrade` for the full flow.
 
 What the upgrade reconciles from the parent template:
 - framework-owned files (build configs, workflow wrappers, db/lib plumbing — ADR 0032/0033)
 - `package.json` deps/scripts/workspaces inside the template's override scopes
-- the `platform` pin and the catalog behind it (ADR 0034)
+- the release pin (`release:`) and the catalog behind it (ADR 0034)
 
 What stays local:
 - `account`, `testnet` — your NEAR accounts
@@ -146,7 +146,7 @@ All runtime config lives in the authored config. Key sections:
 - `account` — NEAR mainnet account
 - `testnet` — NEAR testnet account
 - `staging.domain` — Staging domain
-- `platform` — the framework release pin (ADR 0034, e.g. `"2.0.0-rc.14"`); absent = latest via extends
+- `release` — the framework release pin (ADR 0034, e.g. `"2.0.0-rc.14"`); absent = latest via extends
 - `app.host`, `app.ui`, `app.api`, `app.auth` — Module configs with development/production URLs
 - `plugins.{key}` — Plugin configs with variables, secrets, routes
 - `app.api.shared`, `app.auth.shared`, `plugins.{key}.shared` — Module Federation shared dependency versions

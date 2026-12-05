@@ -67,7 +67,7 @@ func childEnv(overrides map[string]string) []string {
 // not-supplied (zero-config dev), so no conventional database URLs are
 // generated, the preflight has nothing to probe, no infra is materialized,
 // and each
-// stack boots on its own ephemeral pglite (plugin.dev.ts's `|| pglite`
+// stack boots on its own ephemeral pglite (bos.dev.ts's `|| pglite`
 // fallback). Required keys pass through with their .env.test values.
 func envOverridesFromDotenv(testEnv, devEnv map[string]string) map[string]string {
 	overrides := map[string]string{}

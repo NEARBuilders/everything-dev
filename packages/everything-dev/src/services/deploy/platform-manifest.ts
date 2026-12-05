@@ -131,7 +131,7 @@ function readLockfileResolvedVersions(configDir: string): Map<string, string> {
  * The release catalog with every row frozen to the exact version this release
  * was built with. Children install these rows verbatim (`syncRootCatalogWithParent`
  * → `pnpm install --force`), so a range row here floats the child's install past
- * the release its platform pin names — the mixed tree behind stale template bytes
+ * the release its pin names — the mixed tree behind stale template bytes
  * failing against newer framework packages (the removed `drizzleCredentialsFor` /
  * `unwrapDatabaseError` breakage). Resolution order: a workspace package's own
  * version for rows naming local members (`workspace:^` consumers), the lockfile
