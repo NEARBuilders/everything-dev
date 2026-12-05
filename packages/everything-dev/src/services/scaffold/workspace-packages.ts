@@ -27,12 +27,7 @@ const globCovers = (pattern: string, packageGlob: string): boolean => {
   return false;
 };
 
-/**
- * Ensures the workspace's `packages` globs cover one plugin directory.
- * Init-specific workspace posture (catalog, linker) is NOT touched — this is
- * the plugin-add slice of `writeChildWorkspaceYaml`. Returns `"absent"`
- * (no workspace file — non-workspace shapes) without writing anything.
- */
+// KEEP: the packages-glob slice of writeChildWorkspaceYaml — init's catalog/linker posture is deliberately untouched here.
 export function ensureWorkspacePackageGlob(
   projectDir: string,
   packageGlob: string,

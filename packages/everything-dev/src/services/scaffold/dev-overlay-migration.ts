@@ -43,11 +43,7 @@ export async function renameLegacyPluginDevOverlays(projectDir: string): Promise
   return renamed;
 }
 
-/**
- * The single-unit slice: rename `plugin.dev.ts` to `bos.dev.ts` inside one
- * unit directory (backup under `.bos/sync-backup/<rel>`), or return null
- * when the unit carries no legacy overlay.
- */
+// KEEP: the per-unit slice the upgrade leg loops over — plugin add reuses it for one vendored dir.
 export function renameLegacyDevOverlay(projectDir: string, rel: string): string | null {
   const legacyPath = join(projectDir, rel, LEGACY_NAME);
   if (!existsSync(legacyPath)) return null;

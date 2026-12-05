@@ -474,12 +474,7 @@ function stripProductionFields(entry: Record<string, unknown>): void {
   delete entry.digest;
 }
 
-/**
- * The copied ui workspace must author its own slot entry: a pathless ui
- * entry (inherit-then-strip leaves `{}` for published parents) is dropped
- * at serialization, so dev resolves UI as remote and never runs the local
- * workspace. `path` is honored when the entry already carries one.
- */
+// KEEP: a pathless ui entry serializes to nothing, so a copied workspace would never run in dev.
 function stampLocalUiWorkspace(entry: Record<string, unknown>): void {
   if (typeof entry.development === "string" || typeof entry.path === "string") return;
   entry.development = "local:ui";

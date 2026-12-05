@@ -79,12 +79,7 @@ export function secretNamesFromDefinition(mod: unknown): string[] {
   return secretNamesFromSchema(schema);
 }
 
-/**
- * Secret NAMES declared by the plugin definition's zod `secrets` schema —
- * the build-time single source of truth surfaced into plugin.manifest.json.
- * Never values, only names; a definition that cannot be loaded (plain-Node
- * build process, non-object schema) yields [] so nothing is guessed.
- */
+// KEEP: only names are legal here — a schema that can't be loaded or isn't object-shaped yields [] so nothing is guessed.
 export function declaredSecretNames(context: string): string[] {
   const entryPath = path.join(context, "src", "index.ts");
   if (!fs.existsSync(entryPath)) return [];
