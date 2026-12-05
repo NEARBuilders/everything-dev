@@ -5,12 +5,17 @@ import {
   subscribeCompositionEvents,
 } from "../services/composition-events";
 
+const replayAfterId = (header: string | undefined): number | undefined => {
+  const parsed = Number.parseInt(header ?? "", 10);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined;
+};
+
 export function createCompositionEventsRoute(): Hono {
   const app = new Hono();
   app.get("/composition-events", (c: Context) =>
     streamSSE(c, async (stream) => {
-      let lastEventId = 0;
-      for (const event of recentCompositionEvents()) {
+      let lastEventId = replayAfterId(c.req.header("last-event-id")) ?? 0;
+      for (const event of recentCompositionEvents(lastEventId || undefined)) {
         await stream.writeSSE({
           event: "composition-event",
           data: JSON.stringify(event),
@@ -18,6 +23,7 @@ export function createCompositionEventsRoute(): Hono {
         });
         lastEventId = event.id;
       }
+      await stream.writeSSE({ event: "composition-events-ready", data: String(lastEventId) });
       const unsubscribe = subscribeCompositionEvents((event) => {
         void stream
           .writeSSE({

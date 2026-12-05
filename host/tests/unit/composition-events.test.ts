@@ -2,9 +2,11 @@ import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { createCompositionEventsRoute } from "../../src/routes/composition-events";
 import {
+  type CompositionEvent,
   compositionEventSubscriberCount,
   recentCompositionEvents,
   recordCompositionEvent,
+  recordDevError,
   subscribeCompositionEvents,
 } from "../../src/services/composition-events";
 
@@ -76,5 +78,73 @@ describe("the composition-events SSE route", () => {
     expect(text).toContain('"type":"adopt"');
     expect(text).toContain('"subject":"sse-route-check adopt"');
     await reader!.cancel();
+  });
+
+  it("marks the replay/live boundary so consumers can cap the backlog", async () => {
+    const app = new Hono();
+    app.route("/", createCompositionEventsRoute());
+    recordCompositionEvent("join", "boundary-check", "replay");
+    const res = await app.request("/composition-events");
+    const reader = res.body!.getReader();
+    const decoder = new TextDecoder();
+    let text = "";
+    while (!text.includes("composition-events-ready")) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      text += decoder.decode(value, { stream: true });
+    }
+    const replayPart = text.slice(0, text.indexOf("composition-events-ready"));
+    expect(replayPart).toContain("boundary-check");
+    await reader.cancel();
+  });
+
+  it("a Last-Event-ID cursor resumes the replay past already-seen events", async () => {
+    const app = new Hono();
+    app.route("/", createCompositionEventsRoute());
+    recordCompositionEvent("join", "resume-check a", "seen");
+    const cursor = recentCompositionEvents().at(-1)!.id;
+    recordCompositionEvent("join", "resume-check b", "fresh");
+    const res = await app.request("/composition-events", {
+      headers: { "last-event-id": String(cursor) },
+    });
+    const reader = res.body!.getReader();
+    const decoder = new TextDecoder();
+    let text = "";
+    while (!text.includes("composition-events-ready")) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      text += decoder.decode(value, { stream: true });
+    }
+    expect(text).toContain("resume-check b");
+    expect(text).not.toContain("resume-check a");
+    await reader.cancel();
+  });
+});
+
+describe("dev-error events (#1347 — the same bus, a second consumer)", () => {
+  it("recordDevError maps the payload onto the shared event shape", () => {
+    const event = recordDevError({
+      url: "http://localhost:3000/counter",
+      message: "TypeError: dispatcher.getOwner is not a function",
+      stack: "TypeError: ...\n    at Counter",
+      source: "error",
+      count: 3,
+    });
+    expect(event.type).toBe("dev-error");
+    expect(event.subject).toBe("http://localhost:3000/counter");
+    expect(event.detail).toBe("TypeError: dispatcher.getOwner is not a function");
+    expect(event.devError?.source).toBe("error");
+    expect(event.devError?.count).toBe(3);
+    expect(recentCompositionEvents().at(-1)?.type).toBe("dev-error");
+  });
+
+  it("subscribers receive dev-errors inline like any composition event", () => {
+    const seen: CompositionEvent[] = [];
+    const unsubscribe = subscribeCompositionEvents((event) => seen.push(event));
+    recordDevError({ url: "http://localhost:3000/", message: "boom", source: "console" });
+    unsubscribe();
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.type).toBe("dev-error");
+    expect(seen[0]?.devError?.source).toBe("console");
   });
 });
