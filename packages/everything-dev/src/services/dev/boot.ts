@@ -34,6 +34,7 @@ import { detectLocalPackages } from "../workspace/linked-packages";
 import { remoteBuildCacheFromEnv } from "../workspace/remote-build-cache";
 import { syncResolvedSharedDeps } from "../workspace/shared-deps";
 import { ensureFreshDeps, findWorkspaceRoot } from "../workspace/workspace";
+import { devUiCoherenceFailures } from "./coherence";
 import { isDebug } from "./logs";
 import { timedPhase } from "./progress";
 import {
@@ -316,6 +317,8 @@ export const devBootstrap = (deps: BootstrapDeps, input: DevOptions, timings: Ph
 
     const services = buildServiceDescriptorMapFromPlan(plan, { ssr, proxy });
 
+    const coherenceFailures = devUiCoherenceFailures(plan.runtimeConfig);
+
     const authDescriptor = authSeedUrl ? services.get("auth") : undefined;
     // The child opens nothing when it runs no plugin runtime (static slot, watcher).
     const childRunsRuntime = Boolean(
@@ -374,6 +377,7 @@ export const devBootstrap = (deps: BootstrapDeps, input: DevOptions, timings: Ph
     const preflightMessages = [
       ...preflightFailures.map((f) => f.error),
       ...stalenessReport.findings.filter(isBlockingStaleness).map(formatStalenessFinding),
+      ...coherenceFailures,
     ];
     if (preflightMessages.length > 0) {
       return yield* new DevPreflightFailed({ messages: preflightMessages });

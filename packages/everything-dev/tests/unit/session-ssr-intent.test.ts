@@ -54,6 +54,7 @@ describe("descriptor intent wiring", () => {
     expect(map.get("host")?.env).toEqual({
       NODE_OPTIONS: "--conditions=development",
       BOS_DEV_SSR_INTENT: "1",
+      BOS_DEV_ERROR_INGEST: "1",
     });
   });
 
@@ -65,6 +66,7 @@ describe("descriptor intent wiring", () => {
     expect(map.get("host")?.env).toEqual({
       NODE_OPTIONS: "--conditions=development",
       BOS_DEV_SSR_INTENT: "0",
+      BOS_DEV_ERROR_INGEST: "1",
     });
     expect(map.get("api")?.env).toBeUndefined();
   });

@@ -212,7 +212,11 @@ export function buildServiceDescriptorMap(
     integrity: runtimeConfig.host.integrity,
     secrets: runtimeConfig.host.secrets,
     ...SERVICE_CONFIGS.host,
-    env: { ...SERVICE_CONFIGS.host.env, BOS_DEV_SSR_INTENT: ssr ? "1" : "0" },
+    env: {
+      ...SERVICE_CONFIGS.host.env,
+      BOS_DEV_SSR_INTENT: ssr ? "1" : "0",
+      BOS_DEV_ERROR_INGEST: runtimeConfig.env === "development" ? "1" : "0",
+    },
   });
 
   map.set("ui", {

@@ -62,7 +62,7 @@ export function composeSpawnEnv(
  */
 const GENERATED_OWNED_KEYS = new Set(["BASE_URL", "CORS_ORIGIN"]);
 
-const SUPERVISOR_OWNED_KEYS = new Set(["BOS_UI_SSR_BUILD", "BOS_DEV_SSR_INTENT"]);
+const SUPERVISOR_OWNED_KEYS = new Set(["BOS_UI_SSR_BUILD", "BOS_DEV_SSR_INTENT", "BOS_DEV_ERROR_INGEST"]);
 
 export function mergeGeneratedOverFileEnv(
   generatedEnv: Record<string, string>,
