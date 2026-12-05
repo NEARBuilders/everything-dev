@@ -35,7 +35,7 @@ import {
   runWithConfigWarningSink,
 } from "./load";
 import type { BosEnv } from "./merge";
-import { mergeBosConfigWithExtends, resolveExtendsRef } from "./merge";
+import { isPlainObject, mergeBosConfigWithExtends, resolveExtendsRef } from "./merge";
 import { stampInheritedRemotes } from "./release-composition";
 import { buildRuntimeConfig, buildRuntimePluginsForConfig } from "./runtime";
 import { collectUnknownKeys } from "./unknown-keys";
@@ -499,6 +499,12 @@ export async function openResolution(
         }
 
         const unknownAuthoredKeys = [...collectUnknownKeys(rawConfig ?? null, BosConfigSchema)];
+        const authoredPlugins = rawConfig
+          ? (rawConfig as Record<string, unknown>).plugins
+          : undefined;
+        const authoredPluginKeys = new Set(
+          isPlainObject(authoredPlugins) ? Object.keys(authoredPlugins) : [],
+        );
         const config = await resolveConfigComposableEntries(
           BosConfigSchema.parse(overlayMerged),
           dispatch.baseDir,
@@ -510,6 +516,7 @@ export async function openResolution(
             dispatch.baseDir,
             runtimeEnv,
             request?.remotePlugins,
+            authoredPluginKeys,
           )) ?? {};
         const runtime = await buildRuntimeConfig(config, dispatch.baseDir, runtimeEnv, {
           plugins: pluginRuntime,

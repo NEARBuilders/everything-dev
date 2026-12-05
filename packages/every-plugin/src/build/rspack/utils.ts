@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { remoteName } from "../../identity";
 
 // Bare `require` only exists under bun's ESM; node ESM needs an explicit
@@ -63,4 +64,41 @@ export function cleanupDevConfig() {
     delete require.cache[modulePath];
   }
   loadedModules.clear();
+}
+
+export function secretNamesFromSchema(schema: unknown): string[] {
+  if (!schema || typeof schema !== "object" || !("shape" in schema)) return [];
+  const shape = (schema as { shape: unknown }).shape;
+  if (!shape || typeof shape !== "object") return [];
+  return Object.keys(shape).filter((key) => key.length > 0);
+}
+
+export function secretNamesFromDefinition(mod: unknown): string[] {
+  const schema = (mod as { default?: { binding?: { secrets?: unknown } } } | null | undefined)
+    ?.default?.binding?.secrets;
+  return secretNamesFromSchema(schema);
+}
+
+// KEEP: only names are legal here — a schema that can't be loaded or isn't object-shaped yields [] so nothing is guessed.
+export function declaredSecretNames(context: string): string[] {
+  const entryPath = path.join(context, "src", "index.ts");
+  if (!fs.existsSync(entryPath)) return [];
+  try {
+    return secretNamesFromDefinition(require(entryPath) as Record<string, unknown>);
+  } catch {
+    try {
+      require(
+        require.resolve("tsx/cjs", {
+          paths: [context, path.dirname(fileURLToPath(import.meta.url))],
+        }),
+      );
+    } catch {
+      return [];
+    }
+  }
+  try {
+    return secretNamesFromDefinition(require(entryPath) as Record<string, unknown>);
+  } catch {
+    return [];
+  }
 }
