@@ -90,6 +90,7 @@ export interface UiSource {
    * platform skew fails with a named error instead of the federation
    * runtime's cryptic singleton negotiation error. */
   sharedVersions?: Record<string, string>;
+  ssrBuildRequested?: boolean;
 }
 
 /**
@@ -134,6 +135,7 @@ export function uiSources(config: RuntimeConfig): UiSource[] {
       browserManifestUrl: coreUrls.browserManifest,
       uiEntry: coreUrls.ui,
       sharedVersions: config.ui.sharedVersions,
+      ssrBuildRequested: config.ui.ssrBuildRequested,
     },
   ];
   for (const [id, plugin] of Object.entries(config.plugins ?? {})) {
@@ -168,6 +170,7 @@ export function uiSources(config: RuntimeConfig): UiSource[] {
       browserManifestUrl: urls.browserManifest,
       uiEntry: urls.ui,
       sharedVersions: ui.sharedVersions,
+      ssrBuildRequested: ui.ssrBuildRequested,
     });
   }
   return sources.sort((a, b) => a.key.localeCompare(b.key));
@@ -587,6 +590,54 @@ const waitOrLastGood = Effect.fn("waitOrLastGood")(function* (
   return lastGood.variant;
 });
 
+export const resolvePluginSsrEntry = Effect.fn("resolvePluginSsrEntry")(function* (
+  source: UiSource,
+  deps: { env: BosEnv; cache: UiComposeCacheState },
+): Effect.fn.Return<
+  { entry: RemoteEntry } | { recovered: ComposedUi } | null,
+  never,
+  FederationContainers
+> {
+  const containers = yield* FederationContainers;
+  if (source.localRoot && source.ssrBuildRequested === false) {
+    yield* Effect.logInfo(
+      `[Compose] ui source "${source.key}" has no SSR build (intent off) — serving CSR`,
+    );
+    return null;
+  }
+  const resolved = yield* (
+    source.localRoot
+      ? containers.localUiRemoteEntry({ name: source.mfName, localRoot: source.localRoot! })
+      : Effect.succeed(source.remote!)
+  ).pipe(
+    Effect.catch((error) =>
+      Effect.logWarning(
+        `[Compose] dropping ui source "${source.key}" — no usable SSR entry; its routes leave the composed tree (${error.message})`,
+      ).pipe(Effect.as(null)),
+    ),
+  );
+  if (!resolved) return null;
+  if (source.localRoot) {
+    const outcome = yield* Effect.result(waitOrLastGood(resolved, deps.env, deps.cache));
+    const failure = Result.match(outcome, {
+      onSuccess: () => null,
+      onFailure: (error) => error as { detail?: string; message: string },
+    });
+    if (failure) {
+      yield* Effect.logWarning(
+        `[Compose] dropping ui source "${source.key}" — SSR container unavailable with no last-good generation; its routes leave the composed tree (${failure.detail ?? failure.message})`,
+      );
+      return null;
+    }
+    const recovered = Result.match(outcome, {
+      onSuccess: (variant) => variant,
+      onFailure: () => null,
+    });
+    if (recovered) return { recovered };
+  }
+  return { entry: resolved };
+});
+
 interface SsrResolverDeps {
   env: BosEnv;
   loader: FederationLoader["Service"];
@@ -673,6 +724,13 @@ export const composeUi = Effect.fn("composeUi")(function* (
     ? yield* containers.localUiRemoteEntry({ name: core.mfName, localRoot: core.localRoot! })
     : core.remote!;
   if (core.localRoot) {
+    if (core.ssrBuildRequested === false) {
+      return yield* new UiComposeError({
+        operation:
+          "the compose plane intends SSR but the core ui's session carried no SSR build request (BOS_UI_SSR_BUILD=0) — restart `bos dev` so the supervisor and the host agree",
+        cause: new Error("ssr build intent mismatch"),
+      });
+    }
     const recovered = yield* waitOrLastGood(coreEntry, config.env, cache);
     if (recovered) return recovered;
   }
@@ -693,42 +751,17 @@ export const composeUi = Effect.fn("composeUi")(function* (
   yield* Effect.forEach(
     nonCore,
     ({ source, manifest }) =>
-      Effect.gen(function* () {
-        const resolved = yield* (
-          source.localRoot
-            ? containers.localUiRemoteEntry({ name: source.mfName, localRoot: source.localRoot! })
-            : Effect.succeed(source.remote!)
-        ).pipe(
-          Effect.catch((error) =>
-            Effect.logWarning(
-              `[Compose] dropping ui source "${source.key}" — no usable SSR entry; its routes leave the composed tree (${error.message})`,
-            ).pipe(Effect.as(null)),
-          ),
-        );
-        if (!resolved) return;
-        if (source.localRoot) {
-          const outcome = yield* Effect.result(waitOrLastGood(resolved, config.env, cache));
-          const failure = Result.match(outcome, {
-            onSuccess: () => null,
-            onFailure: (error) => error as { detail?: string; message: string },
-          });
-          if (failure) {
-            yield* Effect.logWarning(
-              `[Compose] dropping ui source "${source.key}" — SSR container unavailable with no last-good generation; its routes leave the composed tree (${failure.detail ?? failure.message})`,
-            );
-            return;
+      resolvePluginSsrEntry(source, { env: config.env, cache }).pipe(
+        Effect.map((resolution): boolean => {
+          if (!resolution) return false;
+          if ("recovered" in resolution) {
+            recoveredVariants.push(resolution.recovered);
+            return true;
           }
-          const recovered = Result.match(outcome, {
-            onSuccess: (variant) => variant,
-            onFailure: () => null,
-          });
-          if (recovered) {
-            recoveredVariants.push(recovered);
-            return;
-          }
-        }
-        pluginEntries.push({ source, manifest, entry: resolved });
-      }),
+          pluginEntries.push({ source, manifest, entry: resolution.entry });
+          return true;
+        }),
+      ),
     { concurrency: "unbounded" },
   );
   if (recoveredVariants.length > 0) return recoveredVariants[0]!;

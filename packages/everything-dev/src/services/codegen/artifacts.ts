@@ -1,10 +1,14 @@
 import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { Effect, Schema } from "effect";
 import { emitCoreUiStubs } from "every-plugin/build/ui";
 import { CORE_UI_PLUGIN_KEY } from "every-plugin/ui/manifest";
 import { generateUiManifest } from "every-plugin/ui/manifest-generator";
-import { RESOLVED_CONFIG_FILENAME, writeResolvedConfig } from "../../config";
+import {
+  RESOLVED_CONFIG_FILENAME,
+  resolveLocalDevelopmentPath,
+  writeResolvedConfig,
+} from "../../config";
 import type { BosConfig, RuntimeConfig } from "../../types";
 import { formatUnknownError } from "../../utils/errors";
 import { readLockfileIfExists } from "../lockfile/schema";
@@ -37,6 +41,8 @@ export class ArtifactGenError extends Schema.TaggedError<ArtifactGenError>()("Ar
 interface GeneratedArtifacts {
   resolvedConfigPath?: string;
   contractBridgePath: string;
+  /** Authoring-surface stub paths (project-relative) the pass wrote this run. */
+  uiStubs: string[];
   /** Emitted `@/ui` facade paths (ADR 0059 §4) — consumed by the types-gen report. */
   uiFacades: string[];
   /** Facade skip/degrade notes — the CLI report surfaces them. */
@@ -54,9 +60,8 @@ interface UiManifestTarget {
 const UI_EXPORTS_ENTRY = "src/ui-exports.ts";
 const CORE_EXPOSE_ENTRY = "src/components/expose.ts";
 
-/** The source's component-expose convention file — the core publishes
- * `./components` from its primitives expose, a plugin publishes `./ui` from
- * the ui-exports convention file (ADR 0010 §3, issue #1265). */
+/** Component-expose convention file — the core publishes `./components` from
+ * its primitives expose, a plugin publishes `./ui` (ADR 0010 §3, #1265). */
 const componentExposeFileOf = (
   workspaceRoot: string,
   isCore: boolean,
@@ -111,6 +116,39 @@ export function uiManifestTargets(
   return targets;
 }
 
+export function authoringUiTargets(
+  configDir: string,
+  config: BosConfig,
+  forceRouteTree?: boolean,
+): UiManifestTarget[] {
+  const targets: UiManifestTarget[] = [];
+  const ui = config.app?.ui;
+  const authoredCorePath = ui ? resolveLocalDevelopmentPath(ui.development, configDir) : null;
+  const coreRoot = authoredCorePath ?? (ui?.development ? undefined : join(configDir, "ui"));
+  if (coreRoot && existsSync(join(coreRoot, "package.json"))) {
+    targets.push({
+      workspaceRoot: coreRoot,
+      pluginName: CORE_UI_PLUGIN_KEY,
+      emitRouteTree: forceRouteTree ? true : !existsSync(join(coreRoot, "src/routeTree.gen.ts")),
+      componentExposeFile: componentExposeFileOf(coreRoot, true),
+    });
+  }
+  for (const [key, plugin] of Object.entries(config.plugins ?? {})) {
+    if (typeof plugin === "string") continue;
+    const uiRef = plugin.ui;
+    if (!uiRef) continue;
+    const uiRoot = resolveLocalDevelopmentPath(uiRef.development, configDir);
+    if (!uiRoot || !existsSync(join(uiRoot, "src/routes"))) continue;
+    targets.push({
+      workspaceRoot: uiRoot,
+      pluginName: key,
+      emitRouteTree: false,
+      componentExposeFile: componentExposeFileOf(uiRoot, false),
+    });
+  }
+  return targets;
+}
+
 export interface GenerateCodeArtifactsOptions {
   env?: BosEnv;
   extendsChain?: string[];
@@ -156,6 +194,32 @@ export const generateCodeArtifactsEffect = Effect.fn("generateCodeArtifacts")(fu
       }),
     catch: (cause) => new ArtifactGenError({ phase: "sync api contract bridge", cause }),
   });
+
+  const uiStubs: string[] = [];
+  for (const target of authoringUiTargets(configDir, config, opts?.forceRouteTree)) {
+    if (target.pluginName !== CORE_UI_PLUGIN_KEY) {
+      yield* Effect.tryPromise({
+        try: () =>
+          generateUiManifest({
+            workspaceRoot: target.workspaceRoot,
+            pluginName: target.pluginName,
+            emitRouteTree: target.emitRouteTree,
+            ...(target.componentExposeFile
+              ? { componentExposeFiles: [target.componentExposeFile] }
+              : {}),
+          }),
+        catch: (cause) =>
+          new ArtifactGenError({ phase: `generate ui manifest (${target.pluginName})`, cause }),
+      });
+      continue;
+    }
+    const written = yield* Effect.try({
+      try: () => emitCoreUiStubs(target.workspaceRoot),
+      catch: (cause) =>
+        new ArtifactGenError({ phase: `emit ui stubs (${target.pluginName})`, cause }),
+    });
+    uiStubs.push(...written.map((rel) => relative(configDir, join(target.workspaceRoot, rel))));
+  }
 
   for (const target of uiManifestTargets(runtimeConfig, opts?.forceRouteTree)) {
     if (target.pluginName === CORE_UI_PLUGIN_KEY) {
@@ -217,6 +281,7 @@ export const generateCodeArtifactsEffect = Effect.fn("generateCodeArtifacts")(fu
     resolvedConfigPath: env ? join(configDir, `.bos/${RESOLVED_CONFIG_FILENAME}`) : undefined,
     contractBridgePath: bridge.bridgePath,
     contractStatus: bridge.status,
+    uiStubs,
     uiFacades: facades.generated,
     uiFacadeNotes: facades.skipped,
   };

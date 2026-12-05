@@ -202,7 +202,7 @@ function parseSemver(
 }
 
 export interface PlatformCompatSubject {
-  /** The child's recorded platform pin / installed framework version. */
+  /** The child's recorded release pin / installed framework version. */
   platformVersion?: string;
   catalog: Record<string, string>;
 }

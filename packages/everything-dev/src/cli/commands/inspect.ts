@@ -287,7 +287,9 @@ export const inspectRenderers: Record<string, ResultRenderer> = {
       console.log(`  ${icon} ${r.workspace}`);
     }
     if (result.skipped.length > 0) {
-      console.log(`  ${colors.dim(`Skipped: ${result.skipped.join(", ")}`)}`);
+      for (const entry of result.skipped) {
+        console.log(`  ${colors.dim(`Skipped ${entry}`)}`);
+      }
     }
     console.log();
     if (failed.length > 0) {

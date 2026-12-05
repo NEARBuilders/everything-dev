@@ -29,7 +29,7 @@ sources:
   - "elliotBraem/better-near-auth:examples/auth.everything.dev/plugins/auth/src/config-schemas.ts"
   - "elliotBraem/better-near-auth:examples/auth.everything.dev/plugins/auth/src/index.ts"
   - "elliotBraem/better-near-auth:examples/auth.everything.dev/plugins/auth/README.md"
-  - "elliotBraem/better-near-auth:examples/auth.everything.dev/plugins/auth/plugin.dev.ts"
+  - "elliotBraem/better-near-auth:examples/auth.everything.dev/plugins/auth/bos.dev.ts"
   - "elliotBraem/better-near-auth:examples/auth.everything.dev/ui/src/lib/auth.ts"
   - "elliotBraem/better-near-auth:examples/auth.everything.dev/ui/src/app.ts"
   - "elliotBraem/better-near-auth:examples/auth.everything.dev/ui/src/routes/_layout/_authenticated.tsx"
@@ -127,7 +127,7 @@ The current canonical example lives in `examples/auth.everything.dev/bos.config.
 
 The `variables.siwn` shape is validated by `plugins/auth/src/config-schemas.ts`. It accepts either a single `recipient: "app.near"` OR a `recipients: { mainnet, testnet }` pair. The plugin forwards both shapes to `siwn({ recipient | recipients, ... })`. UI must read the recipient it ends up using and pass it to `siwnClient` — the two must match exactly.
 
-`plugin.dev.ts` reads env vars (`ACCOUNT`, `TESTNET_ACCOUNT`, `NEAR_SUB_ACCOUNT_PARENT_*`, `NEAR_RELAYER_*`) so you can override locally without editing `bos.config.json`.
+`bos.dev.ts` reads env vars (`ACCOUNT`, `TESTNET_ACCOUNT`, `NEAR_SUB_ACCOUNT_PARENT_*`, `NEAR_RELAYER_*`) so you can override locally without editing `bos.config.json`.
 
 ## UI Auth Client
 

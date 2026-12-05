@@ -104,8 +104,10 @@ export const publishRenderers: Record<string, ResultRenderer> = {
       console.log(colors.green(`${icons.ok} Added plugin ${result.key}`));
       if (result.development) console.log(`  ${colors.dim("Development:")} ${result.development}`);
       if (result.production) console.log(`  ${colors.dim("Production:")} ${result.production}`);
+      if (result.resolved) console.log(`  ${colors.dim("Resolved:")} ${result.resolved}`);
     }
     if (result.delta) console.log(colors.dim(formatCompositionDelta(result.delta)));
+    for (const notice of result.notices ?? []) console.log(`  ${colors.dim(notice)}`);
     console.log();
     return;
   },

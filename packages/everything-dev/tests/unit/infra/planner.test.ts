@@ -306,6 +306,44 @@ describe("planInfra", () => {
     expect(plan.claims[0]?.ports["plugin:auth"]).toBeUndefined();
   });
 
+  it("stamps ssrBuildRequested on every local ui slot from the session's compose-plane answer (#1345)", async () => {
+    const planWith = (ssr: boolean | undefined, base: number) => {
+      process.env.BO_PID_REGISTRY_PATH = join(tempDir, `pids-${base}.json`);
+      return Effect.runPromise(
+        planInfra({
+          configDir: tempDir,
+          bosConfig: stubRuntimeConfig({
+            plugins: {
+              counter: {
+                name: "counter",
+                url: "",
+                entry: "",
+                source: "local",
+                localPath: "/tmp/counter",
+                ui: {
+                  name: "counter-ui",
+                  url: "",
+                  entry: "",
+                  source: "local",
+                  localPath: "/tmp/counter/ui",
+                },
+              },
+            },
+          } as Partial<RuntimeConfig>),
+          cli: { port: base, ...(ssr === undefined ? {} : { ssr }) },
+        }).pipe(Effect.provide(Layer.mergeAll(PortAllocatorLive))),
+      );
+    };
+
+    const enabled = await planWith(true, 25450);
+    expect(enabled.runtimeConfig.ui?.ssrBuildRequested).toBe(true);
+    expect(enabled.runtimeConfig.plugins?.counter?.ui?.ssrBuildRequested).toBe(true);
+
+    const disabled = await planWith(false, 25550);
+    expect(disabled.runtimeConfig.ui?.ssrBuildRequested).toBe(false);
+    expect(disabled.runtimeConfig.plugins?.counter?.ui?.ssrBuildRequested).toBe(false);
+  });
+
   it("start mode (all sources remote): only the pinned host port is allocated — occupied ports in the old block range cause no drift (#363)", async () => {
     const basePort = 45300;
 

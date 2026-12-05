@@ -36,6 +36,25 @@ describe("core ui generated stubs", () => {
     expect(emitCoreUiStubs(root)).toEqual([]);
   });
 
+  it("repairs a drifted stub back to canonical content", () => {
+    fs.mkdirSync(join(root, "src"), { recursive: true });
+    fs.writeFileSync(join(root, "src/entry.gen.ts"), "// corrupted");
+    emitCoreUiStubs(root);
+    expect(fs.readFileSync(join(root, "src/entry.gen.ts"), "utf-8")).toBe(
+      CORE_UI_STUBS["src/entry.gen.ts"],
+    );
+  });
+
+  it("never deletes or touches non-stub files", () => {
+    fs.mkdirSync(join(root, "src"), { recursive: true });
+    fs.writeFileSync(join(root, "src/router.tsx"), "export const router = {};\n");
+    emitCoreUiStubs(root);
+    expect(fs.readFileSync(join(root, "src/router.tsx"), "utf-8")).toBe(
+      "export const router = {};\n",
+    );
+    expect(fs.existsSync(join(root, "src/manifest.gen.json"))).toBe(false);
+  });
+
   it("wires the generated bootstrap to the authored router and gen artifacts", () => {
     const hydrate = CORE_UI_STUBS["src/hydrate.gen.tsx"]!;
     expect(hydrate).toContain('import { createQueryClient, createRouter } from "./router"');

@@ -71,7 +71,7 @@ describe("resolveDeployPlan", () => {
     }
   });
 
-  it("pinned: a child with a platform pin resolves to the manifest ref without producing bytes", () => {
+  it("pinned: a child with a release pin resolves to the manifest ref without producing bytes", () => {
     expect(
       resolveDeployPlan({
         tier: "child",
@@ -515,7 +515,7 @@ describe("resolveChildImagePin", () => {
         fetchTag: async () => tag,
         fetchRecord: async () => null,
       }),
-    ).rejects.toThrow(/platform pin 9\.9\.9.*never published/s);
+    ).rejects.toThrow(/release pin 9\.9\.9.*never published/s);
   });
 });
 

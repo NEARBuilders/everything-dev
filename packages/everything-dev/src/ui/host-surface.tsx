@@ -1,4 +1,4 @@
-import { Link, useRouterState } from "@tanstack/react-router";
+import { useRouterState } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RuntimeMapData, RuntimeWindowConfig, VersionPayload, WindowStatus } from "./inspect";
@@ -207,8 +207,8 @@ export function HostSurface({ children, runtimeConfig, runtimeMap }: HostSurface
                   Composition, ownership, and publishing
                 </span>
               </button>
-              <Link
-                to="/customize"
+              <a
+                href="/customize"
                 role="menuitem"
                 data-testid="host-surface.customize-item"
                 onClick={() => setMenuOpen(false)}
@@ -216,7 +216,7 @@ export function HostSurface({ children, runtimeConfig, runtimeMap }: HostSurface
               >
                 <span className="text-sm font-medium text-foreground">Customize this runtime</span>
                 <span className="text-xs text-muted-foreground">Start with one change</span>
-              </Link>
+              </a>
               <button
                 type="button"
                 role="menuitem"
@@ -264,14 +264,14 @@ export function HostSurface({ children, runtimeConfig, runtimeMap }: HostSurface
                 >
                   Inspect this page
                 </button>
-                <Link
-                  to="/customize"
+                <a
+                  href="/customize"
                   data-testid="host-surface.intro-customize"
                   onClick={() => setIntroOpen(false)}
                   className="text-xs text-muted-foreground transition-colors hover:text-foreground"
                 >
                   Make it yours →
-                </Link>
+                </a>
               </div>
             </div>
           )}

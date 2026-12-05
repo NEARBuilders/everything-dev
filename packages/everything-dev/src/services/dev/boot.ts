@@ -132,6 +132,12 @@ export const authSlotDbOpeners = (
 export const sessionSsrIntent = (uiSource: SourceMode, requested: boolean | undefined): boolean =>
   uiSource === "local" && requested !== false;
 
+export const sessionSsrEnabled = (
+  uiSource: SourceMode,
+  requested: boolean | undefined,
+  ui: { ssrUrl?: string } | undefined,
+): boolean => requested !== false && (Boolean(ui?.ssrUrl) || sessionSsrIntent(uiSource, requested));
+
 export const remoteUiCsrNotice = (uiSource: SourceMode): string | null =>
   uiSource === "remote"
     ? "remote ui renders client-side (CSR) — production does the same for unpinned remotes; --no-ssr opts a local session out of SSR"
@@ -171,7 +177,6 @@ export const devBootstrap = (deps: BootstrapDeps, input: DevOptions, timings: Ph
     const authSource: SourceMode = localPackageNames.has("auth")
       ? parseSourceMode(input.auth, "local")
       : "remote";
-    const ssr = sessionSsrIntent(uiSource, input.ssr);
     const proxy = input.proxy ?? false;
 
     if (input.logLevel) {
@@ -255,6 +260,8 @@ export const devBootstrap = (deps: BootstrapDeps, input: DevOptions, timings: Ph
     for (const message of session.warnings) {
       yield* Effect.logWarning(message);
     }
+
+    const ssr = sessionSsrEnabled(uiSource, input.ssr, developmentRuntime.ui);
 
     const plan: InfraPlan = yield* timedPhase(
       timings,

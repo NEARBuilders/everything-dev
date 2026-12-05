@@ -1,6 +1,6 @@
 ---
 name: init-upgrade
-description: bos init, bos import, and bos upgrade workflows — template download, snapshot-based conflict detection, workspace import from upstream repos with divergence reporting, platform pin movement (ADR 0034), and how init/upgrade select and own files. Use when scaffolding new projects, importing a workspace subtree from another repo, or upgrading framework packages.
+description: bos init, bos import, and bos upgrade workflows — template download, snapshot-based conflict detection, workspace import from upstream repos with divergence reporting, release pin movement (ADR 0034), and how init/upgrade select and own files. Use when scaffolding new projects, importing a workspace subtree from another repo, or upgrading framework packages.
 metadata:
   sources: "packages/everything-dev/src/cli/init.ts,packages/everything-dev/src/services/scaffold/init-flow.ts,packages/everything-dev/src/services/scaffold/sync.ts,packages/everything-dev/src/services/scaffold/import.ts,packages/everything-dev/src/handlers/import.ts,packages/everything-dev/src/services/scaffold/upgrade.ts,packages/everything-dev/src/services/scaffold/snapshot.ts,packages/everything-dev/src/cli/commands/scaffold.ts,packages/everything-dev/src/services/resolution/merge.ts"
 ---
@@ -36,6 +36,84 @@ refs, the same shape `bos upgrade`'s composition migration writes.
 6. `resolveWorkspaceRefs()` — normalizes each workspace `package.json`: rewrites `file:`/`workspace:*` refs to `catalog:`, ensures all workspace packages are listed in root `workspaces.catalog`, pins framework versions (`everything-dev`, `every-plugin`)
 7. Write initial snapshot (`.bos/sync-snapshot.json`) — records file path → content hash for all template-origin files, used later by `bos upgrade` for conflict detection
 8. `pnpm install` + `bos types gen`
+
+## The two app shapes
+
+Every `bos init` produces one of two shapes; the flags choose:
+
+- **Extend the base (default).** No `--overrides` workspaces: the child owns the
+  authored config and its `plugins` map, and nothing else — landing page, login,
+  brand, and SSR all follow the parent runtime it extends. Pick this when the
+  app should look and behave like the platform it extends. Tune the composed
+  plugin set with `--level simple|advanced` and `--compose`.
+- **Own ui/api/host (standalone shell).** `--overrides ui,api,host` (any subset)
+  scaffolds those workspaces locally: a ui-override child owns its own routes
+  and shell; an api-override child gets the slim generic shell, never the
+  parent's domain API. Pick this when the app must look or behave independently
+  of its parent.
+
+`--overrides plugins` (or `--plugins <list>`) is a third axis: it copies the
+named parent plugins into `plugins/` as local source to fork. Never hand-write
+an app instead — a hand-written repo has no sync snapshot baseline, so
+`bos upgrade` cannot update it cleanly.
+
+## Reading the dev notices
+
+Dev-session notices quote the composition model (ADR 0034). What each means
+and what to do:
+
+- `release upgrade available for this runtime: the chain head advanced to
+  rc.N, this runtime targets rc.M — run bos upgrade` — informational. The
+  release pin deliberately keeps resolving the older chain; nothing is broken.
+  Run `bos upgrade` when you want the newer release (it re-pins and re-syncs).
+- `N release-composition divergence(s) in the composition` followed by
+  `The runtime survived on its pinned bytes — realign before shipping.` — a
+  pinned remote's shared-singleton versions disagree with your local install
+  (a mixed tree). Boot still uses the pinned release's recorded bytes, but
+  deploying now would publish the skew. Per-line repair: an inherited remote
+  says `run bos upgrade (the pin trails the chain serving this remote)`; a
+  remote you own means rebuild and republish that plugin
+  (`bos plugin publish <key>`).
+- `remote "…" is served by the extends chain but missing from the pinned
+  release composition — it composes live, unpinned bytes; run bos upgrade to
+  re-pin and claim it` — a remote provisioned upstream after your pin was
+  cut. It runs unpinned (a parent deploy can move it under you) until
+  `bos upgrade` claims it into your composition.
+- `remote "…" is recorded in the rc.N release but not composed by this config
+  — declare it in your config's app/plugins domain to compose it` (rendered
+  under "recorded remote(s) this config does not compose (informational)") —
+  a child declaring its own `plugins` map wholesale-replaces the inherited
+  domain by design, so this is a note, never an upgrade instruction. Act only
+  if you expected to inherit the remote.
+- `remote ui renders client-side (CSR) — production does the same for
+  unpinned remotes; --no-ssr opts a local session out of SSR` — the session
+  serves a remote (not local) ui, so no SSR for it; production behaves the
+  same for unpinned remotes. A local ui session renders through SSR by
+  default.
+
+## The overlay contract for generators
+
+A third-party generator (a scaffold that adds files after `bos init`) may
+extend the app in three places:
+
+- **A new plugin** — create `plugins/<key>/` (copy `plugins/_template/`) and
+  register it in the authored config's `plugins` map.
+- **Owned workspaces** — only sections overridden at init
+  (`--overrides ui,api,host`): route files under `ui/src/routes/`, contract
+  routes in `api/src/contract.ts`, and so on. Sections the child does not own
+  live upstream; extend them through a plugin, not by adding files.
+- **CI** — `.github/workflows/ci-child.yml` is the blessed child-owned
+  workflow: the template ships a placeholder and sync never reconciles it
+  (deliberately outside the ADR 0032 inventory).
+
+The guarantee: `bos upgrade`/sync enumerates template-shipped files only (the
+`.bos/sync-snapshot.json` baseline covers template origin). Files a generator
+adds at paths the template does not ship are never read, updated, or flagged —
+snapshot conflict detection cannot see them. The boundary: if a later template
+release starts shipping a path the generator used, the local copy has no
+baseline and the run aborts as conflicted (all-or-nothing, never a silent
+clobber) — move the generator's file, or re-run with `--force` (your copy is
+backed up under `.bos/sync-backup/`).
 
 ## Shared Host + Custom Child App
 
@@ -160,7 +238,7 @@ Port <workspace> to the ADR 0033 database seam:
 
 ## bos upgrade
 
-Children are **pinned snapshots** (ADR 0034): init derives the child's `platform` field from the parent's resolved platform release manifest, the authored config records it, and only `bos upgrade` moves it. There is no `bos sync` — everyday work never touches framework-owned files.
+Children are **pinned snapshots** (ADR 0034): init derives the child's release pin (`release:`) from the parent's resolved release manifest, the authored config records it, and only `bos upgrade` moves it. There is no `bos sync` — everyday work never touches framework-owned files.
 
 ```bash
 bos upgrade              # Re-pin to the parent's latest release + reconcile the template
@@ -170,7 +248,7 @@ bos upgrade --check      # Manual drift alarm (ADR 0034): exit 1 when updates ar
 
 ### Flow
 1. Resolve the platform release manifest through the extends chain (unpinned — the upgrade itself is the pathway that moves the pin). When one resolves, its catalog is the version source (one registry read)
-2. Stamp the new `platform` pin in the authored config (restores a missing pin too — e.g. a child scaffolded with `--source`)
+2. Stamp the new release pin (`release:`) in the authored config (restores a missing pin too — e.g. a child scaffolded with `--source`)
 3. Bump the root `package.json` catalog + all workspace refs to `catalog:`, then `pnpm install` + `bos types gen`
 4. **Pre-flight:** run the staged template sync as a dry-run first — any conflict between a child hand-edit and a template change aborts the whole run, listing the conflicted files and the upstream-issue URL
 5. Run the real sync, migrate the root package manifest, reconcile shared deps, and re-exec the remaining migration phases with `--from <previousVersion>` (internal)
@@ -200,7 +278,7 @@ Workspace packages use `catalog:` refs so a single version bump in root catalog 
 
 The upgrade (and the sync it drives) fetches the parent template at the **release tag** — the pinned-and-stamped framework version's `v<version>` ref — not `main` HEAD, and pins the framework's own reusable-workflow refs in `.github/workflows/*.yml` to `@v<version>` (third-party actions are never repointed). The snapshot records `release` (the resolved sha/ref) beside `parentRef` for provenance.
 
-## the `platform` pin (ADR 0034)
+## the release pin (ADR 0034)
 
 A child records **one** field in `bos.app.ts` (the authored key is `release:` — the original `platform` key still parses and `bos upgrade` rewrites it):
 
@@ -217,7 +295,7 @@ Rules:
 - The pin is **exact** or a **range** (`^2.0.0-rc.14`, `~2.0.0-rc.14` — ADR 0034, amended 2026-12-01, #586): a range resolves to the highest published release inside the window whose compat floor the installed tree clears; unknown grammar fails loud; never a silent downgrade, and the offline cache never fills a range miss. The pin's resolution moves with new releases; the installed tree moves only through `bos upgrade` (upgrade = rebuild) — `bos upgrade --check` exits 1 exactly when that is owed, naming the resolved target.
 - Field absent → latest manifest found via the `extends` chain (nearest wins). Offline, the cached `.bos/manifest.json` (gitignored) resolves.
 - An explicit pin the chain cannot satisfy **fails loud** — publish the release or clear the pin.
-- **Pin lifecycle (#574, slot-first):** the `manifest.json` thin tag is a pointer — a root republish overwrites it, but your release resolves from the release's immutable `versions/<v>.json` record, which never changes: an old pin keeps resolving forever, no cache needed. Only a pin whose record never published fails loud (`platform pin <version>: no version record in the extends chain — the release's manifest leg never published it; re-run the release deploy (or \`bos upgrade\` to re-pin)`). This command is also how you move forward: `bos upgrade` re-pins to the latest release.
+- **Pin lifecycle (#574, slot-first):** the `manifest.json` thin tag is a pointer — a root republish overwrites it, but your release resolves from the release's immutable `versions/<v>.json` record, which never changes: an old pin keeps resolving forever, no cache needed. Only a pin whose record never published fails loud (`release pin <version>: no version record in the extends chain — the release's manifest leg never published it; re-run the release deploy (or \`bos upgrade\` to re-pin)`). This command is also how you move forward: `bos upgrade` re-pins to the latest release.
 - Inspect what resolves: `bos manifest` (the booted host self-describes from the in-image copy). `--check` runs the compat gate against the local workspace and exits 1 on violations — it also reports release drift as "parent release is X (published), you target Y" instead of the raw error.
 - `bos init` without `--source` stamps the pin from the resolved manifest; a local-template init (source dir) leaves the pin off — the next `bos upgrade` stamps it from whatever release then resolves.
 
@@ -354,7 +432,7 @@ Unknown keys go after known keys. See `everything-dev#extends-config` for full o
 
 **"Import a workspace from the base platform."** `bos import <workspace> --dry-run` (defaults to the extends chain; or `--from <owner/repo>` for an explicit upstream) first, read `.bos/import-report.md` for the conflict/migration/route picture, then real-run: plain invoke prompts in a TTY, `--yes` applies upstream over conflicts (backed up), and a flagged migration chain stays held until reconciliation.
 
-**"Upgrade framework packages."** `bos upgrade --dry-run` first, then `bos upgrade` — it re-pins `platform` (ADR 0034), bumps the catalog, rewrites workspace refs to `catalog:`, and reconciles the template. With **no version change** the template sync is skipped (ADR 0032): framework-owned files are only reconciled when the framework version actually changes.
+**"Upgrade framework packages."** `bos upgrade --dry-run` first, then `bos upgrade` — it re-pins the release pin (`release:`, ADR 0034), bumps the catalog, rewrites workspace refs to `catalog:`, and reconciles the template. With **no version change** the template sync is skipped (ADR 0032): framework-owned files are only reconciled when the framework version actually changes.
 
 ## What comes back when it refuses
 

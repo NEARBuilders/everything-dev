@@ -779,7 +779,7 @@ export async function runPublishTrain(
 
   // KEEP: release-scoped extends inheritance (ADR 0034 amendment) — every
   // remote remote the authored config does not declare is a base-runtime remote
-  // whose bytes re-point at the authored platform pin's release, so the
+  // whose bytes re-point at the authored release pin, so the
   // parent's live config pointer can move (a root rc.N+1 publish) without
   // skewing a pinned child's composition. Resolution failures warn and
   // continue unpinned; the composition gate below still cross-checks bytes.

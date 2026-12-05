@@ -37,8 +37,8 @@
     "@proj-airi/unplugin-drizzle-orm-migrations": "^0.1.4",
     "dotenv": "^17.2.3",
     "drizzle-kit": "catalog:",
-    "everything-dev": "workspace:^",
-    "every-plugin": "workspace:^",
+    "everything-dev": "catalog:",
+    "every-plugin": "catalog:",
     "vite-tsconfig-paths": "^5.1.4",
     "vitest": "catalog:"
   },

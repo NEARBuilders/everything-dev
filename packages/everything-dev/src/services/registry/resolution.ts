@@ -336,7 +336,7 @@ export async function resolveRelease(input: {
     const parsedRange = parsePlatformPin(range);
     if (parsedRange?.kind !== "range") {
       throw new Error(
-        `platform range "${range}": not a supported pin — use an exact release ("2.0.0-rc.14"), a caret ("^2.0.0-rc.14"), or a tilde ("~2.0.0-rc.14")`,
+        `release range "${range}": not a supported pin — use an exact release ("2.0.0-rc.14"), a caret ("^2.0.0-rc.14"), or a tilde ("~2.0.0-rc.14")`,
       );
     }
     const platformVersion = input.query.platformVersion;
@@ -366,7 +366,7 @@ export async function resolveRelease(input: {
       if (!current || !prior) continue;
       if (compareSemver(current.version, prior.version) === 0) {
         throw new Error(
-          `platform range "${range}": ambiguous candidates publish the same version (${current.version} at bos://${current.node.account}/${current.node.gateway} and bos://${prior.node.account}/${prior.node.gateway}) — refusing to pick`,
+          `release range "${range}": ambiguous candidates publish the same version (${current.version} at bos://${current.node.account}/${current.node.gateway} and bos://${prior.node.account}/${prior.node.gateway}) — refusing to pick`,
         );
       }
     }
@@ -431,7 +431,7 @@ export async function resolveRelease(input: {
       state: "Unresolved",
       reason: "absent",
       detail:
-        `no published release resolves the platform range ${range} (${seen}${notes})` +
+        `no published release resolves the release range ${range} (${seen}${notes})` +
         ` — widen the range or run \`bos upgrade\` to move to the chain's latest`,
       context: {
         chain: chainRefs,
@@ -681,7 +681,7 @@ export async function resolvePlatformManifest(
   const parsedPin = authored ? parsePlatformPin(authored) : undefined;
   if (authored && !parsedPin) {
     throw new Error(
-      `platform pin "${authored}": not a supported release pin — use an exact version ("2.0.0-rc.14"), a caret ("^2.0.0-rc.14"), or a tilde ("~2.0.0-rc.14")`,
+      `release pin "${authored}": not a supported pin — use an exact version ("2.0.0-rc.14"), a caret ("^2.0.0-rc.14"), or a tilde ("~2.0.0-rc.14")`,
     );
   }
 
@@ -761,7 +761,7 @@ export async function resolvePlatformManifest(
         ? getVersionKey(node.account, node.gateway, query.release)
         : getVersionRelKey(query.release);
       throw new Error(
-        `platform pin ${query.release}: the version record read failed (${recordKey}): ${outcome.detail}`,
+        `release pin ${query.release}: the version record read failed (${recordKey}): ${outcome.detail}`,
       );
     }
     if (query.kind === "Range") {
@@ -774,7 +774,7 @@ export async function resolvePlatformManifest(
   }
   if (query.kind === "Pinned") {
     throw new Error(
-      `platform pin ${query.release}: no version record in the extends chain` +
+      `release pin ${query.release}: no version record in the extends chain` +
         (chainUrls ? ` (${chainUrls})` : "") +
         ` — the release's manifest leg never published it; re-run the release deploy (or \`bos upgrade\` to re-pin)`,
     );

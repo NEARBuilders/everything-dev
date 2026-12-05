@@ -1,6 +1,8 @@
-import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { createHash } from "node:crypto";
+import { existsSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { basename, join } from "node:path";
 import { Effect } from "effect";
+import { CORE_UI_STUBS } from "every-plugin/build/ui";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { parse as parseYaml } from "yaml";
 import { pruneUnusedUiFiles } from "../../src/cli/prune";
@@ -358,9 +360,68 @@ const INSTALL_GATES = [
   "framework-packs",
   "install",
   "types",
+  "born-green:types-idempotent",
+  "born-green:stub-presence",
   "migrations",
   "typecheck",
 ];
+
+function generatedTreeSnapshot(dir: string): Record<string, string> {
+  const scanRoots: Array<{ root: string; keep: (relative: string) => boolean }> = [
+    { root: join("ui", "src"), keep: (relative) => basename(relative).includes(".gen.") },
+    { root: join("api", "src"), keep: (relative) => basename(relative).includes(".gen.") },
+    { root: join("host", "src"), keep: (relative) => basename(relative).includes(".gen.") },
+    { root: "plugins", keep: (relative) => basename(relative).includes(".gen.") },
+    { root: join(".bos", "generated"), keep: () => true },
+  ];
+  const snapshot: Record<string, string> = {};
+  const hashOf = (relative: string, absolute: string): string => {
+    let content = readFileSync(absolute, "utf-8");
+    if (relative === join(".bos", "bos.resolved-config.json")) {
+      const parsed = JSON.parse(content) as { _resolved?: { resolvedAt?: string } };
+      if (parsed._resolved) delete parsed._resolved.resolvedAt;
+      content = `${JSON.stringify(parsed, null, 2)}\n`;
+    } else if (relative === join(".bos", "generated", "runtime-map.json")) {
+      const parsed = JSON.parse(content) as { generatedAt?: string };
+      delete parsed.generatedAt;
+      content = `${JSON.stringify(parsed, null, 2)}\n`;
+    } else {
+      content = content.replace(
+        /export const RUNTIME_MAP_GENERATED_AT = "[^"]*";/,
+        'export const RUNTIME_MAP_GENERATED_AT = "<run-scoped>";',
+      );
+    }
+    return createHash("sha256").update(content).digest("hex");
+  };
+  for (const { root, keep } of scanRoots) {
+    const absoluteRoot = join(dir, root);
+    if (!existsSync(absoluteRoot)) continue;
+    for (const entry of readdirSync(absoluteRoot, { recursive: true })) {
+      const relative = join(root, entry);
+      const absolute = join(dir, relative);
+      if (!statSync(absolute).isFile() || !keep(relative)) continue;
+      snapshot[relative] = hashOf(relative, absolute);
+    }
+  }
+  const resolvedConfigRelative = join(".bos", "bos.resolved-config.json");
+  const resolvedConfig = join(dir, resolvedConfigRelative);
+  if (existsSync(resolvedConfig)) {
+    snapshot[resolvedConfigRelative] = hashOf(resolvedConfigRelative, resolvedConfig);
+  }
+  return snapshot;
+}
+
+const snapshotDiff = (before: Record<string, string>, after: Record<string, string>): string => {
+  const lines: string[] = [];
+  for (const relative of Object.keys(before)) {
+    if (!(relative in after)) lines.push(`removed: ${relative}`);
+    else if (before[relative] !== after[relative]) lines.push(`changed: ${relative}`);
+  }
+  for (const relative of Object.keys(after)) {
+    if (!(relative in before)) lines.push(`added: ${relative}`);
+  }
+  return lines.join("\n");
+};
 
 describe.each(INSTALL_CELLS)("init $level@$composition — born healthy (install lane)", ({
   level,
@@ -401,6 +462,43 @@ describe.each(INSTALL_CELLS)("init $level@$composition — born healthy (install
             gate: "types",
             effect: Effect.gen(function* () {
               typed = yield* typegenChild(child);
+            }),
+          },
+          {
+            gate: "born-green:types-idempotent",
+            effect: Effect.gen(function* () {
+              const before = generatedTreeSnapshot(child.dir);
+              if (Object.keys(before).length === 0) {
+                return yield* new GateError({
+                  gate: "born-green:types-idempotent",
+                  command: "bos types gen (snapshot)",
+                  output: "the generated-tree snapshot scanned no files — the scanner is broken",
+                });
+              }
+              yield* typegenChild(child);
+              const diff = snapshotDiff(before, generatedTreeSnapshot(child.dir));
+              if (diff.length > 0) {
+                return yield* new GateError({
+                  gate: "born-green:types-idempotent",
+                  command: "bos types gen (second run)",
+                  output: `a second types gen rewrote the generated tree:\n${diff}`,
+                });
+              }
+            }),
+          },
+          {
+            gate: "born-green:stub-presence",
+            effect: Effect.gen(function* () {
+              const missing = Object.keys(CORE_UI_STUBS).filter(
+                (relative) => !existsSync(join(child.dir, "ui", relative)),
+              );
+              if (missing.length > 0) {
+                return yield* new GateError({
+                  gate: "born-green:stub-presence",
+                  command: "bos types gen (core-ui stubs)",
+                  output: `core-ui stubs missing from ui/src after types gen:\n${missing.join("\n")}`,
+                });
+              }
             }),
           },
           // Token-consuming steps read lazily: the steps array is built
