@@ -500,14 +500,6 @@ export interface UiSharedVersionSkew {
   readonly localVersion: string;
 }
 
-/**
- * The dev-plane singleton comparison (#1346): a local UI workspace's
- * resolved singleton set against the serving core ui's set. Returns the
- * first UI_SHARED_DEPS name both records carry at different versions, in
- * spec order. Names absent from either record are skipped — an older
- * serving record that predates a name cannot be compared (the production
- * gate's skip semantics).
- */
 export function firstUiSingletonSkew(
   serving: Record<string, string>,
   local: Record<string, string>,
@@ -523,9 +515,6 @@ export function firstUiSingletonSkew(
   return null;
 }
 
-/** The `name → version` record a UI workspace's build embeds — the same
- * resolution the rsbuild config factory performs at build time, so the dev
- * coherence gate (#1346) compares exactly what the build would ship. */
 export function resolvedUiSharedVersions(workspaceRoot?: string): Record<string, string> {
   return sharedVersionRecord(createUiSharedDeps({ workspaceRoot }));
 }

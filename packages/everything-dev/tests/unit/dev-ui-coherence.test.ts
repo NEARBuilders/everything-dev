@@ -1,10 +1,10 @@
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
 import { UI_SHARED_DEPS } from "every-plugin/shared-deps-spec";
-import type { RuntimeConfig } from "../../src/types";
+import { afterAll, describe, expect, it } from "vitest";
 import { devUiCoherenceFailures } from "../../src/services/dev/coherence";
+import type { RuntimeConfig } from "../../src/types";
 
 const tmpRoots: string[] = [];
 afterAll(async () => {
@@ -16,11 +16,6 @@ const SUBPATH_EXPORTS: Record<string, string> = {
   "./ui/i18n": "./ui-i18n.mjs",
 };
 
-/**
- * A workspace whose node_modules resolve every UI_SHARED_DEPS name — react
- * pinned to `reactVersion`, everything else to a fixed stub. Written into a
- * tmpdir so nothing resolves by walking out of the fixture.
- */
 const makeUiWorkspace = async (reactVersion: string, packageName?: string): Promise<string> => {
   const root = await mkdtemp(path.join(tmpdir(), "coherence-ui-"));
   tmpRoots.push(root);
@@ -140,7 +135,13 @@ describe("devUiCoherenceFailures (#1346 — dev-plane singleton coherence)", () 
   it("a local core ui compares against its own resolution, per workspace", () => {
     const failures = devUiCoherenceFailures(
       devConfig(
-        { name: "ui", url: "http://localhost:3003", entry: "", source: "local", localPath: "core-ui" },
+        {
+          name: "ui",
+          url: "http://localhost:3003",
+          entry: "",
+          source: "local",
+          localPath: "core-ui",
+        },
         localPluginUi("plugin-ui"),
       ),
       {
@@ -171,9 +172,13 @@ describe("devUiCoherenceFailures (#1346 — dev-plane singleton coherence)", () 
 
   it("a core ui workspace that cannot resolve fails loud naming the core side", () => {
     const failures = devUiCoherenceFailures(
-      devConfig(
-        { name: "ui", url: "http://localhost:3003", entry: "", source: "local", localPath: "core-ui" },
-      ),
+      devConfig({
+        name: "ui",
+        url: "http://localhost:3003",
+        entry: "",
+        source: "local",
+        localPath: "core-ui",
+      }),
       {
         resolveVersions: () => {
           throw new Error("Could not resolve shared dependency react");

@@ -1,14 +1,9 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import {
-  firstUiSingletonSkew,
-  resolvedUiSharedVersions,
-} from "every-plugin/shared-deps-spec";
+import { firstUiSingletonSkew, resolvedUiSharedVersions } from "every-plugin/shared-deps-spec";
 import type { RuntimeConfig } from "../../types";
 
 export interface DevUiCoherenceOptions {
-  /** the local-side version resolver — the same resolution the ui build
-   * performs; overridable in tests */
   resolveVersions?: (workspaceRoot: string) => Record<string, string>;
 }
 
@@ -22,12 +17,6 @@ const uiPackageName = (uiLocalPath: string, fallback: string): string => {
   return fallback;
 };
 
-/**
- * The serving core ui's singleton set: a pinned remote's version manifest
- * record, or — for a local core ui — the resolution its own build embeds.
- * An unpinned remote core ui exposes no record; nothing can be compared
- * there (no npm lookups to synthesize one).
- */
 const servingUiSingletonVersions = (
   ui: RuntimeConfig["ui"],
   resolveVersions: (workspaceRoot: string) => Record<string, string>,
@@ -37,13 +26,6 @@ const servingUiSingletonVersions = (
   return null;
 };
 
-/**
- * The dev-plane singleton coherence check (#1346): every local plugin ui
- * workspace's resolved singleton set against the serving core ui's set.
- * A mismatch is the two-copies-of-React shape — the page crashes in the
- * browser while the session stays green — so the boot refuses to spawn
- * instead. Returns human-readable failures; empty means coherent.
- */
 export const devUiCoherenceFailures = (
   runtimeConfig: RuntimeConfig,
   options: DevUiCoherenceOptions = {},
@@ -54,7 +36,9 @@ export const devUiCoherenceFailures = (
     serving = servingUiSingletonVersions(runtimeConfig.ui, resolveVersions);
   } catch (error) {
     const message = error instanceof Error ? error.message.split("\n")[0] : String(error);
-    return [`the core ui cannot resolve its shared singletons (its build would fail too): ${message}`];
+    return [
+      `the core ui cannot resolve its shared singletons (its build would fail too): ${message}`,
+    ];
   }
   if (!serving) return [];
   const failures: string[] = [];
