@@ -1,5 +1,5 @@
-import { request as httpRequest, type ClientRequest } from "node:http";
-import { type Scope, Effect } from "effect";
+import { type ClientRequest, request as httpRequest } from "node:http";
+import { Effect, type Scope } from "effect";
 import type { RuntimeConfig } from "../../types";
 import type { LogPipeline } from "./logs";
 import type { AppOrchestrator, ServiceDescriptor } from "./service-descriptor";
@@ -72,6 +72,7 @@ export function startBrowserErrorFeed(options: BrowserErrorFeedOptions): Browser
   let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   let heartbeatTimer: ReturnType<typeof setTimeout> | null = null;
   let warnedDisconnect = false;
+  let everLive = false;
 
   const clearHeartbeat = () => {
     if (heartbeatTimer !== null) {
@@ -92,7 +93,7 @@ export function startBrowserErrorFeed(options: BrowserErrorFeedOptions): Browser
     clearHeartbeat();
     if (stopped) return;
     if (reconnectTimer !== null) return;
-    if (!warnedDisconnect) {
+    if (everLive && !warnedDisconnect) {
       warnedDisconnect = true;
       options.onLine("[browser] error feed disconnected — retrying", "warn");
     }
@@ -135,6 +136,7 @@ export function startBrowserErrorFeed(options: BrowserErrorFeedOptions): Browser
           data = "";
           if (parsed === "ready") {
             live = true;
+            everLive = true;
             const tail = replayed.slice(-backlog);
             replayed = [];
             for (const line of tail) options.onLine(line, "error");

@@ -64,7 +64,7 @@ describe("formatBrowserErrorLine", () => {
 
 describe("startBrowserErrorFeed", () => {
   it("renders live dev-error events into the pipeline and ignores other event kinds", async () => {
-    const { server, port } = await listen((req, res, index) => {
+    const { server, port } = await listen((_req, res, index) => {
       if (index > 1) {
         res.destroy();
         return;
@@ -98,7 +98,7 @@ describe("startBrowserErrorFeed", () => {
   }, 10_000);
 
   it("caps the rendered replay backlog to the most recent events", async () => {
-    const { server, port } = await listen((req, res, index) => {
+    const { server, port } = await listen((_req, res, index) => {
       if (index > 1) {
         res.destroy();
         return;
@@ -123,7 +123,7 @@ describe("startBrowserErrorFeed", () => {
 
   it("reconnects after a connection drop without failing the feed", async () => {
     let closed = false;
-    const { server, port } = await listen((req, res, index) => {
+    const { server, port } = await listen((_req, res, index) => {
       if (index === 1) {
         sseHead(res);
         res.write(`event: composition-events-ready\ndata: 0\n\n`);
@@ -155,7 +155,7 @@ describe("startBrowserErrorFeed", () => {
   }, 10_000);
 
   it("stop() tears the feed down cleanly", async () => {
-    const { server, port } = await listen((req, res, index) => {
+    const { server, port } = await listen((_req, res, index) => {
       if (index > 1) {
         res.destroy();
         return;

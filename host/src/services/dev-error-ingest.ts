@@ -68,9 +68,7 @@ export function devErrorScriptHtml(nonce?: string): string {
   return `<script${nonceAttr}>${CLIENT_SCRIPT}</script>`;
 }
 
-export function devErrorStreamTransform(
-  nonce?: string,
-): TransformStream<Uint8Array, Uint8Array> {
+export function devErrorStreamTransform(nonce?: string): TransformStream<Uint8Array, Uint8Array> {
   if (!devErrorIngestEnabled()) return new TransformStream();
   return createHeadScriptInjector(devErrorScriptHtml(nonce));
 }
