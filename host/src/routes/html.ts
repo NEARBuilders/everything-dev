@@ -1,6 +1,7 @@
 import { getBaseStyles, getHydrateScript, getThemeInitScript } from "everything-dev/ui/head";
 import { entryUrls, type RemoteEntry } from "everything-dev/ui/manifest";
 import type { ClientRuntimeConfig, RuntimeConfig } from "../services/config";
+import { devErrorIngestEnabled, devErrorScriptHtml } from "../services/dev-error-ingest";
 
 const escapeHtml = (value: string): string =>
   value
@@ -72,6 +73,8 @@ export function renderClientShellHtml(
 
   const themeScript = `<script${nonceAttr}>${(getThemeInitScript() as { children?: string }).children ?? ""}</script>`;
 
+  const devErrorScript = devErrorIngestEnabled() ? devErrorScriptHtml(nonce) : "";
+
   const bootShell = `<div class="fade flex flex-col items-center gap-3" role="status" aria-label="Loading">
             <div class="h-6 w-6 animate-spin rounded-full border-2 border-muted-foreground/25 border-t-muted-foreground"></div>
             <p class="text-sm text-muted-foreground">Loading…</p>
@@ -106,6 +109,7 @@ export function renderClientShellHtml(
           <link rel="manifest" href="${assetsUrl}/site.webmanifest" />
           <link rel="stylesheet" href="${assetsUrl}/static/css/style.css${uiVersion}" />
           <style>${baseStyles}</style>
+          ${devErrorScript}
           ${themeScript}
           ${preconnectLinks}
           <script${nonceAttr} src="${coreEntrySrc}"${sriAttr}></script>

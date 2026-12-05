@@ -40,6 +40,7 @@ import {
   initialAdoptState,
 } from "./adopt";
 import { remoteUiCsrNotice } from "./boot";
+import { attachBrowserErrorFeed } from "./browser-errors";
 import {
   createDevLogger,
   createLogPipeline,
@@ -758,6 +759,8 @@ export const runDevSession = (
       replaceUnit,
       pipeline,
     });
+
+    yield* attachBrowserErrorFeed({ services, runtimeConfig, orchestrator, pipeline });
 
     yield* Deferred.await(shutdown);
   });

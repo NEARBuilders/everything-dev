@@ -494,6 +494,31 @@ export function mergeSharedMaps(
   return merged;
 }
 
+export interface UiSharedVersionSkew {
+  readonly name: string;
+  readonly servingVersion: string;
+  readonly localVersion: string;
+}
+
+export function firstUiSingletonSkew(
+  serving: Record<string, string>,
+  local: Record<string, string>,
+): UiSharedVersionSkew | null {
+  for (const spec of UI_SHARED_DEPS) {
+    const servingVersion = serving[spec.name];
+    const localVersion = local[spec.name];
+    if (!servingVersion || !localVersion) continue;
+    if (servingVersion !== localVersion) {
+      return { name: spec.name, servingVersion, localVersion };
+    }
+  }
+  return null;
+}
+
+export function resolvedUiSharedVersions(workspaceRoot?: string): Record<string, string> {
+  return sharedVersionRecord(createUiSharedDeps({ workspaceRoot }));
+}
+
 export interface SharedVersionRecordEntry {
   version: string;
   singleton?: boolean;

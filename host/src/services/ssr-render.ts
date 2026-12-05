@@ -10,6 +10,7 @@ import {
   type RuntimeConfig,
   resolveActiveRuntime,
 } from "./config";
+import { devErrorStreamTransform } from "./dev-error-ingest";
 import type { FederationContainers } from "./federation/containers";
 import { FederationLifecycle } from "./federation/lifecycle";
 import type { FederationLoader } from "./federation/loader";
@@ -263,12 +264,11 @@ export function createSsrRender(deps: SsrRenderDeps) {
         "Server-Timing",
         `compose;dur=${composeDur}, render;dur=${renderDur}, total;dur=${formatDur(performance.now() - totalStart)}`,
       );
-      const stream =
-        ctx.cspNonce && result?.stream
-          ? (result.stream as ReadableStream<Uint8Array>).pipeThrough(
-              createNonceNormalizer(ctx.cspNonce),
-            )
-          : result?.stream;
+      let stream = result?.stream as ReadableStream<Uint8Array> | undefined;
+      if (stream) {
+        stream = stream.pipeThrough(devErrorStreamTransform(ctx.cspNonce));
+        if (ctx.cspNonce) stream = stream.pipeThrough(createNonceNormalizer(ctx.cspNonce));
+      }
       return new Response(stream, {
         status: result?.statusCode,
         headers: responseHeaders,
