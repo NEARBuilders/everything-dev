@@ -69,21 +69,32 @@ afterEach(() => {
 });
 
 describe("resolution loudness for unresolvable plugins", () => {
-  it("fails loud naming the key when an authored local path is missing", async () => {
+  it("warns loud naming the key when an authored local path is missing", async () => {
     const dir = newChildDir({
       plugins: { store: { development: "local:plugins/store" } },
     });
 
-    const failure = await openResolution({ cwd: dir }, EMPTY_PARENT_IO).then(
-      () => null,
-      (error: unknown) => error,
-    );
+    const session = await openResolution({ cwd: dir }, EMPTY_PARENT_IO);
 
-    expect(failure).not.toBeNull();
-    expect((failure as Error).name).toBe("ConfigExtendsError");
-    expect((failure as Error).message).toContain("plugins.store");
-    expect((failure as Error).message).toContain("resolves to nothing");
-    expect((failure as Error).message).toContain("pin a production URL");
+    expect(session).not.toBeNull();
+    const named = (session?.warnings ?? []).find((warning) =>
+      warning.includes("plugins.store is authored as a local plugin but resolves to nothing"),
+    );
+    expect(named).toContain("pin a production URL");
+    expect(session?.runtime?.plugins?.store).toBeUndefined();
+  });
+
+  it("keeps the authored declaration in the resolved config while warning on a missing local path", async () => {
+    const dir = newChildDir({
+      plugins: { store: { development: "local:plugins/store" } },
+    });
+
+    const session = await openResolution({ cwd: dir }, EMPTY_PARENT_IO);
+
+    expect(session?.config.plugins?.store).toEqual({
+      development: "local:plugins/store",
+    });
+    expect(session?.runtime?.plugins?.store).toBeUndefined();
   });
 
   it("keeps an authored entry that resolves (a real local workspace)", async () => {
@@ -95,6 +106,23 @@ describe("resolution loudness for unresolvable plugins", () => {
     const session = await openResolution({ cwd: dir }, EMPTY_PARENT_IO);
 
     expect(session?.config.plugins?.store).toBeDefined();
+    expect(session?.runtime?.plugins?.store).toBeDefined();
+  });
+
+  it("drops a ref-less authored declaration silently (the ADR 0057 declaring shape)", async () => {
+    const dir = newChildDir({
+      plugins: { apps: { variables: { namespace: "child.near" } } },
+    });
+
+    const session = await openResolution({ cwd: dir }, EMPTY_PARENT_IO);
+
+    expect(session?.config.plugins?.apps).toEqual({
+      variables: { namespace: "child.near" },
+    });
+    expect(session?.runtime?.plugins?.apps).toBeUndefined();
+    expect(
+      (session?.warnings ?? []).some((warning) => warning.includes("authored as a local plugin")),
+    ).toBe(false);
   });
 
   it("drops an unresolvable dev-overlay entry with one aggregated warning", async () => {

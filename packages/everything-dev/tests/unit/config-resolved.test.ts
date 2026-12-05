@@ -367,7 +367,7 @@ describe("loadConfig plugin runtime filtering", () => {
     vi.restoreAllMocks();
   });
 
-  it("fails loud naming the key when an authored plugin resolves to neither a local path nor a production URL", async () => {
+  it("warns loud naming the key and keeps the authored declaration when a plugin resolves to neither a local path nor a production URL", async () => {
     const testDir = mkdtempSync(join(tmpdir(), "bos-config-runtime-"));
 
     try {
@@ -397,15 +397,15 @@ describe("loadConfig plugin runtime filtering", () => {
         },
       });
 
-      const failure = await openResolution({ cwd: testDir }).then(
-        () => null,
-        (error: unknown) => error,
-      );
+      const session = await openResolution({ cwd: testDir });
 
-      expect(failure).not.toBeNull();
-      expect((failure as Error).name).toBe("ConfigExtendsError");
-      expect((failure as Error).message).toContain("plugins.example");
-      expect((failure as Error).message).toContain("resolves to nothing");
+      expect(session).not.toBeNull();
+      expect(session?.config.plugins?.example).toBeDefined();
+      expect(session?.runtime.plugins).toBeUndefined();
+      const named = (session?.warnings ?? []).find((warning) =>
+        warning.includes("plugins.example is authored as a local plugin"),
+      );
+      expect(named).toContain("pin a production URL");
     } finally {
       rmSync(testDir, { recursive: true, force: true });
     }

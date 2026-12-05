@@ -659,9 +659,15 @@ const resolveRuntimePluginsEffect = Effect.fn("resolveRuntimePlugins")(function*
             });
           }
           if (authoredPluginKeys?.has(pluginId)) {
-            throw new ConfigExtendsError({
-              message: `plugins.${pluginId} is authored as a local plugin but resolves to nothing — check the path exists, or pin a production URL`,
-            });
+            // KEEP: warn per-entry, never throw — declaring children (ADR 0057) author
+            // local refs whose workspaces may be absent; the hard refusal lives in the
+            // plugin-add write gate, where the broken entry is written.
+            if (typeof normalized.development === "string") {
+              emitConfigWarning(
+                `plugins.${pluginId} is authored as a local plugin but resolves to nothing — check the path exists, or pin a production URL`,
+              );
+            }
+            return null;
           }
           droppedInherited.push(pluginId);
           return null;
