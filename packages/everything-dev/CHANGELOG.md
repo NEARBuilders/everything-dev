@@ -1,5 +1,22 @@
 # everything-dev
 
+## 2.0.0-rc.49
+
+### Minor Changes
+
+- 4a274c2: Remote-component loads (`everything-dev/ui/remote`) gain a stall watchdog: a client `loadRemote` that makes no progress within 8s is retried (up to 3 attempts) with named `console.warn`/`console.error` signals, and a permanently stalled boundary holds its server-rendered markup instead of failing silently. Before, a stalled `@/ui` component load left the boundary's SSR content visible but unclaimed — interactive controls inside it (e.g. the docs search input) were dead with no signal at all, which is what wedged the deploy train's docs-search regression under CI runner starvation. Real (non-stall) load failures keep failing fast as before.
+
+### Patch Changes
+
+- c996fdc: Authored writes validate themselves (#1333, #1337): resolution now fails loud naming the key when a plugin entry authored in the active config resolves to neither a local path nor a production URL (inherited drops warn aggregated instead of vanishing); `bos plugin add` existsSync-checks local sources, re-reads and re-resolves the written entry (rolling the authored config back byte-exactly on failure), registers the plugin dir in pnpm-workspace.yaml and runs the install, renames a vendored `plugin.dev.ts` to `bos.dev.ts` with a backup, and surfaces a built `plugin.manifest.json`'s declared secret names into the authored entry, the composition delta, and commented `.env` placeholders (no manifest → one loud notice; `EmitPluginManifest` now stamps `secrets: string[]` from the definition's zod schema, names only); `bos init --overrides ui` stamps `ui: { path: "ui" }` so the copied workspace actually runs in dev.
+- 1f5ac8d: Generated artifacts tell the truth (#1336): `generateCodeArtifacts` now runs an authoring pass keyed on the authored config and workspace presence instead of the resolved environment — the core ui's five bootstrap stubs (and declared plugin ui manifests) are emitted whenever their workspace exists on disk, even when the slot classifies remote (the unstamped-ui child shape, #1337), and never created for absent workspaces. `bos typecheck` no longer lies when it checks nothing: every skipped workspace carries a reason (`no authored local target` / `localPath missing on disk` / `no tsconfig.json`), a zero-checked run fails with the full list and a remediation hint, and the CLI renders skip reasons. Stub headers and the `bos types gen` report describe enforced reality.
+- 126a92a: dev: SSR waits correspond to builds — the session computes its SSR intent per source (a parent SSR pin now turns on local plugin ui node builds even when the core ui is remote; `--no-ssr` opts every source out), the planner stamps the answer onto local ui slots, and the host compose waits for a source's SSR container only when a build was requested — a remote-core-ui child with a local folder-form plugin ui boots instead of hanging for 120s (#1345, #1350)
+- f29e82c: The host surface's customize menu and intro invitation link `/customize` with plain anchors instead of typed TanStack Links, so the framework UI no longer type-depends on child-optional routes (a parent that excludes `/customize` no longer breaks consumers' typechecks). Styling and `data-testid` attributes are unchanged.
+- Updated dependencies [c996fdc]
+- Updated dependencies [1f5ac8d]
+- Updated dependencies [126a92a]
+  - every-plugin@3.0.0-rc.21
+
 ## 2.0.0-rc.48
 
 ### Major Changes
